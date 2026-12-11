@@ -34,3 +34,9 @@ const html = read('./src/index.template.html')
 fs.mkdirSync(new URL('./dist/', import.meta.url), { recursive: true });
 fs.writeFileSync(new URL('./dist/index.html', import.meta.url), html);
 console.log(`dist/index.html written (${(html.length / 1024).toFixed(1)} KB)`);
+
+// Small standalone test pages, copied as they are (milestone 1: WebSocket echo test at /echo.html).
+for (const page of ['echo.html']) {
+  fs.copyFileSync(new URL(`./src/${page}`, import.meta.url), new URL(`./dist/${page}`, import.meta.url));
+  console.log(`dist/${page} copied`);
+}
