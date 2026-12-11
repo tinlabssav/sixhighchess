@@ -49,7 +49,7 @@ export class GameRoom {
    *                             to join takes the host seat.
    * @param options.tokens       { r, w }: both seats reserved (a rematch); replaces hostToken
    * @param options.rateLimit    { max, windowMs } per connection
-   * @param options.timers       overrides for TIMERS (tests and the FAST_TIMERS test server); not stored
+   * @param options.timers       overrides for TIMERS (tests and the TEST_SERVER browser-test server); not stored
    * @param options.maxSpectators
    * @param now                  creation time, ms
    * @throws {RangeError} on an invalid config or time control

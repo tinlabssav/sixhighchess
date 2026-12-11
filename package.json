@@ -8,6 +8,7 @@
     "test": "node --test test/*.test.js",
     "build": "node build.mjs",
     "dev": "node build.mjs && wrangler dev",
+    "dev:e2e": "node build.mjs && wrangler dev --var TEST_SERVER:1",
     "deploy": "node build.mjs && wrangler deploy",
     "test:e2e": "node scripts/e2e-online.cjs"
   },

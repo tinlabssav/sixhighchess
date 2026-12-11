@@ -10,14 +10,23 @@ message type and error code below is mentioned here, so keep this file in sync w
   `{config: {mode, winPoints, size, drawOnThreefold}, timeControl: {baseMs, incMs} | null, color: 'r' | 'w' | 'random', token}`
   creates a game. Values must be ones the game page offers (the time lists in `src/clock.js`, 1-12 points, 4 or 5 squares).
   Red always moves first online, so `color` decides who starts; `random` is drawn on the server. The creator's `token`
-  reserves their seat. Answer `201 {id}`; errors `400 / 413 / 415 {error: 'BAD_REQUEST'}`, `405`, `503 {error: 'TRY_AGAIN'}`.
+  reserves their seat. Answer `201 {id}`; errors `400 / 413 / 415 {error: 'BAD_REQUEST'}`, `405`, `503 {error: 'TRY_AGAIN'}`,
+  and `429 {error: 'TOO_MANY_GAMES'}` with a `Retry-After` header (seconds).
+- Limits (milestone 4): the body may be at most 1024 bytes (a longer one is refused with `413` without being read to the
+  end). Each client may create at most 20 games in any hour; a client is an IPv4 address, or an IPv6 /64 network. The
+  address is used only for this count: a separate counter (`CreateLimiter`) stores a keyed hash of it with the request
+  times, deletes them an hour later, and nothing is logged. Games never contain an address.
 - The game id is 12 characters from `abcdefghijkmnpqrstuvwxyz23456789` (60 random bits from `crypto.getRandomValues`).
 - `GET /g/<id>` serves the normal game page; the page reads the id from the address and connects.
 - `/ws/g/<id>` is the game's WebSocket. For a game that was never created or has been deleted, the server sends
   `{type: 'error', code: 'NO_SUCH_GAME', about: null}` and closes with code `4004`, reason `NO_SUCH_GAME`.
 - Keep-alive: the exact text `{"type":"ping"}` is answered with `{"type":"pong"}` by Cloudflare without waking the game
   (so this pong has no `serverTime`). The browser sends it every 20 s and reconnects after 45 s of silence.
-- A game is deleted 7 days after its last activity (join, move, resignation, take-back message, flag fall).
+- A game is deleted 7 days after its last activity (join, move, resignation, take-back or rematch message, abort,
+  claim, flag fall). Disconnecting is not activity.
+- Connections per game: at most 50 spectators (`ROOM_FULL`, then close `4029`); players always get in. At most 64
+  open sockets per game: when that is reached, sockets that have not sent `join` within 10 s are closed (`4029`) to make
+  room, otherwise the new socket is refused the same way.
 
 ## Basics
 - One WebSocket per browser tab, JSON text messages, one object per message, each with a `type`.

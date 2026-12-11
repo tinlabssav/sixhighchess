@@ -1,11 +1,14 @@
 // Cloudflare Worker entry point. Static files come from dist/ (see wrangler.jsonc); this script handles:
-//   POST /api/games   create an online game, answers {id}
+//   POST /api/games   create an online game, answers {id} (at most 20 an hour per client: CreateLimiter)
 //   GET  /g/<id>      the normal game page (dist/index.html); the page sees the id and connects
 //   /ws/g/<id>        WebSocket to the game's Durable Object (GameRoomDO)
 //   /ws/echo/<room>   WebSocket echo test (milestone 1)
 import { DurableObject } from 'cloudflare:workers';
 import { parseEchoPath, echoReply } from './echo.js';
 import { GameHost } from './game-host.js';
+import { CreateLimiterHost } from './create-limiter.js';
+import { readLimited } from './read-body.js';
+import { CREATE_LIMIT } from '../server/limits.js';
 import { GAME_ID_PATTERN, MAX_CREATE_LENGTH, makeGameId, parseCreateRequest } from '../server/create.js';
 
 const json = (body, status = 200) =>
@@ -14,11 +17,12 @@ const json = (body, status = 200) =>
 const randomBytes = (n) => crypto.getRandomValues(new Uint8Array(n));
 
 /**
- * Shorter abandonment limits for the browser test only (npm run dev:e2e passes FAST_TIMERS=1 on the command line).
- * Never set FAST_TIMERS on Cloudflare.
+ * Test server (npm run dev:e2e passes TEST_SERVER=1 on the command line) for the browser test: shorter abandonment
+ * limits, and many more games per hour. Never set TEST_SERVER on Cloudflare.
  */
-const FAST_TIMERS = Object.freeze({ claimAfterMs: 3000, abandonAfterMs: 20000, noOpponentMs: 120000, noFirstMoveMs: 60000, rematchOfferMs: 20000 });
-const timersFor = (env) => (env.FAST_TIMERS === '1' ? FAST_TIMERS : undefined);
+const isTestServer = (env) => env.TEST_SERVER === '1';
+const TEST_TIMERS = Object.freeze({ claimAfterMs: 3000, abandonAfterMs: 20000, noOpponentMs: 120000, noFirstMoveMs: 60000, rematchOfferMs: 20000 });
+const timersFor = (env) => (isTestServer(env) ? TEST_TIMERS : undefined);
 
 /** Creates a game with GameRoom `options` under a fresh random id; the id, or null after 3 taken ids. */
 async function createWithFreshId(env, options) {
@@ -34,16 +38,23 @@ async function createGame(request, env) {
   if (request.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
   // JSON only: a plain cross-site form cannot send this content type without the browser asking first
   if (!(request.headers.get('Content-Type') || '').startsWith('application/json')) return json({ error: 'BAD_REQUEST' }, 415);
-  const text = await request.text();
-  if (text.length > MAX_CREATE_LENGTH) return json({ error: 'BAD_REQUEST' }, 413);
+  const read = await readLimited(request, MAX_CREATE_LENGTH);
+  if (!read.ok) return json({ error: 'BAD_REQUEST' }, 413);
   let body;
   try {
-    body = JSON.parse(text);
+    body = JSON.parse(read.text);
   } catch (e) {
     return json({ error: 'BAD_REQUEST' }, 400);
   }
   const parsed = parseCreateRequest(body, randomBytes(1)[0]);
   if (!parsed.ok) return json({ error: parsed.code }, 400);
+  // at most 20 games an hour per client address; the address goes to the counter only (never stored or logged)
+  const limit = await env.CREATE_LIMITER.getByName('global').check(request.headers.get('CF-Connecting-IP'));
+  if (!limit.ok) {
+    const res = json({ error: 'TOO_MANY_GAMES' }, 429);
+    res.headers.set('Retry-After', String(Math.ceil(limit.retryAfterMs / 1000)));
+    return res;
+  }
   const id = await createWithFreshId(env, parsed.options);
   return id ? json({ id }, 201) : json({ error: 'TRY_AGAIN' }, 503);
 }
@@ -126,6 +137,25 @@ export class GameRoomDO extends DurableObject {
 
   async alarm() {
     await this.host.alarm(Date.now());
+  }
+}
+
+/**
+ * Counts game creations per client address (worker/create-limiter.js). One instance ('global'): creating a game is
+ * rare, so one object is plenty. Stores only keyed hashes of addresses, for at most an hour.
+ */
+export class CreateLimiter extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.host = new CreateLimiterHost({ storage: ctx.storage, limit: isTestServer(env) ? { max: 1000, windowMs: CREATE_LIMIT.windowMs } : CREATE_LIMIT });
+  }
+
+  async check(ip) {
+    return this.host.check(ip, Date.now());
+  }
+
+  async alarm() {
+    await this.host.cleanup(Date.now());
   }
 }
 

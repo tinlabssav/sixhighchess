@@ -8,7 +8,7 @@
  *            each with send(text), close(code, reason), serializeAttachment(v), deserializeAttachment()
  *   makeId   () => string        a new connection id (crypto.randomUUID())
  *   createGame  async (options) => id | null   creates another game (a rematch) with GameRoom options; null if it failed
- *   timers   overrides for the room's TIMERS (the FAST_TIMERS test server only)
+ *   timers   overrides for the room's TIMERS (the TEST_SERVER browser-test server only)
  *
  * The room is kept in memory while the object is loaded and stored under the key 'room' after every change.
  * When the object wakes up again (a message, a closing socket or the alarm), the room is rebuilt from storage and the

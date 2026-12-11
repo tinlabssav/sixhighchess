@@ -2547,7 +2547,7 @@ const SERVER_TYPES = Object.freeze([
 
 /**
  * Time limits for games that are abandoned or never start (ms). The server decides with these; the client uses them
- * only for countdowns. A test server can shorten them (see worker/index.js, FAST_TIMERS).
+ * only for countdowns. The browser-test server shortens them (see worker/index.js, TEST_SERVER).
  */
 const TIMERS = Object.freeze({
   claimAfterMs: 2 * 60 * 1000, // opponent disconnected this long in a started game: the other player may claim victory
