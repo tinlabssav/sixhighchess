@@ -11,7 +11,7 @@ const stripModule = (src) =>
     .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];?[ \t]*\r?\n/gm, '')
     .replace(/^export\s+/gm, '');
 
-const js = ['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/ui.js'].map((f) => stripModule(read(f))).join('\n');
+const js = ['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/storage.js', './src/ui.js'].map((f) => stripModule(read(f))).join('\n');
 const script = `(function () {\n'use strict';\n${js}\n})();`;
 if (script.includes('</script>')) throw new Error('script contains </script>');
 
