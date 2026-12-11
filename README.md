@@ -19,6 +19,10 @@ src/session.js           LocalSession: hot-seat game with undo/redo; the interfa
 src/remote-session.js    RemoteSession: the same interface for an online game, driven by server messages
 src/protocol.js          online protocol: message checks, error codes, rate limit (see PROTOCOL.md)
 server/room.js           GameRoom: one online game on the server, the only judge of moves and clocks
+server/create.js         checks "create game" requests, makes game ids
+src/online.js            browser side of online play: WebSocket, reconnecting, seat token
+worker/game-host.js      what the game's Durable Object does (storage, alarms, sockets), testable without Cloudflare
+scripts/e2e-online.cjs   browser test of online play (npm run test:e2e)
 src/storage.js           saved settings (turrifex.settings.v1, moves the old sixmaking.settings.v1 once)
 src/ui.js                browser UI (SVG board, selection, move list, overlays)
 src/style.css            styles (single dark theme, wooden board drawn with SVG noise filters)
@@ -40,11 +44,29 @@ npm run dev         # build and run the site locally at http://localhost:8787 (t
 npm run deploy      # build and publish to Cloudflare (logs you in the first time)
 ```
 
-### How online play will plug in
-The UI only uses the session interface documented in `src/session.js`. An online `RemoteSession` will expose the same
+### Playing online
+Choose **New game**, then **Online game**, pick your colour (red always moves first) and press **Create and copy link**.
+The game lives at `/g/<id>`; send the link to your opponent. You wait until they open it; anyone who opens the link
+after that watches. Your seat is remembered in this browser, so reloading the page or coming back later puts you back
+in your seat. Online play needs the server; the offline single file (`dist/index.html` opened directly) plays locally only.
+
+#### Testing online play on your computer
+1. `npm install` (once), then `npm run dev`. Wait for "Ready on http://localhost:8787".
+2. Open http://localhost:8787 in a normal browser window and create an online game. The link is copied.
+3. Open a **private window** (Chrome: Ctrl+Shift+N, Firefox and Edge: Ctrl+Shift+P, Safari: Cmd+Shift+N) and paste the link.
+   A private window has its own storage, so it gets its own token and takes the second seat. Two normal windows of the
+   same browser share the token: the second one would take over the first one's seat ("opened in another tab").
+4. A third window (another private window in a different browser, or a second browser profile) becomes a spectator.
+5. To test a lost connection, stop `npm run dev` (Ctrl+C) and start it again: both windows show "Reconnecting…" and come back.
+
+Optional browser test: `npm install --no-save playwright && npx playwright install chromium` once, then with `npm run dev`
+running, `npm run test:e2e`.
+
+### How online play plugs in
+The UI only uses the session interface documented in `src/session.js`. The online `RemoteSession` exposes the same
 members (`state`, `submit`, `canMove`, `subscribe`, ...) with `localPlayer` set to the colour this browser controls,
-and a small server will run the same `engine.js` to validate every move. Rooms by link come first; matchmaking and
-accounts sit on top of the same server later. The engine and UI do not need to change for that.
+and the server (`server/room.js`, hosted by a Cloudflare Durable Object per game) runs the same `engine.js` and
+`clock.js` to validate every move. Matchmaking and accounts will sit on top of the same server later. See ARCHITECTURE.md.
 
 ### Title font (Abolition)
 The title is set in Abolition (Fort Foundry), a commercial font that is not bundled. The page uses it when it is installed
