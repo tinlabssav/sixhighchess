@@ -22,6 +22,7 @@ src/index.template.html  page skeleton, setup dialog, rules dialog
 build.mjs                inlines everything into one file:  node build.mjs  ->  dist/index.html
 dist/index.html          the playable game (double-click to open; no server needed)
 test/                    engine tests (rules) and session tests
+.github/workflows/test.yml  CI: runs npm test on every push and pull request, checks dist/ is rebuilt
 ```
 
 ```
