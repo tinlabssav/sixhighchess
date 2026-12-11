@@ -8,6 +8,8 @@ const TOKEN_KEY = (id) => `turrifex.token.${id}`;
 const RETRY_MS = [500, 1000, 2000, 4000, 8000, 15000];
 const PING_EVERY_MS = 20000; // keep-alive; the server answers without waking the game
 const SILENCE_MS = 45000; // nothing heard for this long: treat the connection as dead and reconnect
+const MEASURE_AT_MS = [300, 1300, 2300]; // after connecting: pings that measure the round trip and the server clock
+const MEASURE_EVERY_MS = 60000; // and one a minute while the game is running
 
 /** True when the page is served by our Worker (not opened as a file), so online games are possible. */
 export function onlineAvailable() {
@@ -55,9 +57,13 @@ export function rememberToken(id, tok) {
   }
 }
 
-/** Asks the server for a new game. body = { config, timeControl, color, token }. Resolves to the game id. */
+/**
+ * Asks the server for a new game. body = { config, timeControl, color, token }. Resolves to the game id.
+ * Rejects with an error whose `code` is TOO_MANY_GAMES when this client has created too many games recently.
+ */
 export async function createOnlineGame(body) {
   const res = await fetch('/api/games', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (res.status === 429) throw Object.assign(new Error('too many games'), { code: 'TOO_MANY_GAMES' });
   if (res.status !== 201) throw new Error(`create failed: ${res.status}`);
   const data = await res.json();
   if (!data || typeof data.id !== 'string') throw new Error('create failed: bad answer');
@@ -68,7 +74,8 @@ export const gameUrl = (id) => `${location.origin}/g/${id}`;
 
 /**
  * Keeps one WebSocket to the game open and feeds RemoteSession.
- * status: 'connecting' | 'open' | 'reconnecting' | 'replaced' (another tab took the seat) | 'notfound' | 'stopped'
+ * status: 'connecting' | 'open' | 'reconnecting' | 'replaced' (another tab took the seat) | 'notfound' |
+ *         'full' (no room for another spectator) | 'stopped'
  */
 export class OnlineConnection {
   constructor({ gameId, token, session, onStatus }) {
@@ -81,6 +88,7 @@ export class OnlineConnection {
     this.attempt = 0;
     this.retryTimer = 0;
     this.pingTimer = 0;
+    this.measureTimers = [];
     this.lastHeard = 0;
     this._wake = () => {
       if (this.status === 'reconnecting') this._connectNow();
@@ -142,6 +150,7 @@ export class OnlineConnection {
         return;
       }
       if (msg.type === 'error' && msg.code === 'NO_SUCH_GAME') this._setStatus('notfound');
+      if (msg.type === 'error' && msg.code === 'ROOM_FULL') this._setStatus('full');
       this.session.onMessage(msg);
     };
     ws.onclose = (e) => {
@@ -155,6 +164,7 @@ export class OnlineConnection {
     if (this.status === 'stopped') return;
     if (code === 4000) return this._setStatus('replaced');
     if (code === 4004 || this.status === 'notfound') return this._setStatus('notfound');
+    if (code === 4029 || this.status === 'full') return this._setStatus('full');
     this._setStatus('reconnecting');
     const delay = RETRY_MS[Math.min(this.attempt, RETRY_MS.length - 1)] * (0.8 + Math.random() * 0.4);
     this.attempt++;
@@ -175,6 +185,14 @@ export class OnlineConnection {
   }
 
   _startPing() {
+    this._clearMeasure();
+    for (const ms of MEASURE_AT_MS) this.measureTimers.push(setTimeout(() => this._measure(), ms));
+    this.measureTimers.push(
+      setInterval(() => {
+        const st = this.session.state;
+        if (st && !st.result) this._measure();
+      }, MEASURE_EVERY_MS),
+    );
     clearInterval(this.pingTimer);
     this.pingTimer = setInterval(() => {
       if (Date.now() - this.lastHeard > SILENCE_MS) {
@@ -191,7 +209,20 @@ export class OnlineConnection {
     }, PING_EVERY_MS);
   }
 
+  _measure() {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) this.session.measure();
+  }
+
+  _clearMeasure() {
+    for (const t of this.measureTimers) {
+      clearTimeout(t);
+      clearInterval(t);
+    }
+    this.measureTimers = [];
+  }
+
   _drop() {
+    this._clearMeasure();
     clearInterval(this.pingTimer);
     clearTimeout(this.retryTimer);
     const ws = this.ws;

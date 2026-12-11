@@ -69,8 +69,40 @@ Pure modules, no Cloudflare or Node imports, no timers: everything is tested und
   the board itself is never turned (a1 stays bottom-left for everyone), because no piece has a direction in this game
   and both players then read the same coordinates. The first-player setting is hidden while an online game is open.
 - `build.mjs` now inlines `protocol.js`, `remote-session.js` and `online.js` too; no server code goes into the page (tested).
-- `scripts/e2e-online.cjs` (`npm run test:e2e`): browser test against `npm run dev` with three browser contexts.
+- `scripts/e2e-online.cjs` (`npm run test:e2e`): browser test against a local server with three browser contexts.
 
-## Later (milestone 4 onward)
-- Abandonment: a player who never moves or stays away; today the game simply waits (and is deleted after 7 days).
-- Rematch, limits on creating games, network-delay compensation for the clock display.
+## Robustness (milestone 4)
+- `server/room.js` (still pure, time passed in): the limits are `TIMERS` in `src/protocol.js`. The room notes per seat
+  since when it has had no connection (`awaySince`, set when the seat's last connection closes, cleared on `join`), and
+  when the player to move got the turn (`turnStartedAt`). From these it decides, on every message and in `tick`:
+  aborting a game whose second seat stays empty (1 hour) or whose first moves are not made (10 minutes each), claim
+  victory (`claimVictory` once the opponent has been away 2 minutes in a started game) and abandonment (both away
+  30 minutes, untimed only). `wakeAt()` includes all of these and an open rematch offer's 5 minutes, so the host's one
+  alarm covers them. `abort` is allowed before both players have moved. New result reasons: `left`, `abandoned`,
+  `aborted`, `notStarted` (the last two count as aborted: `isAborted()`).
+- Rematch: the room cannot create games, so when both players agree it returns an outbox item `{create: options}`
+  (same settings, colours swapped, both seats reserved with the players' tokens). `GameHost` creates the game through its
+  `createGame` function (in the Worker: another `GameRoomDO` under a fresh id, the same code as `POST /api/games`) and
+  calls `room.rematchCreated(id)` or `room.rematchFailed()`. The new id is stored (`next`), so late visitors see it.
+- Stored data is version 2 (adds `awaySince`, `turnStartedAt`, `rematch`, `next`); version 1 rooms still load. After a
+  reload `GameHost` calls `room.reconcile(now)`, so a socket that closed while the object was unloaded counts as away.
+- Limits: at most 50 spectators per game (`ROOM_FULL`, close 4029; players always get in) and 64 open sockets per game in
+  `GameHost` (sockets that have not joined within 10 s are closed first). Game creation: at most 20 an hour per client
+  (IPv4 address or IPv6 /64), counted by the `CreateLimiter` Durable Object (`worker/create-limiter.js`, migration `v3`).
+  Cloudflare's own rate-limiting binding only counts over 10 or 60 seconds, so it cannot express an hourly limit. The
+  limiter stores an HMAC of the address with a random key that never leaves it, plus the request times; entries go after
+  an hour and the key is replaced once none are left. Addresses are never stored with a game or logged, and the Worker
+  has no `observability` (Workers Logs) block. The create request body is read up to 1024 bytes (`worker/read-body.js`).
+- Clock display: `src/clock-sync.js` (`ClockSync`, pure) estimates the server clock: pings with an id give the round trip
+  (three after connecting, then one a minute while the game runs), every other stamped message bounds the offset.
+  `RemoteSession.timeLeft` counts from the message's `serverTime` on that estimate, so the shown clocks match the
+  server's to within half the round trip's asymmetry. The server stays the only judge and gets no lag compensation.
+- UI: the status bar shows the claim countdown and button; the move panel's flag becomes "Abort game" before the second
+  move; the result card offers a rematch (or Accept / Decline), moves players to the new game, and gives spectators a
+  link. `errorKey()` in `src/i18n.js` maps every error code to a translated message (tested).
+- `TEST_SERVER=1` (only on the command line: `npm run dev:e2e`) shortens the limits and lifts the creation limit for the
+  browser test, which now also covers rematch, claim victory and abort.
+
+## Later
+- Identity and display names (milestone 5), lobby and matchmaking (milestone 6).
+- Possible: lag compensation for the clocks (the server would credit part of each move's round trip).

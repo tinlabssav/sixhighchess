@@ -7,10 +7,14 @@ import { legalMoves, applyMove } from '../../src/engine.js';
 export const TOKENS = { a: 'token-alice-000000', b: 'token-bob-00000000', c: 'token-carol-000000', d: 'token-dave-0000000' };
 
 export function makeNet(options = {}, t0 = 1000) {
-  const net = { now: t0, room: new GameRoom(options, t0), clients: new Map(), closed: [], log: [] };
+  const net = { now: t0, room: new GameRoom(options, t0), clients: new Map(), closed: [], log: [], created: [] };
 
   net.deliver = (out) => {
     for (const item of out) {
+      if (item.create) {
+        net.created.push(item.create); // for the host: a rematch game to create (never sent to a client)
+        continue;
+      }
       if (item.close) {
         net.closed.push(item);
         const c = net.clients.get(item.to);

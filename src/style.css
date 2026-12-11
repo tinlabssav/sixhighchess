@@ -229,3 +229,8 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .notice.ok { color: var(--good); }
 .ngerror { min-height: 0; margin: 0; color: var(--bad); font-size: 14px; }
 .ngerror:empty { display: none; }
+/* milestone 4: rematch row in the result card, claim-victory button in the status bar */
+.brow.rm { margin-bottom: 10px; align-items: center; }
+.brow.rm .ask { width: 100%; color: var(--ink); }
+.bcard p + p { margin-top: -6px; }
+.netbar button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }

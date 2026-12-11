@@ -240,6 +240,11 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .notice.ok { color: var(--good); }
 .ngerror { min-height: 0; margin: 0; color: var(--bad); font-size: 14px; }
 .ngerror:empty { display: none; }
+/* milestone 4: rematch row in the result card, claim-victory button in the status bar */
+.brow.rm { margin-bottom: 10px; align-items: center; }
+.brow.rm .ask { width: 100%; color: var(--ink); }
+.bcard p + p { margin-top: -6px; }
+.netbar button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
 
 </style>
 </head>
@@ -1260,6 +1265,40 @@ const STRINGS = {
     'err.NOT_READY': 'Still connecting to the game.',
     'err.OFFLINE': 'Not connected. Reconnecting…',
     'err.NO_SUCH_GAME': 'This game does not exist or has expired.',
+    // abandoned games, abort, rematch, limits (milestone 4)
+    'online.claimIn': 'Your opponent is disconnected. You can claim victory in {time}.',
+    'online.claimNow': 'Your opponent has left the game.',
+    'btn.claimVictory': 'Claim victory',
+    'btn.abort': 'Abort game',
+    'abort.confirm': 'Abort this game? It will not count.',
+    'btn.offerRematch': 'Offer rematch',
+    'rm.offered': 'Rematch offered. Waiting for your opponent.',
+    'rm.incoming': 'Your opponent offers a rematch with colours swapped.',
+    'rm.declined': 'Your opponent declined the rematch.',
+    'rm.expired': 'The rematch offer has expired.',
+    'rm.started': 'Rematch started.',
+    'rm.spectator': 'The players have started a rematch.',
+    'btn.watchRematch': 'Watch the rematch',
+    'res.leftSub.r': 'White left the game.',
+    'res.leftSub.w': 'Red left the game.',
+    'res.abandoned': 'Game abandoned',
+    'res.abandonedSub': 'Both players left the game. Nobody wins.',
+    'res.aborted': 'Game aborted',
+    'res.abortedSub': 'A player aborted the game before it started. It does not count.',
+    'res.notStartedSub': 'The game did not start in time and was aborted. It does not count.',
+    'online.full': 'This game is full: no more spectators can join.',
+    'err.reload': 'This page is out of date or something went wrong. Reload the page.',
+    'err.TOO_LATE_TO_ABORT': 'Both players have moved: the game can no longer be aborted.',
+    'err.GAME_NOT_STARTED': 'The game has not really started yet. You can abort it instead.',
+    'err.OPPONENT_CONNECTED': 'Your opponent is connected again.',
+    'err.CLAIM_TOO_EARLY': 'Your opponent has not been away long enough yet.',
+    'err.GAME_NOT_OVER': 'A rematch can only be offered after the game.',
+    'err.GAME_ABORTED': 'There is no rematch after an aborted game.',
+    'err.REMATCH_PENDING': 'A rematch offer is already open.',
+    'err.NO_REMATCH_PENDING': 'There is no rematch offer to answer.',
+    'err.REMATCH_STARTED': 'The rematch has already started.',
+    'err.REMATCH_FAILED': 'The rematch could not be created. Try again.',
+    'err.TOO_MANY_GAMES': 'You have created too many games in the last hour. Try again later.',
     tag: 'based on Six MaKING by József Dorsonczky',
     'btn.new': 'New game',
     'btn.settings': 'Settings',
@@ -1466,6 +1505,40 @@ const STRINGS = {
     'err.NOT_READY': 'Kapcsolódás a játékhoz folyamatban.',
     'err.OFFLINE': 'Nincs kapcsolat. Újracsatlakozás…',
     'err.NO_SUCH_GAME': 'Ez a játék nem létezik, vagy lejárt.',
+    // abandoned games, abort, rematch, limits (milestone 4)
+    'online.claimIn': 'Az ellenfeled kapcsolata megszakadt. {time} múlva igényelheted a győzelmet.',
+    'online.claimNow': 'Az ellenfeled elhagyta a játékot.',
+    'btn.claimVictory': 'Győzelem igénylése',
+    'btn.abort': 'Játék megszakítása',
+    'abort.confirm': 'Megszakítod ezt a játékot? Nem fog számítani.',
+    'btn.offerRematch': 'Visszavágó felajánlása',
+    'rm.offered': 'Visszavágót ajánlottál. Várakozás az ellenfeled válaszára.',
+    'rm.incoming': 'Az ellenfeled visszavágót ajánl, felcserélt színekkel.',
+    'rm.declined': 'Az ellenfeled elutasította a visszavágót.',
+    'rm.expired': 'A visszavágóra tett ajánlat lejárt.',
+    'rm.started': 'Elkezdődött a visszavágó.',
+    'rm.spectator': 'A játékosok visszavágót kezdtek.',
+    'btn.watchRematch': 'A visszavágó megtekintése',
+    'res.leftSub.r': 'Fehér elhagyta a játékot.',
+    'res.leftSub.w': 'Piros elhagyta a játékot.',
+    'res.abandoned': 'Félbehagyott játék',
+    'res.abandonedSub': 'Mindkét játékos elhagyta a játékot. Nincs győztes.',
+    'res.aborted': 'Megszakított játék',
+    'res.abortedSub': 'Egy játékos megszakította a játékot, mielőtt elkezdődött volna. Nem számít.',
+    'res.notStartedSub': 'A játék nem kezdődött el időben, ezért megszakadt. Nem számít.',
+    'online.full': 'Ez a játék megtelt: több néző nem csatlakozhat.',
+    'err.reload': 'Ez az oldal elavult, vagy hiba történt. Töltsd újra az oldalt.',
+    'err.TOO_LATE_TO_ABORT': 'Már mindkét játékos lépett: a játékot már nem lehet megszakítani.',
+    'err.GAME_NOT_STARTED': 'A játék még nem kezdődött el igazán. Helyette megszakíthatod.',
+    'err.OPPONENT_CONNECTED': 'Az ellenfeled újra csatlakozott.',
+    'err.CLAIM_TOO_EARLY': 'Az ellenfeled még nem volt elég ideig távol.',
+    'err.GAME_NOT_OVER': 'Visszavágót csak a játék vége után lehet ajánlani.',
+    'err.GAME_ABORTED': 'Megszakított játék után nincs visszavágó.',
+    'err.REMATCH_PENDING': 'Már van nyitott visszavágó-ajánlat.',
+    'err.NO_REMATCH_PENDING': 'Nincs megválaszolandó visszavágó-ajánlat.',
+    'err.REMATCH_STARTED': 'A visszavágó már elkezdődött.',
+    'err.REMATCH_FAILED': 'Nem sikerült létrehozni a visszavágót. Próbáld újra.',
+    'err.TOO_MANY_GAMES': 'Az elmúlt órában túl sok játékot hoztál létre. Próbáld újra később.',
     tag: 'Dorsonczky József Six MaKING játéka alapján',
     'btn.new': 'Új játék',
     'btn.settings': 'Beállítások',
@@ -1672,6 +1745,40 @@ const STRINGS = {
     'err.NOT_READY': 'Verbindung zum Spiel wird noch hergestellt.',
     'err.OFFLINE': 'Nicht verbunden. Verbinde erneut…',
     'err.NO_SUCH_GAME': 'Dieses Spiel gibt es nicht oder es ist abgelaufen.',
+    // abandoned games, abort, rematch, limits (milestone 4)
+    'online.claimIn': 'Dein Gegner ist nicht mehr verbunden. In {time} kannst du den Sieg beanspruchen.',
+    'online.claimNow': 'Dein Gegner hat das Spiel verlassen.',
+    'btn.claimVictory': 'Sieg beanspruchen',
+    'btn.abort': 'Spiel abbrechen',
+    'abort.confirm': 'Dieses Spiel abbrechen? Es wird nicht gewertet.',
+    'btn.offerRematch': 'Revanche anbieten',
+    'rm.offered': 'Revanche angeboten. Warte auf deinen Gegner.',
+    'rm.incoming': 'Dein Gegner bietet eine Revanche mit getauschten Farben an.',
+    'rm.declined': 'Dein Gegner hat die Revanche abgelehnt.',
+    'rm.expired': 'Das Revanche-Angebot ist abgelaufen.',
+    'rm.started': 'Die Revanche hat begonnen.',
+    'rm.spectator': 'Die Spieler haben eine Revanche begonnen.',
+    'btn.watchRematch': 'Revanche ansehen',
+    'res.leftSub.r': 'Weiß hat das Spiel verlassen.',
+    'res.leftSub.w': 'Rot hat das Spiel verlassen.',
+    'res.abandoned': 'Verlassenes Spiel',
+    'res.abandonedSub': 'Beide Spieler haben das Spiel verlassen. Niemand gewinnt.',
+    'res.aborted': 'Spiel abgebrochen',
+    'res.abortedSub': 'Ein Spieler hat das Spiel abgebrochen, bevor es begann. Es wird nicht gewertet.',
+    'res.notStartedSub': 'Das Spiel hat nicht rechtzeitig begonnen und wurde abgebrochen. Es wird nicht gewertet.',
+    'online.full': 'Dieses Spiel ist voll: Es können keine weiteren Zuschauer beitreten.',
+    'err.reload': 'Diese Seite ist veraltet, oder etwas ist schiefgelaufen. Lade die Seite neu.',
+    'err.TOO_LATE_TO_ABORT': 'Beide Spieler haben gezogen: Das Spiel kann nicht mehr abgebrochen werden.',
+    'err.GAME_NOT_STARTED': 'Das Spiel hat noch nicht richtig begonnen. Du kannst es stattdessen abbrechen.',
+    'err.OPPONENT_CONNECTED': 'Dein Gegner ist wieder verbunden.',
+    'err.CLAIM_TOO_EARLY': 'Dein Gegner ist noch nicht lange genug weg.',
+    'err.GAME_NOT_OVER': 'Eine Revanche kann erst nach dem Spiel angeboten werden.',
+    'err.GAME_ABORTED': 'Nach einem abgebrochenen Spiel gibt es keine Revanche.',
+    'err.REMATCH_PENDING': 'Es gibt bereits ein offenes Revanche-Angebot.',
+    'err.NO_REMATCH_PENDING': 'Es gibt kein Revanche-Angebot zu beantworten.',
+    'err.REMATCH_STARTED': 'Die Revanche hat bereits begonnen.',
+    'err.REMATCH_FAILED': 'Die Revanche konnte nicht erstellt werden. Versuche es erneut.',
+    'err.TOO_MANY_GAMES': 'Du hast in der letzten Stunde zu viele Spiele erstellt. Versuche es später erneut.',
     tag: 'nach Six MaKING von József Dorsonczky',
     'btn.new': 'Neues Spiel',
     'btn.settings': 'Einstellungen',
@@ -1878,6 +1985,40 @@ const STRINGS = {
     'err.NOT_READY': 'Connexion à la partie en cours.',
     'err.OFFLINE': 'Non connecté. Reconnexion…',
     'err.NO_SUCH_GAME': 'Cette partie n’existe pas ou a expiré.',
+    // abandoned games, abort, rematch, limits (milestone 4)
+    'online.claimIn': 'Votre adversaire est déconnecté. Vous pourrez réclamer la victoire dans {time}.',
+    'online.claimNow': 'Votre adversaire a quitté la partie.',
+    'btn.claimVictory': 'Réclamer la victoire',
+    'btn.abort': 'Annuler la partie',
+    'abort.confirm': 'Annuler cette partie ? Elle ne comptera pas.',
+    'btn.offerRematch': 'Proposer une revanche',
+    'rm.offered': 'Revanche proposée. En attente de votre adversaire.',
+    'rm.incoming': 'Votre adversaire propose une revanche, couleurs inversées.',
+    'rm.declined': 'Votre adversaire a refusé la revanche.',
+    'rm.expired': 'La proposition de revanche a expiré.',
+    'rm.started': 'La revanche a commencé.',
+    'rm.spectator': 'Les joueurs ont commencé une revanche.',
+    'btn.watchRematch': 'Regarder la revanche',
+    'res.leftSub.r': 'Blanc a quitté la partie.',
+    'res.leftSub.w': 'Rouge a quitté la partie.',
+    'res.abandoned': 'Partie abandonnée',
+    'res.abandonedSub': 'Les deux joueurs ont quitté la partie. Personne ne gagne.',
+    'res.aborted': 'Partie annulée',
+    'res.abortedSub': 'Un joueur a annulé la partie avant qu’elle ne commence. Elle ne compte pas.',
+    'res.notStartedSub': 'La partie n’a pas commencé à temps et a été annulée. Elle ne compte pas.',
+    'online.full': 'Cette partie est complète : aucun autre spectateur ne peut la rejoindre.',
+    'err.reload': 'Cette page n’est plus à jour, ou une erreur s’est produite. Rechargez la page.',
+    'err.TOO_LATE_TO_ABORT': 'Les deux joueurs ont joué : la partie ne peut plus être annulée.',
+    'err.GAME_NOT_STARTED': 'La partie n’a pas encore vraiment commencé. Vous pouvez l’annuler à la place.',
+    'err.OPPONENT_CONNECTED': 'Votre adversaire est de nouveau connecté.',
+    'err.CLAIM_TOO_EARLY': 'Votre adversaire n’est pas encore absent depuis assez longtemps.',
+    'err.GAME_NOT_OVER': 'Une revanche ne peut être proposée qu’après la partie.',
+    'err.GAME_ABORTED': 'Pas de revanche après une partie annulée.',
+    'err.REMATCH_PENDING': 'Une proposition de revanche est déjà en cours.',
+    'err.NO_REMATCH_PENDING': 'Il n’y a aucune proposition de revanche à laquelle répondre.',
+    'err.REMATCH_STARTED': 'La revanche a déjà commencé.',
+    'err.REMATCH_FAILED': 'La revanche n’a pas pu être créée. Réessayez.',
+    'err.TOO_MANY_GAMES': 'Vous avez créé trop de parties au cours de la dernière heure. Réessayez plus tard.',
     tag: 'd\'après Six MaKING de József Dorsonczky',
     'btn.new': 'Nouvelle partie',
     'btn.settings': 'Paramètres',
@@ -2084,6 +2225,40 @@ const STRINGS = {
     'err.NOT_READY': 'Подключение к игре ещё идёт.',
     'err.OFFLINE': 'Нет соединения. Переподключение…',
     'err.NO_SUCH_GAME': 'Эта игра не существует или устарела.',
+    // abandoned games, abort, rematch, limits (milestone 4)
+    'online.claimIn': 'Соперник отключился. Вы сможете потребовать победу через {time}.',
+    'online.claimNow': 'Соперник покинул игру.',
+    'btn.claimVictory': 'Потребовать победу',
+    'btn.abort': 'Отменить игру',
+    'abort.confirm': 'Отменить эту игру? Она не будет засчитана.',
+    'btn.offerRematch': 'Предложить реванш',
+    'rm.offered': 'Реванш предложен. Ожидание ответа соперника.',
+    'rm.incoming': 'Соперник предлагает реванш со сменой цветов.',
+    'rm.declined': 'Соперник отказался от реванша.',
+    'rm.expired': 'Предложение реванша истекло.',
+    'rm.started': 'Реванш начался.',
+    'rm.spectator': 'Игроки начали реванш.',
+    'btn.watchRematch': 'Смотреть реванш',
+    'res.leftSub.r': 'Белые покинули игру.',
+    'res.leftSub.w': 'Красные покинули игру.',
+    'res.abandoned': 'Игра брошена',
+    'res.abandonedSub': 'Оба игрока покинули игру. Победителя нет.',
+    'res.aborted': 'Игра отменена',
+    'res.abortedSub': 'Игрок отменил игру до её начала. Она не засчитывается.',
+    'res.notStartedSub': 'Игра не началась вовремя и была отменена. Она не засчитывается.',
+    'online.full': 'В этой игре нет мест: новые зрители не могут присоединиться.',
+    'err.reload': 'Страница устарела, или произошла ошибка. Перезагрузите страницу.',
+    'err.TOO_LATE_TO_ABORT': 'Оба игрока уже сделали ход: игру больше нельзя отменить.',
+    'err.GAME_NOT_STARTED': 'Игра ещё по-настоящему не началась. Вместо этого её можно отменить.',
+    'err.OPPONENT_CONNECTED': 'Соперник снова подключён.',
+    'err.CLAIM_TOO_EARLY': 'Соперник отсутствует ещё недостаточно долго.',
+    'err.GAME_NOT_OVER': 'Реванш можно предложить только после окончания игры.',
+    'err.GAME_ABORTED': 'После отменённой игры реванша нет.',
+    'err.REMATCH_PENDING': 'Предложение реванша уже сделано.',
+    'err.NO_REMATCH_PENDING': 'Нет предложения реванша, на которое можно ответить.',
+    'err.REMATCH_STARTED': 'Реванш уже начался.',
+    'err.REMATCH_FAILED': 'Не удалось создать реванш. Попробуйте ещё раз.',
+    'err.TOO_MANY_GAMES': 'За последний час вы создали слишком много игр. Попробуйте позже.',
     tag: 'по игре Six MaKING (József Dorsonczky)',
     'btn.new': 'Новая игра',
     'btn.settings': 'Настройки',
@@ -2290,6 +2465,40 @@ const STRINGS = {
     'err.NOT_READY': 'Todavía conectando con la partida.',
     'err.OFFLINE': 'Sin conexión. Reconectando…',
     'err.NO_SUCH_GAME': 'Esta partida no existe o ha caducado.',
+    // abandoned games, abort, rematch, limits (milestone 4)
+    'online.claimIn': 'Tu rival se ha desconectado. Podrás reclamar la victoria en {time}.',
+    'online.claimNow': 'Tu rival ha abandonado la partida.',
+    'btn.claimVictory': 'Reclamar la victoria',
+    'btn.abort': 'Anular la partida',
+    'abort.confirm': '¿Anular esta partida? No contará.',
+    'btn.offerRematch': 'Ofrecer revancha',
+    'rm.offered': 'Revancha ofrecida. Esperando a tu rival.',
+    'rm.incoming': 'Tu rival ofrece una revancha con los colores cambiados.',
+    'rm.declined': 'Tu rival ha rechazado la revancha.',
+    'rm.expired': 'La oferta de revancha ha caducado.',
+    'rm.started': 'La revancha ha comenzado.',
+    'rm.spectator': 'Los jugadores han comenzado una revancha.',
+    'btn.watchRematch': 'Ver la revancha',
+    'res.leftSub.r': 'Las blancas dejaron la partida.',
+    'res.leftSub.w': 'Las rojas dejaron la partida.',
+    'res.abandoned': 'Partida abandonada',
+    'res.abandonedSub': 'Ambos jugadores dejaron la partida. Nadie gana.',
+    'res.aborted': 'Partida anulada',
+    'res.abortedSub': 'Un jugador anuló la partida antes de que empezara. No cuenta.',
+    'res.notStartedSub': 'La partida no empezó a tiempo y se anuló. No cuenta.',
+    'online.full': 'Esta partida está llena: no pueden unirse más espectadores.',
+    'err.reload': 'Esta página está desactualizada o algo ha fallado. Recarga la página.',
+    'err.TOO_LATE_TO_ABORT': 'Ambos jugadores ya han movido: la partida ya no se puede anular.',
+    'err.GAME_NOT_STARTED': 'La partida aún no ha empezado de verdad. Puedes anularla en su lugar.',
+    'err.OPPONENT_CONNECTED': 'Tu rival se ha vuelto a conectar.',
+    'err.CLAIM_TOO_EARLY': 'Tu rival aún no lleva ausente el tiempo suficiente.',
+    'err.GAME_NOT_OVER': 'La revancha solo se puede ofrecer después de la partida.',
+    'err.GAME_ABORTED': 'No hay revancha después de una partida anulada.',
+    'err.REMATCH_PENDING': 'Ya hay una oferta de revancha abierta.',
+    'err.NO_REMATCH_PENDING': 'No hay ninguna oferta de revancha que responder.',
+    'err.REMATCH_STARTED': 'La revancha ya ha comenzado.',
+    'err.REMATCH_FAILED': 'No se pudo crear la revancha. Inténtalo de nuevo.',
+    'err.TOO_MANY_GAMES': 'Has creado demasiadas partidas en la última hora. Inténtalo más tarde.',
     tag: 'basado en Six MaKING de József Dorsonczky',
     'btn.new': 'Nueva partida',
     'btn.settings': 'Ajustes',
@@ -2444,6 +2653,24 @@ const STRINGS = {
 
 let currentLanguage = DEFAULT_LANGUAGE;
 
+/** Error codes that share another message: they only happen with an outdated page or a bug, or have a text already. */
+const ERROR_ALIASES = {
+  MESSAGE_TOO_LONG: 'err.reload',
+  MALFORMED_MESSAGE: 'err.reload',
+  UNKNOWN_TYPE: 'err.reload',
+  ALREADY_JOINED: 'err.reload',
+  BAD_TOKEN: 'err.reload',
+  NOT_JOINED: 'err.NOT_READY',
+  OPPONENT_AWAY: 'online.opponentAway',
+  ROOM_FULL: 'online.full',
+};
+
+/** The text key for an error code from the server or the client, or null if there is none (then: err.generic). */
+function errorKey(code) {
+  const key = ERROR_ALIASES[code] || 'err.' + code;
+  return STRINGS.en[key] !== undefined ? key : null;
+}
+
 function isSupportedLanguage(code) {
   return LANGUAGES.some((l) => l.code === code);
 }
@@ -2534,10 +2761,35 @@ const RATE_LIMIT = Object.freeze({ max: 20, windowMs: 5000 });
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 
 /** Message types a client may send. */
-const CLIENT_TYPES = Object.freeze(['join', 'move', 'resign', 'takebackRequest', 'takebackAnswer', 'sync', 'ping']);
+const CLIENT_TYPES = Object.freeze([
+  'join', 'move', 'resign', 'takebackRequest', 'takebackAnswer', 'sync', 'ping',
+  'abort', 'claimVictory', 'rematchOffer', 'rematchAnswer', // milestone 4
+]);
 
 /** Message types the server sends. */
-const SERVER_TYPES = Object.freeze(['snapshot', 'move', 'result', 'takebackOffered', 'takebackDeclined', 'takeback', 'presence', 'error', 'pong']);
+const SERVER_TYPES = Object.freeze([
+  'snapshot', 'move', 'result', 'takebackOffered', 'takebackDeclined', 'takeback', 'presence', 'error', 'pong',
+  'rematchOffered', 'rematchDeclined', 'rematchExpired', 'rematch', // milestone 4
+]);
+
+/**
+ * Time limits for games that are abandoned or never start (ms). The server decides with these; the client uses them
+ * only for countdowns. The browser-test server shortens them (see worker/index.js, TEST_SERVER).
+ */
+const TIMERS = Object.freeze({
+  claimAfterMs: 2 * 60 * 1000, // opponent disconnected this long in a started game: the other player may claim victory
+  abandonAfterMs: 30 * 60 * 1000, // both players disconnected this long in a started untimed game: ended, no winner
+  noOpponentMs: 60 * 60 * 1000, // the second seat still empty this long after creation: aborted
+  noFirstMoveMs: 10 * 60 * 1000, // a player has not made their first move this long after it became their turn: aborted
+  rematchOfferMs: 5 * 60 * 1000, // an unanswered rematch offer expires
+});
+
+/** At most this many spectators per game; players always get in. */
+const MAX_SPECTATORS = 50;
+
+/** Result reasons of games that were aborted before they really started: no winner, no rematch, they do not count. */
+const ABORT_REASONS = Object.freeze(['aborted', 'notStarted']);
+const isAborted = (result) => !!result && ABORT_REASONS.includes(result.reason);
 
 /**
  * Error codes the server sends in `{type:'error', code, about}` (besides the engine's own move codes).
@@ -2560,10 +2812,26 @@ const ERROR_CODES = Object.freeze([
   'TAKEBACK_PENDING', // a take-back request is already open
   'NO_TAKEBACK_PENDING', // there is no request from the opponent to answer
   'NO_SUCH_GAME', // sent by the host (worker/game-host.js) before closing with 4004: the game was never created or has expired
+  // milestone 4
+  'TOO_LATE_TO_ABORT', // abort: both players have already made a move
+  'GAME_NOT_STARTED', // claimVictory: fewer than 2 moves have been made (abort instead)
+  'OPPONENT_CONNECTED', // claimVictory: the opponent is connected
+  'CLAIM_TOO_EARLY', // claimVictory: the opponent has not been away long enough yet
+  'GAME_NOT_OVER', // rematch: only after the game has ended
+  'GAME_ABORTED', // rematch: not after an aborted game
+  'OPPONENT_AWAY', // rematchOffer: the opponent is not connected
+  'REMATCH_PENDING', // rematchOffer: you already offered one; rematchAnswer: the rematch is being created
+  'NO_REMATCH_PENDING', // rematchAnswer: there is no offer from the opponent to answer
+  'REMATCH_STARTED', // the rematch already exists (its id is in the snapshot)
+  'REMATCH_FAILED', // the server could not create the rematch game; the offer is cancelled
+  'ROOM_FULL', // too many spectators; sent before closing with 4029
 ]);
 
 /** WebSocket close code and reason the server uses when a newer connection takes over the same token. */
 const CLOSE_REPLACED = Object.freeze({ code: 4000, reason: 'REPLACED' });
+
+/** WebSocket close code and reason when a game has no room for another connection. */
+const CLOSE_ROOM_FULL = Object.freeze({ code: 4029, reason: 'ROOM_FULL' });
 
 const isInt = (v) => Number.isInteger(v);
 
@@ -2575,6 +2843,10 @@ const SHAPES = {
   takebackRequest: {},
   takebackAnswer: { accept: (v) => typeof v === 'boolean' },
   sync: {},
+  abort: {},
+  claimVictory: {},
+  rematchOffer: {},
+  rematchAnswer: { accept: (v) => typeof v === 'boolean' },
   ping: { id: (v) => isInt(v) || (typeof v === 'string' && v.length <= 32) },
 };
 const OPTIONAL = { ping: ['id'] };
@@ -2637,6 +2909,72 @@ function isValidTimeControl(tc) {
   );
 }
 
+/**
+ * ClockSync: estimates the difference between the server's clock and this computer's (offset = server - local, ms)
+ * and the round-trip time, from the `serverTime` stamps in the server's messages. Pure: times are passed in.
+ *
+ *   sample(sent, serverTime, at)  a ping sent at local time `sent` was answered (stamped serverTime) and arrived at `at`.
+ *                                 The answer was stamped between sending and arrival, so
+ *                                 serverTime - at <= offset <= serverTime - sent, and the middle of that range is
+ *                                 off by at most half the round trip. The fastest recent round trip is the best one.
+ *   observe(serverTime, at)       any other stamped message: it was stamped before it arrived, so offset >= serverTime - at.
+ *
+ * Used only to show the clocks (and countdowns) as the server sees them. The server's decision stays final; it
+ * does not compensate for network delay.
+ */
+const KEEP = 8; // recent pings to choose the fastest from
+const KEEP_BOUNDS = 32; // recent bounds kept (older ones are dropped, so a slowly drifting clock is followed)
+
+class ClockSync {
+  constructor() {
+    this.samples = []; // { rtt, mid, upper }
+    this.lowers = []; // serverTime - arrival of recent messages
+  }
+
+  sample(sent, serverTime, at) {
+    if (!(at >= sent)) return;
+    push(this.samples, { rtt: at - sent, mid: serverTime - (sent + at) / 2, upper: serverTime - sent }, KEEP);
+    push(this.lowers, serverTime - at, KEEP_BOUNDS);
+  }
+
+  observe(serverTime, at) {
+    if (Number.isFinite(serverTime) && Number.isFinite(at)) push(this.lowers, serverTime - at, KEEP_BOUNDS);
+  }
+
+  /** Round trip of the best recent ping (ms), or null. */
+  get rtt() {
+    const best = this._best();
+    return best ? best.rtt : null;
+  }
+
+  /** Best estimate of server time minus local time (ms), or null before any stamped message arrived. */
+  get offset() {
+    const lower = this.lowers.length ? Math.max(...this.lowers) : null;
+    const best = this._best();
+    if (!best) return lower;
+    const upper = Math.min(...this.samples.map((s) => s.upper));
+    let est = Math.min(best.mid, upper);
+    if (lower !== null) est = Math.max(est, lower); // a message proves the offset is at least this
+    return est;
+  }
+
+  /** The server's time now, estimated from local time `local`. */
+  serverNow(local) {
+    return local + (this.offset ?? 0);
+  }
+
+  _best() {
+    let best = null;
+    for (const s of this.samples) if (!best || s.rtt < best.rtt) best = s;
+    return best;
+  }
+}
+
+function push(list, v, keep) {
+  list.push(v);
+  if (list.length > keep) list.shift();
+}
+
 
 /**
  * Online game session: the same interface as LocalSession (see session.js), driven by the server.
@@ -2656,6 +2994,9 @@ function isValidTimeControl(tc) {
  *   ready          false until the first snapshot arrived (state is null until then)
  * Extra members: join(token), answerTakeback(accept), takeback ({by} | null), pending, lastError,
  * seats, spectators, sync(), connected / setConnected(bool) (while false nothing can be played or sent).
+ * Milestone 4: abort() / canAbort, claimVictory() / claimIn(), offerRematch() / canOfferRematch,
+ * answerRematch(accept), rematch ({by} | null), next (rematch game id), away, measure() and timeSync (the server's
+ * clock as seen from here: clocks are shown as the server counts them, not from when a message happened to arrive).
  */
 class RemoteSession {
   /** @param options { send: (msg) => void, now: () => ms, onEvent: (msg) => void (every server message, before subscribers run) } */
@@ -2678,6 +3019,13 @@ class RemoteSession {
     this.lastError = null; // code of the last error from the server
     this.seats = { r: 'empty', w: 'empty' };
     this.spectators = 0;
+    this.away = { r: null, w: null }; // server time since when each seat has had no connection
+    this.claimAfterMs = TIMERS.claimAfterMs;
+    this.rematch = null; // { by } while a rematch offer is open
+    this.next = null; // id of the rematch game once it exists
+    this.timeSync = new ClockSync();
+    this._pings = new Map(); // ping id -> local time sent
+    this._pingId = 0;
   }
 
   // ---------- connection ----------
@@ -2692,6 +3040,19 @@ class RemoteSession {
     this._send({ type: 'sync' });
   }
 
+  /** Sends a ping with an id; its pong tells the round trip and the server's time (see ClockSync). */
+  measure() {
+    const id = ++this._pingId;
+    this._pings.set(id, this._now());
+    if (this._pings.size > 8) this._pings.delete(this._pings.keys().next().value);
+    this._send({ type: 'ping', id });
+  }
+
+  /** The server's clock now, as estimated here. */
+  serverNow(now = this._now()) {
+    return this.timeSync.serverNow(now);
+  }
+
   /** The host adapter reports whether the socket is open. A move waiting for confirmation is dropped when it closes. */
   setConnected(open) {
     this.connected = Boolean(open);
@@ -2702,6 +3063,15 @@ class RemoteSession {
   /** Feeds one message from the server. `now` is the local time it arrived. */
   onMessage(msg, now = this._now()) {
     if (!msg || typeof msg !== 'object') return;
+    if (typeof msg.serverTime === 'number') {
+      const sent = msg.type === 'pong' ? this._pings.get(msg.id) : undefined;
+      if (sent !== undefined) {
+        this._pings.delete(msg.id);
+        this.timeSync.sample(sent, msg.serverTime, now);
+      } else {
+        this.timeSync.observe(msg.serverTime, now);
+      }
+    }
     if (this._onEvent) this._onEvent(msg);
     switch (msg.type) {
       case 'snapshot': return this._onSnapshot(msg, now);
@@ -2716,7 +3086,19 @@ class RemoteSession {
       case 'takeback': return this._onTakeback(msg, now);
       case 'presence':
         this.seats = { ...msg.seats };
+        if (msg.away) this.away = { ...msg.away };
         this.spectators = msg.spectators;
+        return this._emit();
+      case 'rematchOffered':
+        this.rematch = { by: msg.by };
+        return this._emit();
+      case 'rematchDeclined':
+      case 'rematchExpired':
+        this.rematch = null;
+        return this._emit();
+      case 'rematch':
+        this.rematch = null;
+        this.next = msg.id;
         return this._emit();
       case 'error':
         this.lastError = msg.code;
@@ -2739,10 +3121,14 @@ class RemoteSession {
     this.index = states.length - 1;
     this.role = msg.you;
     this.timeControl = msg.timeControl;
-    this._setClock(msg.clock, now);
+    this._setClock(msg.clock, msg.serverTime, now);
     this.takeback = msg.takeback;
     this.seats = { ...msg.seats };
     this.spectators = msg.spectators;
+    this.away = msg.away ? { ...msg.away } : { r: null, w: null };
+    this.rematch = msg.rematch || null;
+    this.next = msg.next || null;
+    if (typeof msg.claimAfterMs === 'number') this.claimAfterMs = msg.claimAfterMs;
     this.pending = false;
     this.ready = true;
     this._emit();
@@ -2753,7 +3139,7 @@ class RemoteSession {
     const follow = this.index === this.states.length - 1;
     this.states.push(applyMove(this.states[this.states.length - 1], msg.notation));
     if (follow) this.index = this.states.length - 1;
-    this._setClock(msg.clock, now);
+    this._setClock(msg.clock, msg.serverTime, now);
     this.takeback = null;
     this.pending = false;
     this._emit();
@@ -2764,7 +3150,7 @@ class RemoteSession {
     const live = this.states[this.states.length - 1];
     if (!live.result) this._ended = finish(live, msg.result.winner, msg.result.reason);
     this.index = this.states.length - 1;
-    this._setClock(msg.clock, now);
+    this._setClock(msg.clock, msg.serverTime, now);
     this.takeback = null;
     this.pending = false;
     this._emit();
@@ -2775,14 +3161,15 @@ class RemoteSession {
     this.states.length = msg.ply + 1;
     this.index = this.states.length - 1;
     this._ended = null;
-    this._setClock(msg.clock, now);
+    this._setClock(msg.clock, msg.serverTime, now);
     this.takeback = null;
     this.pending = false;
     this._emit();
   }
 
-  _setClock(info, now) {
-    this._clock = info ? { left: { ...info.left }, running: info.running, at: now } : null;
+  /** Clock values as the server had them at serverTime (the message's stamp); `now` = local arrival time. */
+  _setClock(info, serverTime, now) {
+    this._clock = info ? { left: { ...info.left }, running: info.running, serverTime: typeof serverTime === 'number' ? serverTime : null, at: now } : null;
   }
 
   // ---------- the LocalSession interface ----------
@@ -2819,12 +3206,17 @@ class RemoteSession {
     return { running: over ? null : this._clock.running, paused: false, stopped: over };
   }
 
-  /** Server time minus what has passed locally since it was received (counted for the running side only). */
+  /**
+   * Time left as the server counts it: the value at the message's serverTime, minus the server time that has passed
+   * since (estimated with timeSync), for the running side only. Without a stamp: minus the time since arrival.
+   */
   timeLeft(color) {
     if (!this._clock) return null;
     const c = this._clock;
-    const used = c.running === color && !this._live().result ? this._now() - c.at : 0;
-    return Math.max(0, c.left[color] - used);
+    if (c.running !== color || this._live().result) return Math.max(0, c.left[color]);
+    const now = this._now();
+    const used = c.serverTime === null ? now - c.at : this.serverNow(now) - c.serverTime;
+    return Math.max(0, c.left[color] - Math.max(0, used));
   }
 
   _live() {
@@ -2870,6 +3262,70 @@ class RemoteSession {
 
   get canRedo() {
     return false;
+  }
+
+  _isPlayer() {
+    return this.role === 'r' || this.role === 'w';
+  }
+
+  /** Moves played in the live game (not the one being viewed). */
+  get plies() {
+    return this.states.length - 1;
+  }
+
+  /** The game ended as aborted (by a player, or by the server because it did not start): no result, no rematch. */
+  get aborted() {
+    return this.ready && isAborted(this._live().result);
+  }
+
+  /** A player may abort until both players have made a move. */
+  get canAbort() {
+    return this.ready && this.connected && this._isPlayer() && !this._live().result && this.plies < 2;
+  }
+
+  abort() {
+    if (!this.canAbort) return false;
+    this._send({ type: 'abort' });
+    return true;
+  }
+
+  /**
+   * Milliseconds until this player may claim victory because the opponent left (0: now), or null when that does not
+   * apply (opponent connected, game not started or over, spectator). Counted on the server's clock.
+   */
+  claimIn(now = this._now()) {
+    if (!this.ready || !this._isPlayer() || this._live().result || this.plies < 2) return null;
+    const opp = this.role === 'r' ? 'w' : 'r';
+    if (this.seats[opp] !== 'away' || this.away[opp] === null) return null;
+    return Math.max(0, Math.ceil(this.away[opp] + this.claimAfterMs - this.serverNow(now)));
+  }
+
+  claimVictory() {
+    if (!this.connected || this.claimIn() !== 0) return false;
+    this._send({ type: 'claimVictory' });
+    return true;
+  }
+
+  /** After a finished (not aborted) game, with the opponent connected and no rematch yet. */
+  get canOfferRematch() {
+    if (!this.ready || !this.connected || !this._isPlayer() || this.next) return false;
+    const result = this._live().result;
+    if (!result || isAborted(result)) return false;
+    const opp = this.role === 'r' ? 'w' : 'r';
+    return this.seats[opp] === 'connected' && !(this.rematch && this.rematch.by === this.role);
+  }
+
+  /** Offers a rematch (or accepts the opponent's open offer). */
+  offerRematch() {
+    if (!this.canOfferRematch) return false;
+    this._send({ type: 'rematchOffer' });
+    return true;
+  }
+
+  answerRematch(accept) {
+    if (!this.connected || !this.rematch || this.rematch.by === this.role || !this._isPlayer()) return false;
+    this._send({ type: 'rematchAnswer', accept: Boolean(accept) });
+    return true;
   }
 
   /** Online "undo" = ask the opponent to take back. Returns true if the request was sent. */
@@ -2932,6 +3388,8 @@ const TOKEN_KEY = (id) => `turrifex.token.${id}`;
 const RETRY_MS = [500, 1000, 2000, 4000, 8000, 15000];
 const PING_EVERY_MS = 20000; // keep-alive; the server answers without waking the game
 const SILENCE_MS = 45000; // nothing heard for this long: treat the connection as dead and reconnect
+const MEASURE_AT_MS = [300, 1300, 2300]; // after connecting: pings that measure the round trip and the server clock
+const MEASURE_EVERY_MS = 60000; // and one a minute while the game is running
 
 /** True when the page is served by our Worker (not opened as a file), so online games are possible. */
 function onlineAvailable() {
@@ -2979,9 +3437,13 @@ function rememberToken(id, tok) {
   }
 }
 
-/** Asks the server for a new game. body = { config, timeControl, color, token }. Resolves to the game id. */
+/**
+ * Asks the server for a new game. body = { config, timeControl, color, token }. Resolves to the game id.
+ * Rejects with an error whose `code` is TOO_MANY_GAMES when this client has created too many games recently.
+ */
 async function createOnlineGame(body) {
   const res = await fetch('/api/games', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (res.status === 429) throw Object.assign(new Error('too many games'), { code: 'TOO_MANY_GAMES' });
   if (res.status !== 201) throw new Error(`create failed: ${res.status}`);
   const data = await res.json();
   if (!data || typeof data.id !== 'string') throw new Error('create failed: bad answer');
@@ -2992,7 +3454,8 @@ const gameUrl = (id) => `${location.origin}/g/${id}`;
 
 /**
  * Keeps one WebSocket to the game open and feeds RemoteSession.
- * status: 'connecting' | 'open' | 'reconnecting' | 'replaced' (another tab took the seat) | 'notfound' | 'stopped'
+ * status: 'connecting' | 'open' | 'reconnecting' | 'replaced' (another tab took the seat) | 'notfound' |
+ *         'full' (no room for another spectator) | 'stopped'
  */
 class OnlineConnection {
   constructor({ gameId, token, session, onStatus }) {
@@ -3005,6 +3468,7 @@ class OnlineConnection {
     this.attempt = 0;
     this.retryTimer = 0;
     this.pingTimer = 0;
+    this.measureTimers = [];
     this.lastHeard = 0;
     this._wake = () => {
       if (this.status === 'reconnecting') this._connectNow();
@@ -3066,6 +3530,7 @@ class OnlineConnection {
         return;
       }
       if (msg.type === 'error' && msg.code === 'NO_SUCH_GAME') this._setStatus('notfound');
+      if (msg.type === 'error' && msg.code === 'ROOM_FULL') this._setStatus('full');
       this.session.onMessage(msg);
     };
     ws.onclose = (e) => {
@@ -3079,6 +3544,7 @@ class OnlineConnection {
     if (this.status === 'stopped') return;
     if (code === 4000) return this._setStatus('replaced');
     if (code === 4004 || this.status === 'notfound') return this._setStatus('notfound');
+    if (code === 4029 || this.status === 'full') return this._setStatus('full');
     this._setStatus('reconnecting');
     const delay = RETRY_MS[Math.min(this.attempt, RETRY_MS.length - 1)] * (0.8 + Math.random() * 0.4);
     this.attempt++;
@@ -3099,6 +3565,14 @@ class OnlineConnection {
   }
 
   _startPing() {
+    this._clearMeasure();
+    for (const ms of MEASURE_AT_MS) this.measureTimers.push(setTimeout(() => this._measure(), ms));
+    this.measureTimers.push(
+      setInterval(() => {
+        const st = this.session.state;
+        if (st && !st.result) this._measure();
+      }, MEASURE_EVERY_MS),
+    );
     clearInterval(this.pingTimer);
     this.pingTimer = setInterval(() => {
       if (Date.now() - this.lastHeard > SILENCE_MS) {
@@ -3115,7 +3589,20 @@ class OnlineConnection {
     }, PING_EVERY_MS);
   }
 
+  _measure() {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) this.session.measure();
+  }
+
+  _clearMeasure() {
+    for (const t of this.measureTimers) {
+      clearTimeout(t);
+      clearInterval(t);
+    }
+    this.measureTimers = [];
+  }
+
   _drop() {
+    this._clearMeasure();
     clearInterval(this.pingTimer);
     clearTimeout(this.retryTimer);
     const ws = this.ws;
@@ -3159,6 +3646,8 @@ let hoverSquare = null;
 let noticeText = '';
 let noticeTimer = 0;
 let resignOpen = false;
+let abortOpen = false;
+let claimShown = ''; // what the claim-victory part of the status bar shows: '', 'wait' or 'now'
 let lastShownIndex = -1;
 let online = null; // { id, conn, status } while an online game is open
 let lastPosition = ''; // online: selection is cleared only when the shown position changes
@@ -3171,7 +3660,10 @@ const pieceLabel = (h) => t('piece.' + pieceName(h));
 const showNotation = (n) => n.replace('#', '♚︎');
 const otherColor = (c) => (c === 'r' ? 'w' : 'r');
 /** Translated text for an error code; codes without their own text get a generic one that names the code. */
-const errText = (code) => (STRINGS.en['err.' + code] !== undefined ? t('err.' + code) : t('err.generic', { code }));
+const errText = (code) => {
+  const key = errorKey(code);
+  return key ? t(key) : t('err.generic', { code }); // the generic text only for a code this page does not know
+};
 const escapeAttr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 // ------------------------------------------------------------------------------------------------
@@ -3342,6 +3834,7 @@ function startGame(config, restore) {
   dismissedBannerPly = -1;
   setNotice('');
   resignOpen = false;
+  abortOpen = false;
   render();
 }
 
@@ -3373,8 +3866,17 @@ function startOnline(id) {
   dismissedBannerPly = -1;
   setNotice('');
   resignOpen = false;
+  abortOpen = false;
+  claimShown = '';
   online.conn.start();
   render();
+}
+
+/** Moves to another online game (a rematch): this browser keeps its seat token for it. */
+function goToGame(id, keepToken) {
+  if (keepToken && online) rememberToken(id, tokenFor(online.id));
+  history.pushState(null, '', `/g/${id}`);
+  startOnline(id);
 }
 
 /** Closes the online game, if one is open. toRoot: also change the address back to "/". */
@@ -3386,9 +3888,26 @@ function leaveOnline(toRoot = true) {
 }
 
 function onServerEvent(msg) {
-  if (msg.type === 'error' && msg.code !== 'NO_SUCH_GAME') setNotice(errText(msg.code));
-  else if (msg.type === 'takebackDeclined' && msg.by === session.localPlayer) setNotice(t('tb.declined'));
+  const me = session.localPlayer;
+  const player = me === 'r' || me === 'w';
+  if (msg.type === 'error' && msg.code !== 'NO_SUCH_GAME' && msg.code !== 'ROOM_FULL') setNotice(errText(msg.code));
+  else if (msg.type === 'takebackDeclined' && msg.by === me) setNotice(t('tb.declined'));
   else if (msg.type === 'takeback') setNotice(t('tb.done'), true);
+  else if (msg.type === 'rematchOffered' && msg.by !== me) dismissedBannerPly = -1; // show the offer
+  else if (msg.type === 'rematchDeclined' && msg.by === me) setNotice(t('rm.declined'));
+  else if (msg.type === 'rematchExpired' && player && session.rematch) setNotice(t('rm.expired'));
+  else if (msg.type === 'rematch' && player) {
+    // both players go to the new game; the session handles the message first
+    const id = msg.id;
+    setTimeout(() => {
+      if (!online || session.next !== id) return;
+      goToGame(id, true);
+      setNotice(t('rm.started'), true);
+    }, 0);
+  } else if (msg.type === 'result') {
+    resignOpen = false;
+    abortOpen = false;
+  }
 }
 
 /** Creates an online game from the New game window, copies its link and opens it. */
@@ -3419,7 +3938,7 @@ async function createAndOpen() {
     startOnline(id);
     if (copied) setNotice(t('online.copied'), true);
   } catch (e) {
-    byId('ng-error').textContent = t('online.createFailed');
+    byId('ng-error').textContent = e && e.code ? errText(e.code) : t('online.createFailed');
   } finally {
     btn.disabled = false;
     updateNewGameForm();
@@ -3476,17 +3995,45 @@ function renderNet() {
   else if (st === 'reconnecting') parts.push(`<span class="warn">${t('online.reconnecting')}</span>`);
   else if (st === 'replaced') parts.push(`<span class="warn">${t('online.replaced')}</span><button type="button" data-net="reconnect">${t('btn.reconnect')}</button>`);
   else if (st === 'notfound') parts.push(`<span class="bad">${t('online.notFound')}</span><button type="button" data-net="new">${t('btn.new')}</button>`);
+  else if (st === 'full') parts.push(`<span class="bad">${t('online.full')}</span><button type="button" data-net="new">${t('btn.new')}</button>`);
   else if (st === 'open' && (role === 'r' || role === 'w') && session.seats[otherColor(role)] === 'away' && !session.state.result) {
-    parts.push(`<span class="warn">${t('online.opponentAway')}</span>`);
+    const wait = session.claimIn();
+    claimShown = wait === null ? '' : wait > 0 ? 'wait' : 'now';
+    if (claimShown === 'wait') parts.push(`<span class="warn" id="claimline">${claimText(wait)}</span>`);
+    else if (claimShown === 'now') parts.push(`<span class="warn">${t('online.claimNow')}</span><button type="button" class="primary" data-net="claim">${t('btn.claimVictory')}</button>`);
+    else parts.push(`<span class="warn">${t('online.opponentAway')}</span>`);
+  }
+  if (st !== 'open' || !session.ready || session.state.result || (role !== 'r' && role !== 'w')) claimShown = '';
+  if (role === 'spectator' && session.next && st === 'open') {
+    parts.push(`<span>${t('rm.spectator')}</span><button type="button" data-net="watch">${t('btn.watchRematch')}</button>`);
   }
   if (role === 'spectator' && st !== 'notfound') parts.push(`<button type="button" data-net="leave">${t('btn.leave')}</button>`);
   el.hidden = false;
   el.innerHTML = parts.join('');
 }
 
+/** "You can claim victory in 1:23", for `ms` left. */
+function claimText(ms) {
+  const sec = Math.ceil(ms / 1000);
+  return t('online.claimIn', { time: `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` });
+}
+
+/** Called often: keeps the claim-victory countdown live, and shows the button when it reaches zero. */
+function updateClaim() {
+  if (!online || !session.ready || online.status !== 'open') return;
+  const wait = session.claimIn();
+  const now = wait === null ? '' : wait > 0 ? 'wait' : 'now';
+  if (now !== claimShown) return renderNet();
+  if (now === 'wait') {
+    const el = byId('claimline');
+    if (el) el.textContent = claimText(wait);
+  }
+}
+
 /** Online, before the first snapshot: no board yet. */
 function renderNotReady() {
-  byId('status').innerHTML = `<strong>${t(online && online.status === 'notfound' ? 'online.notFound' : 'online.connecting')}</strong>`;
+  const st = online && online.status;
+  byId('status').innerHTML = `<strong>${t(st === 'notfound' ? 'online.notFound' : st === 'full' ? 'online.full' : 'online.connecting')}</strong>`;
   for (const id of ['board', 'moves', 'mactions', 'side-top', 'side-bottom']) byId(id).innerHTML = '';
   byId('banner').hidden = true;
   byId('hint').textContent = '';
@@ -3696,7 +4243,11 @@ function updateClocks() {
 function resultText(st) {
   const r = st.result;
   if (r.reason === 'repetition') return { title: t('res.draw'), sub: t('res.drawSub') };
+  if (r.reason === 'abandoned') return { title: t('res.abandoned'), sub: t('res.abandonedSub') };
+  if (r.reason === 'aborted') return { title: t('res.aborted'), sub: t('res.abortedSub') };
+  if (r.reason === 'notStarted') return { title: t('res.aborted'), sub: t('res.notStartedSub') };
   const title = t('res.win.' + r.winner);
+  if (r.reason === 'left') return { title, sub: t('res.leftSub.' + r.winner) };
   if (r.reason === 'timeout') return { title, sub: t('res.timeSub.' + r.winner) };
   if (r.reason === 'resignation') return { title, sub: t('res.resignSub.' + r.winner) };
   if (r.reason === 'king') return { title, sub: t('res.kingSub.' + r.winner, { n: r.stack.length, sq: r.square }) };
@@ -3742,6 +4293,7 @@ function renderMoves() {
 
 const ICON_TAKEBACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
 const ICON_FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/></svg>';
+const ICON_ABORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m9 9 6 6M15 9l-6 6"/></svg>';
 
 function renderActions() {
   const el = byId('mactions');
@@ -3765,8 +4317,13 @@ function renderOnlineActions(el, over) {
     el.innerHTML = ''; // spectators: view only
     return;
   }
+  if (over) {
+    // with the result banner closed ("View board"), the rematch controls are here
+    el.innerHTML = dismissedBannerPly === session.state.plies ? rematchHtml() : '';
+    return;
+  }
   const tb = session.takeback;
-  if (tb && !over) {
+  if (tb) {
     el.innerHTML =
       tb.by === me
         ? `<span class="ask">${t('tb.requested')}</span>`
@@ -3774,16 +4331,42 @@ function renderOnlineActions(el, over) {
           `<button type="button" data-tb="no"${session.connected ? '' : ' disabled'}>${t('btn.decline')}</button>`;
     return;
   }
-  if (resignOpen && !over) {
+  if (resignOpen) {
     el.innerHTML =
       `<span class="ask">${t('resign.confirm')}</span><button type="button" data-resign="${me}">${t('btn.resign')}</button>` +
       `<button type="button" data-resign="no" aria-label="${t('btn.cancel')}" title="${t('btn.cancel')}">\u2715</button>`;
     return;
   }
-  const canResign = !over && session.connected && !waitingForOpponent();
-  el.innerHTML =
-    `<button type="button" id="btn-takeback" title="${t('btn.requestTakeBack')} (U)" aria-label="${t('btn.requestTakeBack')}"${session.canUndo ? '' : ' disabled'}>${ICON_TAKEBACK}</button>` +
-    `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${canResign ? '' : ' disabled'}>${ICON_FLAG}</button>`;
+  if (abortOpen) {
+    el.innerHTML =
+      `<span class="ask">${t('abort.confirm')}</span><button type="button" data-abort="yes">${t('btn.abort')}</button>` +
+      `<button type="button" data-abort="no" aria-label="${t('btn.cancel')}" title="${t('btn.cancel')}">\u2715</button>`;
+    return;
+  }
+  const takeback = `<button type="button" id="btn-takeback" title="${t('btn.requestTakeBack')} (U)" aria-label="${t('btn.requestTakeBack')}"${session.canUndo ? '' : ' disabled'}>${ICON_TAKEBACK}</button>`;
+  if (session.plies < 2) {
+    // before both players have moved, the game can be aborted (it does not count) instead of resigned
+    el.innerHTML = takeback + `<button type="button" id="btn-abort" title="${t('btn.abort')}" aria-label="${t('btn.abort')}"${session.canAbort ? '' : ' disabled'}>${ICON_ABORT}</button>`;
+    return;
+  }
+  const canResign = session.connected && !waitingForOpponent();
+  el.innerHTML = takeback + `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${canResign ? '' : ' disabled'}>${ICON_FLAG}</button>`;
+}
+
+/** Rematch controls for a player after the game (empty for spectators and after an aborted game). */
+function rematchHtml() {
+  const me = session.localPlayer;
+  if ((me !== 'r' && me !== 'w') || session.aborted || session.next) return '';
+  const rm = session.rematch;
+  const off = session.connected ? '' : ' disabled';
+  if (rm && rm.by !== me) {
+    return `<span class="ask">${t('rm.incoming')}</span><button type="button" class="primary" data-rm="yes"${off}>${t('btn.accept')}</button>` +
+      `<button type="button" data-rm="no"${off}>${t('btn.decline')}</button>`;
+  }
+  if (rm) return `<span class="ask">${t('rm.offered')}</span>`;
+  const opp = me === 'r' ? 'w' : 'r';
+  const why = session.seats[opp] !== 'connected' ? ` title="${escapeAttr(t('online.opponentAway'))}"` : '';
+  return `<button type="button" class="primary" data-rm="offer"${session.canOfferRematch ? '' : ' disabled'}${why}>${t('btn.offerRematch')}</button>`;
 }
 
 function renderNav() {
@@ -3811,10 +4394,22 @@ function renderBanner() {
   }
   const r = resultText(st);
   el.hidden = false;
+  if (online) {
+    const rematch = rematchHtml();
+    const watch = session.next && session.localPlayer === 'spectator'
+      ? `<p>${t('rm.spectator')}</p><div class="brow"><button type="button" class="primary" id="bn-watch">${t('btn.watchRematch')}</button></div>`
+      : '';
+    el.innerHTML =
+      `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + watch +
+      (rematch ? `<div class="brow rm">${rematch}</div>` : '') +
+      `<div class="brow"><button type="button"${rematch || watch ? '' : ' class="primary"'} id="bn-new">${t('btn.new')}</button>` +
+      `<button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
+    return;
+  }
   el.innerHTML =
     `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` +
     `<div class="brow"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>` +
-    (online ? '' : `<button type="button" id="bn-undo">${t('btn.takeBack')}</button>`) +
+    `<button type="button" id="bn-undo">${t('btn.takeBack')}</button>` +
     `<button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
 }
 
@@ -4009,6 +4604,11 @@ function onKeyDown(e) {
   } else if (/^[1-9]$/.test(k)) setCount(Number(k));
 }
 
+function rematchClick(what) {
+  if (what === 'offer') session.offerRematch();
+  else session.answerRematch(what === 'yes');
+}
+
 function bindEvents() {
   const board = byId('board');
   board.addEventListener('click', onBoardClick);
@@ -4029,7 +4629,16 @@ function bindEvents() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.tb) session.answerTakeback(b.dataset.tb === 'yes');
+    else if (b.dataset.rm) rematchClick(b.dataset.rm);
     else if (b.id === 'btn-takeback') session.undo();
+    else if (b.id === 'btn-abort') {
+      abortOpen = true;
+      renderActions();
+    } else if (b.dataset.abort) {
+      abortOpen = false;
+      if (b.dataset.abort === 'yes') session.abort();
+      renderActions();
+    }
     else if (b.id === 'btn-resign') {
       resignOpen = true;
       renderActions();
@@ -4060,11 +4669,14 @@ function bindEvents() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.id === 'bn-copy') copyLink();
+    else if (b.dataset.rm) rematchClick(b.dataset.rm);
+    else if (b.id === 'bn-watch' && session.next) goToGame(session.next, false);
     else if (b.id === 'bn-new') showOverlay('newgame');
     else if (b.id === 'bn-undo') session.undo();
     else if (b.id === 'bn-view') {
       dismissedBannerPly = session.state.plies;
       renderBanner();
+      renderActions();
     }
   });
 
@@ -4072,6 +4684,8 @@ function bindEvents() {
     const b = e.target.closest('button');
     if (!b || !online) return;
     if (b.dataset.net === 'reconnect') online.conn.reconnect();
+    else if (b.dataset.net === 'claim') session.claimVictory();
+    else if (b.dataset.net === 'watch' && session.next) goToGame(session.next, false);
     else if (b.dataset.net === 'new') showOverlay('newgame');
     else if (b.dataset.net === 'leave') {
       startGame(gameConfig());
@@ -4163,7 +4777,9 @@ function boot(data) {
   setLanguage(settings.language);
   bindEvents();
   setInterval(() => {
-    if (!session || !session.timed) return;
+    if (!session) return;
+    if (online) updateClaim();
+    if (!session.timed) return;
     if (!session.tick()) updateClocks();
   }, 100);
   writeForms();

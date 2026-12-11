@@ -20,9 +20,12 @@ src/remote-session.js    RemoteSession: the same interface for an online game, d
 src/protocol.js          online protocol: message checks, error codes, rate limit (see PROTOCOL.md)
 server/room.js           GameRoom: one online game on the server, the only judge of moves and clocks
 server/create.js         checks "create game" requests, makes game ids
+server/limits.js         limit on creating games (20 an hour per client address)
+src/clock-sync.js        estimates the server's clock so online clocks show what the server counts
 src/online.js            browser side of online play: WebSocket, reconnecting, seat token
 worker/game-host.js      what the game's Durable Object does (storage, alarms, sockets), testable without Cloudflare
-scripts/e2e-online.cjs   browser test of online play (npm run test:e2e)
+worker/create-limiter.js counts game creations per client without storing addresses
+scripts/e2e-online.cjs   browser test of online play (npm run test:e2e, with npm run dev:e2e running)
 src/storage.js           saved settings (turrifex.settings.v1, moves the old sixmaking.settings.v1 once)
 src/ui.js                browser UI (SVG board, selection, move list, overlays)
 src/style.css            styles (single dark theme, wooden board drawn with SVG noise filters)
@@ -41,6 +44,7 @@ npm test            # all tests
 node build.mjs      # rebuild dist/ after changing anything in src/
 npm install         # once, installs wrangler (Cloudflare's tool; needs Node 22.19+)
 npm run dev         # build and run the site locally at http://localhost:8787 (try /echo.html)
+npm run dev:e2e     # the same, with short limits for testing (claim victory after 3 s instead of 2 minutes)
 npm run deploy      # build and publish to Cloudflare (logs you in the first time)
 ```
 
@@ -49,6 +53,17 @@ Choose **New game**, then **Online game**, pick your colour (red always moves fi
 The game lives at `/g/<id>`; send the link to your opponent. You wait until they open it; anyone who opens the link
 after that watches. Your seat is remembered in this browser, so reloading the page or coming back later puts you back
 in your seat. Online play needs the server; the offline single file (`dist/index.html` opened directly) plays locally only.
+
+When someone disappears or never starts (milestone 4):
+- Until both players have made a move, either can **Abort game** (the flag button becomes a cross). An aborted game has
+  no winner and does not count. The server also aborts a game nobody joins within an hour, or where a player does not
+  make their first move within 10 minutes.
+- If your opponent disconnects after that, you see "you can claim victory in 1:59"; after 2 minutes a **Claim victory**
+  button appears (it goes away if they come back). With clocks, the clock may decide first.
+- An untimed game that both players have left for 30 minutes ends without a winner ("Game abandoned").
+- After a game, either player can **Offer rematch**; if the other accepts, both are moved to a new game with the same
+  settings and colours swapped. The offer lapses after 5 minutes or when a player leaves. Spectators get a link.
+- One browser can create at most 20 games an hour.
 
 #### Testing online play on your computer
 1. `npm install` (once), then `npm run dev`. Wait for "Ready on http://localhost:8787".
@@ -59,8 +74,14 @@ in your seat. Online play needs the server; the offline single file (`dist/index
 4. A third window (another private window in a different browser, or a second browser profile) becomes a spectator.
 5. To test a lost connection, stop `npm run dev` (Ctrl+C) and start it again: both windows show "Reconnecting…" and come back.
 
-Optional browser test: `npm install --no-save playwright && npx playwright install chromium` once, then with `npm run dev`
-running, `npm run test:e2e`.
+The limits of milestone 4 take minutes; to try them quickly, use `npm run dev:e2e` instead of `npm run dev` (claim
+victory after 3 s, abandoned after 20 s, first move within 60 s, a rematch offer lapses after 20 s):
+- Claim victory: play one move each, then close the private window. The normal window counts down, then shows the button.
+- Abort: in a new game, press the cross in the move panel before the second move.
+- Rematch: finish a game (for example resign), press **Offer rematch** in one window and **Accept** in the other.
+
+Optional browser test: `npm install --no-save playwright && npx playwright install chromium` once, then with
+`npm run dev:e2e` running, `npm run test:e2e`.
 
 ### How online play plugs in
 The UI only uses the session interface documented in `src/session.js`. The online `RemoteSession` exposes the same
