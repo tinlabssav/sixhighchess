@@ -27,6 +27,10 @@ src/lobby-protocol.js    lobby messages, limits and the Play now presets (shared
 src/lobby-client.js      browser side of the lobby: WebSocket while the "Play online" window is open
 src/clock-sync.js        estimates the server's clock so online clocks show what the server counts
 src/online.js            browser side of online play: WebSocket, reconnecting, seat token
+src/game-record.js       game records: export to text and import (FORMAT.md), replay through the engine
+src/replay-session.js    ReplaySession: a finished or loaded game, read-only, with the LocalSession interface
+src/retention.js         how long the server keeps games and other data (one place, for the privacy policy)
+worker/game-record-route.js  GET /api/games/<id>: the replay of a finished game
 worker/game-host.js      what the game's Durable Object does (storage, alarms, sockets), testable without Cloudflare
 worker/create-limiter.js counts game creations per client without storing addresses
 worker/lobby-host.js     what the lobby's Durable Object does (storage, alarm, sockets), testable without Cloudflare
@@ -84,6 +88,14 @@ Finding strangers (milestone 6):
   wait; after 2 minutes you can keep waiting or create a public game instead.
 - **Open games** lists public games: press **Join**. To list your own, choose **Create game** there, or in New game
   choose Online and "Who can join: Anyone". Your own game is marked and has **Cancel**. Link-only stays the default.
+
+Finished games (milestone 7):
+- A finished game's link keeps working for a year (an aborted one for a day) as a read-only **replay**: names, result,
+  how it ended, mode, time control, date and the moves, with the move list's arrows and the arrow keys. The players
+  see the same, plus **Offer rematch** while that is still possible. Nobody can find a game without its link.
+- **Copy game** / **Download game** (on the result card, in a replay, and as icons in the move panel of local games)
+  give the game as plain text (FORMAT.md). **New game → Load game** reads such a text back (paste it or choose the
+  file) and shows it as a replay, offline too; **Play on from here** continues it as an untimed game on one screen.
 
 #### Testing online play on your computer
 1. `npm install` (once), then `npm run dev`. Wait for "Ready on http://localhost:8787".

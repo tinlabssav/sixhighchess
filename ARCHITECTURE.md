@@ -51,7 +51,8 @@ Pure modules, no Cloudflare or Node imports, no timers: everything is tested und
 - `server/room.js` additions: `hostToken` reserves the creator's seat; `WAITING_FOR_OPPONENT` until both seats are taken;
   `toJSON()` / `GameRoom.fromJSON()` for storage (moves are replayed through the engine, clocks are restored exactly);
   `restoreConnection` and `tokenOf` for the host; `revision` (grows with every change to store); `wakeAt()` = the
-  running clock's flag fall or the expiry 7 days after the last activity, whichever is first.
+  running clock's flag fall or the expiry 7 days after the last activity, whichever is first (milestone 7: finished
+  and aborted games have their own periods, see Retention).
 - `worker/game-host.js`: `GameHost`, everything the game's Durable Object does, written against the shapes of
   `ctx.storage` and hibernatable WebSockets but importing nothing from Cloudflare, so `test/game-host.test.js` runs it
   with a fake storage and fake sockets. It stores the room under the key `room` after every change, rebuilds it after the
@@ -167,6 +168,56 @@ Pure modules, no Cloudflare or Node imports, no timers: everything is tested und
   `test/lobby-room.test.js` (the room side). The browser test covers a listed game with three windows (create, join,
   a stale list told the game is gone) and Play now with two windows (and the long-wait question with a third).
 
+## Finished games, replays, export and import (milestone 7)
+- No new Cloudflare resource: a finished game stays in its own `GameRoomDO` storage, as before, only for longer.
+- `server/room.js`: stores `endedAt` (data version 5; older versions load, and an old finished game counts from its
+  last activity). `expiresAt()` follows the retention periods below; visits and rematch messages after the end do not
+  extend them. `publicRecord()` is what anyone with the link may see: config, time control, names, moves, result and
+  `endedAt`. A `join` to a finished game by a token without a seat gets `GAME_FINISHED` and close `4010`: nobody takes
+  an empty seat after the end, and visitors never get presence. Players still join (rematch).
+- `worker/game-host.js`: `record(now)` (`finished` with the record, `live`, or `none`, also for a game past its period
+  that the alarm has not deleted yet). Reads only. `worker/game-record-route.js`: `GET /api/games/<id>`, pure, copies
+  the record field by field so nothing else stored with a game can leak. `worker/index.js` routes it to the object's
+  `record()` RPC.
+- `src/game-record.js` (shared, inlined into the page): the record shape, `gameRecordReplay` (replays the moves through
+  the engine and checks that they lead to the result), `exportGameText` / `parseGameText` (FORMAT.md; every value is
+  checked, names with `src/names.js`, every move by the engine; limits 100 000 characters and 3000 moves), and
+  `gameRecordOfSession` (the moves as they stand, after take-backs). `src/replay-session.js`: `ReplaySession`, the
+  `LocalSession` interface, read-only, no clocks. `LocalSession` and `RemoteSession` gained `finalState` (and
+  `timeControl`, `endedAt`) for export.
+- Page (`src/ui.js`): `openGame(id)` at `/g/<id>`: a browser with a seat token for the game connects as before (a player
+  sees the finished game and the rematch; anyone else is told `GAME_FINISHED` and gets the replay); without a token it
+  asks `GET /api/games/<id>` first, and a finished game opens as a replay with no socket and no token stored. `replayView`
+  is set while a `ReplaySession` is shown. Copy game / Download game (a `Blob`, works offline) on result cards, replays
+  and in the move panel (local games always, online games once they are over). Load game is in the New game window
+  (paste or choose a `.txt` file, at most 400 000 bytes read); errors are translated and shown as text, the current game
+  is untouched. "Play on from here" (loaded games only) starts an untimed `LocalSession` with the moves up to the
+  shown position.
+- Tests: `test/replay-server.test.js` (retention with fake time for every case, the record, the route, deleted and
+  unknown ids, `GAME_FINISHED`, old stored records, wake-up), `test/game-record.test.js` (every way a saved game can
+  end replays to the server's final state and result; Classic and Marathon round trips; take-backs; malformed and
+  hostile imports; no tokens in records or exports), and the browser test.
+
+## Retention
+Every period is in `src/retention.js` (`RETENTION`), the one place the privacy policy should quote:
+
+| What | Kept | Constant |
+|---|---|---|
+| An online game that has not ended (settings, moves, clocks, names, seat tokens) | 7 days after its last activity | `unfinishedGameMs` |
+| A finished game (won, lost on time, resigned, drawn, left, abandoned) | 365 days after it ended | `finishedGameMs` |
+| An aborted game (aborted by a player, or not started in time) | 24 hours after it was aborted | `abortedGameMs` |
+| Game creations per client: a keyed hash of the address and the request times (`CreateLimiter`) | 1 hour | `addressCountMs` (also `CREATE_LIMIT.windowMs`) |
+| A public game's listing in the lobby (creator's name, settings, address hash) | at most 1 hour, usually far less | `lobbyListingMs` (also `LOBBY_LIMITS.seekLifetimeMs`) |
+
+Not on a timer, for completeness: the lobby's per-socket data (browser token, address hash, Play now entry) lives in the
+socket's attachment and goes when the socket closes. In the browser (not on the server), settings and seat tokens
+stay in localStorage until the person clears them. No addresses are stored with games, and nothing is logged.
+A stored finished game still holds the seat tokens (needed for the rematch); they never leave the server.
+
+Later, with accounts: a game's own object cannot answer "all games of this player" or statistics. That will need a
+database index (for example D1) written when a game ends: game id, players' account ids, result, date. Not built now.
+
 ## Later
-- Accounts (OAuth) after the lobby, then ratings (Glicko-2) and rated games.
+- Accounts (OAuth) after the lobby, then ratings (Glicko-2) and rated games. Game history per player and statistics
+  need the database index described under Retention.
 - Possible: lag compensation for the clocks (the server would credit part of each move's round trip).
