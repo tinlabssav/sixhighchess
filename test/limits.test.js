@@ -65,7 +65,7 @@ test('the address is never stored: only a keyed hash and times; entries and the 
   await lim.check('192.0.2.55', 0);
   await lim.check('2001:db8:aaaa:bbbb::1', 10);
   const dump = JSON.stringify([...storage.data]);
-  for (const s of ['192.0.2.55', '192', '2001', 'db8', 'aaaa']) assert.ok(!dump.includes(s), s);
+  for (const s of ['192.0.2', '2001:db8', 'aaaa:bbbb']) assert.ok(!dump.includes(s), s); // (a hex hash cannot contain . or :)
   assert.equal([...storage.data.keys()].filter((k) => k.startsWith('k:')).length, 2);
   assert.equal(storage.alarm, HOUR);
   await lim.check('192.0.2.56', HOUR - 10);
