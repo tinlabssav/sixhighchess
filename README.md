@@ -29,6 +29,11 @@ src/clock-sync.js        estimates the server's clock so online clocks show what
 src/online.js            browser side of online play: WebSocket, reconnecting, seat token
 src/game-record.js       game records: export to text and import (FORMAT.md), replay through the engine
 src/replay-session.js    ReplaySession: a finished or loaded game, read-only, with the LocalSession interface
+src/bot.js               computer opponent: search and evaluation, four levels (pure, seeded; ARCHITECTURE.md)
+src/bot-worker.js        the computer's Web Worker (in dist/index.html it runs the page's own script)
+src/bot-session.js       BotSession: a local game against the computer (take-back removes your move and the reply)
+scripts/bot-ladder.mjs   matches between the computer's levels (npm run bot:ladder, slow, not in CI)
+scripts/bot-check.mjs    the computer plays legal moves inside its time budget (npm run bot:check, slow)
 src/retention.js         how long the server keeps games and other data (one place, for the privacy policy)
 worker/game-record-route.js  GET /api/games/<id>: the replay of a finished game
 worker/game-host.js      what the game's Durable Object does (storage, alarms, sockets), testable without Cloudflare
@@ -57,6 +62,11 @@ npm run dev         # build and run the site locally at http://localhost:8787 (t
 npm run dev:e2e     # the same, with short limits for testing (claim victory after 3 s instead of 2 minutes)
 npm run deploy      # build and publish to Cloudflare (logs you in the first time)
 ```
+
+### Playing against the computer
+Choose **New game**, then under **Opponent** pick **Computer**, a level (Beginner, Easy, Medium, Hard) and your
+colour. Mode, points and time control work as usual. The computer thinks in your browser (also in the offline file);
+Hard takes up to about 3 seconds a move. Take-back removes your last move and the computer's reply.
 
 ### Playing online
 Choose **New game**, then **Online game**, pick your colour (red always moves first) and press **Create and copy link**.
