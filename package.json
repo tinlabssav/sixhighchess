@@ -4,6 +4,16 @@
   "private": true,
   "type": "module",
   "description": "Rules engine for Six MaKING / Six-High Chess (basic + Sixth MaKING)",
-  "scripts": { "test": "node --test" },
-  "engines": { "node": ">=18" }
+  "scripts": {
+    "test": "node --test",
+    "build": "node build.mjs",
+    "dev": "node build.mjs && wrangler dev",
+    "deploy": "node build.mjs && wrangler deploy"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
 }
