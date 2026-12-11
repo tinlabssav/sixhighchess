@@ -1,0 +1,24 @@
+# Dependencies (none today, but npm creates this folder if any are added)
+node_modules/
+
+# Commercial Abolition font: never commit it (see CLAUDE.md). build.mjs reads it from here.
+fonts/
+
+# Local secrets and Cloudflare dev files (milestone 1 onward)
+.env
+.env.*
+.dev.vars
+.wrangler/
+
+# Logs and test coverage
+*.log
+npm-debug.log*
+coverage/
+
+# Editor and operating-system clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
