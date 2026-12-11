@@ -234,3 +234,13 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .brow.rm .ask { width: 100%; color: var(--ink); }
 .bcard p + p { margin-top: -6px; }
 .netbar button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+/* player names (milestone 5): always inserted as text; <bdi> keeps a right-to-left name from reordering the line */
+.pname { unicode-bidi: isolate; overflow-wrap: anywhere; }
+.nameline b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bcard .winner { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: -6px; color: var(--ink); font-weight: 600; }
+.bcard .winner .disc { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--white-edge); background: var(--white); }
+.bcard .winner .disc.r { background: var(--red); border-color: #6f1b25; }
+.namefield input { width: 100%; box-sizing: border-box; padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: inherit; }
+.namefield .namemsg { margin: 4px 0 0; font-size: 13px; min-height: 1em; }
+.namefield .namemsg.bad { color: var(--bad); }
+.namefield .namemsg:empty { display: none; }
