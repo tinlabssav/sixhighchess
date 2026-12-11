@@ -1,0 +1,210 @@
+// Browser side of online play: the real WebSocket, reconnecting, the seat token and creating a game.
+// RemoteSession (remote-session.js) stays free of WebSocket and DOM; this file connects the two.
+
+/** Path of an online game page: /g/<id> (id as made by server/create.js). */
+export const GAME_PATH = /^\/g\/([a-km-np-z2-9]{12})\/?$/;
+
+const TOKEN_KEY = (id) => `turrifex.token.${id}`;
+const RETRY_MS = [500, 1000, 2000, 4000, 8000, 15000];
+const PING_EVERY_MS = 20000; // keep-alive; the server answers without waking the game
+const SILENCE_MS = 45000; // nothing heard for this long: treat the connection as dead and reconnect
+
+/** True when the page is served by our Worker (not opened as a file), so online games are possible. */
+export function onlineAvailable() {
+  return typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:') && typeof WebSocket !== 'undefined';
+}
+
+/** A new random seat token: 24 characters of A-Z a-z 0-9 _ - from crypto.getRandomValues (144 bits). */
+export function newToken() {
+  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  let s = '';
+  for (const b of bytes) s += abc[b & 63];
+  return s;
+}
+
+function storage() {
+  try {
+    return window.localStorage;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** The token this browser uses for game `id`; made and stored the first time. Never put in a URL. */
+export function tokenFor(id) {
+  const st = storage();
+  let tok = null;
+  try {
+    tok = st && st.getItem(TOKEN_KEY(id));
+  } catch (e) {
+    tok = null;
+  }
+  if (tok && /^[A-Za-z0-9_-]{16,64}$/.test(tok)) return tok;
+  tok = newToken();
+  rememberToken(id, tok);
+  return tok;
+}
+
+export function rememberToken(id, tok) {
+  try {
+    const st = storage();
+    if (st) st.setItem(TOKEN_KEY(id), tok);
+  } catch (e) {
+    /* storage blocked: the seat lasts as long as this page */
+  }
+}
+
+/** Asks the server for a new game. body = { config, timeControl, color, token }. Resolves to the game id. */
+export async function createOnlineGame(body) {
+  const res = await fetch('/api/games', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (res.status !== 201) throw new Error(`create failed: ${res.status}`);
+  const data = await res.json();
+  if (!data || typeof data.id !== 'string') throw new Error('create failed: bad answer');
+  return data.id;
+}
+
+export const gameUrl = (id) => `${location.origin}/g/${id}`;
+
+/**
+ * Keeps one WebSocket to the game open and feeds RemoteSession.
+ * status: 'connecting' | 'open' | 'reconnecting' | 'replaced' (another tab took the seat) | 'notfound' | 'stopped'
+ */
+export class OnlineConnection {
+  constructor({ gameId, token, session, onStatus }) {
+    this.gameId = gameId;
+    this.token = token;
+    this.session = session;
+    this.onStatus = onStatus || (() => {});
+    this.status = 'stopped';
+    this.ws = null;
+    this.attempt = 0;
+    this.retryTimer = 0;
+    this.pingTimer = 0;
+    this.lastHeard = 0;
+    this._wake = () => {
+      if (this.status === 'reconnecting') this._connectNow();
+    };
+  }
+
+  start() {
+    window.addEventListener('online', this._wake);
+    document.addEventListener('visibilitychange', this._wake);
+    this.attempt = 0;
+    this._setStatus('connecting');
+    this._open();
+  }
+
+  stop() {
+    window.removeEventListener('online', this._wake);
+    document.removeEventListener('visibilitychange', this._wake);
+    this._setStatus('stopped');
+    this._drop();
+  }
+
+  /** Called by RemoteSession through its send function. */
+  send(msg) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(JSON.stringify(msg));
+    return true;
+  }
+
+  _setStatus(s) {
+    this.status = s;
+    this.onStatus(s);
+  }
+
+  _open() {
+    clearTimeout(this.retryTimer);
+    const url = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws/g/${this.gameId}`;
+    let ws;
+    try {
+      ws = new WebSocket(url);
+    } catch (e) {
+      this._closed(1006);
+      return;
+    }
+    this.ws = ws;
+    ws.onopen = () => {
+      this.attempt = 0;
+      this.lastHeard = Date.now();
+      this._setStatus('open');
+      this.session.setConnected(true);
+      this.session.join(this.token);
+      this._startPing();
+    };
+    ws.onmessage = (e) => {
+      this.lastHeard = Date.now();
+      let msg;
+      try {
+        msg = JSON.parse(e.data);
+      } catch (err) {
+        return;
+      }
+      if (msg.type === 'error' && msg.code === 'NO_SUCH_GAME') this._setStatus('notfound');
+      this.session.onMessage(msg);
+    };
+    ws.onclose = (e) => {
+      if (this.ws === ws) this._closed(e.code);
+    };
+  }
+
+  _closed(code) {
+    this._drop();
+    this.session.setConnected(false);
+    if (this.status === 'stopped') return;
+    if (code === 4000) return this._setStatus('replaced');
+    if (code === 4004 || this.status === 'notfound') return this._setStatus('notfound');
+    this._setStatus('reconnecting');
+    const delay = RETRY_MS[Math.min(this.attempt, RETRY_MS.length - 1)] * (0.8 + Math.random() * 0.4);
+    this.attempt++;
+    this.retryTimer = setTimeout(() => this._open(), delay);
+  }
+
+  _connectNow() {
+    clearTimeout(this.retryTimer);
+    if (!this.ws) this._open();
+  }
+
+  /** Reconnect by hand (after another tab took over). */
+  reconnect() {
+    this._drop();
+    this.attempt = 0;
+    this._setStatus('connecting');
+    this._open();
+  }
+
+  _startPing() {
+    clearInterval(this.pingTimer);
+    this.pingTimer = setInterval(() => {
+      if (Date.now() - this.lastHeard > SILENCE_MS) {
+        const ws = this.ws;
+        this._closed(1006); // dead connection: stop waiting for its close event
+        try {
+          ws.close();
+        } catch (e) {
+          /* ignore */
+        }
+        return;
+      }
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send('{"type":"ping"}');
+    }, PING_EVERY_MS);
+  }
+
+  _drop() {
+    clearInterval(this.pingTimer);
+    clearTimeout(this.retryTimer);
+    const ws = this.ws;
+    this.ws = null;
+    if (ws) {
+      ws.onopen = ws.onmessage = ws.onclose = null;
+      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+        try {
+          ws.close(1000);
+        } catch (e) {
+          /* ignore */
+        }
+      }
+    }
+  }
+}
