@@ -23,6 +23,21 @@ export const DEFAULT_LANGUAGE = 'en';
 export const STRINGS = {
   en: {
     'app.name': 'Turrifex',
+    // player names (milestone 5)
+    'err.NAME_TOO_SHORT': 'A name needs at least 2 characters.',
+    'err.NAME_TOO_LONG': 'A name can have at most 20 characters.',
+    'err.NAME_BAD_CHARACTERS': 'Use only letters, digits, single spaces and _ - .',
+    'err.NAME_NEEDS_LETTER': 'A name needs at least one letter.',
+    'err.NAME_RESERVED': 'This name is reserved. Choose another one.',
+    'err.NAME_NOT_ALLOWED': 'This name is not allowed. Choose another one.',
+    'set.name': 'Your name',
+    'set.nameHint': 'Your name is visible to your opponent and to spectators.',
+    'set.nameSaved': 'Saved. Your new name is used from your next online game.',
+    'name.usedGuest': 'In this game you play as {name}.',
+    'online.spectators': { one: '{n} spectator', other: '{n} spectators' },
+    'rm.incomingName': '{name} offers a rematch with colours swapped.',
+    'rm.declinedName': '{name} declined the rematch.',
+    'online.opponentAwayName': '{name} is not connected.',
     // online play (milestone 3)
     'ng.where': 'Players',
     'ng.local': 'Local game',
@@ -263,6 +278,21 @@ export const STRINGS = {
 
   hu: {
     'app.name': 'Turrifex',
+    // player names (milestone 5)
+    'err.NAME_TOO_SHORT': 'A név legalább 2 karakterből álljon.',
+    'err.NAME_TOO_LONG': 'A név legfeljebb 20 karakter lehet.',
+    'err.NAME_BAD_CHARACTERS': 'Csak betűt, számjegyet, egyszeres szóközt és a _ - . jeleket használhatsz.',
+    'err.NAME_NEEDS_LETTER': 'A névben legyen legalább egy betű.',
+    'err.NAME_RESERVED': 'Ez a név foglalt. Válassz másikat.',
+    'err.NAME_NOT_ALLOWED': 'Ez a név nem engedélyezett. Válassz másikat.',
+    'set.name': 'A neved',
+    'set.nameHint': 'A nevedet az ellenfeled és a nézők is látják.',
+    'set.nameSaved': 'Elmentve. Az új neved a következő online játékodtól érvényes.',
+    'name.usedGuest': 'Ebben a játékban {name} néven játszol.',
+    'online.spectators': { other: '{n} néző' },
+    'rm.incomingName': '{name} visszavágót ajánl, felcserélt színekkel.',
+    'rm.declinedName': '{name} elutasította a visszavágót.',
+    'online.opponentAwayName': '{name} nincs csatlakozva.',
     // online play (milestone 3)
     'ng.where': 'Játékosok',
     'ng.local': 'Helyi játék',
@@ -503,6 +533,21 @@ export const STRINGS = {
 
   de: {
     'app.name': 'Turrifex',
+    // player names (milestone 5)
+    'err.NAME_TOO_SHORT': 'Ein Name braucht mindestens 2 Zeichen.',
+    'err.NAME_TOO_LONG': 'Ein Name darf höchstens 20 Zeichen haben.',
+    'err.NAME_BAD_CHARACTERS': 'Erlaubt sind nur Buchstaben, Ziffern, einzelne Leerzeichen und _ - .',
+    'err.NAME_NEEDS_LETTER': 'Ein Name braucht mindestens einen Buchstaben.',
+    'err.NAME_RESERVED': 'Dieser Name ist reserviert. Wähle einen anderen.',
+    'err.NAME_NOT_ALLOWED': 'Dieser Name ist nicht erlaubt. Wähle einen anderen.',
+    'set.name': 'Dein Name',
+    'set.nameHint': 'Dein Name ist für deinen Gegner und für Zuschauer sichtbar.',
+    'set.nameSaved': 'Gespeichert. Dein neuer Name gilt ab deinem nächsten Online-Spiel.',
+    'name.usedGuest': 'In diesem Spiel spielst du als {name}.',
+    'online.spectators': { one: '{n} Zuschauer', other: '{n} Zuschauer' },
+    'rm.incomingName': '{name} bietet eine Revanche mit getauschten Farben an.',
+    'rm.declinedName': '{name} hat die Revanche abgelehnt.',
+    'online.opponentAwayName': '{name} ist nicht verbunden.',
     // online play (milestone 3)
     'ng.where': 'Spieler',
     'ng.local': 'Lokales Spiel',
@@ -743,6 +788,21 @@ export const STRINGS = {
 
   fr: {
     'app.name': 'Turrifex',
+    // player names (milestone 5)
+    'err.NAME_TOO_SHORT': 'Un nom doit compter au moins 2 caractères.',
+    'err.NAME_TOO_LONG': 'Un nom peut compter au plus 20 caractères.',
+    'err.NAME_BAD_CHARACTERS': 'Utilisez seulement des lettres, des chiffres, des espaces simples et _ - .',
+    'err.NAME_NEEDS_LETTER': 'Un nom doit contenir au moins une lettre.',
+    'err.NAME_RESERVED': 'Ce nom est réservé. Choisissez-en un autre.',
+    'err.NAME_NOT_ALLOWED': 'Ce nom n’est pas autorisé. Choisissez-en un autre.',
+    'set.name': 'Votre nom',
+    'set.nameHint': 'Votre nom est visible par votre adversaire et par les spectateurs.',
+    'set.nameSaved': 'Enregistré. Votre nouveau nom servira dès votre prochaine partie en ligne.',
+    'name.usedGuest': 'Dans cette partie, vous jouez sous le nom {name}.',
+    'online.spectators': { one: '{n} spectateur', other: '{n} spectateurs' },
+    'rm.incomingName': '{name} propose une revanche, couleurs inversées.',
+    'rm.declinedName': '{name} a refusé la revanche.',
+    'online.opponentAwayName': '{name} n’est pas en ligne.',
     // online play (milestone 3)
     'ng.where': 'Joueurs',
     'ng.local': 'Partie locale',
@@ -983,6 +1043,21 @@ export const STRINGS = {
 
   ru: {
     'app.name': 'Turrifex',
+    // player names (milestone 5)
+    'err.NAME_TOO_SHORT': 'Имя должно содержать не меньше 2 символов.',
+    'err.NAME_TOO_LONG': 'Имя может содержать не больше 20 символов.',
+    'err.NAME_BAD_CHARACTERS': 'Используйте только буквы, цифры, одиночные пробелы и _ - .',
+    'err.NAME_NEEDS_LETTER': 'В имени должна быть хотя бы одна буква.',
+    'err.NAME_RESERVED': 'Это имя зарезервировано. Выберите другое.',
+    'err.NAME_NOT_ALLOWED': 'Это имя недопустимо. Выберите другое.',
+    'set.name': 'Ваше имя',
+    'set.nameHint': 'Ваше имя видят соперник и зрители.',
+    'set.nameSaved': 'Сохранено. Новое имя будет использоваться со следующей онлайн-игры.',
+    'name.usedGuest': 'В этой игре вы играете под именем {name}.',
+    'online.spectators': { one: '{n} зритель', few: '{n} зрителя', many: '{n} зрителей', other: '{n} зрителя' },
+    'rm.incomingName': '{name} предлагает реванш со сменой цветов.',
+    'rm.declinedName': 'Реванш отклонён: {name}.',
+    'online.opponentAwayName': '{name} не в сети.',
     // online play (milestone 3)
     'ng.where': 'Игроки',
     'ng.local': 'Игра на одном экране',
@@ -1223,6 +1298,21 @@ export const STRINGS = {
 
   es: {
     'app.name': 'Turrifex',
+    // player names (milestone 5)
+    'err.NAME_TOO_SHORT': 'Un nombre necesita al menos 2 caracteres.',
+    'err.NAME_TOO_LONG': 'Un nombre puede tener como máximo 20 caracteres.',
+    'err.NAME_BAD_CHARACTERS': 'Usa solo letras, cifras, espacios simples y _ - .',
+    'err.NAME_NEEDS_LETTER': 'Un nombre necesita al menos una letra.',
+    'err.NAME_RESERVED': 'Este nombre está reservado. Elige otro.',
+    'err.NAME_NOT_ALLOWED': 'Este nombre no está permitido. Elige otro.',
+    'set.name': 'Tu nombre',
+    'set.nameHint': 'Tu nombre es visible para tu rival y para los espectadores.',
+    'set.nameSaved': 'Guardado. Tu nuevo nombre se usará desde tu próxima partida en línea.',
+    'name.usedGuest': 'En esta partida juegas como {name}.',
+    'online.spectators': { one: '{n} espectador', other: '{n} espectadores' },
+    'rm.incomingName': '{name} ofrece una revancha con los colores cambiados.',
+    'rm.declinedName': '{name} rechazó la revancha.',
+    'online.opponentAwayName': '{name} no está en línea.',
     // online play (milestone 3)
     'ng.where': 'Jugadores',
     'ng.local': 'Partida local',
