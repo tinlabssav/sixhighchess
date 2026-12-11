@@ -35,7 +35,11 @@ export class CreateLimiterHost {
     return this.hmacKey;
   }
 
-  async _hash(ip) {
+  /**
+   * The address key: a keyed hash of the client's address (IPv4, or its IPv6 /64). The lobby (milestone 6) keeps this
+   * key, never the address, for its own per-address limit and to count Play now games against the creation limit.
+   */
+  async hash(ip) {
     const sig = await crypto.subtle.sign('HMAC', await this._key(), new TextEncoder().encode(clientKey(ip)));
     return Array.from(new Uint8Array(sig).slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
   }
@@ -45,7 +49,13 @@ export class CreateLimiterHost {
    * @returns {{ok: true} | {ok: false, retryAfterMs: number}}
    */
   async check(ip, now) {
-    const key = PREFIX + (await this._hash(ip));
+    return this.checkKey(await this.hash(ip), now);
+  }
+
+  /** As check(), for an address key made by hash(). */
+  async checkKey(hash, now) {
+    if (typeof hash !== 'string' || !/^[0-9a-f]{32}$/.test(hash)) hash = await this.hash(null); // unknown: one shared client
+    const key = PREFIX + hash;
     const res = rateLimit((await this.storage.get(key)) || null, now, this.limit);
     if (!res.ok) return { ok: false, retryAfterMs: Math.max(1000, res.state[0] + this.limit.windowMs - now) };
     await this.storage.put(key, res.state);

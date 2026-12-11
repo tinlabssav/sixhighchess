@@ -33,6 +33,7 @@ test('a valid request becomes room options; red always moves first', () => {
       hostColor: 'w',
       hostToken: TOKEN,
     },
+    lobby: null,
   });
   const room = new GameRoom(r.options); // the options are accepted by the room
   assert.equal(room.state.turn, 'r');
