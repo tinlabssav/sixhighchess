@@ -1,18 +1,114 @@
-// Cloudflare Worker entry point. Static files come from dist/ (see wrangler.jsonc); this script only sees /ws/*.
+// Cloudflare Worker entry point. Static files come from dist/ (see wrangler.jsonc); this script handles:
+//   POST /api/games   create an online game, answers {id}
+//   GET  /g/<id>      the normal game page (dist/index.html); the page sees the id and connects
+//   /ws/g/<id>        WebSocket to the game's Durable Object (GameRoomDO)
+//   /ws/echo/<room>   WebSocket echo test (milestone 1)
 import { DurableObject } from 'cloudflare:workers';
 import { parseEchoPath, echoReply } from './echo.js';
+import { GameHost } from './game-host.js';
+import { GAME_ID_PATTERN, MAX_CREATE_LENGTH, makeGameId, parseCreateRequest } from '../server/create.js';
+
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+
+const randomBytes = (n) => crypto.getRandomValues(new Uint8Array(n));
+
+async function createGame(request, env) {
+  if (request.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
+  // JSON only: a plain cross-site form cannot send this content type without the browser asking first
+  if (!(request.headers.get('Content-Type') || '').startsWith('application/json')) return json({ error: 'BAD_REQUEST' }, 415);
+  const text = await request.text();
+  if (text.length > MAX_CREATE_LENGTH) return json({ error: 'BAD_REQUEST' }, 413);
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch (e) {
+    return json({ error: 'BAD_REQUEST' }, 400);
+  }
+  const parsed = parseCreateRequest(body, randomBytes(1)[0]);
+  if (!parsed.ok) return json({ error: parsed.code }, 400);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const id = makeGameId(randomBytes(12));
+    const res = await env.GAME_ROOM.getByName(id).create(parsed.options);
+    if (res.ok) return json({ id }, 201);
+  }
+  return json({ error: 'TRY_AGAIN' }, 503);
+}
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const room = parseEchoPath(url.pathname);
-    if (room === null) return new Response('Not found', { status: 404 });
-    if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket upgrade', { status: 426 });
-    // The same room name always reaches the same Durable Object instance, wherever the visitors are.
-    const stub = env.ECHO_ROOM.getByName(room);
-    return stub.fetch(request);
+    const path = url.pathname;
+
+    if (path === '/api/games') return createGame(request, env);
+
+    let m = /^\/g\/([^/]+)\/?$/.exec(path);
+    if (m && GAME_ID_PATTERN.test(m[1])) {
+      // the same page as "/", which reads the id from the address bar
+      return env.ASSETS.fetch(new Request(new URL('/', url), { method: request.method, headers: request.headers }));
+    }
+
+    m = /^\/ws\/g\/([^/]+)$/.exec(path);
+    if (m) {
+      if (!GAME_ID_PATTERN.test(m[1])) return new Response('Not found', { status: 404 });
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket upgrade', { status: 426 });
+      return env.GAME_ROOM.getByName(m[1]).fetch(request);
+    }
+
+    const room = parseEchoPath(path);
+    if (room !== null) {
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket upgrade', { status: 426 });
+      return env.ECHO_ROOM.getByName(room).fetch(request);
+    }
+
+    // anything else the Worker sees (e.g. /g/<bad id>): let the static files answer, usually with 404
+    return env.ASSETS.fetch(request);
   },
 };
+
+/**
+ * One online game. A thin wrapper: GameHost (worker/game-host.js) does the work, GameRoom (server/room.js) holds the
+ * game. WebSocket Hibernation API: idle sockets stay open while the object is unloaded; any message, closing socket or
+ * alarm wakes it, and GameHost reloads the room from storage.
+ */
+export class GameRoomDO extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.host = new GameHost({ storage: ctx.storage, sockets: () => ctx.getWebSockets(), makeId: () => crypto.randomUUID() });
+    // keep-alive pings are answered without waking the object
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
+  }
+
+  /** Called by the Worker (RPC) when the game is created. */
+  async create(options) {
+    return this.host.create(options, Date.now());
+  }
+
+  async fetch(request) {
+    if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket upgrade', { status: 426 });
+    const { 0: client, 1: server } = new WebSocketPair();
+    this.ctx.acceptWebSocket(server);
+    await this.host.accept(server, Date.now());
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws, message) {
+    await this.host.message(ws, message, Date.now());
+  }
+
+  async webSocketClose(ws, code, reason) {
+    try { ws.close(code, reason); } catch {}
+    await this.host.close(ws, Date.now());
+  }
+
+  async webSocketError(ws) {
+    await this.host.close(ws, Date.now());
+  }
+
+  async alarm() {
+    await this.host.alarm(Date.now());
+  }
+}
 
 /**
  * Milestone 1 test room: echoes every message back with a server timestamp.
