@@ -25,9 +25,29 @@
   the engine and tests still run on Node 18. No secrets in the repository: local ones go in `.dev.vars` (git-ignored).
 - CI also runs `wrangler deploy --dry-run`, which bundles the Worker and checks the config without deploying.
 
-## Online (planned)
-- The server holds one room per game: config, move list, clock, result, which token plays which colour. It replays moves through the same engine; clients never send state.
-- `RemoteSession` implements the same interface as `LocalSession`, so the UI barely changes. Online, local undo is replaced by a take-back request the opponent accepts.
-- Room logic is a plain class (`GameRoom`) that receives messages, a send callback and a timer interface. Adapters: Cloudflare Durable Object first, Node optional.
-- A snapshot is `config + moves + clock + result`, which the client replays with the engine.
-- Clock: the server is the only judge of flagging. Clients display from server times and an estimated offset.
+## Online room core (milestone 2)
+Pure modules, no Cloudflare or Node imports, no timers: everything is tested under `npm test` with simulated clients and a fake clock.
+- `src/protocol.js`: shared by server and client. Message types, error codes, the message checker (`parseClientMessage`:
+  size, JSON, allowed fields), the pure sliding-window `rateLimit(state, now)`, and the time-control check.
+- `server/room.js`: `GameRoom`, one game. Holds the engine config and time control, every engine state since the start,
+  the `Clock` and its snapshot after each move (for take-backs), the seats by token, the connections and their role, and an
+  open take-back request. Entry points `receive(connId, raw, now)`, `join(connId, msg, now)`, `leave(connId, now)`,
+  `tick(now)`; each returns an outbox `[{to: connId | 'all', msg} | {to, close}]`. `deadline()` says when to call `tick`.
+  Moves go through `applyMove`, clocks through `Clock`, exactly as `LocalSession` does, so a game replayed in a
+  `LocalSession` at the same times gives the identical state and clocks (tested).
+  It lives in `server/` rather than `worker/` because it is not Cloudflare code: `worker/` holds the Cloudflare adapter
+  (milestone 3 wraps `GameRoom` in a Durable Object there), and a Node adapter could import `server/room.js` unchanged.
+- `src/remote-session.js`: `RemoteSession`, the client side, with the same interface as `LocalSession` (what `ui.js` uses),
+  driven by an injected `send(msg)` and `onMessage(msg, now)`. No optimistic moves: `submit` checks the move with the
+  engine and sends it; the board changes when the server's `move` arrives. `undo` asks for a take-back; `tick` never flags.
+- Neither `server/room.js`, `src/protocol.js` nor `src/remote-session.js` is inlined into `dist/index.html` (a test checks this);
+  milestone 3 adds `RemoteSession` and `protocol.js` to the page when the UI goes online.
+- `test/room.test.js` with `test/helpers/net.js`: in-memory network of a room and `RemoteSession` clients; every message
+  goes through JSON as over a socket.
+
+## Online (planned, milestone 3 onward)
+- A Durable Object per game wraps `GameRoom`: socket messages to `receive`, socket close to `leave`, an alarm at `deadline()`
+  to `tick`. It must store the room state so a game survives the object being evicted.
+- `RemoteSession` replaces `LocalSession` in the UI for online games; new codes it can return (`NOT_A_PLAYER`, `PENDING`,
+  `NOT_READY`, `NOT_YOUR_TURN`) and the protocol error codes need `err.*` texts in all six languages.
+- Clock display: clients count down from the server's values from the moment a message arrives (network delay is ignored for now).

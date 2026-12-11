@@ -7,7 +7,7 @@ no chat at launch; server is authoritative for rules and clocks.
 |---|-----------|-----------|--------|
 | 0 | Repo and process: docs, CI running `npm test` on every push | Tests run automatically | Done |
 | 1 | Hello world deployed: static page plus WebSocket echo | A public URL works | Done |
-| 2 | Protocol and room core: authoritative engine and clock on the server, tested with simulated clients | Passing tests without a browser | |
+| 2 | Protocol and room core: authoritative engine and clock on the server, tested with simulated clients | Passing tests without a browser | Done |
 | 3 | Playable by link: create game, share `/g/<id>`, second visitor gets the other colour, others spectate | Two people play a timed game | |
 | 4 | Robustness: reconnect, abandonment timeout, take-back by consent, rematch, validation, rate limits | Network loss mid-game recovers | |
 | 5 | Identity: guest id and display name, accounts later (OAuth) | History tied to a player | |

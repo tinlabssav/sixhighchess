@@ -16,6 +16,9 @@ npm test        # runs every test in test/ with the built-in node:test runner
 ```
 src/engine.js            rules only: state, legal moves, applying moves, notation   (pure, no DOM)
 src/session.js           LocalSession: hot-seat game with undo/redo; the interface the UI talks to
+src/remote-session.js    RemoteSession: the same interface for an online game, driven by server messages
+src/protocol.js          online protocol: message checks, error codes, rate limit (see PROTOCOL.md)
+server/room.js           GameRoom: one online game on the server, the only judge of moves and clocks
 src/storage.js           saved settings (turrifex.settings.v1, moves the old sixmaking.settings.v1 once)
 src/ui.js                browser UI (SVG board, selection, move list, overlays)
 src/style.css            styles (single dark theme, wooden board drawn with SVG noise filters)
