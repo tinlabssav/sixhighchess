@@ -1,10 +1,10 @@
-// Cloudflare configuration for the Worker that hosts Six-High Chess.
+// Cloudflare configuration for the Worker that hosts Turrifex.
 //   npm run dev     -> local server at http://localhost:8787 (no Cloudflare account needed)
 //   npm run deploy  -> publishes to <name>.<your-subdomain>.workers.dev (asks you to log in the first time)
 // No secrets belong in this file: it is committed to the repository.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "six-high-chess",
+  "name": "turrifex",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
 
