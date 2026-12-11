@@ -35,6 +35,7 @@ export const ERROR_CODES = Object.freeze([
   'BAD_TOKEN', // the token does not match TOKEN_PATTERN
   'NOT_A_PLAYER', // spectators cannot move, resign or ask for take-backs
   'NOT_YOUR_TURN',
+  'WAITING_FOR_OPPONENT', // the second seat is still empty: no moves, take-backs or resignation yet
   'OUT_OF_SYNC', // the move's `ply` does not follow the server's move list; a fresh snapshot follows
   'NOTHING_TO_TAKE_BACK', // the requester has not moved yet
   'TAKEBACK_PENDING', // a take-back request is already open

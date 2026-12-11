@@ -90,6 +90,7 @@ Protocol codes:
 | `BAD_TOKEN` | the token is not 16-64 characters of `A-Z a-z 0-9 _ -` |
 | `NOT_A_PLAYER` | spectators cannot move, resign or use take-backs |
 | `NOT_YOUR_TURN` | |
+| `WAITING_FOR_OPPONENT` | the second seat is still empty: no moves, take-backs or resignation yet |
 | `OUT_OF_SYNC` | the move's `ply` does not fit; a fresh `snapshot` follows |
 | `NOTHING_TO_TAKE_BACK` | the requester has not moved yet |
 | `TAKEBACK_PENDING` | a request is already open |
