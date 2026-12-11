@@ -384,6 +384,7 @@ export class GameRoom {
       away: { ...this.awaySince },
       rematch: this.rematch ? { by: this.rematch.by } : null,
       next: this.next,
+      claimAfterMs: this.timers.claimAfterMs,
       serverTime: now,
     };
   }

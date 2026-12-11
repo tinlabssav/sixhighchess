@@ -65,7 +65,7 @@ Fields other than those listed make a message malformed. There is no draw offer 
 
 | Message | Fields | Sent to | When |
 |---|---|---|---|
-| `snapshot` | `config`, `timeControl`, `moves`, `clock`, `result`, `you`, `seats`, `away`, `spectators`, `takeback`, `rematch`, `next`, `serverTime` | one connection | after `join`, `sync`, or `OUT_OF_SYNC` |
+| `snapshot` | `config`, `timeControl`, `moves`, `clock`, `result`, `you`, `seats`, `away`, `spectators`, `takeback`, `rematch`, `next`, `claimAfterMs`, `serverTime` | one connection | after `join`, `sync`, or `OUT_OF_SYNC` |
 | `move` | `ply`, `notation`, `clock`, `serverTime` | all | a move was accepted. `notation` is the engine's canonical form (with `#` for a King). |
 | `result` | `result`, `clock`, `serverTime` | all | the game ended: by the engine after a move (`king`, `points`, `repetition`, sent right after that `move`), or by `timeout`, `resignation`, `left`, `abandoned`, `aborted` or `notStarted` |
 | `takebackOffered` | `by` | all | a player asked for a take-back |
@@ -91,7 +91,7 @@ Field details:
 - `seats`: `{r, w}`, each `'empty'` (nobody has taken it), `'connected'` or `'away'` (taken, no open connection). `spectators`: number of connected spectators.
 - `takeback`: `null` or `{by}` while a request is open.
 - `away`: `{r, w}`, for each seat the `serverTime` since which it has had no open connection, or `null` (connected, or
-  nobody has taken it). The client uses it for the claim-victory countdown.
+  nobody has taken it). With `claimAfterMs` (the 2-minute limit) the client shows the claim-victory countdown.
 - `rematch`: `null` or `{by}` while a rematch offer is open. `next`: `null`, or the id of the rematch game once it exists.
 
 ## Rules the server enforces

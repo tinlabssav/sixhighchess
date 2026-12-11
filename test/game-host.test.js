@@ -2,7 +2,7 @@
 // creation, joining, storage after every change, wake-up from storage, alarms for flag fall and expiry, token privacy.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GameHost, STORAGE_KEY } from '../worker/game-host.js';
+import { GameHost, STORAGE_KEY, MAX_SOCKETS, JOIN_WITHIN_MS } from '../worker/game-host.js';
 import { GameRoom, EXPIRY_MS } from '../server/room.js';
 import { TIMERS } from '../src/protocol.js';
 import { TOKENS } from './helpers/net.js';
@@ -79,9 +79,9 @@ function makeObject() {
 
 const OPTIONS = { config: { mode: 'basic', firstPlayer: 'r' }, timeControl: { baseMs: 60000, incMs: 0 }, hostColor: 'r', hostToken: TOKENS.a };
 
-async function startedGame(t0 = 1000) {
+async function startedGame(t0 = 1000, options = OPTIONS) {
   const obj = makeObject();
-  assert.deepEqual(await obj.current.create(OPTIONS, t0), { ok: true });
+  assert.deepEqual(await obj.current.create(options, t0), { ok: true });
   const a = await obj.open(t0);
   await obj.send(a, { type: 'join', token: TOKENS.a }, t0);
   const b = await obj.open(t0);
@@ -235,4 +235,98 @@ test('no socket, player or spectator, ever receives a token', async () => {
   const everything = [a, b, s, a2].map((ws) => ws.sent.join('\n') + JSON.stringify(ws.closed)).join('\n');
   assert.ok(everything.length > 1000);
   for (const tok of Object.values(TOKENS)) assert.ok(!everything.includes(tok), `token ${tok} leaked`);
+});
+
+// ---------- milestone 4 -----------------------------------------------------------------------------
+
+test('rematch: the host creates the new game through createGame and tells everyone its id', async () => {
+  const objects = new Map();
+  const createGame = async (options) => {
+    const o = makeObject();
+    const id = `game${objects.size + 1}xxxxxxx`.slice(0, 12);
+    objects.set(id, o);
+    return (await o.current.create(options, 9000)).ok ? id : null;
+  };
+  const obj = makeObject();
+  obj.host = () => new GameHost({ storage: obj.storage, sockets: () => obj.sockets.filter((s) => !s.closed), makeId: () => `c${++obj.n}`, createGame });
+  obj.current = obj.host();
+  await obj.current.create(OPTIONS, 0);
+  const a = await obj.open(0);
+  await obj.send(a, { type: 'join', token: TOKENS.a }, 0);
+  const b = await obj.open(0);
+  await obj.send(b, { type: 'join', token: TOKENS.b }, 0);
+  await obj.send(a, { type: 'resign' }, 1000);
+  await obj.send(a, { type: 'rematchOffer' }, 2000);
+  obj.unload(); // the offer is stored
+  await obj.send(b, { type: 'rematchAnswer', accept: true }, 3000);
+  const id = 'game1xxxxxxx';
+  for (const ws of [a, b]) assert.deepEqual(ws.last(), { type: 'rematch', id });
+  assert.equal(obj.storage.data.get(STORAGE_KEY).next, id);
+  // the new game: both seats reserved, colours swapped
+  const stored = objects.get(id).storage.data.get(STORAGE_KEY);
+  assert.deepEqual(stored.seats, { r: TOKENS.b, w: TOKENS.a });
+  assert.deepEqual(stored.timeControl, OPTIONS.timeControl);
+  for (const ws of [a, b]) for (const tok of Object.values(TOKENS)) assert.ok(!ws.sent.join('').includes(tok));
+});
+
+test('rematch: if the new game cannot be created, the players get REMATCH_FAILED', async () => {
+  const obj = makeObject();
+  obj.host = () => new GameHost({ storage: obj.storage, sockets: () => obj.sockets.filter((s) => !s.closed), makeId: () => `c${++obj.n}`, createGame: async () => { throw new Error('down'); } });
+  obj.current = obj.host();
+  await obj.current.create(OPTIONS, 0);
+  const a = await obj.open(0);
+  await obj.send(a, { type: 'join', token: TOKENS.a }, 0);
+  const b = await obj.open(0);
+  await obj.send(b, { type: 'join', token: TOKENS.b }, 0);
+  await obj.send(a, { type: 'resign' }, 1000);
+  await obj.send(a, { type: 'rematchOffer' }, 2000);
+  await obj.send(b, { type: 'rematchAnswer', accept: true }, 3000);
+  for (const ws of [a, b]) assert.deepEqual(ws.last(), { type: 'error', code: 'REMATCH_FAILED', about: 'rematchAnswer' });
+  assert.equal(obj.storage.data.get(STORAGE_KEY).rematch, null);
+});
+
+test('wake-up: a player whose socket closed while the object was unloaded can be claimed against', async () => {
+  const { obj, a, b } = await startedGame(0, { ...OPTIONS, timeControl: null });
+  await obj.send(a, { type: 'move', notation: '+a1', ply: 1 }, 100);
+  await obj.send(b, { type: 'move', notation: '+b1', ply: 2 }, 200);
+  // the server restarted: white's socket is gone without a close event reaching the game
+  b.closed = { code: 1006, reason: '' };
+  obj.unload();
+  await obj.send(a, { type: 'sync' }, 1000);
+  assert.deepEqual(a.last('snapshot').away, { r: null, w: 1000 });
+  assert.equal(obj.storage.data.get(STORAGE_KEY).awaySince.w, 1000);
+  obj.unload();
+  await obj.send(a, { type: 'claimVictory' }, 1000 + TIMERS.claimAfterMs - 1);
+  assert.equal(a.last().code, 'CLAIM_TOO_EARLY');
+  obj.unload();
+  await obj.send(a, { type: 'claimVictory' }, 1000 + TIMERS.claimAfterMs);
+  assert.deepEqual(a.last('result').result, { winner: 'r', reason: 'left' });
+});
+
+test('the alarm aborts a game nobody joins, even while the object was unloaded', async () => {
+  const obj = makeObject();
+  await obj.current.create(OPTIONS, 0);
+  const a = await obj.open(0);
+  await obj.send(a, { type: 'join', token: TOKENS.a }, 0);
+  assert.equal(obj.storage.alarm, TIMERS.noOpponentMs);
+  obj.unload();
+  await obj.current.alarm(TIMERS.noOpponentMs);
+  assert.deepEqual(a.last('result').result, { winner: null, reason: 'notStarted' });
+  assert.equal(obj.storage.alarm, TIMERS.noOpponentMs + EXPIRY_MS);
+});
+
+test('connection limit: sockets that never join make room; past the limit new sockets get ROOM_FULL (4029)', async () => {
+  const { obj } = await startedGame(0);
+  const idle = [];
+  for (let i = 0; i < MAX_SOCKETS - 2; i++) idle.push(await obj.open(100)); // never join
+  const extra = await obj.open(200);
+  assert.deepEqual(extra.last(), { type: 'error', code: 'ROOM_FULL', about: null });
+  assert.deepEqual(extra.closed, { code: 4029, reason: 'ROOM_FULL' });
+  assert.ok(idle.every((ws) => !ws.closed)); // too young to be closed
+  // after JOIN_WITHIN_MS the idle ones are closed to let a newcomer in
+  const late = await obj.open(100 + JOIN_WITHIN_MS);
+  assert.equal(late.closed, null);
+  assert.ok(idle.every((ws) => ws.closed && ws.closed.code === 4029));
+  await obj.send(late, { type: 'join', token: TOKENS.c }, 100 + JOIN_WITHIN_MS);
+  assert.equal(late.last('snapshot').you, 'spectator');
 });

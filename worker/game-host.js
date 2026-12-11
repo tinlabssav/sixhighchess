@@ -7,49 +7,63 @@
  *   sockets  () => WebSocket[]   the open hibernatable sockets (ctx.getWebSockets())
  *            each with send(text), close(code, reason), serializeAttachment(v), deserializeAttachment()
  *   makeId   () => string        a new connection id (crypto.randomUUID())
+ *   createGame  async (options) => id | null   creates another game (a rematch) with GameRoom options; null if it failed
+ *   timers   overrides for the room's TIMERS (the FAST_TIMERS test server only)
  *
  * The room is kept in memory while the object is loaded and stored under the key 'room' after every change.
  * When the object wakes up again (a message, a closing socket or the alarm), the room is rebuilt from storage and the
  * still-open sockets are put back from their attachments ({connId, token}); the token never leaves the server.
- * One alarm is always set: at the running clock's flag fall or at the 7-day expiry, whichever comes first.
+ * One alarm is always set, at GameRoom.wakeAt(): a flag fall, an abort or abandonment limit, a rematch offer running
+ * out, or the 7-day expiry, whichever comes first.
+ *
+ * Connection limit: at most MAX_SOCKETS open sockets per game. When a new one would exceed it, sockets that have not
+ * joined within JOIN_WITHIN_MS are closed first; if there is still no room, the new socket is closed with 4029.
+ * (The room itself admits at most 50 spectators; players always get in.)
  */
 import { GameRoom } from '../server/room.js';
-import { CLOSE_REPLACED } from '../src/protocol.js';
+import { CLOSE_REPLACED, CLOSE_ROOM_FULL } from '../src/protocol.js';
 
 export const STORAGE_KEY = 'room';
 /** Close code and reason when the game does not exist (never created, or deleted after expiring). */
 export const CLOSE_NO_SUCH_GAME = Object.freeze({ code: 4004, reason: 'NO_SUCH_GAME' });
+/** Open sockets per game: 2 players + 50 spectators + room for a few still joining. */
+export const MAX_SOCKETS = 64;
+/** A socket that has not sent `join` this long after opening may be closed to make room. */
+export const JOIN_WITHIN_MS = 10000;
 
 export class GameHost {
-  constructor({ storage, sockets, makeId, rateLimit } = {}) {
+  constructor({ storage, sockets, makeId, rateLimit, createGame, timers } = {}) {
     this.storage = storage;
     this.sockets = sockets;
     this.makeId = makeId;
     this.rateLimit = rateLimit;
+    this.createGame = createGame || (async () => null);
+    this.timers = timers;
     this.room = null;
     this.loaded = false;
     this.savedRevision = -1;
   }
 
-  async _load() {
+  async _load(now) {
     if (this.loaded) return this.room;
     const data = await this.storage.get(STORAGE_KEY);
-    this.room = data ? GameRoom.fromJSON(data, { rateLimit: this.rateLimit }) : null;
+    this.room = data ? GameRoom.fromJSON(data, { rateLimit: this.rateLimit, timers: this.timers }) : null;
     if (this.room) {
       for (const ws of this.sockets()) {
         const att = attachment(ws);
         if (att.connId && att.token) this.room.restoreConnection(att.connId, att.token);
       }
       this.savedRevision = this.room.revision;
+      this.room.reconcile(now); // sockets that closed while the object was not loaded count as disconnected from now
     }
     this.loaded = true;
     return this.room;
   }
 
-  /** Called once by the Worker right after it picked a new id. */
+  /** Called once, right after a new id was picked (by the Worker, or by another game for a rematch). */
   async create(options, now) {
-    if (await this._load()) return { ok: false, code: 'EXISTS' };
-    this.room = new GameRoom({ ...options, rateLimit: this.rateLimit }, now);
+    if (await this._load(now)) return { ok: false, code: 'EXISTS' };
+    this.room = new GameRoom({ ...options, rateLimit: this.rateLimit, timers: this.timers }, now);
     this.savedRevision = -1;
     await this._persist();
     return { ok: true };
@@ -57,26 +71,55 @@ export class GameHost {
 
   /** A new socket was accepted. */
   async accept(ws, now) {
-    ws.serializeAttachment({ connId: this.makeId() });
-    if (!(await this._load())) this._refuse(ws);
-    void now;
+    ws.serializeAttachment({ connId: this.makeId(), at: now });
+    if (!(await this._load(now))) return this._refuse(ws);
+    let open = this.sockets().filter((s) => !attachment(s).closed);
+    if (open.length <= MAX_SOCKETS) return;
+    for (const s of open) {
+      const att = attachment(s);
+      if (s !== ws && !att.token && now - (att.at ?? 0) >= JOIN_WITHIN_MS) this._closeSocket(s, att.connId, CLOSE_ROOM_FULL);
+    }
+    open = this.sockets().filter((s) => !attachment(s).closed);
+    if (open.length > MAX_SOCKETS) {
+      this._send(ws, { type: 'error', code: CLOSE_ROOM_FULL.reason, about: null });
+      this._closeSocket(ws, attachment(ws).connId, CLOSE_ROOM_FULL);
+    }
   }
 
   async message(ws, raw, now) {
-    const room = await this._load();
+    const room = await this._load(now);
     if (!room) return this._refuse(ws);
     const att = attachment(ws);
+    if (att.closed) return;
     const connId = att.connId || this.makeId();
     const out = room.receive(connId, raw, now);
     const token = room.tokenOf(connId);
     if (token && att.token !== token) ws.serializeAttachment({ connId, token });
-    else if (!att.connId) ws.serializeAttachment({ connId });
+    else if (!att.connId) ws.serializeAttachment({ connId, at: now });
+    await this._handle(out, now);
+  }
+
+  /** Delivers an outbox, stores the room, and creates a rematch game if the room asked for one. */
+  async _handle(out, now) {
     this._deliver(out);
     await this._persist();
+    for (const item of out) {
+      if (!item.create) continue;
+      let id = null;
+      try {
+        id = await this.createGame(item.create);
+      } catch (e) {
+        id = null;
+      }
+      const room = this.room;
+      if (!room) return;
+      this._deliver(id ? room.rematchCreated(id, now) : room.rematchFailed(now));
+      await this._persist();
+    }
   }
 
   async close(ws, now) {
-    const room = await this._load();
+    const room = await this._load(now);
     if (!room) return;
     const { connId } = attachment(ws);
     ws.serializeAttachment({ connId, closed: true });
@@ -85,7 +128,7 @@ export class GameHost {
   }
 
   async alarm(now) {
-    const room = await this._load();
+    const room = await this._load(now);
     if (!room || room.isExpired(now)) {
       for (const ws of this.sockets()) this._refuse(ws);
       await this.storage.deleteAlarm();
@@ -98,9 +141,23 @@ export class GameHost {
   }
 
   _refuse(ws) {
+    this._send(ws, { type: 'error', code: CLOSE_NO_SUCH_GAME.reason, about: null });
+    this._closeSocket(ws, attachment(ws).connId, CLOSE_NO_SUCH_GAME);
+  }
+
+  _send(ws, msg) {
     try {
-      ws.send(JSON.stringify({ type: 'error', code: CLOSE_NO_SUCH_GAME.reason, about: null }));
-      ws.close(CLOSE_NO_SUCH_GAME.code, CLOSE_NO_SUCH_GAME.reason);
+      ws.send(JSON.stringify(msg));
+    } catch (e) {
+      /* already closed */
+    }
+  }
+
+  /** Closes a socket and forgets its token: it no longer holds a seat. */
+  _closeSocket(ws, connId, { code, reason }) {
+    ws.serializeAttachment({ connId, closed: true });
+    try {
+      ws.close(code, reason);
     } catch (e) {
       /* already closed */
     }
@@ -125,16 +182,12 @@ export class GameHost {
       if (att.connId && !att.closed) byConn.set(att.connId, ws);
     }
     for (const item of out) {
+      if (item.create) continue; // for _handle, never sent
       if (item.close) {
         const ws = byConn.get(item.to);
         if (!ws) continue;
-        ws.serializeAttachment({ connId: item.to, closed: true }); // forget the token: this socket no longer holds the seat
         byConn.delete(item.to);
-        try {
-          ws.close(item.close.code, item.close.reason);
-        } catch (e) {
-          /* already closed */
-        }
+        this._closeSocket(ws, item.to, item.close);
         continue;
       }
       const ids = item.to === 'all' ? this.room.connectionIds() : [item.to];
@@ -157,4 +210,4 @@ function attachment(ws) {
   return a && typeof a === 'object' ? a : {};
 }
 
-export { CLOSE_REPLACED };
+export { CLOSE_REPLACED, CLOSE_ROOM_FULL };

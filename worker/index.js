@@ -13,6 +13,23 @@ const json = (body, status = 200) =>
 
 const randomBytes = (n) => crypto.getRandomValues(new Uint8Array(n));
 
+/**
+ * Shorter abandonment limits for the browser test only (npm run dev:e2e passes FAST_TIMERS=1 on the command line).
+ * Never set FAST_TIMERS on Cloudflare.
+ */
+const FAST_TIMERS = Object.freeze({ claimAfterMs: 3000, abandonAfterMs: 20000, noOpponentMs: 120000, noFirstMoveMs: 60000, rematchOfferMs: 20000 });
+const timersFor = (env) => (env.FAST_TIMERS === '1' ? FAST_TIMERS : undefined);
+
+/** Creates a game with GameRoom `options` under a fresh random id; the id, or null after 3 taken ids. */
+async function createWithFreshId(env, options) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const id = makeGameId(randomBytes(12));
+    const res = await env.GAME_ROOM.getByName(id).create(options);
+    if (res.ok) return id;
+  }
+  return null;
+}
+
 async function createGame(request, env) {
   if (request.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405);
   // JSON only: a plain cross-site form cannot send this content type without the browser asking first
@@ -27,12 +44,8 @@ async function createGame(request, env) {
   }
   const parsed = parseCreateRequest(body, randomBytes(1)[0]);
   if (!parsed.ok) return json({ error: parsed.code }, 400);
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const id = makeGameId(randomBytes(12));
-    const res = await env.GAME_ROOM.getByName(id).create(parsed.options);
-    if (res.ok) return json({ id }, 201);
-  }
-  return json({ error: 'TRY_AGAIN' }, 503);
+  const id = await createWithFreshId(env, parsed.options);
+  return id ? json({ id }, 201) : json({ error: 'TRY_AGAIN' }, 503);
 }
 
 export default {
@@ -74,12 +87,18 @@ export default {
 export class GameRoomDO extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.host = new GameHost({ storage: ctx.storage, sockets: () => ctx.getWebSockets(), makeId: () => crypto.randomUUID() });
+    this.host = new GameHost({
+      storage: ctx.storage,
+      sockets: () => ctx.getWebSockets(),
+      makeId: () => crypto.randomUUID(),
+      createGame: (options) => createWithFreshId(env, options), // a rematch: another GameRoomDO
+      timers: timersFor(env),
+    });
     // keep-alive pings are answered without waking the object
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
   }
 
-  /** Called by the Worker (RPC) when the game is created. */
+  /** Called (RPC) by the Worker, or by another game for a rematch, when the game is created. */
   async create(options) {
     return this.host.create(options, Date.now());
   }
