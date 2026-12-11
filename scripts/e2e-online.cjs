@@ -3,7 +3,8 @@
 //   terminal 1:  npm run dev:e2e     (the local server with TEST_SERVER=1: claim victory after 3 s instead of 2 minutes,
 //                                     the Play now question after 5 s instead of 2 minutes)
 //   terminal 2:  npm run test:e2e
-// Three separate browser contexts play the roles of a normal window, a private window and a spectator.
+// Separate browser contexts play the roles of a normal window, a private window and a spectator. Milestone 7: a
+// finished game opened in a fresh private window (replay), Copy/Download game, and Load game in the offline page.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -219,8 +220,110 @@ const BASE = process.env.BASE || 'http://localhost:8787';
 
   const D = await page('D');
   await D.goto(BASE + '/g/aaaaaaaaaaaa');
-  await D.waitForFunction(() => document.querySelector('#netbar').textContent.includes('does not exist'));
+  await D.waitForFunction(() => document.querySelector('#netbar').textContent.includes('This game no longer exists.'));
   step('an unknown game says so');
+
+  // ---------- finished games: replay, export and import (milestone 7) ----------
+  // the first game (Bálint red, Ελένη white, +c3 +c4, red resigned) opened in a fresh private window
+  const V = await page('V');
+  const sockets = [];
+  V.on('websocket', (ws) => sockets.push(ws.url()));
+  await V.goto(url);
+  await V.waitForSelector('#banner:not([hidden])');
+  assert.match(await V.textContent('#netbar'), /^Replay\s*Classic · Unlimited · \d{4}-\d{2}-\d{2}$/);
+  assert.equal(await V.textContent('#banner .bcard h2'), 'White wins');
+  assert.equal(await V.textContent('#banner .bcard p'), 'Red resigned.');
+  assert.equal(await V.textContent('#banner .winner'), 'Ελένη');
+  assert.deepEqual(await names(V), ['Ελένη', 'Bálint']);
+  assert.equal(await moves(V), '+c3 +c4');
+  assert.ok(await V.isVisible('#banner #bn-new'));
+  assert.ok(await V.isVisible('#banner #bn-lobby'));
+  assert.equal(await V.$('#banner [data-rm]'), null); // no rematch for a visitor
+  assert.equal(await V.$$eval('.clock', (els) => els.length), 0); // no clocks
+  assert.equal(await V.$('#mactions #btn-resign, #mactions #btn-takeback, #mactions #btn-abort'), null);
+  assert.deepEqual(sockets.filter((u) => u.includes('/ws/g/')), []); // the replay needs no socket
+  assert.deepEqual(await V.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('turrifex.token.'))), []);
+  assert.ok(!/spectator|connected|away|watching/i.test(await V.innerText('.app')));
+  // navigate: View board, arrow keys, the buttons
+  await V.click('#banner #bn-view');
+  await V.keyboard.press('ArrowLeft');
+  assert.equal(await V.textContent('#moves .mv.cur'), '+c3');
+  assert.match(await V.textContent('#status'), /White to move/);
+  await V.click('#nav-first');
+  assert.equal(await V.$('#moves .mv.cur'), null);
+  await click(V, 'a1'); // nothing can be played
+  assert.equal(await moves(V), '+c3 +c4');
+  await V.click('#nav-next');
+  await V.keyboard.press('ArrowRight');
+  assert.equal(await V.textContent('#moves .mv.cur'), '+c4');
+  assert.match(await V.textContent('#status'), /White wins/);
+  step('a finished game\'s link in a fresh private window: a read-only replay with names, result and navigation, no socket');
+
+  // export from the replay: copy and download give the same text, with nothing that is not on screen
+  await V.click('#mactions #btn-copygame');
+  await V.waitForFunction(() => document.querySelector('#notice').textContent === 'Game copied.');
+  const copied = await V.evaluate(() => navigator.clipboard.readText());
+  assert.match(copied, /^Turrifex game record\nFormat: 1\nMode: Classic\n/);
+  assert.match(copied, /\nRed: Bálint\nWhite: Ελένη\nResult: White wins\nReason: resignation\n/);
+  assert.match(copied, /\n\n1\. \+c3 \+c4\n$/);
+  const [dl] = await Promise.all([V.waitForEvent('download'), V.click('#mactions #btn-download')]);
+  assert.match(dl.suggestedFilename(), /^turrifex-\d{4}-\d{2}-\d{2}-[a-z2-9]{12}\.txt$/);
+  const downloaded = require('node:fs').readFileSync(await dl.path(), 'utf8');
+  assert.equal(downloaded, copied);
+  const tokenA = await A.evaluate((id) => localStorage.getItem('turrifex.token.' + id), url.split('/').pop());
+  assert.ok(tokenA && !copied.includes(tokenA));
+  step('Copy game and Download game give the same text: settings, names, result, date and moves only');
+
+  // a player of that game sees the same replay over the socket (A has its seat token)
+  const A2 = await contexts[1].newPage();
+  await A2.goto(url);
+  await A2.waitForSelector('#banner:not([hidden])');
+  assert.match(await A2.textContent('#netbar'), /You play Red\s*Classic · Unlimited · \d{4}-/);
+  assert.equal(await A2.textContent('#banner .bcard h2'), 'White wins');
+  assert.equal(await moves(A2), '+c3 +c4');
+  assert.ok(await A2.isVisible('#banner #bn-copygame'));
+  await A2.close();
+  step('a player opening the finished game sees the same result and moves, with export');
+
+  // import in the offline single-file page: refused texts change nothing; a good one opens as a replay
+  await F.click('#btn-new');
+  await F.click('#btn-loadgame');
+  await F.fill('#loadText', '<html><body><script>window.__pwned=1</script></body></html>');
+  await F.click('#btn-load');
+  assert.equal(await F.textContent('#load-error'), 'This is not a Turrifex game record.');
+  await F.fill('#loadText', copied.replace('1. +c3 +c4', '1. +c3 +c3'));
+  await F.click('#btn-load');
+  assert.equal(await F.textContent('#load-error'), 'Move 1 by White is not allowed in that position. Nothing was loaded.');
+  await F.fill('#loadText', copied.replace('Format: 1', 'Format: 9'));
+  await F.click('#btn-load');
+  assert.match(await F.textContent('#load-error'), /newer version/);
+  await F.setInputFiles('#loadFile', { name: 'evil.txt', mimeType: 'text/plain', buffer: Buffer.from(copied.replace('Red: Bálint', 'Red: <img src=x onerror=alert(1)>')) });
+  await F.waitForFunction(() => document.querySelector('#load-error').textContent.includes('missing or damaged'));
+  await F.click('#loadgame-close');
+  assert.equal(await moves(F), '+a1 +b1'); // the local game is untouched
+  await F.click('#btn-new');
+  await F.click('#btn-loadgame');
+  await F.setInputFiles('#loadFile', { name: 'game.txt', mimeType: 'text/plain', buffer: Buffer.from(copied) });
+  await F.waitForSelector('#loadgame', { state: 'hidden' });
+  assert.match(await F.textContent('#netbar'), /^Loaded game/);
+  assert.equal(await F.textContent('#banner .bcard h2'), 'White wins');
+  assert.deepEqual(await names(F), ['Ελένη', 'Bálint']);
+  assert.equal(await moves(F), '+c3 +c4');
+  assert.equal(await F.$('#banner #bn-lobby'), null); // offline: no online play
+  assert.equal(await F.evaluate(() => window.__pwned), undefined);
+  step('Load game in the offline page: bad, too new, illegal and hostile texts are refused with a message; a good one is a replay');
+
+  // play on from the position after move 1, as an untimed game on this screen
+  await F.click('#banner #bn-view');
+  await F.click('#nav-first');
+  await F.click('#nav-next');
+  await F.click('#mactions #btn-playon');
+  assert.equal(await moves(F), '+c3');
+  assert.equal(await F.$$eval('.clock', (els) => els.length), 0);
+  assert.equal(await F.isHidden('#netbar'), true);
+  await click(F, 'a1');
+  assert.equal(await moves(F), '+c3 +a1');
+  step('"Play on from here" continues a loaded game from the shown position as an untimed local game');
 
   // timed game lost on time by the server alarm, with nobody sending anything
   const T1 = await page('T1');
