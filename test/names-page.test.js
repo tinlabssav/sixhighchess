@@ -31,6 +31,18 @@ test('names are filled in with textContent, and notices are shown with textConte
   assert.match(ui, /const nameSlot = \(c\) => `<bdi class="pname" data-c="\$\{c === 'w' \? 'w' : 'r'\}"><\/bdi>`;/);
 });
 
+test('the lobby list (milestone 6) is built with createElement and textContent, never as HTML', () => {
+  const fn = /function renderSeeks[\s\S]*?\n}/.exec(ui);
+  assert.ok(fn, 'renderSeeks is missing');
+  assert.doesNotMatch(fn[0], /innerHTML|insertAdjacentHTML|outerHTML|`/);
+  assert.match(fn[0], /name\.textContent = String\(g\.name\)/);
+  // the other lobby renderers use HTML strings, but only with our own texts: never anything from the list
+  for (const other of ['renderQuick', 'renderLobby']) {
+    const body = new RegExp(`function ${other}[\\s\\S]*?\\n}`).exec(ui)[0];
+    assert.doesNotMatch(body, /\.games|g\.name|\.name\b/, other);
+  }
+});
+
 test('the built page contains the shared name rule', () => {
   const html = fs.readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('function checkName('));

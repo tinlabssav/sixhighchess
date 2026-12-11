@@ -58,12 +58,24 @@ export function rememberToken(id, tok) {
 }
 
 /**
- * Asks the server for a new game. body = { config, timeControl, color, token }. Resolves to the game id.
- * Rejects with an error whose `code` is TOO_MANY_GAMES when this client has created too many games recently.
+ * Asks the server for a new game. body = { config, timeControl, color, token } and, for a public game (milestone 6),
+ * public: true, lobbyToken, name. Resolves to the game id. Rejects with an error whose `code` is TOO_MANY_GAMES when
+ * this client has created too many games recently, or the lobby's refusal code for a public game.
  */
 export async function createOnlineGame(body) {
   const res = await fetch('/api/games', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (res.status === 429) throw Object.assign(new Error('too many games'), { code: 'TOO_MANY_GAMES' });
+  if (res.status === 409) {
+    // a public game the lobby refused (milestone 6): HAS_OPEN_GAME, IN_QUEUE, TOO_MANY_OPEN_GAMES, LOBBY_FULL
+    let code = 'LOBBY_FULL';
+    try {
+      const data = await res.json();
+      if (data && typeof data.error === 'string' && /^[A-Z_]{3,40}$/.test(data.error)) code = data.error;
+    } catch (e) {
+      /* keep the generic code */
+    }
+    throw Object.assign(new Error('refused by the lobby'), { code });
+  }
   if (res.status !== 201) throw new Error(`create failed: ${res.status}`);
   const data = await res.json();
   if (!data || typeof data.id !== 'string') throw new Error('create failed: bad answer');

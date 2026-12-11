@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STRINGS, LANGUAGES, t, detectLanguage, setLanguage, getLanguage, errorKey } from '../src/i18n.js';
 import { ERROR_CODES } from '../src/protocol.js';
+import { LOBBY_ERROR_CODES, LOBBY_SHARED_CODES } from '../src/lobby-protocol.js';
 
 const placeholders = (v) => {
   const text = typeof v === 'object' ? Object.values(v).join(' ') : v;
@@ -80,7 +81,7 @@ test('every error code a player can get has its own translated message (not the 
   const engine = ['GAME_OVER', 'MALFORMED', 'SQUARE_OCCUPIED', 'NO_DISKS', 'EMPTY_SOURCE', 'BAD_COUNT', 'UNREACHABLE', 'KO'];
   const client = ['OFFLINE', 'PENDING', 'NOT_READY', 'VIEWING']; // from RemoteSession and the page
   const http = ['TOO_MANY_GAMES']; // from creating a game
-  for (const code of [...ERROR_CODES, ...engine, ...client, ...http]) {
+  for (const code of [...ERROR_CODES, ...engine, ...client, ...http, ...LOBBY_ERROR_CODES, ...LOBBY_SHARED_CODES]) {
     const key = errorKey(code);
     assert.ok(key, `no message for ${code}`);
     for (const { code: lang } of LANGUAGES) assert.ok(STRINGS[lang][key], `${lang}: ${key}`);

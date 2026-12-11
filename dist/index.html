@@ -256,6 +256,32 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .namefield .namemsg.bad { color: var(--bad); }
 .namefield .namemsg:empty { display: none; }
 
+/* Lobby (milestone 6) */
+.lobbystatus { margin: 0; color: var(--muted); font-size: 14px; }
+.lobbystatus:empty { display: none; }
+.lobbysec { display: flex; flex-direction: column; gap: 8px; }
+.lobbyhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.lobbyhead h3 { margin: 0; }
+.quick .qrow { display: grid; grid-template-columns: minmax(90px, 1.2fr) repeat(4, 1fr); gap: 6px; align-items: stretch; margin-bottom: 6px; }
+.quick .qmode { align-self: center; font-size: 14px; }
+.quick button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 7px 4px; }
+.quick button small { color: var(--muted); font-size: 11.5px; }
+.quick .searching { display: flex; flex-direction: column; gap: 8px; }
+.quick .qbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.seeks table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.seeks th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12.5px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.seeks td { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.seeks td.act { text-align: right; white-space: nowrap; }
+.seeks tr.mine td { background: rgba(255, 255, 255, 0.04); }
+.seeks .minetag { display: block; color: var(--muted); font-size: 12px; }
+.seeks .none { color: var(--muted); font-size: 14px; margin: 4px 0; }
+.seeks bdi { overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .quick .qrow { grid-template-columns: repeat(4, 1fr); }
+  .quick .qmode { grid-column: 1 / -1; }
+  .seeks th.time, .seeks td.time { display: none; }
+}
+
 </style>
 </head>
 <body>
@@ -267,6 +293,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
     </div>
     <nav class="actions">
       <button type="button" id="btn-new" data-i18n="btn.new">New game</button>
+      <button type="button" id="btn-lobby" data-i18n="btn.playOnline" hidden>Play online</button>
       <button type="button" id="btn-settings" data-i18n="btn.settings">Settings</button>
       <button type="button" id="btn-rules" data-i18n="btn.rules">Rules</button>
     </nav>
@@ -334,8 +361,30 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
       </div>
       <p class="muted small" data-i18n="ng.color.note"></p>
     </fieldset>
+    <fieldset id="whoSet" hidden>
+      <legend data-i18n="ng.who">Who can join</legend>
+      <label class="opt"><input type="radio" name="who" value="link" checked><span><b data-i18n="ng.who.link">Only people with the link</b></span></label>
+      <label class="opt"><input type="radio" name="who" value="public"><span><b data-i18n="ng.who.public">Anyone (listed in the lobby)</b></span></label>
+    </fieldset>
     <p id="ng-error" class="ngerror" role="alert"></p>
     <div class="row"><button type="button" class="primary" id="btn-start">Start game</button></div>
+  </div>
+</div>
+
+<div id="lobby" class="overlay" hidden>
+  <div class="card wide" role="dialog" aria-labelledby="lobby-title">
+    <div class="cardhead"><h2 id="lobby-title" data-i18n="lobby.title">Play online</h2><button type="button" id="lobby-close" data-i18n="btn.close">Close</button></div>
+    <p id="lobby-status" class="lobbystatus" role="status"></p>
+    <section class="lobbysec">
+      <h3 data-i18n="lobby.playNow">Play now</h3>
+      <div id="quick" class="quick"></div>
+    </section>
+    <section class="lobbysec">
+      <div class="lobbyhead"><h3 data-i18n="lobby.openGames">Open games</h3><button type="button" id="lobby-create" data-i18n="btn.createGame">Create game</button></div>
+      <p id="lobby-msg" class="ngerror" role="alert"></p>
+      <div id="seeks" class="seeks"></div>
+      <p id="lobby-waiting" class="muted small"></p>
+    </section>
   </div>
 </div>
 
@@ -1228,6 +1277,45 @@ const DEFAULT_LANGUAGE = 'en';
 const STRINGS = {
   en: {
     'app.name': 'Turrifex',
+    // lobby and Play now (milestone 6)
+    'btn.playOnline': 'Play online',
+    'lobby.title': 'Play online',
+    'lobby.playNow': 'Play now',
+    'lobby.playNowNote': 'Pick a game: you are paired with the next player who picks the same one. Colours are random.',
+    'lobby.searching': 'Looking for an opponent: {game}',
+    'lobby.keepOpen': 'Keep this window open while you wait.',
+    'lobby.waitLong': 'Nobody has picked this game in the last 2 minutes.',
+    'btn.keepWaiting': 'Keep waiting',
+    'btn.createInstead': 'Create a public game instead',
+    'lobby.openGames': 'Open games',
+    'lobby.none': 'No open games right now. Create one, or use Play now.',
+    'lobby.waitingTotal': { one: '{n} player is waiting in Play now.', other: '{n} players are waiting in Play now.' },
+    'lobby.waitingN': { one: '{n} waiting', other: '{n} waiting' },
+    'btn.createGame': 'Create game',
+    'btn.join': 'Join',
+    'lobby.mine': 'Your game',
+    'lobby.th.player': 'Player',
+    'lobby.th.game': 'Game',
+    'lobby.th.time': 'Time',
+    'lobby.th.color': 'Their colour',
+    'lobby.colorRandom': 'Random',
+    'lobby.unlimited': 'Unlimited',
+    'lobby.marathon': { one: 'Marathon, {n} point', other: 'Marathon, {n} points' },
+    'lobby.connecting': 'Connecting to the lobby…',
+    'lobby.reconnecting': 'Connection to the lobby lost. Reconnecting…',
+    'lobby.joining': 'Joining…',
+    'ng.who': 'Who can join',
+    'ng.who.link': 'Only people with the link',
+    'ng.who.public': 'Anyone (listed in the lobby)',
+    'btn.createPublic': 'Create and list',
+    'online.waitPublic': 'Your game is listed in the lobby. It starts as soon as someone joins. You can also send the link.',
+    'err.NOT_AVAILABLE': 'That game is no longer available.',
+    'err.OWN_GAME': 'This is your own game.',
+    'err.IN_QUEUE': 'You are waiting in Play now. Cancel that first.',
+    'err.HAS_OPEN_GAME': 'You already have an open public game. Cancel it first.',
+    'err.TOO_MANY_OPEN_GAMES': 'Too many open public games from your network. Wait until one starts or is cancelled.',
+    'err.LOBBY_FULL': 'The lobby is full right now. Try again later.',
+    'err.PAIRING_FAILED': 'The game could not be created. Try again.',
     // player names (milestone 5)
     'err.NAME_TOO_SHORT': 'A name needs at least 2 characters.',
     'err.NAME_TOO_LONG': 'A name can have at most 20 characters.',
@@ -1483,6 +1571,45 @@ const STRINGS = {
 
   hu: {
     'app.name': 'Turrifex',
+    // lobby and Play now (milestone 6)
+    'btn.playOnline': 'Játék online',
+    'lobby.title': 'Játék online',
+    'lobby.playNow': 'Azonnali játék',
+    'lobby.playNowNote': 'Válassz egy játékot: azzal a következő játékossal kerülsz párba, aki ugyanezt választja. A színeket sorsolás dönti el.',
+    'lobby.searching': 'Ellenfél keresése: {game}',
+    'lobby.keepOpen': 'Várakozás közben tartsd nyitva ezt az ablakot.',
+    'lobby.waitLong': 'Az elmúlt 2 percben senki sem választotta ezt a játékot.',
+    'btn.keepWaiting': 'Várok tovább',
+    'btn.createInstead': 'Inkább nyilvános játékot hozok létre',
+    'lobby.openGames': 'Nyitott játékok',
+    'lobby.none': 'Most nincs nyitott játék. Hozz létre egyet, vagy válaszd az azonnali játékot.',
+    'lobby.waitingTotal': { other: '{n} játékos vár azonnali játékra.' },
+    'lobby.waitingN': { other: '{n} vár' },
+    'btn.createGame': 'Játék létrehozása',
+    'btn.join': 'Csatlakozás',
+    'lobby.mine': 'A te játékod',
+    'lobby.th.player': 'Játékos',
+    'lobby.th.game': 'Játék',
+    'lobby.th.time': 'Idő',
+    'lobby.th.color': 'Az ő színe',
+    'lobby.colorRandom': 'Véletlen',
+    'lobby.unlimited': 'Korlátlan',
+    'lobby.marathon': { other: 'Maraton, {n} pont' },
+    'lobby.connecting': 'Kapcsolódás a lobbihoz…',
+    'lobby.reconnecting': 'Megszakadt a kapcsolat a lobbival. Újracsatlakozás…',
+    'lobby.joining': 'Csatlakozás…',
+    'ng.who': 'Ki csatlakozhat',
+    'ng.who.link': 'Csak akinek megvan a link',
+    'ng.who.public': 'Bárki (megjelenik a lobbiban)',
+    'btn.createPublic': 'Létrehozás és közzététel',
+    'online.waitPublic': 'A játékod megjelent a lobbiban. Akkor kezdődik, amikor valaki csatlakozik. A linket is elküldheted.',
+    'err.NOT_AVAILABLE': 'Ez a játék már nem elérhető.',
+    'err.OWN_GAME': 'Ez a saját játékod.',
+    'err.IN_QUEUE': 'Azonnali játékra vársz. Előbb azt szakítsd meg.',
+    'err.HAS_OPEN_GAME': 'Már van egy nyitott nyilvános játékod. Előbb azt vond vissza.',
+    'err.TOO_MANY_OPEN_GAMES': 'A hálózatodról túl sok nyilvános játék vár ellenfélre. Várj, amíg valamelyik elindul vagy visszavonják.',
+    'err.LOBBY_FULL': 'A lobbi most tele van. Próbáld újra később.',
+    'err.PAIRING_FAILED': 'Nem sikerült létrehozni a játékot. Próbáld újra.',
     // player names (milestone 5)
     'err.NAME_TOO_SHORT': 'A név legalább 2 karakterből álljon.',
     'err.NAME_TOO_LONG': 'A név legfeljebb 20 karakter lehet.',
@@ -1738,6 +1865,45 @@ const STRINGS = {
 
   de: {
     'app.name': 'Turrifex',
+    // lobby and Play now (milestone 6)
+    'btn.playOnline': 'Online spielen',
+    'lobby.title': 'Online spielen',
+    'lobby.playNow': 'Sofort spielen',
+    'lobby.playNowNote': 'Wähle ein Spiel: Du spielst gegen die nächste Person, die dasselbe wählt. Die Farben werden ausgelost.',
+    'lobby.searching': 'Suche nach einem Gegenüber: {game}',
+    'lobby.keepOpen': 'Lass dieses Fenster offen, während du wartest.',
+    'lobby.waitLong': 'In den letzten 2 Minuten hat niemand dieses Spiel gewählt.',
+    'btn.keepWaiting': 'Weiter warten',
+    'btn.createInstead': 'Stattdessen ein öffentliches Spiel erstellen',
+    'lobby.openGames': 'Offene Spiele',
+    'lobby.none': 'Gerade gibt es keine offenen Spiele. Erstelle eins oder nutze „Sofort spielen“.',
+    'lobby.waitingTotal': { one: '{n} Person wartet bei „Sofort spielen“.', other: '{n} Personen warten bei „Sofort spielen“.' },
+    'lobby.waitingN': { one: '{n} wartet', other: '{n} warten' },
+    'btn.createGame': 'Spiel erstellen',
+    'btn.join': 'Beitreten',
+    'lobby.mine': 'Dein Spiel',
+    'lobby.th.player': 'Name',
+    'lobby.th.game': 'Spiel',
+    'lobby.th.time': 'Zeit',
+    'lobby.th.color': 'Farbe des Gegenübers',
+    'lobby.colorRandom': 'Zufällig',
+    'lobby.unlimited': 'Unbegrenzt',
+    'lobby.marathon': { one: 'Marathon, {n} Punkt', other: 'Marathon, {n} Punkte' },
+    'lobby.connecting': 'Verbindung zur Lobby…',
+    'lobby.reconnecting': 'Verbindung zur Lobby verloren. Neuer Versuch…',
+    'lobby.joining': 'Beitreten…',
+    'ng.who': 'Wer kann beitreten',
+    'ng.who.link': 'Nur wer den Link hat',
+    'ng.who.public': 'Alle (in der Lobby gelistet)',
+    'btn.createPublic': 'Erstellen und listen',
+    'online.waitPublic': 'Dein Spiel steht in der Lobby. Es beginnt, sobald jemand beitritt. Du kannst auch den Link schicken.',
+    'err.NOT_AVAILABLE': 'Dieses Spiel ist nicht mehr verfügbar.',
+    'err.OWN_GAME': 'Das ist dein eigenes Spiel.',
+    'err.IN_QUEUE': 'Du wartest bei „Sofort spielen“. Brich das zuerst ab.',
+    'err.HAS_OPEN_GAME': 'Du hast schon ein offenes öffentliches Spiel. Brich es zuerst ab.',
+    'err.TOO_MANY_OPEN_GAMES': 'Zu viele offene öffentliche Spiele aus deinem Netzwerk. Warte, bis eines beginnt oder abgebrochen wird.',
+    'err.LOBBY_FULL': 'Die Lobby ist gerade voll. Versuche es später noch einmal.',
+    'err.PAIRING_FAILED': 'Das Spiel konnte nicht erstellt werden. Versuche es noch einmal.',
     // player names (milestone 5)
     'err.NAME_TOO_SHORT': 'Ein Name braucht mindestens 2 Zeichen.',
     'err.NAME_TOO_LONG': 'Ein Name darf höchstens 20 Zeichen haben.',
@@ -1993,6 +2159,45 @@ const STRINGS = {
 
   fr: {
     'app.name': 'Turrifex',
+    // lobby and Play now (milestone 6)
+    'btn.playOnline': 'Jouer en ligne',
+    'lobby.title': 'Jouer en ligne',
+    'lobby.playNow': 'Partie rapide',
+    'lobby.playNowNote': 'Choisissez une partie : vous jouerez contre le prochain joueur qui choisit la même. Les couleurs sont tirées au sort.',
+    'lobby.searching': 'Recherche d’un adversaire : {game}',
+    'lobby.keepOpen': 'Gardez cette fenêtre ouverte pendant l’attente.',
+    'lobby.waitLong': 'Personne n’a choisi cette partie au cours des 2 dernières minutes.',
+    'btn.keepWaiting': 'Continuer d’attendre',
+    'btn.createInstead': 'Créer plutôt une partie publique',
+    'lobby.openGames': 'Parties ouvertes',
+    'lobby.none': 'Aucune partie ouverte pour l’instant. Créez-en une ou utilisez la partie rapide.',
+    'lobby.waitingTotal': { one: '{n} joueur attend une partie rapide.', other: '{n} joueurs attendent une partie rapide.' },
+    'lobby.waitingN': { one: '{n} en attente', other: '{n} en attente' },
+    'btn.createGame': 'Créer une partie',
+    'btn.join': 'Rejoindre',
+    'lobby.mine': 'Votre partie',
+    'lobby.th.player': 'Joueur',
+    'lobby.th.game': 'Partie',
+    'lobby.th.time': 'Temps',
+    'lobby.th.color': 'Sa couleur',
+    'lobby.colorRandom': 'Au hasard',
+    'lobby.unlimited': 'Illimité',
+    'lobby.marathon': { one: 'Marathon, {n} point', other: 'Marathon, {n} points' },
+    'lobby.connecting': 'Connexion au salon…',
+    'lobby.reconnecting': 'Connexion au salon perdue. Reconnexion…',
+    'lobby.joining': 'Connexion à la partie…',
+    'ng.who': 'Qui peut rejoindre',
+    'ng.who.link': 'Seulement les personnes qui ont le lien',
+    'ng.who.public': 'Tout le monde (affichée dans le salon)',
+    'btn.createPublic': 'Créer et publier',
+    'online.waitPublic': 'Votre partie est affichée dans le salon. Elle commence dès que quelqu’un la rejoint. Vous pouvez aussi envoyer le lien.',
+    'err.NOT_AVAILABLE': 'Cette partie n’est plus disponible.',
+    'err.OWN_GAME': 'C’est votre propre partie.',
+    'err.IN_QUEUE': 'Vous attendez une partie rapide. Annulez d’abord.',
+    'err.HAS_OPEN_GAME': 'Vous avez déjà une partie publique ouverte. Annulez-la d’abord.',
+    'err.TOO_MANY_OPEN_GAMES': 'Trop de parties publiques ouvertes depuis votre réseau. Attendez qu’une commence ou soit annulée.',
+    'err.LOBBY_FULL': 'Le salon est plein pour le moment. Réessayez plus tard.',
+    'err.PAIRING_FAILED': 'La partie n’a pas pu être créée. Réessayez.',
     // player names (milestone 5)
     'err.NAME_TOO_SHORT': 'Un nom doit compter au moins 2 caractères.',
     'err.NAME_TOO_LONG': 'Un nom peut compter au plus 20 caractères.',
@@ -2248,6 +2453,45 @@ const STRINGS = {
 
   ru: {
     'app.name': 'Turrifex',
+    // lobby and Play now (milestone 6)
+    'btn.playOnline': 'Играть онлайн',
+    'lobby.title': 'Играть онлайн',
+    'lobby.playNow': 'Быстрая игра',
+    'lobby.playNowNote': 'Выберите игру: вашим соперником станет следующий игрок, выбравший такую же. Цвета определяются случайно.',
+    'lobby.searching': 'Поиск соперника: {game}',
+    'lobby.keepOpen': 'Не закрывайте это окно, пока ждёте.',
+    'lobby.waitLong': 'За последние 2 минуты никто не выбрал эту игру.',
+    'btn.keepWaiting': 'Ждать дальше',
+    'btn.createInstead': 'Создать открытую игру',
+    'lobby.openGames': 'Открытые игры',
+    'lobby.none': 'Сейчас открытых игр нет. Создайте свою или выберите быструю игру.',
+    'lobby.waitingTotal': { one: '{n} игрок ждёт быструю игру.', few: '{n} игрока ждут быструю игру.', many: '{n} игроков ждут быструю игру.', other: '{n} игрока ждут быструю игру.' },
+    'lobby.waitingN': { one: '{n} ждёт', few: '{n} ждут', many: '{n} ждут', other: '{n} ждут' },
+    'btn.createGame': 'Создать игру',
+    'btn.join': 'Присоединиться',
+    'lobby.mine': 'Ваша игра',
+    'lobby.th.player': 'Игрок',
+    'lobby.th.game': 'Игра',
+    'lobby.th.time': 'Время',
+    'lobby.th.color': 'Цвет соперника',
+    'lobby.colorRandom': 'Случайно',
+    'lobby.unlimited': 'Без ограничения',
+    'lobby.marathon': { one: 'Марафон, {n} очко', few: 'Марафон, {n} очка', many: 'Марафон, {n} очков', other: 'Марафон, {n} очка' },
+    'lobby.connecting': 'Подключение к лобби…',
+    'lobby.reconnecting': 'Связь с лобби потеряна. Переподключение…',
+    'lobby.joining': 'Подключение к игре…',
+    'ng.who': 'Кто может присоединиться',
+    'ng.who.link': 'Только те, у кого есть ссылка',
+    'ng.who.public': 'Любой (игра видна в лобби)',
+    'btn.createPublic': 'Создать и опубликовать',
+    'online.waitPublic': 'Ваша игра видна в лобби. Она начнётся, как только кто-нибудь присоединится. Можно также отправить ссылку.',
+    'err.NOT_AVAILABLE': 'Эта игра больше недоступна.',
+    'err.OWN_GAME': 'Это ваша собственная игра.',
+    'err.IN_QUEUE': 'Вы ждёте быструю игру. Сначала отмените ожидание.',
+    'err.HAS_OPEN_GAME': 'У вас уже есть открытая игра. Сначала отмените её.',
+    'err.TOO_MANY_OPEN_GAMES': 'Из вашей сети открыто слишком много игр. Подождите, пока одна начнётся или будет отменена.',
+    'err.LOBBY_FULL': 'Лобби сейчас заполнено. Попробуйте позже.',
+    'err.PAIRING_FAILED': 'Не удалось создать игру. Попробуйте ещё раз.',
     // player names (milestone 5)
     'err.NAME_TOO_SHORT': 'Имя должно содержать не меньше 2 символов.',
     'err.NAME_TOO_LONG': 'Имя может содержать не больше 20 символов.',
@@ -2503,6 +2747,45 @@ const STRINGS = {
 
   es: {
     'app.name': 'Turrifex',
+    // lobby and Play now (milestone 6)
+    'btn.playOnline': 'Jugar en línea',
+    'lobby.title': 'Jugar en línea',
+    'lobby.playNow': 'Partida rápida',
+    'lobby.playNowNote': 'Elige una partida: te emparejamos con el siguiente jugador que elija la misma. Los colores se sortean.',
+    'lobby.searching': 'Buscando rival: {game}',
+    'lobby.keepOpen': 'Mantén esta ventana abierta mientras esperas.',
+    'lobby.waitLong': 'Nadie ha elegido esta partida en los últimos 2 minutos.',
+    'btn.keepWaiting': 'Seguir esperando',
+    'btn.createInstead': 'Crear una partida pública en su lugar',
+    'lobby.openGames': 'Partidas abiertas',
+    'lobby.none': 'Ahora no hay partidas abiertas. Crea una o usa la partida rápida.',
+    'lobby.waitingTotal': { one: '{n} jugador espera una partida rápida.', other: '{n} jugadores esperan una partida rápida.' },
+    'lobby.waitingN': { one: '{n} esperando', other: '{n} esperando' },
+    'btn.createGame': 'Crear partida',
+    'btn.join': 'Unirse',
+    'lobby.mine': 'Tu partida',
+    'lobby.th.player': 'Jugador',
+    'lobby.th.game': 'Partida',
+    'lobby.th.time': 'Tiempo',
+    'lobby.th.color': 'Su color',
+    'lobby.colorRandom': 'Al azar',
+    'lobby.unlimited': 'Ilimitado',
+    'lobby.marathon': { one: 'Maratón, {n} punto', other: 'Maratón, {n} puntos' },
+    'lobby.connecting': 'Conectando con la sala…',
+    'lobby.reconnecting': 'Se perdió la conexión con la sala. Reconectando…',
+    'lobby.joining': 'Uniéndote…',
+    'ng.who': 'Quién puede unirse',
+    'ng.who.link': 'Solo quien tenga el enlace',
+    'ng.who.public': 'Cualquiera (aparece en la sala)',
+    'btn.createPublic': 'Crear y publicar',
+    'online.waitPublic': 'Tu partida aparece en la sala. Empieza en cuanto alguien se una. También puedes enviar el enlace.',
+    'err.NOT_AVAILABLE': 'Esa partida ya no está disponible.',
+    'err.OWN_GAME': 'Es tu propia partida.',
+    'err.IN_QUEUE': 'Estás esperando una partida rápida. Cancélala primero.',
+    'err.HAS_OPEN_GAME': 'Ya tienes una partida pública abierta. Cancélala primero.',
+    'err.TOO_MANY_OPEN_GAMES': 'Demasiadas partidas públicas abiertas desde tu red. Espera a que una empiece o se cancele.',
+    'err.LOBBY_FULL': 'La sala está llena ahora mismo. Inténtalo más tarde.',
+    'err.PAIRING_FAILED': 'No se pudo crear la partida. Inténtalo de nuevo.',
     // player names (milestone 5)
     'err.NAME_TOO_SHORT': 'Un nombre necesita al menos 2 caracteres.',
     'err.NAME_TOO_LONG': 'Un nombre puede tener como máximo 20 caracteres.',
@@ -3134,6 +3417,133 @@ function isValidTimeControl(tc) {
 }
 
 /**
+ * Lobby protocol (milestone 6): shared by the lobby server (server/lobby.js) and the page (src/lobby-client.js).
+ * Pure: no DOM, no network, no clock. See PROTOCOL.md, section "Lobby".
+ *
+ * The page keeps one WebSocket to /ws/lobby while the "Play online" window is open. Messages are JSON objects with a
+ * `type`; they carry codes and data only, never text for people. All top-level names here start with LOBBY_ (or
+ * are clearly lobby names), because the page inlines every source file into one script scope.
+ */
+
+/** Message types the page may send to the lobby. */
+const LOBBY_CLIENT_TYPES = Object.freeze(['hello', 'claim', 'cancel', 'queue', 'unqueue', 'keepWaiting', 'ping']);
+
+/** Message types the lobby sends. */
+const LOBBY_SERVER_TYPES = Object.freeze(['list', 'claimed', 'queued', 'unqueued', 'waitLong', 'paired', 'error', 'pong']);
+
+/** Error codes only the lobby sends (it also uses some of the game's: see LOBBY_SHARED_CODES). */
+const LOBBY_ERROR_CODES = Object.freeze([
+  'NOT_AVAILABLE', // claim: the game is gone or someone else claimed it first; a fresh list follows
+  'OWN_GAME', // claim: that is your own game
+  'IN_QUEUE', // creating a public game while waiting in Play now
+  'HAS_OPEN_GAME', // a second open public game, or Play now while you have one open
+  'TOO_MANY_OPEN_GAMES', // more than 3 open public games from one client address
+  'LOBBY_FULL', // the lobby holds as many open games as it can
+  'PAIRING_FAILED', // Play now: the game could not be created; you have left the queue
+]);
+
+/** Game codes the lobby also sends (their texts already exist). */
+const LOBBY_SHARED_CODES = Object.freeze([
+  'MESSAGE_TOO_LONG', 'MALFORMED_MESSAGE', 'UNKNOWN_TYPE', 'RATE_LIMITED', 'NOT_JOINED', 'ALREADY_JOINED', 'BAD_TOKEN',
+  'TOO_MANY_GAMES',
+]);
+
+/** Limits and times (ms). The browser-test server shortens some of them (worker/index.js, TEST_SERVER). */
+const LOBBY_LIMITS = Object.freeze({
+  claimHoldMs: 30 * 1000, // a claimed game is held this long for the claimant, then listed again if they never arrive
+  hostAwayMs: 60 * 1000, // a public game leaves the list when its creator has not been connected to it this long
+  waitLongMs: 2 * 60 * 1000, // Play now: after this long, the page offers "Keep waiting" or "Create a public game"
+  seekLifetimeMs: 60 * 60 * 1000, // as the game's own 1-hour limit for a missing opponent
+  shown: 50, // at most this many games in the list, newest first
+  perToken: 1, // open public games per browser
+  perAddress: 3, // open public games per client address
+  maxSeeks: 500, // open public games in the lobby altogether
+});
+
+/** WebSocket close code when the lobby has no room for another connection. */
+const LOBBY_CLOSE_FULL = Object.freeze({ code: 4029, reason: 'LOBBY_FULL' });
+
+const LOBBY_MINUTE = 60000;
+/**
+ * Play now: two modes (Classic; Marathon to 6 points) times four time controls. Board 5 × 5, repetition draw on, red
+ * moves first, colours random. A player waits for someone with exactly the same preset.
+ */
+const LOBBY_PRESETS = Object.freeze(
+  [
+    ['basic', 'classic'],
+    ['sixth', 'marathon'],
+  ].flatMap(([mode, word]) =>
+    [
+      ['3+2', { baseMs: 3 * LOBBY_MINUTE, incMs: 2000 }],
+      ['10+0', { baseMs: 10 * LOBBY_MINUTE, incMs: 0 }],
+      ['15+10', { baseMs: 15 * LOBBY_MINUTE, incMs: 10000 }],
+      ['unlimited', null],
+    ].map(([tc, timeControl]) => Object.freeze({ id: `${word}-${tc}`, mode, winPoints: 6, timeControl })),
+  ),
+);
+
+/** The preset with this id, or null. */
+function lobbyPreset(id) {
+  return LOBBY_PRESETS.find((p) => p.id === id) || null;
+}
+
+/** GameRoom options for a Play now game (without tokens and names). */
+function presetGameOptions(preset) {
+  return {
+    config: { mode: preset.mode, winPoints: preset.winPoints, size: 5, drawOnThreefold: true, firstPlayer: 'r' },
+    timeControl: preset.timeControl ? { ...preset.timeControl } : null,
+  };
+}
+
+const lobbyIsId = (v) => typeof v === 'string' && /^[a-z0-9]{1,24}$/.test(v);
+const lobbyIsToken = (v) => typeof v === 'string' && TOKEN_PATTERN.test(v);
+// Allowed fields per message type; unknown fields make a message malformed. Tokens are checked here: a bad one is
+// BAD_TOKEN, not MALFORMED_MESSAGE (see parseLobbyMessage).
+const LOBBY_SHAPES = {
+  hello: { token: 'token' },
+  claim: { seek: lobbyIsId, gameToken: 'token' },
+  cancel: { seek: lobbyIsId },
+  queue: { preset: (v) => typeof v === 'string' && !!lobbyPreset(v), gameToken: 'token', name: () => true },
+  unqueue: {},
+  keepWaiting: {},
+  ping: { id: (v) => Number.isInteger(v) || (typeof v === 'string' && v.length <= 32) },
+};
+const LOBBY_OPTIONAL = { ping: ['id'], queue: ['name'] };
+
+/**
+ * Parses and checks one raw message from a lobby client.
+ * @returns {{ok:true, msg:object} | {ok:false, code:string, about:string|null}}
+ */
+function parseLobbyMessage(raw) {
+  if (typeof raw !== 'string') return { ok: false, code: 'MALFORMED_MESSAGE', about: null };
+  if (raw.length > MAX_MESSAGE_LENGTH) return { ok: false, code: 'MESSAGE_TOO_LONG', about: null };
+  let msg;
+  try {
+    msg = JSON.parse(raw);
+  } catch (e) {
+    return { ok: false, code: 'MALFORMED_MESSAGE', about: null };
+  }
+  if (!msg || typeof msg !== 'object' || Array.isArray(msg) || typeof msg.type !== 'string') {
+    return { ok: false, code: 'MALFORMED_MESSAGE', about: null };
+  }
+  if (!Object.prototype.hasOwnProperty.call(LOBBY_SHAPES, msg.type)) return { ok: false, code: 'UNKNOWN_TYPE', about: null };
+  const shape = LOBBY_SHAPES[msg.type];
+  const optional = LOBBY_OPTIONAL[msg.type] || [];
+  for (const key of Object.keys(msg)) {
+    if (key === 'type') continue;
+    const check = shape[key];
+    if (!check) return { ok: false, code: 'MALFORMED_MESSAGE', about: msg.type };
+    if (check === 'token') {
+      if (!lobbyIsToken(msg[key])) return { ok: false, code: typeof msg[key] === 'string' ? 'BAD_TOKEN' : 'MALFORMED_MESSAGE', about: msg.type };
+    } else if (!check(msg[key])) return { ok: false, code: 'MALFORMED_MESSAGE', about: msg.type };
+  }
+  for (const key of Object.keys(shape)) {
+    if (!(key in msg) && !optional.includes(key)) return { ok: false, code: 'MALFORMED_MESSAGE', about: msg.type };
+  }
+  return { ok: true, msg };
+}
+
+/**
  * ClockSync: estimates the difference between the server's clock and this computer's (offset = server - local, ms)
  * and the round-trip time, from the `serverTime` stamps in the server's messages. Pure: times are passed in.
  *
@@ -3256,6 +3666,7 @@ class RemoteSession {
     this.claimAfterMs = TIMERS.claimAfterMs;
     this.rematch = null; // { by } while a rematch offer is open
     this.next = null; // id of the rematch game once it exists
+    this.listed = false; // milestone 6: a public game, listed in the lobby while it waits for an opponent
     this.timeSync = new ClockSync();
     this._pings = new Map(); // ping id -> local time sent
     this._pingId = 0;
@@ -3366,6 +3777,7 @@ class RemoteSession {
     this.away = msg.away ? { ...msg.away } : { r: null, w: null };
     this.rematch = msg.rematch || null;
     this.next = msg.next || null;
+    this.listed = msg.listed === true;
     if (typeof msg.claimAfterMs === 'number') this.claimAfterMs = msg.claimAfterMs;
     this.pending = false;
     this.ready = true;
@@ -3676,12 +4088,24 @@ function rememberToken(id, tok) {
 }
 
 /**
- * Asks the server for a new game. body = { config, timeControl, color, token }. Resolves to the game id.
- * Rejects with an error whose `code` is TOO_MANY_GAMES when this client has created too many games recently.
+ * Asks the server for a new game. body = { config, timeControl, color, token } and, for a public game (milestone 6),
+ * public: true, lobbyToken, name. Resolves to the game id. Rejects with an error whose `code` is TOO_MANY_GAMES when
+ * this client has created too many games recently, or the lobby's refusal code for a public game.
  */
 async function createOnlineGame(body) {
   const res = await fetch('/api/games', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (res.status === 429) throw Object.assign(new Error('too many games'), { code: 'TOO_MANY_GAMES' });
+  if (res.status === 409) {
+    // a public game the lobby refused (milestone 6): HAS_OPEN_GAME, IN_QUEUE, TOO_MANY_OPEN_GAMES, LOBBY_FULL
+    let code = 'LOBBY_FULL';
+    try {
+      const data = await res.json();
+      if (data && typeof data.error === 'string' && /^[A-Z_]{3,40}$/.test(data.error)) code = data.error;
+    } catch (e) {
+      /* keep the generic code */
+    }
+    throw Object.assign(new Error('refused by the lobby'), { code });
+  }
   if (res.status !== 201) throw new Error(`create failed: ${res.status}`);
   const data = await res.json();
   if (!data || typeof data.id !== 'string') throw new Error('create failed: bad answer');
@@ -3859,11 +4283,159 @@ class OnlineConnection {
   }
 }
 
+// Browser side of the lobby (milestone 6): one WebSocket to /ws/lobby while the "Play online" window is open.
+// Reconnects by itself; says hello with the browser's lobby token. The page (ui.js) keeps what it shows.
+
+const LOBBY_TOKEN_KEY = 'turrifex.lobby';
+const LOBBY_RETRY_MS = [500, 1000, 2000, 4000, 8000, 15000];
+const LOBBY_PING_MS = 20000;
+const LOBBY_SILENCE_MS = 45000;
+
+/**
+ * This browser's lobby token: made once, kept in localStorage, sent only in `hello` and when creating a public game.
+ * It marks the browser's own games in the list and counts its open games (one at a time). Never put in a URL.
+ */
+function lobbyToken() {
+  let st = null;
+  try {
+    st = window.localStorage;
+  } catch (e) {
+    st = null;
+  }
+  let tok = null;
+  try {
+    tok = st && st.getItem(LOBBY_TOKEN_KEY);
+  } catch (e) {
+    tok = null;
+  }
+  if (tok && /^[A-Za-z0-9_-]{16,64}$/.test(tok)) return tok;
+  tok = newToken();
+  try {
+    if (st) st.setItem(LOBBY_TOKEN_KEY, tok);
+  } catch (e) {
+    /* storage blocked: a new token per page */
+  }
+  return tok;
+}
+
+/**
+ * status: 'connecting' | 'open' | 'reconnecting' | 'full' | 'stopped'.
+ * onMessage(msg) gets every server message; onStatus(status) every change.
+ */
+class LobbyConnection {
+  constructor({ token, onMessage, onStatus }) {
+    this.token = token;
+    this.onMessage = onMessage || (() => {});
+    this.onStatus = onStatus || (() => {});
+    this.status = 'stopped';
+    this.ws = null;
+    this.attempt = 0;
+    this.retryTimer = 0;
+    this.pingTimer = 0;
+    this.lastHeard = 0;
+  }
+
+  start() {
+    this.attempt = 0;
+    this._set('connecting');
+    this._open();
+  }
+
+  stop() {
+    this._set('stopped');
+    this._drop();
+  }
+
+  send(msg) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(JSON.stringify(msg));
+    return true;
+  }
+
+  _set(s) {
+    this.status = s;
+    this.onStatus(s);
+  }
+
+  _open() {
+    clearTimeout(this.retryTimer);
+    let ws;
+    try {
+      ws = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws/lobby`);
+    } catch (e) {
+      this._closed(1006);
+      return;
+    }
+    this.ws = ws;
+    ws.onopen = () => {
+      this.attempt = 0;
+      this.lastHeard = Date.now();
+      ws.send(JSON.stringify({ type: 'hello', token: this.token }));
+      this._set('open');
+      clearInterval(this.pingTimer);
+      this.pingTimer = setInterval(() => {
+        if (Date.now() - this.lastHeard > LOBBY_SILENCE_MS) {
+          const old = this.ws;
+          this._closed(1006);
+          try {
+            old.close();
+          } catch (e) {
+            /* ignore */
+          }
+          return;
+        }
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send('{"type":"ping"}');
+      }, LOBBY_PING_MS);
+    };
+    ws.onmessage = (e) => {
+      this.lastHeard = Date.now();
+      let msg;
+      try {
+        msg = JSON.parse(e.data);
+      } catch (err) {
+        return;
+      }
+      if (msg && typeof msg === 'object') this.onMessage(msg);
+    };
+    ws.onclose = (e) => {
+      if (this.ws === ws) this._closed(e.code);
+    };
+  }
+
+  _closed(code) {
+    this._drop();
+    if (this.status === 'stopped') return;
+    if (code === 4029) return this._set('full');
+    this._set('reconnecting');
+    const delay = LOBBY_RETRY_MS[Math.min(this.attempt, LOBBY_RETRY_MS.length - 1)] * (0.8 + Math.random() * 0.4);
+    this.attempt++;
+    this.retryTimer = setTimeout(() => this._open(), delay);
+  }
+
+  _drop() {
+    clearInterval(this.pingTimer);
+    clearTimeout(this.retryTimer);
+    const ws = this.ws;
+    this.ws = null;
+    if (ws) {
+      ws.onopen = ws.onmessage = ws.onclose = null;
+      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+        try {
+          ws.close(1000);
+        } catch (e) {
+          /* ignore */
+        }
+      }
+    }
+  }
+}
+
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
 // Player names (milestone 5) come from other people: they are only ever put into the page with textContent, never
 // as HTML. Markup that shows a name has an empty <bdi class="pname" data-c="r|w"> that fillNames() fills as text.
+// The lobby (milestone 6) builds its list of open games with createElement and textContent only (renderSeeks).
 
 const CELL = 100;
 const DISK = {
@@ -3874,7 +4446,7 @@ const DISK = {
 // firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
 // name: the player's name for online games (null until the first online game, which makes a guest name such as Guest4821).
 const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null };
-const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules'];
+const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby'];
 const LIFT = 26; // how far selected disks rise above the tower
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -3893,6 +4465,7 @@ let claimShown = ''; // what the claim-victory part of the status bar shows: '',
 let lastShownIndex = -1;
 let online = null; // { id, conn, status } while an online game is open
 let lastPosition = ''; // online: selection is cleared only when the shown position changes
+let lobby = null; // while the "Play online" window is open: see openLobby()
 
 const byId = (id) => document.getElementById(id);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -4024,10 +4597,13 @@ function writeForms() {
 function updateNewGameForm() {
   const can = onlineAvailable();
   byId('whereSet').hidden = !can;
+  byId('btn-lobby').hidden = !can;
   const isOnline = can && checkedValue('where') === 'online';
   byId('colorSet').hidden = !isOnline;
+  byId('whoSet').hidden = !isOnline;
+  const isPublic = isOnline && checkedValue('who') === 'public';
   const btn = byId('btn-start');
-  if (!btn.disabled) btn.textContent = t(isOnline ? 'btn.createOnline' : 'btn.start');
+  if (!btn.disabled) btn.textContent = t(isPublic ? 'btn.createPublic' : isOnline ? 'btn.createOnline' : 'btn.start');
 }
 
 function writeTimeFields() {
@@ -4103,6 +4679,7 @@ function changeLanguage(code) {
   saveSettings();
   applyStaticText();
   if (session) render();
+  renderLobby();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -4208,39 +4785,304 @@ function onServerEvent(msg) {
   }
 }
 
-/** Creates an online game from the New game window, copies its link and opens it. */
+/** Creates an online game from the New game window (link-only: copies its link; public: listed in the lobby) and opens it. */
 async function createAndOpen() {
   const btn = byId('btn-start');
   btn.disabled = true;
   btn.textContent = t('online.creating');
   byId('ng-error').textContent = '';
-  const token = newToken();
   const cfg = gameConfig();
+  const isPublic = checkedValue('who') === 'public';
   try {
-    const id = await createOnlineGame({
-      config: { mode: cfg.mode, winPoints: cfg.winPoints, size: cfg.size, drawOnThreefold: cfg.drawOnThreefold },
-      timeControl: clockOption(),
-      color: settings.onlineColor,
-      token,
-    });
-    rememberToken(id, token);
-    let copied = false;
-    try {
-      await navigator.clipboard.writeText(gameUrl(id));
-      copied = true;
-    } catch (e) {
-      /* the waiting screen has a copy button */
-    }
-    history.pushState(null, '', `/g/${id}`);
+    const id = await createOnline(
+      { config: { mode: cfg.mode, winPoints: cfg.winPoints, size: cfg.size, drawOnThreefold: cfg.drawOnThreefold }, timeControl: clockOption(), color: settings.onlineColor },
+      isPublic,
+    );
     closeOverlays();
     startOnline(id);
-    if (copied) setNotice(t('online.copied'), true);
+    if (!isPublic && (await copyQuietly(gameUrl(id)))) setNotice(t('online.copied'), true);
   } catch (e) {
     byId('ng-error').textContent = e && e.code ? errText(e.code) : t('online.createFailed');
   } finally {
     btn.disabled = false;
     updateNewGameForm();
   }
+}
+
+/**
+ * Asks the server for a game (body: config, timeControl, color) with a fresh seat token, remembers the token and moves
+ * the address to /g/<id>. A public game also carries the browser's lobby token and the player's name.
+ */
+async function createOnline(body, isPublic) {
+  const token = newToken();
+  const extra = isPublic ? { public: true, lobbyToken: lobbyToken(), name: myName() } : {};
+  const id = await createOnlineGame({ ...body, token, ...extra });
+  rememberToken(id, token);
+  history.pushState(null, '', `/g/${id}`);
+  return id;
+}
+
+async function copyQuietly(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    return false; // the waiting screen has a copy button
+  }
+}
+
+// ------------------------------------------------------------------------------------------------
+// Lobby (milestone 6): the "Play online" window. Its socket is open only while the window is.
+// ------------------------------------------------------------------------------------------------
+
+/** "Classic" or "Marathon, 6 points". */
+const modeLabel = (mode, winPoints) => (mode === 'sixth' ? t('lobby.marathon', { n: winPoints }) : t('mode.classic'));
+/** "3+2" or "Unlimited". */
+const timeLabel = (tc) => (tc ? formatControl(tc.baseMs / 60000, tc.incMs / 1000) : t('lobby.unlimited'));
+const presetLabel = (p) => `${modeLabel(p.mode, p.winPoints)} · ${timeLabel(p.timeControl)}`;
+
+function openLobby() {
+  if (lobby) return;
+  // queued: { preset, gameToken, asked } while waiting in Play now; claims: seek -> the seat token sent with the claim
+  lobby = { conn: null, status: 'connecting', list: null, queued: null, claims: new Map(), joining: null, instead: null, msg: '' };
+  const conn = new LobbyConnection({
+    token: lobbyToken(),
+    onMessage: (msg) => {
+      if (lobby && lobby.conn === conn) onLobbyMessage(msg);
+    },
+    onStatus: (status) => {
+      if (!lobby || lobby.conn !== conn) return;
+      lobby.status = status;
+      lobby.joining = null;
+      // a new socket after a reconnect: the old queue entry went with the old socket, so queue again
+      if (status === 'open' && lobby.queued) conn.send({ type: 'queue', preset: lobby.queued.preset, gameToken: lobby.queued.gameToken, name: myName() });
+      renderLobby();
+    },
+  });
+  lobby.conn = conn;
+  conn.start();
+  renderLobby();
+}
+
+/** Closing the window closes the socket, which also leaves the Play now queue. */
+function closeLobby() {
+  if (!lobby) return;
+  lobby.conn.stop();
+  lobby = null;
+}
+
+/** Opens or closes the lobby connection to match the window. */
+function syncLobby() {
+  if (byId('lobby').hidden) closeLobby();
+  else {
+    openLobby();
+    renderLobby();
+  }
+}
+
+function onLobbyMessage(msg) {
+  switch (msg.type) {
+    case 'list':
+      lobby.list = msg;
+      break;
+    case 'unqueued':
+      if (msg.reason !== 'failed') lobby.queued = null;
+      if (msg.reason === 'replaced') lobby.msg = '';
+      if (lobby.instead) createInstead();
+      break;
+    case 'waitLong':
+      if (lobby.queued) lobby.queued.asked = true;
+      break;
+    case 'paired':
+      if (lobby.queued) return enterLobbyGame(msg.game, lobby.queued.gameToken);
+      break;
+    case 'claimed': {
+      const token = lobby.claims.get(msg.seek);
+      if (token) return enterLobbyGame(msg.game, token);
+      break;
+    }
+    case 'error':
+      lobby.msg = errText(msg.code);
+      if (msg.about === 'claim') lobby.joining = null;
+      if (msg.about === 'queue') lobby.queued = null;
+      break;
+    default:
+      return;
+  }
+  renderLobby();
+}
+
+/** Paired or claimed: open the game with the seat token this page sent for it. */
+function enterLobbyGame(id, token) {
+  if (typeof id !== 'string' || !GAME_PATH.test(`/g/${id}`)) return;
+  rememberToken(id, token);
+  closeOverlays();
+  history.pushState(null, '', `/g/${id}`);
+  startOnline(id);
+}
+
+function lobbySend(msg) {
+  lobby.msg = '';
+  if (!lobby.conn.send(msg)) lobby.msg = t('lobby.reconnecting');
+  renderLobby();
+}
+
+function lobbyQueue(presetId) {
+  const gameToken = newToken();
+  lobby.queued = { preset: presetId, gameToken, asked: false };
+  lobbySend({ type: 'queue', preset: presetId, gameToken, name: myName() });
+}
+
+function lobbyClaim(seek) {
+  const gameToken = newToken();
+  lobby.claims.set(seek, gameToken);
+  lobby.joining = seek;
+  lobbySend({ type: 'claim', seek, gameToken });
+}
+
+/** After 2 minutes in Play now: leave the queue, then create a public game with the same settings. */
+function lobbyCreateInstead() {
+  if (!lobby.queued) return;
+  lobby.instead = lobby.queued.preset;
+  if (!lobby.conn.send({ type: 'unqueue' })) createInstead(); // no socket: nothing to leave
+}
+
+async function createInstead() {
+  const p = lobbyPreset(lobby && lobby.instead);
+  if (!p) return;
+  lobby.instead = null;
+  lobby.queued = null;
+  try {
+    const id = await createOnline({ config: { mode: p.mode, winPoints: p.winPoints, size: 5, drawOnThreefold: true }, timeControl: p.timeControl, color: 'random' }, true);
+    closeOverlays();
+    startOnline(id);
+  } catch (e) {
+    if (!lobby) return;
+    lobby.msg = e && e.code ? errText(e.code) : t('online.createFailed');
+    renderLobby();
+  }
+}
+
+/** The lobby's Create game button: the New game window with Online and "Anyone" chosen. */
+function lobbyCreate() {
+  showOverlay('newgame');
+  const set = (name, value) => {
+    const el = document.querySelector(`input[name="${name}"][value="${value}"]`);
+    if (el) el.checked = true;
+  };
+  set('where', 'online');
+  set('who', 'public');
+  updateNewGameForm();
+}
+
+function renderLobby() {
+  if (!lobby || byId('lobby').hidden) return;
+  const st = lobby.status;
+  byId('lobby-status').textContent =
+    st === 'connecting' ? t('lobby.connecting') : st === 'reconnecting' ? t('lobby.reconnecting') : st === 'full' ? t('err.LOBBY_FULL') : '';
+  byId('lobby-msg').textContent = lobby.msg;
+  renderQuick();
+  renderSeeks();
+  const waiting = lobby.list ? Object.values(lobby.list.waiting || {}).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+  byId('lobby-waiting').textContent = lobby.list ? t('lobby.waitingTotal', { n: waiting }) : '';
+}
+
+/** Play now: the eight presets, or the waiting state. Only our own texts go in here (no names). */
+function renderQuick() {
+  const el = byId('quick');
+  const q = lobby.queued;
+  const ready = lobby.status === 'open' && lobby.list;
+  if (q) {
+    const p = lobbyPreset(q.preset);
+    el.innerHTML =
+      `<div class="searching"><p><strong>${t('lobby.searching', { game: presetLabel(p) })}</strong></p>` +
+      (q.asked
+        ? `<p>${t('lobby.waitLong')}</p><div class="qbtns"><button type="button" class="primary" data-q="keep">${t('btn.keepWaiting')}</button>` +
+          `<button type="button" data-q="instead">${t('btn.createInstead')}</button><button type="button" data-q="cancel">${t('btn.cancel')}</button></div>`
+        : `<p class="muted small">${t('lobby.keepOpen')}</p><div class="qbtns"><button type="button" data-q="cancel">${t('btn.cancel')}</button></div>`) +
+      `</div>`;
+    return;
+  }
+  const waiting = (lobby.list && lobby.list.waiting) || {};
+  const rows = ['basic', 'sixth'].map((mode) => {
+    const presets = LOBBY_PRESETS.filter((p) => p.mode === mode);
+    const cells = presets
+      .map((p) => {
+        const n = Number(waiting[p.id]) || 0;
+        return `<button type="button" data-preset="${p.id}"${ready ? '' : ' disabled'}>${timeLabel(p.timeControl)}${n ? `<small>${t('lobby.waitingN', { n })}</small>` : ''}</button>`;
+      })
+      .join('');
+    return `<div class="qrow"><span class="qmode">${modeLabel(mode, presets[0].winPoints)}</span>${cells}</div>`;
+  });
+  el.innerHTML = rows.join('') + `<p class="muted small">${t('lobby.playNowNote')}</p>`;
+}
+
+/**
+ * The open games. Names come from other people: this list is built with createElement and textContent only, never
+ * as HTML (test/names-page.test.js checks this function).
+ */
+function renderSeeks() {
+  const el = byId('seeks');
+  el.replaceChildren();
+  if (!lobby.list) return;
+  const games = Array.isArray(lobby.list.games) ? lobby.list.games : [];
+  const mine = new Set(Array.isArray(lobby.list.mine) ? lobby.list.mine : []);
+  if (!games.length) {
+    const p = document.createElement('p');
+    p.className = 'none';
+    p.textContent = t('lobby.none');
+    el.append(p);
+    return;
+  }
+  const table = document.createElement('table');
+  const cell = (row, tag, text, cls) => {
+    const c = document.createElement(tag);
+    if (cls) c.className = cls;
+    if (text !== null) c.textContent = text;
+    row.append(c);
+    return c;
+  };
+  const head = document.createElement('tr');
+  cell(head, 'th', t('lobby.th.player'));
+  cell(head, 'th', t('lobby.th.game'));
+  cell(head, 'th', t('lobby.th.time'), 'time');
+  cell(head, 'th', t('lobby.th.color'));
+  cell(head, 'th', '');
+  table.append(head);
+  for (const g of games) {
+    if (!g || typeof g.seek !== 'string') continue;
+    const own = mine.has(g.seek);
+    const row = document.createElement('tr');
+    if (own) row.className = 'mine';
+    const who = cell(row, 'td', null);
+    const name = document.createElement('bdi');
+    name.textContent = String(g.name);
+    who.append(name);
+    if (own) {
+      const tag = document.createElement('span');
+      tag.className = 'minetag';
+      tag.textContent = t('lobby.mine');
+      who.append(tag);
+    }
+    cell(row, 'td', modeLabel(g.mode, Number(g.winPoints)));
+    cell(row, 'td', timeLabel(g.timeControl && { baseMs: Number(g.timeControl.baseMs), incMs: Number(g.timeControl.incMs) }), 'time');
+    cell(row, 'td', g.color === 'r' || g.color === 'w' ? colourName(g.color) : t('lobby.colorRandom'));
+    const act = cell(row, 'td', null, 'act');
+    const b = document.createElement('button');
+    b.type = 'button';
+    if (own) {
+      b.textContent = t('btn.cancel');
+      b.dataset.cancel = g.seek;
+    } else {
+      b.textContent = lobby.joining === g.seek ? t('lobby.joining') : t('btn.join');
+      b.dataset.join = g.seek;
+      b.disabled = lobby.joining !== null || lobby.status !== 'open';
+      if (!lobby.joining) b.className = 'primary';
+    }
+    act.append(b);
+    table.append(row);
+  }
+  el.append(table);
 }
 
 function copyLink() {
@@ -4695,7 +5537,7 @@ function renderBanner() {
   if (waitingForOpponent()) {
     el.hidden = false;
     el.innerHTML =
-      `<div class="bcard wait"><h2>${t('online.waitTitle')}</h2><p>${t('online.waitText')}</p>` +
+      `<div class="bcard wait"><h2>${t('online.waitTitle')}</h2><p>${t(session.listed ? 'online.waitPublic' : 'online.waitText')}</p>` +
       `<div class="linkrow"><input id="gamelink" readonly value="${escapeAttr(gameUrl(online.id))}" aria-label="${escapeAttr(t('btn.copyLink'))}">` +
       `<button type="button" class="primary" id="bn-copy">${t('btn.copyLink')}</button></div></div>`;
     return;
@@ -4857,6 +5699,7 @@ function setCount(n) {
 
 function showOverlay(id, visible = true) {
   for (const o of OVERLAYS) byId(o).hidden = !(visible && o === id);
+  syncLobby();
   if (session) {
     if (visible) session.pause();
     else session.resume();
@@ -4871,6 +5714,7 @@ const anyOverlayOpen = () => OVERLAYS.some((o) => !byId(o).hidden);
 const closeOverlays = () => {
   if (!byId('settings').hidden) commitName(); // a name typed but not yet confirmed (Esc or Close while in the field)
   OVERLAYS.forEach((o) => (byId(o).hidden = true));
+  syncLobby();
   if (session) session.resume();
 };
 
@@ -4934,7 +5778,31 @@ function bindEvents() {
     if (session) byId('hint').textContent = defaultHint();
   });
 
-  byId('btn-new').addEventListener('click', () => showOverlay('newgame'));
+  byId('btn-new').addEventListener('click', () => {
+    showOverlay('newgame');
+    const link = document.querySelector('input[name="who"][value="link"]');
+    if (link) link.checked = true; // link-only unless chosen otherwise, every time
+    updateNewGameForm();
+  });
+  byId('btn-lobby').addEventListener('click', () => showOverlay('lobby'));
+  byId('lobby-close').addEventListener('click', closeOverlays);
+  byId('lobby-create').addEventListener('click', lobbyCreate);
+  byId('quick').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !lobby) return;
+    if (b.dataset.preset && lobbyPreset(b.dataset.preset)) lobbyQueue(b.dataset.preset);
+    else if (b.dataset.q === 'cancel') lobbySend({ type: 'unqueue' });
+    else if (b.dataset.q === 'keep' && lobby.queued) {
+      lobby.queued.asked = false;
+      lobbySend({ type: 'keepWaiting' });
+    } else if (b.dataset.q === 'instead') lobbyCreateInstead();
+  });
+  byId('seeks').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !lobby) return;
+    if (b.dataset.join) lobbyClaim(b.dataset.join);
+    else if (b.dataset.cancel) lobbySend({ type: 'cancel', seek: b.dataset.cancel });
+  });
   byId('btn-settings').addEventListener('click', () => showOverlay('settings'));
   byId('btn-rules').addEventListener('click', () => showOverlay('rules'));
   byId('nav-first').addEventListener('click', () => session.goto(0));
@@ -5014,7 +5882,7 @@ function bindEvents() {
       showOverlay('newgame');
     }
   });
-  document.querySelectorAll('input[name="where"], input[name="color"]').forEach((el) => el.addEventListener('change', updateNewGameForm));
+  document.querySelectorAll('input[name="where"], input[name="color"], input[name="who"]').forEach((el) => el.addEventListener('change', updateNewGameForm));
   window.addEventListener('popstate', () => {
     const m = GAME_PATH.exec(location.pathname);
     if (m && onlineAvailable()) {
