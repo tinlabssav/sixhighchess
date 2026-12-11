@@ -1,9 +1,9 @@
-# Six-High Chess (based on Six MaKING by József Dorsonczky)
+# Turrifex (based on Six MaKING by József Dorsonczky)
 
 A website for playing an abstract strategy game inspired by Six MaKING.
 
 Rules engine, hot-seat web game and tests. The name "Six MaKING" is deliberately not used as a product name until the rights are cleared:
-the page is titled "Six-High Chess" and credits the original game. Modes are called **Classic** (engine mode `basic`) and **Points** (engine mode `sixth`).
+the game is called **Turrifex** and credits the original game. Modes are called **Classic** (engine mode `basic`) and **Points** (engine mode `sixth`).
 
 Pure JavaScript (ES modules, no dependencies, Node >= 18 or any modern browser).
 
@@ -16,6 +16,7 @@ npm test        # runs every test in test/ with the built-in node:test runner
 ```
 src/engine.js            rules only: state, legal moves, applying moves, notation   (pure, no DOM)
 src/session.js           LocalSession: hot-seat game with undo/redo; the interface the UI talks to
+src/storage.js           saved settings (turrifex.settings.v1, moves the old sixmaking.settings.v1 once)
 src/ui.js                browser UI (SVG board, selection, move list, overlays)
 src/style.css            styles (single dark theme, wooden board drawn with SVG noise filters)
 src/index.template.html  page skeleton, setup dialog, rules dialog

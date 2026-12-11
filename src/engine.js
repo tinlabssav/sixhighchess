@@ -1,5 +1,5 @@
 /**
- * Six MaKING rules engine (by József Dorsonczky's game; implementation of the rules as agreed).
+ * Turrifex rules engine: the rules of Six MaKING, József Dorsonczky's game, as agreed.
  *
  * Design goals
  *  - Pure and deterministic: no I/O, no randomness, no globals. Runs unchanged in the browser and Node.

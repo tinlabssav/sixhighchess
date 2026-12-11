@@ -1,9 +1,9 @@
 {
-  "name": "six-making",
+  "name": "turrifex",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Rules engine for Six MaKING / Six-High Chess (basic + Sixth MaKING)",
+  "description": "Turrifex, based on Six MaKING by József Dorsonczky: rules engine and browser game (basic + Sixth MaKING)",
   "scripts": {
     "test": "node --test",
     "build": "node build.mjs",

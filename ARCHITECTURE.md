@@ -4,11 +4,12 @@
 - `src/engine.js`: pure rules engine. State and moves are plain JSON; `applyMove` returns a new state; `finish` ends a game from outside (timeout, resignation).
 - `src/clock.js`: chess clocks, time is always passed in. First moves are free, clocks start after both players moved, base 0 starts with the increment.
 - `src/session.js`: `LocalSession` wraps engine and clock, history navigation, take-back, resign, tick. This is the interface the UI uses.
-- `src/i18n.js`: six languages, tests check all keys and placeholders.
+- `src/i18n.js`: six languages, tests check all keys and placeholders. The product name is the key `app.name` ("Turrifex").
+- `src/storage.js`: saved settings under `turrifex.settings.v1`. Settings saved before the rename (`sixmaking.settings.v1`) are read once, copied to the new key and the old key is removed.
 - `src/ui.js`, `src/style.css`, `src/index.template.html`: the browser UI. `build.mjs` inlines everything into `dist/index.html`.
 
 ## Hosting (milestone 1: hello world on Cloudflare)
-- `wrangler.jsonc`: one Worker, `six-high-chess`. Everything in `dist/` is served as static files (`/` is the game,
+- `wrangler.jsonc`: one Worker, `turrifex`. Everything in `dist/` is served as static files (`/` is the game,
   `/echo.html` the echo test page; Cloudflare shortens it to `/echo`). Only `/ws/*` runs the Worker script.
 - `worker/index.js`: Worker entry. `/ws/echo/<room>` (room: letters, digits, `-`, `_`, at most 64) is forwarded to the
   Durable Object for that room name; anything else under `/ws/` is 404, a plain HTTP request is 426.

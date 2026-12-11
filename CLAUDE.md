@@ -1,6 +1,6 @@
-# Six-High Chess: notes for Claude
+# Turrifex: notes for Claude
 
-Browser game "Six-High Chess", based on Six MaKING by József Dorsonczky. Long-term goal: online two-player play with public matchmaking.
+Browser game "Turrifex", based on Six MaKING by József Dorsonczky. Long-term goal: online two-player play with public matchmaking.
 See ROADMAP.md (plan and decisions), ARCHITECTURE.md (how the code is organised), PROTOCOL.md (draft online protocol).
 
 ## The person you are working with
@@ -10,7 +10,8 @@ See ROADMAP.md (plan and decisions), ARCHITECTURE.md (how the code is organised)
 
 ## Rules you must not change without his confirmation
 - The game rules in `src/engine.js` are verified by him (tests T1-T8 and more). Never "fix" rule behaviour. If something looks wrong, ask.
-- Do not use the name "Six MaKING" as the product name (rights not cleared). The title is "Six-High Chess" with the credit line.
+- Do not use the name "Six MaKING" as the product name (rights not cleared). The product name is "Turrifex" (formerly "Six-High Chess"), always with the credit line
+  "based on Six MaKING by József Dorsonczky".
 - Do not bundle the commercial Abolition font file.
 
 ## Conventions

@@ -22,6 +22,7 @@ export const DEFAULT_LANGUAGE = 'en';
 
 export const STRINGS = {
   en: {
+    'app.name': 'Turrifex',
     tag: 'based on Six MaKING by József Dorsonczky',
     'btn.new': 'New game',
     'btn.settings': 'Settings',
@@ -170,10 +171,11 @@ export const STRINGS = {
     'rules.h.controls': 'Controls',
     'rules.controls':
       'Click an empty square to place. Click a tower to pick it up, or one of its disks to take that disk and those above it. Click a highlighted tower to move. <code>Esc</code> cancels. Keys: <code>1</code>–<code>9</code> disks to move, <code>U</code> undo, <code>R</code> redo, <code>N</code> new game, arrows step through the game. <code>↑</code>/<code>↓</code> change the number of disks; going below one puts the tower down.',
-    'rules.credit': 'Six-High Chess is based on Six MaKING, a game by József Dorsonczky.',
+    'rules.credit': 'Turrifex is based on Six MaKING, a game by József Dorsonczky.',
   },
 
   hu: {
+    'app.name': 'Turrifex',
     tag: 'Dorsonczky József Six MaKING játéka alapján',
     'btn.new': 'Új játék',
     'btn.settings': 'Beállítások',
@@ -322,10 +324,11 @@ export const STRINGS = {
     'rules.h.controls': 'Irányítás',
     'rules.controls':
       'Kattints egy üres mezőre a lerakáshoz. Kattints egy toronyra a felvételhez, vagy egyik korongjára, hogy az és a fölötte lévők legyenek kijelölve. Kattints egy kiemelt toronyra a lépéshez. <code>Esc</code>: mégse. Billentyűk: <code>1</code>–<code>9</code> a mozgatott korongok száma, <code>U</code> visszavonás, <code>R</code> újra, <code>N</code> új játék, nyilak: lépkedés a játszmában. <code>↑</code>/<code>↓</code>: a kijelölt korongok számának változtatása; eggyel alá lépve leteszed a tornyot.',
-    'rules.credit': 'A Six-High Chess Dorsonczky József Six MaKING című játékán alapul.',
+    'rules.credit': 'A Turrifex Dorsonczky József Six MaKING című játékán alapul.',
   },
 
   de: {
+    'app.name': 'Turrifex',
     tag: 'nach Six MaKING von József Dorsonczky',
     'btn.new': 'Neues Spiel',
     'btn.settings': 'Einstellungen',
@@ -474,10 +477,11 @@ export const STRINGS = {
     'rules.h.controls': 'Bedienung',
     'rules.controls':
       'Klicke auf ein leeres Feld, um zu setzen. Klicke auf einen Stapel, um ihn aufzunehmen, oder auf eine seiner Scheiben, um diese und alle darüber zu nehmen. Klicke auf einen markierten Stapel, um zu ziehen. <code>Esc</code> bricht ab. Tasten: <code>1</code>–<code>9</code> Anzahl der Scheiben, <code>U</code> zurück, <code>R</code> wiederholen, <code>N</code> neues Spiel, Pfeile blättern durch die Partie. <code>↑</code>/<code>↓</code> ändern die Anzahl der Scheiben; unter eins wird der Stapel abgelegt.',
-    'rules.credit': 'Six-High Chess basiert auf Six MaKING, einem Spiel von József Dorsonczky.',
+    'rules.credit': 'Turrifex basiert auf Six MaKING, einem Spiel von József Dorsonczky.',
   },
 
   fr: {
+    'app.name': 'Turrifex',
     tag: 'd\'après Six MaKING de József Dorsonczky',
     'btn.new': 'Nouvelle partie',
     'btn.settings': 'Paramètres',
@@ -626,10 +630,11 @@ export const STRINGS = {
     'rules.h.controls': 'Commandes',
     'rules.controls':
       'Cliquez sur une case vide pour poser un disque. Cliquez sur une pile pour la prendre, ou sur l\'un de ses disques pour prendre ce disque et ceux du dessus. Cliquez sur une pile en surbrillance pour jouer. <code>Échap</code> annule. Touches : <code>1</code>–<code>9</code> nombre de disques, <code>U</code> annuler, <code>R</code> rétablir, <code>N</code> nouvelle partie, flèches pour parcourir la partie. <code>↑</code>/<code>↓</code> changent le nombre de disques ; en dessous de un, la pile est reposée.',
-    'rules.credit': 'Six-High Chess est inspiré de Six MaKING, un jeu de József Dorsonczky.',
+    'rules.credit': 'Turrifex est inspiré de Six MaKING, un jeu de József Dorsonczky.',
   },
 
   ru: {
+    'app.name': 'Turrifex',
     tag: 'по игре Six MaKING (József Dorsonczky)',
     'btn.new': 'Новая игра',
     'btn.settings': 'Настройки',
@@ -778,10 +783,11 @@ export const STRINGS = {
     'rules.h.controls': 'Управление',
     'rules.controls':
       'Нажмите на пустую клетку, чтобы поставить диск. Нажмите на башню, чтобы взять её, или на один из дисков, чтобы взять этот диск и все выше. Нажмите на подсвеченную башню, чтобы сходить. <code>Esc</code> — отмена. Клавиши: <code>1</code>–<code>9</code> — число дисков, <code>U</code> — отмена хода, <code>R</code> — вернуть, <code>N</code> — новая игра, стрелки — просмотр партии. <code>↑</code>/<code>↓</code> меняют число дисков; ниже одного башня опускается.',
-    'rules.credit': 'Six-High Chess создана по мотивам игры Six MaKING (József Dorsonczky).',
+    'rules.credit': 'Turrifex создан по мотивам игры Six MaKING (József Dorsonczky).',
   },
 
   es: {
+    'app.name': 'Turrifex',
     tag: 'basado en Six MaKING de József Dorsonczky',
     'btn.new': 'Nueva partida',
     'btn.settings': 'Ajustes',
@@ -930,7 +936,7 @@ export const STRINGS = {
     'rules.h.controls': 'Controles',
     'rules.controls':
       'Haz clic en una casilla vacía para colocar. Haz clic en una pila para cogerla, o en uno de sus discos para coger ese disco y los de arriba. Haz clic en una pila resaltada para mover. <code>Esc</code> cancela. Teclas: <code>1</code>–<code>9</code> discos a mover, <code>U</code> deshacer, <code>R</code> rehacer, <code>N</code> nueva partida, flechas para recorrer la partida. <code>↑</code>/<code>↓</code> cambian el número de discos; por debajo de uno se suelta la pila.',
-    'rules.credit': 'Six-High Chess se basa en Six MaKING, un juego de József Dorsonczky.',
+    'rules.credit': 'Turrifex se basa en Six MaKING, un juego de József Dorsonczky.',
   },
 };
 

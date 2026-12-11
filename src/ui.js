@@ -2,6 +2,7 @@ import { KING_HEIGHT, squareIndex, squareName, pieceName } from './engine.js';
 import { LocalSession } from './session.js';
 import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl, nearestIndex, parseNumber } from './clock.js';
 import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage } from './i18n.js';
+import { readStoredSettings, writeStoredSettings } from './storage.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 
@@ -12,7 +13,6 @@ const DISK = {
 };
 // mode, winPoints: chosen in "New game". size, firstPlayer, drawOnThreefold, language: chosen in "Settings".
 const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true };
-const SETTINGS_KEY = 'sixmaking.settings.v1';
 const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules'];
 const LIFT = 26; // how far selected disks rise above the tower
 
@@ -40,14 +40,20 @@ const showNotation = (n) => n.replace('#', '♚︎');
 // Settings (kept in localStorage when available)
 // ------------------------------------------------------------------------------------------------
 
+// Reading window.localStorage throws when the browser blocks storage; the storage functions treat null as unavailable.
+function browserStorage() {
+  try {
+    return window.localStorage;
+  } catch (e) {
+    return null;
+  }
+}
+
 function loadSettings() {
   let s = { ...DEFAULT_SETTINGS };
-  try {
-    const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY));
-    if (stored && typeof stored === 'object') s = { ...s, ...stored };
-  } catch (e) {
-    /* storage unavailable: use defaults */
-  }
+  // Reads turrifex.settings.v1; the first time, moves settings saved under the old sixmaking.settings.v1 key.
+  const stored = readStoredSettings(browserStorage());
+  if (stored) s = { ...s, ...stored };
   if (!isSupportedLanguage(s.language)) s.language = detectLanguage(typeof navigator !== 'undefined' ? navigator.language : 'en');
   if (s.mode !== 'basic' && s.mode !== 'sixth') s.mode = 'basic';
   if (s.size !== 4 && s.size !== 5) s.size = 5;
@@ -63,11 +69,7 @@ function loadSettings() {
 }
 
 function saveSettings() {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  } catch (e) {
-    /* ignore */
-  }
+  writeStoredSettings(browserStorage(), settings);
 }
 
 const checkedValue = (name) => {
@@ -133,6 +135,7 @@ function gameConfig() {
 
 function applyStaticText() {
   document.documentElement.lang = getLanguage();
+  document.title = t('app.name');
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     el.textContent = t(el.dataset.i18n);
   });

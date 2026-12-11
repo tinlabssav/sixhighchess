@@ -1,4 +1,4 @@
-# Online protocol (draft, to be refined in milestone 2)
+# Turrifex online protocol (draft, to be refined in milestone 2)
 
 JSON over WebSocket. Client to server: `join {gameId, token?, name?}`, `move {notation}`, `resign`, `takebackRequest`, `takebackAnswer {accept}`, `rematchOffer`, `ping`.
 Server to client: `snapshot {config, moves[], clock{left{r,w}, running, serverTime}, result, you: 'r'|'w'|'spectator'}`, `move {notation, clock}`, `result {...}`,

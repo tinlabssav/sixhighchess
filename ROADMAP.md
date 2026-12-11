@@ -1,6 +1,6 @@
 # Roadmap
 
-Decisions taken: Cloudflare Workers + Durable Objects (room logic kept host-agnostic); guest play first, accounts after the lobby;
+Decisions taken: product name Turrifex (credit line "based on Six MaKING by József Dorsonczky"); Cloudflare Workers + Durable Objects (room logic kept host-agnostic); guest play first, accounts after the lobby;
 no chat at launch; server is authoritative for rules and clocks.
 
 | # | Milestone | Done when | Status |
