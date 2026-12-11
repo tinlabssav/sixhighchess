@@ -337,3 +337,15 @@ test('FORMAT.md documents the format version, every header line and every import
   }
   assert.ok(doc.includes(String(GAME_TEXT_MAX_MOVES)) && doc.includes(String(GAME_TEXT_MAX_LENGTH).replace(/\B(?=(\d{3})+$)/g, ' ')));
 });
+
+test('the page has the replay and import code (it works offline), shows import errors as text and no server code', () => {
+  const html = fs.readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
+  for (const part of ['class ReplaySession', 'function parseGameText(', 'function exportGameText(', 'const RETENTION']) assert.ok(html.includes(part), part);
+  for (const serverOnly of ['gameRecordResponse', 'publicRecord()']) assert.ok(!html.includes(serverOnly), serverOnly);
+  const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  // the import error and the loaded text only ever go in as text
+  assert.doesNotMatch(ui, /load-error'\)\.innerHTML|loadText'\)\.innerHTML/);
+  assert.match(ui, /byId\('load-error'\)\.textContent = ''/);
+  const fn = /function importErrorText[\s\S]*?\n}/.exec(ui)[0];
+  assert.doesNotMatch(fn, /res\.(record|text|line)/); // only the code, the move number and the colour
+});

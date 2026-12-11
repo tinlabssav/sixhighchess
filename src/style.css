@@ -44,7 +44,7 @@ button { font: inherit; color: inherit; }
 .tag { color: var(--muted); font-size: 13.5px; }
 .actions { display: flex; gap: 8px; }
 
-.actions button, .stepper button, .brow button, #sel-cancel, #newgame-close, #rules-close, #gamesettings-back {
+.actions button, .stepper button, .brow button, #sel-cancel, #newgame-close, #loadgame-close, #rules-close, #gamesettings-back {
   border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 12px; cursor: pointer;
 }
 .actions button:hover, .stepper button:hover:not(:disabled), .brow button:hover, #sel-cancel:hover { border-color: var(--muted); }
@@ -270,3 +270,12 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
   .quick .qmode { grid-column: 1 / -1; }
   .seeks th.time, .seeks td.time { display: none; }
 }
+
+/* Replays, export and import (milestone 7) */
+.row .linkbtn.quiet { margin-right: auto; align-self: center; }
+.loadtext { width: 100%; box-sizing: border-box; min-height: 160px; resize: vertical; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: 13px/1.45 var(--mono); }
+.filebtn { position: relative; margin-right: auto; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r); padding: 6px 12px; cursor: pointer; font-size: 14px; }
+.filebtn:hover, .filebtn:focus-within { border-color: var(--muted); }
+.filebtn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.netbar .info { color: var(--muted); }
+.mactions .playon { color: var(--ink); border: 1px solid var(--line); padding: 4px 10px; }

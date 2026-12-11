@@ -33,6 +33,34 @@ function storage() {
   }
 }
 
+/**
+ * Milestone 7: true if this browser already has a seat token for game `id` (it played or watched the game here).
+ * Unlike tokenFor, never makes one: a replay needs no token.
+ */
+export function hasToken(id) {
+  try {
+    const st = storage();
+    const tok = st && st.getItem(TOKEN_KEY(id));
+    return Boolean(tok && /^[A-Za-z0-9_-]{16,64}$/.test(tok));
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * Milestone 7: GET /api/games/<id>. Resolves to {status: 'finished', game} (the replay record), {status: 'live'} or
+ * {status: 'none'} (no such game, or deleted). Rejects when the server cannot be reached or answers oddly.
+ */
+export async function fetchGame(id) {
+  const res = await fetch(`/api/games/${encodeURIComponent(id)}`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+  if (res.status === 404) return { status: 'none' };
+  if (res.status !== 200) throw new Error(`game record: ${res.status}`);
+  const data = await res.json();
+  if (data && data.status === 'live') return { status: 'live' };
+  if (data && data.status === 'finished' && data.game && typeof data.game === 'object') return { status: 'finished', game: data.game };
+  throw new Error('game record: bad answer');
+}
+
 /** The token this browser uses for game `id`; made and stored the first time. Never put in a URL. */
 export function tokenFor(id) {
   const st = storage();
@@ -87,7 +115,8 @@ export const gameUrl = (id) => `${location.origin}/g/${id}`;
 /**
  * Keeps one WebSocket to the game open and feeds RemoteSession.
  * status: 'connecting' | 'open' | 'reconnecting' | 'replaced' (another tab took the seat) | 'notfound' |
- *         'full' (no room for another spectator) | 'stopped'
+ *         'full' (no room for another spectator) | 'finished' (milestone 7: the game is over and this browser did not
+ *         play in it; show the replay) | 'stopped'
  */
 export class OnlineConnection {
   constructor({ gameId, token, name, session, onStatus }) {
@@ -164,6 +193,7 @@ export class OnlineConnection {
       }
       if (msg.type === 'error' && msg.code === 'NO_SUCH_GAME') this._setStatus('notfound');
       if (msg.type === 'error' && msg.code === 'ROOM_FULL') this._setStatus('full');
+      if (msg.type === 'error' && msg.code === 'GAME_FINISHED') this._setStatus('finished');
       this.session.onMessage(msg);
     };
     ws.onclose = (e) => {
@@ -178,6 +208,7 @@ export class OnlineConnection {
     if (code === 4000) return this._setStatus('replaced');
     if (code === 4004 || this.status === 'notfound') return this._setStatus('notfound');
     if (code === 4029 || this.status === 'full') return this._setStatus('full');
+    if (code === 4010 || this.status === 'finished') return this._setStatus('finished');
     this._setStatus('reconnecting');
     const delay = RETRY_MS[Math.min(this.attempt, RETRY_MS.length - 1)] * (0.8 + Math.random() * 0.4);
     this.attempt++;
