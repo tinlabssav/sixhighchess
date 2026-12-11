@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Six-High Chess: WebSocket echo test</title>
+<style>
+  :root { --bg: #111; --panel: #1a1a1a; --ink: #ececec; --muted: #9a9a9a; --line: #303030; --accent: #e0a526; --good: #46c79a; --bad: #f07a72; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 'Segoe UI', system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { color: var(--muted); margin: 0 0 16px; }
+  .row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+  input, button, select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 6px 10px; }
+  input { flex: 1; min-width: 140px; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  #status { font-weight: 600; }
+  #status.open { color: var(--good); }
+  #status.closed { color: var(--bad); }
+  #log { background: var(--panel); border: 1px solid var(--line); height: 50vh; overflow-y: auto; padding: 8px; margin: 0;
+         font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  .out { color: var(--accent); }
+  .in { color: var(--ink); }
+  .sys { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1 data-i18n="title">WebSocket echo test</h1>
+  <p data-i18n="intro">Connects to an echo room on the server. Every message you send comes back with the server time.</p>
+
+  <div class="row">
+    <label for="room" data-i18n="room">Room</label>
+    <input id="room" value="test" maxlength="64" pattern="[A-Za-z0-9_-]{1,64}">
+    <button type="button" id="connect" data-i18n="connect">Connect</button>
+    <button type="button" id="disconnect" data-i18n="disconnect" disabled>Disconnect</button>
+    <span id="status" class="closed" data-i18n="status.closed">Disconnected</span>
+    <select id="lang" aria-label="Language"></select>
+  </div>
+
+  <form class="row" id="send-form">
+    <input id="text" autocomplete="off" disabled>
+    <button type="submit" id="send" data-i18n="send" disabled>Send</button>
+    <button type="button" id="clear" data-i18n="clear">Clear log</button>
+  </form>
+
+  <pre id="log" aria-live="polite"></pre>
+</main>
+
+<!-- User-visible text in the six languages. test/echo.test.js checks that every language has every key. -->
+<script type="application/json" id="strings">
+{
+  "en": {
+    "title": "WebSocket echo test",
+    "intro": "Connects to an echo room on the server. Every message you send comes back with the server time.",
+    "room": "Room", "connect": "Connect", "disconnect": "Disconnect", "send": "Send", "clear": "Clear log",
+    "status.open": "Connected", "status.closed": "Disconnected", "status.connecting": "Connecting…",
+    "placeholder": "Type a message", "log.sent": "sent", "log.received": "received",
+    "log.roundtrip": "round trip {ms} ms, {n} connected", "log.error": "server error: {code}",
+    "log.opened": "connected to {url}", "log.closed": "connection closed (code {code})", "log.badroom": "Room names may use letters, digits, - and _ (at most 64)."
+  },
+  "hu": {
+    "title": "WebSocket visszhangteszt",
+    "intro": "Csatlakozik egy visszhangszobához a szerveren. Minden elküldött üzenet visszajön a szerver idejével.",
+    "room": "Szoba", "connect": "Csatlakozás", "disconnect": "Bontás", "send": "Küldés", "clear": "Napló törlése",
+    "status.open": "Csatlakozva", "status.closed": "Nincs kapcsolat", "status.connecting": "Csatlakozás…",
+    "placeholder": "Írj egy üzenetet", "log.sent": "elküldve", "log.received": "megérkezett",
+    "log.roundtrip": "oda-vissza {ms} ms, {n} csatlakozva", "log.error": "szerverhiba: {code}",
+    "log.opened": "csatlakozva: {url}", "log.closed": "a kapcsolat lezárult (kód {code})", "log.badroom": "A szoba neve betűket, számjegyeket, - és _ jelet tartalmazhat (legfeljebb 64)."
+  },
+  "de": {
+    "title": "WebSocket-Echotest",
+    "intro": "Verbindet sich mit einem Echoraum auf dem Server. Jede gesendete Nachricht kommt mit der Serverzeit zurück.",
+    "room": "Raum", "connect": "Verbinden", "disconnect": "Trennen", "send": "Senden", "clear": "Protokoll leeren",
+    "status.open": "Verbunden", "status.closed": "Getrennt", "status.connecting": "Verbinde…",
+    "placeholder": "Nachricht eingeben", "log.sent": "gesendet", "log.received": "empfangen",
+    "log.roundtrip": "Umlaufzeit {ms} ms, {n} verbunden", "log.error": "Serverfehler: {code}",
+    "log.opened": "verbunden mit {url}", "log.closed": "Verbindung geschlossen (Code {code})", "log.badroom": "Raumnamen dürfen Buchstaben, Ziffern, - und _ enthalten (höchstens 64)."
+  },
+  "fr": {
+    "title": "Test d’écho WebSocket",
+    "intro": "Se connecte à un salon d’écho sur le serveur. Chaque message envoyé revient avec l’heure du serveur.",
+    "room": "Salon", "connect": "Se connecter", "disconnect": "Se déconnecter", "send": "Envoyer", "clear": "Vider le journal",
+    "status.open": "Connecté", "status.closed": "Déconnecté", "status.connecting": "Connexion…",
+    "placeholder": "Saisissez un message", "log.sent": "envoyé", "log.received": "reçu",
+    "log.roundtrip": "aller-retour {ms} ms, {n} connecté(s)", "log.error": "erreur du serveur : {code}",
+    "log.opened": "connecté à {url}", "log.closed": "connexion fermée (code {code})", "log.badroom": "Le nom du salon peut contenir des lettres, des chiffres, - et _ (64 au plus)."
+  },
+  "ru": {
+    "title": "Эхо-тест WebSocket",
+    "intro": "Подключается к эхо-комнате на сервере. Каждое отправленное сообщение возвращается со временем сервера.",
+    "room": "Комната", "connect": "Подключиться", "disconnect": "Отключиться", "send": "Отправить", "clear": "Очистить журнал",
+    "status.open": "Подключено", "status.closed": "Отключено", "status.connecting": "Подключение…",
+    "placeholder": "Введите сообщение", "log.sent": "отправлено", "log.received": "получено",
+    "log.roundtrip": "туда и обратно {ms} мс, подключено: {n}", "log.error": "ошибка сервера: {code}",
+    "log.opened": "подключено к {url}", "log.closed": "соединение закрыто (код {code})", "log.badroom": "Имя комнаты может содержать буквы, цифры, - и _ (не более 64)."
+  },
+  "es": {
+    "title": "Prueba de eco WebSocket",
+    "intro": "Se conecta a una sala de eco en el servidor. Cada mensaje que envías vuelve con la hora del servidor.",
+    "room": "Sala", "connect": "Conectar", "disconnect": "Desconectar", "send": "Enviar", "clear": "Borrar registro",
+    "status.open": "Conectado", "status.closed": "Desconectado", "status.connecting": "Conectando…",
+    "placeholder": "Escribe un mensaje", "log.sent": "enviado", "log.received": "recibido",
+    "log.roundtrip": "ida y vuelta {ms} ms, {n} conectados", "log.error": "error del servidor: {code}",
+    "log.opened": "conectado a {url}", "log.closed": "conexión cerrada (código {code})", "log.badroom": "El nombre de la sala puede usar letras, dígitos, - y _ (máximo 64)."
+  }
+}
+</script>
+
+<script>
+(function () {
+  'use strict';
+  const STRINGS = JSON.parse(document.getElementById('strings').textContent);
+  const NAMES = { en: 'English', hu: 'Magyar', de: 'Deutsch', fr: 'Français', ru: 'Русский', es: 'Español' };
+  const $ = (id) => document.getElementById(id);
+
+  let lang = (navigator.language || 'en').toLowerCase().split('-')[0];
+  if (!STRINGS[lang]) lang = 'en';
+  const t = (key, params = {}) =>
+    (STRINGS[lang][key] ?? STRINGS.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? ''));
+
+  function applyLanguage() {
+    document.documentElement.lang = lang;
+    document.title = 'Six-High Chess: ' + t('title');
+    for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+    $('text').placeholder = t('placeholder');
+  }
+
+  for (const code of Object.keys(STRINGS)) $('lang').add(new Option(NAMES[code] || code, code, false, code === lang));
+  $('lang').addEventListener('change', () => { lang = $('lang').value; applyLanguage(); });
+
+  const log = (cls, text) => {
+    const line = document.createElement('div');
+    line.className = cls;
+    line.textContent = `${new Date().toLocaleTimeString()}  ${text}`;
+    $('log').append(line);
+    $('log').scrollTop = $('log').scrollHeight;
+  };
+
+  function setStatus(key, cls) {
+    $('status').dataset.i18n = key;
+    $('status').className = cls;
+    $('status').textContent = t(key);
+  }
+
+  let ws = null;
+  const sentAt = [];
+
+  function setConnected(open) {
+    $('connect').disabled = open;
+    $('room').disabled = open;
+    $('disconnect').disabled = !open;
+    $('text').disabled = !open;
+    $('send').disabled = !open;
+  }
+
+  $('connect').addEventListener('click', () => {
+    const room = $('room').value.trim();
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(room)) { log('sys', t('log.badroom')); return; }
+    const url = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws/echo/${room}`;
+    setStatus('status.connecting', '');
+    $('connect').disabled = true;
+    ws = new WebSocket(url);
+    ws.addEventListener('open', () => { setStatus('status.open', 'open'); setConnected(true); log('sys', t('log.opened', { url })); $('text').focus(); });
+    ws.addEventListener('close', (e) => { setStatus('status.closed', 'closed'); setConnected(false); log('sys', t('log.closed', { code: e.code })); ws = null; sentAt.length = 0; });
+    ws.addEventListener('message', (e) => {
+      let msg;
+      try { msg = JSON.parse(e.data); } catch { log('in', `${t('log.received')}: ${e.data}`); return; }
+      const rtt = sentAt.length ? Math.round(performance.now() - sentAt.shift()) : '?';
+      if (msg.type === 'error') { log('in', t('log.error', { code: msg.code })); return; }
+      log('in', `${t('log.received')}: ${JSON.stringify(msg)}`);
+      log('sys', `  ${new Date(msg.serverTime).toISOString()}  ${t('log.roundtrip', { ms: rtt, n: msg.connections })}`);
+    });
+  });
+
+  $('disconnect').addEventListener('click', () => { if (ws) ws.close(1000, 'bye'); });
+
+  $('send-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = $('text').value;
+    if (!ws || ws.readyState !== WebSocket.OPEN || text === '') return;
+    sentAt.push(performance.now());
+    ws.send(text);
+    log('out', `${t('log.sent')}: ${text}`);
+    $('text').value = '';
+  });
+
+  $('clear').addEventListener('click', () => { $('log').textContent = ''; });
+
+  applyLanguage();
+})();
+</script>
+</body>
+</html>
