@@ -48,6 +48,29 @@ const BASE = process.env.BASE || 'http://localhost:8787';
   assert.equal(await moves(F), '+a1 +b1');
   step('the offline page plays locally and offers no online game');
 
+  // milestone 8: against the computer, in the offline page (the bot's Web Worker comes from the page's own code)
+  const CB = await page('computer');
+  await CB.goto('file://' + path.resolve(__dirname, '../dist/index.html'));
+  await CB.waitForSelector('#newgame:not([hidden])');
+  await CB.check('input[name="opponent"][value="computer"]');
+  assert.ok(await CB.isVisible('#levelSet'));
+  await CB.check('input[name="botLevel"][value="beginner"]');
+  await CB.check('input[name="color"][value="r"]');
+  await CB.click('#btn-start');
+  assert.deepEqual(await names(CB), ['Computer (Beginner)', 'Red']);
+  for (const [i, sq] of ['c3', 'a5', 'e1'].entries()) {
+    await click(CB, sq);
+    await CB.waitForSelector('#bot-thinking'); // "Computer is thinking…"
+    await moveCount(CB, 2 * i + 2); // the computer's reply arrives
+    await CB.waitForSelector('#bot-thinking', { state: 'detached' });
+  }
+  await CB.click('#btn-takeback'); // takes back the last move and the computer's reply
+  await moveCount(CB, 4);
+  const saved = await CB.evaluate(() => JSON.parse(localStorage.getItem('turrifex.settings.v1')));
+  assert.equal(saved.opponent, 'computer');
+  assert.equal(saved.botLevel, 'beginner');
+  step('a game against the computer (Beginner): the thinking indicator shows, replies arrive, take-back removes two moves');
+
   // names: a refused name is explained and not saved; a valid one is saved
   const A = await page('A');
   await A.goto(BASE + '/');
@@ -356,6 +379,18 @@ const BASE = process.env.BASE || 'http://localhost:8787';
     await p.waitForSelector('#lobby:not([hidden])');
   };
   const rowOf = (p, name) => p.locator('#seeks tr', { has: p.locator('bdi', { hasText: name }) });
+
+  // milestone 8: an empty lobby offers a game against the computer
+  const E = await page('E');
+  await E.goto(BASE + '/');
+  await openLobby(E);
+  await E.waitForSelector('#lobby-bot');
+  assert.equal(await E.textContent('#lobby-bot'), 'Play against the computer');
+  await E.click('#lobby-bot');
+  await E.waitForSelector('#newgame:not([hidden])');
+  assert.ok(await E.isChecked('input[name="opponent"][value="computer"]'));
+  assert.ok(await E.isChecked('input[name="where"][value="local"]'));
+  step('an empty lobby has a "Play against the computer" button that opens New game with the computer chosen');
 
   // P creates a public game from the lobby's Create game button
   const P = await page('P');
