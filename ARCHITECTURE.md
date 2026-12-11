@@ -125,6 +125,48 @@ Pure modules, no Cloudflare or Node imports, no timers: everything is tested und
   colour-based result, the rematch offer, the "declined the rematch" notice and the opponent-away line. Players see the
   spectator count. Names never go to logs or to anyone outside the game.
 
+## Lobby and quick pairing (milestone 6)
+- `src/lobby-protocol.js` (shared, inlined into the page): lobby message types and codes, `LOBBY_LIMITS` (30 s claim
+  hold, 60 s creator away, 2-minute wait question, 50 shown, 1 per browser, 3 per address, 500 in all), the eight Play now
+  presets and `parseLobbyMessage`. Every top-level name starts with `LOBBY_`/`lobby` because the page shares one scope.
+- `server/lobby.js`: `Lobby`, the whole lobby as a pure class (time and randomness injected, like `GameRoom`).
+  Seeks (open public games: game id, owner's browser token, address hash, name, settings, `hostAwaySince`, `hold`)
+  are its stored state (`toJSON` / `fromJSON`). Connections (browser token, address hash, Play now entry) are not
+  stored by the lobby: `connectionInfo(connId)` is what the host keeps on the socket, `restoreConnection` puts it back.
+  Its methods return an outbox of messages plus effects for the host: `hold` (ask a game to hold its seat), `cancelGame`
+  and `pair` (create a Play now game); the host answers with `holdResult`, `paired` or `pairFailed`. Race safety comes
+  from this split: a claim marks the seek held synchronously, before the host awaits anything, so a second claim that
+  arrives while the first is being confirmed finds it held. `wakeAt()` gives the next time-based decision.
+- `worker/lobby-host.js`: `LobbyHost`, the Durable Object's logic against fake-able shapes (as `GameHost`). It stores the
+  seeks under `lobby`, writes each changed connection's info into its socket attachment (so the Play now queue survives
+  hibernation and dies with its socket), keeps one alarm at `wakeAt()`, and carries out the effects through injected
+  functions. `worker/index.js`: `LobbyDO` (migration `v4`, one global instance `global`), the route `/ws/lobby` (the
+  Worker swaps the client address for its keyed hash from `CreateLimiter.hash` and strips the address headers before
+  the request reaches the lobby), and RPC methods `seekRefusal`, `openSeek` (from the create request) and `roomUpdate`
+  (from games). One object is enough for now; it can be split later (for example one per preset for Play now and one
+  for the list) if it ever gets busy.
+- Room -> lobby interface: `GameRoom` stores `id` and `listed` (data version 4; versions 1-3 still load, as not listed)
+  and `lobbyStatus()` = `{open, hostConnected}`. `GameHost` (option `notifyLobby`) sends it to the lobby after every
+  stored change in which it differs from the last one sent (kept in memory; after a wake-up the next change is re-sent;
+  a failed send is retried on the next change, and the lobby's own 60 s and 1-hour rules cover a lost one). Lobby ->
+  room: `GameRoomDO.reserveSeat(token, until)` (`GameRoom.reserveSeat`: while the hold lasts, other new tokens become
+  spectators; stored as `reserved`) and `GameRoomDO.cancelOpen()` (`GameRoom.cancelOpen`: abort if still waiting).
+- `worker/create-flow.js`: the steps of `POST /api/games` after parsing (lobby limits, hourly limit, create, list or
+  abort), shared by the Worker and the tests. `server/create.js` accepts `public`, `lobbyToken` and `name`.
+- `worker/create-limiter.js`: `hash(ip)` (the keyed hash, now also used by the lobby) and `checkKey(hash)`; `check(ip)`
+  is both together. Play now games are counted with `checkKey` against both players.
+- Page: `src/lobby-client.js` (`LobbyConnection`: socket, hello, reconnect, keep-alive; `lobbyToken()`). `src/ui.js`:
+  the "Play online" header button opens the `lobby` window; its socket lives exactly as long as the window
+  (`syncLobby`). Play now buttons, the waiting state with the 2-minute question, and the open games, which
+  `renderSeeks` builds with `createElement`/`textContent` only (names never go through HTML; tested). The New game
+  window has "Who can join" (link-only by default every time; the lobby's Create game button preselects Online and
+  Anyone). The waiting screen of a public game says it is listed (`listed` in the snapshot).
+- Tests: `test/lobby.test.js` (the pure lobby with simulated clients and fake time, `test/helpers/lobby-net.js`),
+  `test/lobby-host.test.js` (lobby object, real game objects and the create flow wired together with fake storage and
+  sockets, `test/helpers/cloud.js`: claim race, holds, presence, cancel, limits, Play now, hibernation, token privacy),
+  `test/lobby-room.test.js` (the room side). The browser test covers a listed game with three windows (create, join,
+  a stale list told the game is gone) and Play now with two windows (and the long-wait question with a third).
+
 ## Later
-- Lobby and matchmaking (milestone 6); accounts (OAuth) after the lobby.
+- Accounts (OAuth) after the lobby, then ratings (Glicko-2) and rated games.
 - Possible: lag compensation for the clocks (the server would credit part of each move's round trip).

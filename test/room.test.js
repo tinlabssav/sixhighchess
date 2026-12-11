@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { GameRoom } from '../server/room.js';
 import { LocalSession } from '../src/session.js';
 import { rateLimit, parseClientMessage, MAX_MESSAGE_LENGTH, CLIENT_TYPES, SERVER_TYPES, ERROR_CODES } from '../src/protocol.js';
+import { LOBBY_CLIENT_TYPES, LOBBY_SERVER_TYPES, LOBBY_ERROR_CODES, LOBBY_SHARED_CODES, LOBBY_PRESETS } from '../src/lobby-protocol.js';
 import { makeNet, playOut, TOKENS } from './helpers/net.js';
 
 const FIVE_PLUS_THREE = { baseMs: 300000, incMs: 3000 };
@@ -499,11 +500,23 @@ test('PROTOCOL.md lists every message type and error code', () => {
   }
 });
 
+test('PROTOCOL.md has a Lobby section that lists every lobby message type, error code and preset', () => {
+  const doc = fs.readFileSync(new URL('../PROTOCOL.md', import.meta.url), 'utf8');
+  const start = doc.indexOf('## Lobby');
+  assert.ok(start >= 0, 'no "## Lobby" section');
+  const next = doc.indexOf('\n## ', start + 1);
+  const section = doc.slice(start, next < 0 ? undefined : next);
+  for (const name of [...LOBBY_CLIENT_TYPES, ...LOBBY_SERVER_TYPES, ...LOBBY_ERROR_CODES, ...LOBBY_SHARED_CODES, ...LOBBY_PRESETS.map((p) => p.id)]) {
+    assert.ok(section.includes('`' + name + '`'), `the Lobby section of PROTOCOL.md does not mention \`${name}\``);
+  }
+});
+
 test('the game page contains the online client but none of the server code', () => {
   const html = fs.readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('class RemoteSession'));
   assert.ok(html.includes('class OnlineConnection'));
-  for (const serverOnly of ['class GameRoom', 'class GameHost', 'parseCreateRequest', 'makeGameId', 'cloudflare:workers']) {
+  assert.ok(html.includes('class LobbyConnection'));
+  for (const serverOnly of ['class GameRoom', 'class GameHost', 'class Lobby ', 'class LobbyHost', 'createGameFlow', 'parseCreateRequest', 'makeGameId', 'cloudflare:workers']) {
     assert.ok(!html.includes(serverOnly), serverOnly);
   }
 });

@@ -11,7 +11,7 @@ no chat at launch; server is authoritative for rules and clocks.
 | 3 | Playable by link: create game, share `/g/<id>`, second visitor gets the other colour, others spectate | Two people play a timed game | Built; confirm on the live site |
 | 4 | Robustness: reconnect, abandonment timeout, take-back by consent, rematch, validation, rate limits | Network loss mid-game recovers | Built; confirm on the live site |
 | 5 | Identity: guest id and display name, accounts later (OAuth) | History tied to a player | Guest names built; confirm on the live site (accounts later) |
-| 6 | Lobby and matchmaking: open games list, quick pairing by time control, ratings (Glicko-2) | Strangers find each other | |
+| 6 | Lobby and matchmaking: open games list, quick pairing by time control (ratings moved after accounts) | Strangers find each other | Built; confirm on the live site |
 | 7 | Persistence and replay: stored finished games with links | Permanent game pages | |
 | 8 | Launch prep: domain, privacy policy (EU), report button, monitoring, spend alerts, mobile UI, name and font rights | Safe to announce | |
 | 9 | Later: AI opponent, tournaments, puzzles | | |
@@ -49,5 +49,24 @@ Notes on milestone 5:
 - Known gaps: no profanity list yet (`BLOCKED_WORDS` is empty, to be decided); no Report button (milestone 8); look-alike
   letters from other scripts (a Cyrillic "а" in "аdmin") are not caught; the zero-width non-joiner some Persian and
   Indic names use is refused; a name is not unique, and nothing stops someone choosing another player's name.
+
+Notes on milestone 6:
+- Decided (by Bálint): public games are optional ("Who can join", link-only by default); a "Play online" window with
+  the open games (at most 50, newest first, live) and Play now; eight fixed presets (Classic and Marathon to 6 points,
+  times 3+2, 10+0, 15+10, unlimited); random colours; after 2 minutes "Keep waiting" or "Create a public game
+  instead"; a claimed game is held 30 s for the claimant; a listing goes when the second player joins, the game ends,
+  the creator cancels or has not been connected for 60 s; 1 open public game per browser, 3 per address, none while
+  waiting in Play now; one global Lobby object; no ratings, no rated/casual choice, no list of running games.
+- Also decided here (to confirm): the list shows a listing id, not the game id (so it cannot be used to watch games);
+  Cancel in the lobby also aborts the waiting game; the lobby's Create game button preselects "Anyone" too; closing
+  the "Play online" window leaves the Play now queue (the socket lives with the window); a Play now game counts
+  against both players' hourly creation limit; at most 500 open public games and 5000 lobby connections in all; a
+  game held for a claimant is hidden from the others' lists; queueing in a second tab of the same browser replaces
+  the first; "players waiting" counts the Play now queue only.
+- Known gaps: the whole list is re-sent to every lobby window on each change (fine at this size; send changes only
+  when traffic grows); a creator who loses the connection for over 60 s loses the listing for good (the game stays
+  reachable by its link); someone who opens a public game by its link during a 30 s hold only watches; the address
+  limit uses the same hash as the creation limit, whose key is replaced after an hour without games, so a limit can
+  in rare cases count one address twice; the lobby is one object in one place (latency for far-away players).
 
 Open before public launch: rights to the name Six MaKING; Abolition font licence; privacy policy.

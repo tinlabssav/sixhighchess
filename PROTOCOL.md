@@ -1,7 +1,7 @@
 # Turrifex online protocol
 
-Version 1 (milestones 2 and 3), extended in milestone 4 (abort, claim victory, abandonment, rematch, limits) and
-milestone 5 (player names). Implemented by `server/room.js` (`GameRoom`, the server), `worker/game-host.js` and
+Version 1 (milestones 2 and 3), extended in milestone 4 (abort, claim victory, abandonment, rematch, limits),
+milestone 5 (player names) and milestone 6 (public games, the lobby and Play now: see the section Lobby). Implemented by `server/room.js` (`GameRoom`, the server), `worker/game-host.js` and
 `worker/index.js` (the Cloudflare host), `src/remote-session.js` (`RemoteSession`, the client) and `src/online.js` (the
 browser's socket). Shared definitions and checks are in `src/protocol.js`, the name rule in `src/names.js`. `test/room.test.js` checks that every
 message type and error code below is mentioned here, so keep this file in sync with the code.
@@ -13,6 +13,11 @@ message type and error code below is mentioned here, so keep this file in sync w
   Red always moves first online, so `color` decides who starts; `random` is drawn on the server. The creator's `token`
   reserves their seat. Answer `201 {id}`; errors `400 / 413 / 415 {error: 'BAD_REQUEST'}`, `405`, `503 {error: 'TRY_AGAIN'}`,
   and `429 {error: 'TOO_MANY_GAMES'}` with a `Retry-After` header (seconds).
+- Public games (milestone 6): the body may also have `public: true`, `lobbyToken` (the browser's lobby token, see Lobby;
+  it must differ from `token`) and `name` (the creator's name, which must pass the name rule). The game is then listed in
+  the lobby, and the creator's seat gets that name at once. Without `public` (or with `false`) the game is link-only, as
+  before, and `lobbyToken` and `name` are not allowed. Extra answers: `409 {error}` with `HAS_OPEN_GAME`, `IN_QUEUE`,
+  `TOO_MANY_OPEN_GAMES` or `LOBBY_FULL` (see Lobby); nothing is created then.
 - Limits (milestone 4): the body may be at most 1024 bytes (a longer one is refused with `413` without being read to the
   end). Each client may create at most 20 games in any hour; a client is an IPv4 address, or an IPv6 /64 network. The
   address is used only for this count: a separate counter (`CreateLimiter`) stores a keyed hash of it with the request
@@ -75,7 +80,7 @@ Fields other than those listed make a message malformed. There is no draw offer 
 
 | Message | Fields | Sent to | When |
 |---|---|---|---|
-| `snapshot` | `config`, `timeControl`, `moves`, `clock`, `result`, `you`, `seats`, `names`, `away`, `spectators`, `takeback`, `rematch`, `next`, `claimAfterMs`, `serverTime` | one connection | after `join`, `sync`, or `OUT_OF_SYNC` |
+| `snapshot` | `config`, `timeControl`, `moves`, `clock`, `result`, `you`, `seats`, `names`, `away`, `spectators`, `takeback`, `rematch`, `next`, `listed`, `claimAfterMs`, `serverTime` | one connection | after `join`, `sync`, or `OUT_OF_SYNC` |
 | `move` | `ply`, `notation`, `clock`, `serverTime` | all | a move was accepted. `notation` is the engine's canonical form (with `#` for a King). |
 | `result` | `result`, `clock`, `serverTime` | all | the game ended: by the engine after a move (`king`, `points`, `repetition`, sent right after that `move`), or by `timeout`, `resignation`, `left`, `abandoned`, `aborted` or `notStarted` |
 | `takebackOffered` | `by` | all | a player asked for a take-back |
@@ -105,6 +110,8 @@ Field details:
 - `away`: `{r, w}`, for each seat the `serverTime` since which it has had no open connection, or `null` (connected, or
   nobody has taken it). With `claimAfterMs` (the 2-minute limit) the client shows the claim-victory countdown.
 - `rematch`: `null` or `{by}` while a rematch offer is open. `next`: `null`, or the id of the rematch game once it exists.
+- `listed` (milestone 6): `true` for a public game (created with `public: true`), so the waiting screen can say that the
+  game is in the lobby.
 
 ## Names (milestone 5)
 - Guests only: no accounts. The browser keeps the player's name in its saved settings (`name`) and sends it in every
@@ -126,6 +133,109 @@ Field details:
   value in `join`; only the 512-character message limit applies to it.
 - Names are sent only to the connections of that game (players and spectators) and stored only in that game's data.
   They are never logged. The page writes them into the document as text only (never as HTML).
+
+## Lobby (milestone 6)
+Strangers find each other in two ways: a list of open public games, and Play now (quick pairing). Guests only: no
+accounts, no ratings. Implemented by `server/lobby.js` (`Lobby`, pure), `worker/lobby-host.js` and `LobbyDO` in
+`worker/index.js` (one global Durable Object), `src/lobby-protocol.js` (shared definitions and the message check) and
+`src/lobby-client.js` (the browser's socket). `test/room.test.js` checks that every lobby message type, error code
+and preset below is mentioned in this section.
+
+### Connection
+- `/ws/lobby` is the lobby's WebSocket. The page opens it only while the "Play online" window is open, and closes it
+  with the window. Keep-alive as for games: `{"type":"ping"}` is answered with `{"type":"pong"}` without waking the
+  lobby. At most 5000 open lobby sockets; beyond that: `{type: 'error', code: 'LOBBY_FULL', about: null}`, close
+  `4029`, reason `LOBBY_FULL`.
+- The Worker turns the client's address into the same keyed hash the creation limit uses (an HMAC whose key never leaves
+  `CreateLimiter`) and passes only that hash to the lobby. The lobby never sees, stores or logs an address.
+- First message: `hello` with the browser's lobby token: 16-64 characters `A-Z a-z 0-9 _ -`, made once with
+  `crypto.getRandomValues` and kept in localStorage under `turrifex.lobby`. It marks the browser's own games in the list
+  and counts its open games. Like a seat token, it is a secret: sent only in `hello` and in the create request, never
+  in an address, and no lobby message contains a token, an address hash or another player's game id (tested).
+- Same message rules as games: JSON objects with a `type`, at most 512 characters, at most 20 messages in 5 seconds,
+  unknown fields make a message malformed. Messages carry codes and data only.
+
+### Client to lobby
+| Message | Fields | Meaning |
+|---|---|---|
+| `hello` | `token` | First message. Answered with `list`. |
+| `claim` | `seek`, `gameToken` | Join the listed game `seek`. `gameToken` is the new seat token the page will use in that game. |
+| `cancel` | `seek` | Your own listed game: remove it from the list and abort the game (it has no opponent yet). |
+| `queue` | `preset`, `gameToken`, `name` (optional) | Play now: wait for someone with the same preset. `gameToken`: the seat token for the game to come. |
+| `unqueue` | | Leave the Play now queue. |
+| `keepWaiting` | | After `waitLong`: wait on; asked again 2 minutes later. |
+| `ping` | `id` (optional) | Answered with `pong`. |
+
+### Lobby to client
+| Message | Fields | Sent to | When |
+|---|---|---|---|
+| `list` | `games`, `mine`, `waiting`, `serverTime` | every connection that said hello | after `hello`, after a refused claim, and whenever the list or the waiting counts change |
+| `claimed` | `seek`, `game` | the claimant | the claim won and the game holds the seat: open `/g/<game>` with `gameToken` |
+| `queued` | `preset`, `serverTime` | one connection | you are in the Play now queue |
+| `unqueued` | `reason` (`cancelled`, `replaced`, `failed`) | one connection | you left the queue: you asked (or claimed a game), the same browser queued in another tab, or the game could not be made |
+| `waitLong` | `preset` | one connection | nobody else picked this preset in 2 minutes; the page offers "Keep waiting" or "Create a public game instead" |
+| `paired` | `game`, `preset` | both players | your Play now game exists: open `/g/<game>` with your `gameToken` |
+| `error` | `code`, `about` | one connection | a message was refused; `about` is its `type` |
+| `pong` | `id` (if sent), `serverTime` | one connection | answer to `ping` |
+
+Field details:
+- `games`: at most 50 open public games, newest first, each `{seek, name, mode, winPoints, timeControl, color, at}`:
+  `seek` the listing's own random id (not the game id, so the list cannot be used to watch games), `name` the creator's
+  name, `mode` `basic` or `sixth` (Marathon, to `winPoints`), `timeControl` `{baseMs, incMs}` or `null` (untimed),
+  `color` the creator's colour as chosen: `r`, `w` or `random`, `at` the server time it was listed. A game held for a
+  claimant is not in anyone's list but its owner's. The connection's own games are always included, even beyond 50.
+- `mine`: the `seek` ids of this browser's own games (shown with Cancel instead of Join).
+- `waiting`: `{preset: count}` of players waiting in Play now (players being paired are not counted).
+- Names in the list are text; the page puts them into the document with `textContent` only.
+
+### Public games (seeks)
+- A public game is an ordinary game (`/g/<id>`, `GameRoomDO`) plus a listing. It is listed when the create request
+  succeeds, and leaves the list when the second player joins (through the lobby or by the link), when the game ends
+  without one (aborted, or the 1-hour limit), when its creator cancels it, or when its creator has not been connected
+  to the game for 60 seconds (from creation on: the creator's page opens the game right after creating it). The lobby
+  also drops a listing 1 hour after it was made in any case.
+- The game reports to the lobby: whenever `open` (second seat empty and no result) or `hostConnected` (the creator has
+  an open connection) changes, the game's host calls the lobby with `{open, hostConnected}`.
+- Limits: at most 1 open public game per browser (lobby token) and 3 per client address (its keyed hash);
+  at most 500 in the whole lobby. A browser waiting in Play now cannot create one, and one with an open public game
+  cannot queue. The hourly creation limit (20 per address) counts public games like any other.
+- Joining is race-safe. The first `claim` that reaches the lobby marks the listing held at once, before anything else
+  is handled, so every later claim gets `NOT_AVAILABLE` and a fresh `list`. The lobby then asks the game to hold its
+  empty seat for the claimant's `gameToken` for 30 seconds: anyone else who opens the game in that time becomes a
+  spectator. When the game agrees, the claimant gets `claimed` and the page opens the game. If the game says no (it
+  filled up by its link meanwhile, or ended), the claimant gets `NOT_AVAILABLE`. If the claimant never arrives, the hold
+  runs out after 30 seconds and the game is listed again; a later claim replaces the hold.
+- `cancel` by anyone but the owner: `NOT_AVAILABLE`. A claimant who was on the way to a cancelled game gets
+  `NOT_AVAILABLE` too.
+
+### Play now (quick pairing)
+- Eight presets: two modes times four time controls. Board 5 × 5, repetition draw on, red moves first.
+  `classic-3+2`, `classic-10+0`, `classic-15+10`, `classic-unlimited` (Classic) and `marathon-3+2`, `marathon-10+0`,
+  `marathon-15+10`, `marathon-unlimited` (Marathon to 6 points). `3+2` is 3 minutes plus 2 seconds a move.
+- A player waits for exactly their preset. When a second browser queues the same preset, the lobby pairs it with the
+  one that has waited longest, creates the game with both seats reserved for the two `gameToken`s and both names, and
+  random colours, and sends both `paired`. The game is not listed. The game counts against both players' hourly
+  creation limit; a player over it gets `TOO_MANY_GAMES` and leaves the queue, and the other waits on.
+- One queue entry per browser: queueing in a second tab replaces the first (`unqueued` with `replaced`). Never paired
+  with yourself. A claim takes you out of the queue.
+- A queue entry lives exactly as long as its socket: closing the window or the page leaves the queue. After 2 minutes
+  the lobby sends `waitLong` once; `keepWaiting` starts another 2 minutes. You stay in the queue either way.
+- A refused name in `queue` becomes a guest name (no error). A missing name too.
+
+### Lobby error codes
+| Code | Meaning |
+|---|---|
+| `NOT_AVAILABLE` | `claim`: the game is gone, or someone else claimed it first (a fresh `list` follows); `cancel`: not your game |
+| `OWN_GAME` | `claim`: that is your own game |
+| `IN_QUEUE` | create request (409): you are waiting in Play now |
+| `HAS_OPEN_GAME` | create request (409) or `queue`: you already have an open public game |
+| `TOO_MANY_OPEN_GAMES` | create request (409): 3 open public games from your address already |
+| `LOBBY_FULL` | create request (409): the lobby holds 500 open games; or no room for another lobby socket (close `4029`) |
+| `PAIRING_FAILED` | Play now: the game could not be created; you have left the queue |
+
+The lobby also uses these game codes: `MESSAGE_TOO_LONG`, `MALFORMED_MESSAGE` (also an unknown preset),
+`UNKNOWN_TYPE`, `RATE_LIMITED`, `NOT_JOINED` (send `hello` first), `ALREADY_JOINED` (`hello` twice), `BAD_TOKEN`, and
+`TOO_MANY_GAMES` (Play now, the hourly creation limit).
 
 ## Rules the server enforces
 - A move is checked in this order: sender is a player (`NOT_A_PLAYER`), game not over (`GAME_OVER`), `ply` follows the
@@ -225,4 +335,4 @@ Engine codes, passed through unchanged (from `IllegalMoveError` in `src/engine.j
 | other | | network loss, server restart | reconnects by itself (0.5 s, 1 s, 2 s ... up to 15 s) |
 
 ## Planned later
-- Accounts (after the lobby, milestone 6); lag compensation for the clocks is not planned yet.
+- Accounts (after the lobby), then ratings and rated games; lag compensation for the clocks is not planned yet.
