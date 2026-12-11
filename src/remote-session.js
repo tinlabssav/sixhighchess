@@ -1,4 +1,6 @@
 import { newGame, applyMove, legalMoves, finish, IllegalMoveError } from './engine.js';
+import { ClockSync } from './clock-sync.js';
+import { TIMERS, isAborted } from './protocol.js';
 
 /**
  * Online game session: the same interface as LocalSession (see session.js), driven by the server.
@@ -18,6 +20,9 @@ import { newGame, applyMove, legalMoves, finish, IllegalMoveError } from './engi
  *   ready          false until the first snapshot arrived (state is null until then)
  * Extra members: join(token), answerTakeback(accept), takeback ({by} | null), pending, lastError,
  * seats, spectators, sync(), connected / setConnected(bool) (while false nothing can be played or sent).
+ * Milestone 4: abort() / canAbort, claimVictory() / claimIn(), offerRematch() / canOfferRematch,
+ * answerRematch(accept), rematch ({by} | null), next (rematch game id), away, measure() and timeSync (the server's
+ * clock as seen from here: clocks are shown as the server counts them, not from when a message happened to arrive).
  */
 export class RemoteSession {
   /** @param options { send: (msg) => void, now: () => ms, onEvent: (msg) => void (every server message, before subscribers run) } */
@@ -40,6 +45,13 @@ export class RemoteSession {
     this.lastError = null; // code of the last error from the server
     this.seats = { r: 'empty', w: 'empty' };
     this.spectators = 0;
+    this.away = { r: null, w: null }; // server time since when each seat has had no connection
+    this.claimAfterMs = TIMERS.claimAfterMs;
+    this.rematch = null; // { by } while a rematch offer is open
+    this.next = null; // id of the rematch game once it exists
+    this.timeSync = new ClockSync();
+    this._pings = new Map(); // ping id -> local time sent
+    this._pingId = 0;
   }
 
   // ---------- connection ----------
@@ -54,6 +66,19 @@ export class RemoteSession {
     this._send({ type: 'sync' });
   }
 
+  /** Sends a ping with an id; its pong tells the round trip and the server's time (see ClockSync). */
+  measure() {
+    const id = ++this._pingId;
+    this._pings.set(id, this._now());
+    if (this._pings.size > 8) this._pings.delete(this._pings.keys().next().value);
+    this._send({ type: 'ping', id });
+  }
+
+  /** The server's clock now, as estimated here. */
+  serverNow(now = this._now()) {
+    return this.timeSync.serverNow(now);
+  }
+
   /** The host adapter reports whether the socket is open. A move waiting for confirmation is dropped when it closes. */
   setConnected(open) {
     this.connected = Boolean(open);
@@ -64,6 +89,15 @@ export class RemoteSession {
   /** Feeds one message from the server. `now` is the local time it arrived. */
   onMessage(msg, now = this._now()) {
     if (!msg || typeof msg !== 'object') return;
+    if (typeof msg.serverTime === 'number') {
+      const sent = msg.type === 'pong' ? this._pings.get(msg.id) : undefined;
+      if (sent !== undefined) {
+        this._pings.delete(msg.id);
+        this.timeSync.sample(sent, msg.serverTime, now);
+      } else {
+        this.timeSync.observe(msg.serverTime, now);
+      }
+    }
     if (this._onEvent) this._onEvent(msg);
     switch (msg.type) {
       case 'snapshot': return this._onSnapshot(msg, now);
@@ -78,7 +112,19 @@ export class RemoteSession {
       case 'takeback': return this._onTakeback(msg, now);
       case 'presence':
         this.seats = { ...msg.seats };
+        if (msg.away) this.away = { ...msg.away };
         this.spectators = msg.spectators;
+        return this._emit();
+      case 'rematchOffered':
+        this.rematch = { by: msg.by };
+        return this._emit();
+      case 'rematchDeclined':
+      case 'rematchExpired':
+        this.rematch = null;
+        return this._emit();
+      case 'rematch':
+        this.rematch = null;
+        this.next = msg.id;
         return this._emit();
       case 'error':
         this.lastError = msg.code;
@@ -101,10 +147,14 @@ export class RemoteSession {
     this.index = states.length - 1;
     this.role = msg.you;
     this.timeControl = msg.timeControl;
-    this._setClock(msg.clock, now);
+    this._setClock(msg.clock, msg.serverTime, now);
     this.takeback = msg.takeback;
     this.seats = { ...msg.seats };
     this.spectators = msg.spectators;
+    this.away = msg.away ? { ...msg.away } : { r: null, w: null };
+    this.rematch = msg.rematch || null;
+    this.next = msg.next || null;
+    if (typeof msg.claimAfterMs === 'number') this.claimAfterMs = msg.claimAfterMs;
     this.pending = false;
     this.ready = true;
     this._emit();
@@ -115,7 +165,7 @@ export class RemoteSession {
     const follow = this.index === this.states.length - 1;
     this.states.push(applyMove(this.states[this.states.length - 1], msg.notation));
     if (follow) this.index = this.states.length - 1;
-    this._setClock(msg.clock, now);
+    this._setClock(msg.clock, msg.serverTime, now);
     this.takeback = null;
     this.pending = false;
     this._emit();
@@ -126,7 +176,7 @@ export class RemoteSession {
     const live = this.states[this.states.length - 1];
     if (!live.result) this._ended = finish(live, msg.result.winner, msg.result.reason);
     this.index = this.states.length - 1;
-    this._setClock(msg.clock, now);
+    this._setClock(msg.clock, msg.serverTime, now);
     this.takeback = null;
     this.pending = false;
     this._emit();
@@ -137,14 +187,15 @@ export class RemoteSession {
     this.states.length = msg.ply + 1;
     this.index = this.states.length - 1;
     this._ended = null;
-    this._setClock(msg.clock, now);
+    this._setClock(msg.clock, msg.serverTime, now);
     this.takeback = null;
     this.pending = false;
     this._emit();
   }
 
-  _setClock(info, now) {
-    this._clock = info ? { left: { ...info.left }, running: info.running, at: now } : null;
+  /** Clock values as the server had them at serverTime (the message's stamp); `now` = local arrival time. */
+  _setClock(info, serverTime, now) {
+    this._clock = info ? { left: { ...info.left }, running: info.running, serverTime: typeof serverTime === 'number' ? serverTime : null, at: now } : null;
   }
 
   // ---------- the LocalSession interface ----------
@@ -181,12 +232,17 @@ export class RemoteSession {
     return { running: over ? null : this._clock.running, paused: false, stopped: over };
   }
 
-  /** Server time minus what has passed locally since it was received (counted for the running side only). */
+  /**
+   * Time left as the server counts it: the value at the message's serverTime, minus the server time that has passed
+   * since (estimated with timeSync), for the running side only. Without a stamp: minus the time since arrival.
+   */
   timeLeft(color) {
     if (!this._clock) return null;
     const c = this._clock;
-    const used = c.running === color && !this._live().result ? this._now() - c.at : 0;
-    return Math.max(0, c.left[color] - used);
+    if (c.running !== color || this._live().result) return Math.max(0, c.left[color]);
+    const now = this._now();
+    const used = c.serverTime === null ? now - c.at : this.serverNow(now) - c.serverTime;
+    return Math.max(0, c.left[color] - Math.max(0, used));
   }
 
   _live() {
@@ -232,6 +288,70 @@ export class RemoteSession {
 
   get canRedo() {
     return false;
+  }
+
+  _isPlayer() {
+    return this.role === 'r' || this.role === 'w';
+  }
+
+  /** Moves played in the live game (not the one being viewed). */
+  get plies() {
+    return this.states.length - 1;
+  }
+
+  /** The game ended as aborted (by a player, or by the server because it did not start): no result, no rematch. */
+  get aborted() {
+    return this.ready && isAborted(this._live().result);
+  }
+
+  /** A player may abort until both players have made a move. */
+  get canAbort() {
+    return this.ready && this.connected && this._isPlayer() && !this._live().result && this.plies < 2;
+  }
+
+  abort() {
+    if (!this.canAbort) return false;
+    this._send({ type: 'abort' });
+    return true;
+  }
+
+  /**
+   * Milliseconds until this player may claim victory because the opponent left (0: now), or null when that does not
+   * apply (opponent connected, game not started or over, spectator). Counted on the server's clock.
+   */
+  claimIn(now = this._now()) {
+    if (!this.ready || !this._isPlayer() || this._live().result || this.plies < 2) return null;
+    const opp = this.role === 'r' ? 'w' : 'r';
+    if (this.seats[opp] !== 'away' || this.away[opp] === null) return null;
+    return Math.max(0, Math.ceil(this.away[opp] + this.claimAfterMs - this.serverNow(now)));
+  }
+
+  claimVictory() {
+    if (!this.connected || this.claimIn() !== 0) return false;
+    this._send({ type: 'claimVictory' });
+    return true;
+  }
+
+  /** After a finished (not aborted) game, with the opponent connected and no rematch yet. */
+  get canOfferRematch() {
+    if (!this.ready || !this.connected || !this._isPlayer() || this.next) return false;
+    const result = this._live().result;
+    if (!result || isAborted(result)) return false;
+    const opp = this.role === 'r' ? 'w' : 'r';
+    return this.seats[opp] === 'connected' && !(this.rematch && this.rematch.by === this.role);
+  }
+
+  /** Offers a rematch (or accepts the opponent's open offer). */
+  offerRematch() {
+    if (!this.canOfferRematch) return false;
+    this._send({ type: 'rematchOffer' });
+    return true;
+  }
+
+  answerRematch(accept) {
+    if (!this.connected || !this.rematch || this.rematch.by === this.role || !this._isPlayer()) return false;
+    this._send({ type: 'rematchAnswer', accept: Boolean(accept) });
+    return true;
   }
 
   /** Online "undo" = ask the opponent to take back. Returns true if the request was sent. */
