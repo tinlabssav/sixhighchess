@@ -58,7 +58,9 @@ const BASE = process.env.BASE || 'http://localhost:8787';
   await CB.check('input[name="color"][value="r"]');
   await CB.click('#btn-start');
   assert.deepEqual(await names(CB), ['Computer (Beginner)', 'Red']);
-  for (const [i, sq] of ['c3', 'a5', 'e1'].entries()) {
+  for (let i = 0; i < 3; i++) {
+    // an empty square (the computer's replies are random, so a fixed list could hit one of its disks)
+    const sq = await CB.$$eval('.cell', (els) => els.find((e) => !e.querySelector('.disk')).dataset.sq);
     await click(CB, sq);
     await CB.waitForSelector('#bot-thinking'); // "Computer is thinking…"
     await moveCount(CB, 2 * i + 2); // the computer's reply arrives
@@ -147,7 +149,7 @@ const BASE = process.env.BASE || 'http://localhost:8787';
 
   await B.close();
   await A.waitForFunction(() => document.querySelector('#netbar').textContent.includes('Your opponent is disconnected'));
-  const B2 = await contexts[2].newPage();
+  const B2 = await B.context().newPage(); // the same browser profile as B (its seat token)
   await B2.goto(url);
   await B2.waitForSelector('.board');
   assert.match(await B2.textContent('#netbar'), /You play White/);
@@ -298,7 +300,7 @@ const BASE = process.env.BASE || 'http://localhost:8787';
   step('Copy game and Download game give the same text: settings, names, result, date and moves only');
 
   // a player of that game sees the same replay over the socket (A has its seat token)
-  const A2 = await contexts[1].newPage();
+  const A2 = await A.context().newPage(); // the same browser profile as A
   await A2.goto(url);
   await A2.waitForSelector('#banner:not([hidden])');
   assert.match(await A2.textContent('#netbar'), /You play Red\s*Classic · Unlimited · \d{4}-/);
