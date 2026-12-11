@@ -1,6 +1,6 @@
 # Turrifex online protocol
 
-Version 1 (milestones 2 and 3). Implemented by `server/room.js` (`GameRoom`, the server), `worker/game-host.js` and
+Version 1 (milestones 2 and 3), extended in milestone 4 (abort, claim victory, abandonment, rematch, limits). Implemented by `server/room.js` (`GameRoom`, the server), `worker/game-host.js` and
 `worker/index.js` (the Cloudflare host), `src/remote-session.js` (`RemoteSession`, the client) and `src/online.js` (the
 browser's socket). Shared definitions and checks are in `src/protocol.js`. `test/room.test.js` checks that every
 message type and error code below is mentioned here, so keep this file in sync with the code.
@@ -38,7 +38,8 @@ message type and error code below is mentioned here, so keep this file in sync w
   create request, never in an address, and no server message contains one (tested).
 - The creator's token holds the host seat from the start (the colour chosen when the game was created). The next new
   token takes the other seat, every later token is a spectator. A seat belongs to its token for good.
-- Nothing can be played until both seats are taken: `move` and `resign` are refused with `WAITING_FOR_OPPONENT`.
+- Nothing can be played until both seats are taken: `move` and `resign` are refused with `WAITING_FOR_OPPONENT`
+  (`abort` is allowed).
 - Reconnecting: a `join` with a token that already has a connection replaces it. The old connection is closed by
   the server with WebSocket close code `4000`, reason `REPLACED`, and the new one gets a fresh `snapshot`.
 
@@ -53,30 +54,45 @@ message type and error code below is mentioned here, so keep this file in sync w
 | `takebackAnswer` | `accept` (boolean) | Answer the opponent's open request. |
 | `sync` | | Ask for a fresh `snapshot`. |
 | `ping` | `id` (optional, number or short string) | Answered with `pong`. |
+| `abort` | | End the game without a result. Only before both players have moved (see Abort). |
+| `claimVictory` | | Win because the opponent has left (see Claim victory). |
+| `rematchOffer` | | After the game: offer a rematch (an open offer from the opponent is accepted instead). |
+| `rematchAnswer` | `accept` (boolean) | Answer the opponent's open rematch offer. |
 
-Fields other than those listed make a message malformed. There is no draw offer (decided), and rematch comes later.
+Fields other than those listed make a message malformed. There is no draw offer (decided).
 
 ## Server to client
 
 | Message | Fields | Sent to | When |
 |---|---|---|---|
-| `snapshot` | `config`, `timeControl`, `moves`, `clock`, `result`, `you`, `seats`, `spectators`, `takeback`, `serverTime` | one connection | after `join`, `sync`, or `OUT_OF_SYNC` |
+| `snapshot` | `config`, `timeControl`, `moves`, `clock`, `result`, `you`, `seats`, `away`, `spectators`, `takeback`, `rematch`, `next`, `serverTime` | one connection | after `join`, `sync`, or `OUT_OF_SYNC` |
 | `move` | `ply`, `notation`, `clock`, `serverTime` | all | a move was accepted. `notation` is the engine's canonical form (with `#` for a King). |
-| `result` | `result`, `clock`, `serverTime` | all | the game ended: by the engine after a move (`king`, `points`, `repetition`, sent right after that `move`), or by `timeout` or `resignation` |
+| `result` | `result`, `clock`, `serverTime` | all | the game ended: by the engine after a move (`king`, `points`, `repetition`, sent right after that `move`), or by `timeout`, `resignation`, `left`, `abandoned`, `aborted` or `notStarted` |
 | `takebackOffered` | `by` | all | a player asked for a take-back |
 | `takebackDeclined` | `by` | all | the opponent said no |
 | `takeback` | `by`, `ply`, `clock`, `serverTime` | all | accepted: the move list is cut to `ply` moves and the clocks are as given |
-| `presence` | `seats`, `spectators` | all | someone joined or left |
+| `presence` | `seats`, `away`, `spectators`, `serverTime` | all | someone joined or left |
 | `error` | `code`, `about` | one connection | a message was refused; `about` is the refused message's `type` (or `null` if unreadable) |
 | `pong` | `id` (if sent), `serverTime` | one connection | answer to `ping` |
+| `rematchOffered` | `by` | all | a player offered a rematch |
+| `rematchDeclined` | `by` | all | the opponent declined the offer made `by` this colour |
+| `rematchExpired` | `reason` (`time` or `left`) | all | the offer ran out after 5 minutes, or a player disconnected |
+| `rematch` | `id` | all | the rematch game exists at `/g/<id>`; players move there, spectators get a link |
 
 Field details:
 - `config`: the engine config `{size, disks, mode, winPoints, drawOnThreefold, firstPlayer}`. `timeControl`: `{baseMs, incMs}` or `null` (untimed).
 - `moves`: notation of every move so far. The client rebuilds the position by replaying them with the engine.
-- `result`: `null` or the engine's result object: `{winner: 'r' | 'w' | null, reason: 'king' | 'points' | 'repetition' | 'timeout' | 'resignation', ...}`.
+- `result`: `null` or the engine's result object: `{winner: 'r' | 'w' | null, reason, ...}`. Reasons: `king`, `points`,
+  `repetition` (draw), `timeout`, `resignation`, `left` (the winner claimed victory after the opponent left),
+  `abandoned` (both players left an untimed game; no winner), `aborted` (a player aborted before the second move) and
+  `notStarted` (the server aborted a game that did not start in time). `aborted` and `notStarted` have no winner, do not
+  count as a draw, and allow no rematch.
 - `you`: `'r'`, `'w'` or `'spectator'`. Everything else in a snapshot is the same for every client.
 - `seats`: `{r, w}`, each `'empty'` (nobody has taken it), `'connected'` or `'away'` (taken, no open connection). `spectators`: number of connected spectators.
 - `takeback`: `null` or `{by}` while a request is open.
+- `away`: `{r, w}`, for each seat the `serverTime` since which it has had no open connection, or `null` (connected, or
+  nobody has taken it). The client uses it for the claim-victory countdown.
+- `rematch`: `null` or `{by}` while a rematch offer is open. `next`: `null`, or the id of the rematch game once it exists.
 
 ## Rules the server enforces
 - A move is checked in this order: sender is a player (`NOT_A_PLAYER`), game not over (`GAME_OVER`), `ply` follows the
@@ -91,6 +107,36 @@ Field details:
   back to what they were before the removed moves, and counting resumes from the moment of acceptance (as in the hot-seat
   game). Any move cancels an open request; so does the end of the game.
 - Rate limit: at most 20 messages per connection in any 5 seconds; more are dropped with `RATE_LIMITED`.
+- Everything time-based (flag fall, the limits below, a rematch offer running out) is decided when any message arrives
+  and when the host's alarm calls `tick` at `GameRoom.wakeAt()`. The limits are `TIMERS` in `src/protocol.js`.
+
+## Abandoned games and games that never start (milestone 4)
+- A game counts as started once both players have made a move (2 plies). A take-back can make it not started again.
+- Abort: before that, either player can send `abort`; the game ends with `{winner: null, reason: 'aborted'}`. After it,
+  `abort` is refused with `TOO_LATE_TO_ABORT`. A player alone in a game (waiting for the opponent) can abort it too.
+- The server aborts by itself, with `{winner: null, reason: 'notStarted'}`, when the second seat is still empty 1 hour
+  after the game was created, or when the player to move has not made their first move within 10 minutes (counted from
+  when both seats were taken, from the first move for white, or from a take-back). This applies with or without clocks.
+- Claim victory: in a started game, once a player's seat has had no open connection for 2 minutes (`away` says since
+  when), the opponent may send `claimVictory` and wins with reason `left`. Refused with `GAME_NOT_STARTED`,
+  `OPPONENT_CONNECTED` (also when the player came back) or `CLAIM_TOO_EARLY`. The server checks the times itself. This
+  works in timed games too; the clock is still checked first, so a flag that fell earlier decides.
+- Abandoned: if both seats of a started untimed game have had no connection for 30 minutes, the game ends with
+  `{winner: null, reason: 'abandoned'}`. A timed game is left to its clock.
+- A disconnection is noted when the last connection of a seat closes (a second tab of the same player keeps the seat
+  connected). It is stored, but it is not activity for the 7-day expiry.
+
+## Rematch (milestone 4)
+- After a game has ended (not after `aborted` or `notStarted`: `GAME_ABORTED`), either player can send `rematchOffer`.
+  Everyone gets `rematchOffered`. The opponent answers with `rematchAnswer`; if both send `rematchOffer`, that is an
+  agreement. Refusals: `GAME_NOT_OVER`, `OPPONENT_AWAY` (the opponent is not connected), `REMATCH_PENDING` (you already
+  offered, or the game is being created), `NO_REMATCH_PENDING`, `REMATCH_STARTED`.
+- Declined: `rematchDeclined`. The offer also expires (`rematchExpired`) after 5 minutes (`time`) or as soon as either
+  player disconnects (`left`).
+- Accepted: the server creates a new game with the same settings and colours swapped (so the former white now moves
+  first as red), both seats reserved for the two players' tokens, and sends `rematch` with the new id to everyone. The
+  browser keeps the same token for the new game and moves players there; spectators get a link. If the game cannot be
+  created, the players get `REMATCH_FAILED` and may offer again.
 - Size limit: 512 characters per message (`MESSAGE_TOO_LONG`).
 
 ## Error codes
@@ -114,6 +160,18 @@ Protocol codes:
 | `TAKEBACK_PENDING` | a request is already open |
 | `NO_TAKEBACK_PENDING` | there is no request from the opponent to answer |
 | `NO_SUCH_GAME` | sent by the host before closing with `4004`: the game was never created or has expired |
+| `TOO_LATE_TO_ABORT` | both players have moved |
+| `GAME_NOT_STARTED` | claim victory needs both players to have moved; abort instead |
+| `OPPONENT_CONNECTED` | claim victory: the opponent is connected |
+| `CLAIM_TOO_EARLY` | claim victory: the opponent has not been away for 2 minutes yet |
+| `GAME_NOT_OVER` | a rematch only after the game |
+| `GAME_ABORTED` | no rematch after an aborted game |
+| `OPPONENT_AWAY` | a rematch cannot be offered to a disconnected opponent |
+| `REMATCH_PENDING` | you already offered, or the rematch is being created |
+| `NO_REMATCH_PENDING` | there is no rematch offer from the opponent to answer |
+| `REMATCH_STARTED` | the rematch already exists (`next` in the snapshot) |
+| `REMATCH_FAILED` | the server could not create the rematch game; offer again |
+| `ROOM_FULL` | 50 spectators are already watching; sent before closing with `4029` |
 
 Engine codes, passed through unchanged (from `IllegalMoveError` in `src/engine.js`):
 `GAME_OVER`, `MALFORMED` (unreadable notation or unknown square), `SQUARE_OCCUPIED`, `NO_DISKS`, `EMPTY_SOURCE`,
@@ -124,7 +182,8 @@ Engine codes, passed through unchanged (from `IllegalMoveError` in `src/engine.j
 |---|---|---|---|
 | `4000` | `REPLACED` | the same token joined on a newer connection (another tab or window) | stops; offers "Reconnect" |
 | `4004` | `NO_SUCH_GAME` | no such game | stops; says the game does not exist |
+| `4029` | `ROOM_FULL` | no room for another connection | stops; says the game is full |
 | other | | network loss, server restart | reconnects by itself (0.5 s, 1 s, 2 s ... up to 15 s) |
 
 ## Planned later
-- Milestone 4: abandonment timeout (a player who never makes a first move, or stays away), rematch, limits on creating games.
+- Identity and display names (milestone 5); lag compensation for the clocks is not planned yet.

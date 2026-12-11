@@ -31,8 +31,8 @@ test('nothing can be played until the second seat is taken', () => {
   assert.deepEqual(a.last(), { type: 'error', code: 'WAITING_FOR_OPPONENT', about: 'move' });
   a.raw({ type: 'resign' });
   assert.deepEqual(a.last(), { type: 'error', code: 'WAITING_FOR_OPPONENT', about: 'resign' });
-  net.advance(3600000);
-  assert.deepEqual(net.tick(), []); // no clock runs while waiting
+  net.advance(3500000);
+  assert.deepEqual(net.tick(), []); // no clock runs while waiting (and the 1-hour limit for the opponent is not reached)
   const b = net.connect('B', TOKENS.b);
   assert.deepEqual(a.last('presence').seats, { r: 'connected', w: 'connected' });
   assert.ok(a.session.submit('+a1').ok);
@@ -94,7 +94,76 @@ test('wake-up of a finished game and of an untimed game', () => {
   assert.throws(() => GameRoom.fromJSON({ v: 99 }), RangeError);
 });
 
-test('revision grows with every change to store, not with pings, refusals or leaving', () => {
+test('wake-up with milestone 4 state: disconnection times, the first-move limit and an open rematch offer survive', () => {
+  // a started untimed game with white away: the claim countdown must survive an unload
+  const net = makeNet({ hostToken: TOKENS.a }, 0);
+  const r = net.connect('A', TOKENS.a);
+  const w = net.connect('B', TOKENS.b);
+  r.session.submit('+a1');
+  w.session.submit('+b1');
+  net.advance(7000);
+  w.close();
+  net.advance(3000);
+  const copy = reload(net.room);
+  copy.reconcile(net.now);
+  assert.deepEqual(copy.toJSON(), net.room.toJSON());
+  assert.equal(copy.claimableAt('r'), 7000 + 120000);
+  assert.deepEqual(copy.snapshot('A', net.now), net.room.snapshot('A', net.now));
+  assert.equal(copy.wakeAt(), net.room.wakeAt());
+  const claim = JSON.stringify({ type: 'claimVictory' });
+  assert.deepEqual(copy.receive('A', claim, 127000), net.room.receive('A', claim, 127000));
+  assert.deepEqual(copy.result, { winner: 'r', reason: 'left' });
+
+  // a game before the first move, and a finished one with an open rematch offer
+  const net2 = makeNet({ hostToken: TOKENS.a }, 0);
+  const a = net2.connect('A', TOKENS.a);
+  net2.advance(5000);
+  const b = net2.connect('B', TOKENS.b);
+  const copy2 = reload(net2.room);
+  assert.equal(copy2.wakeAt(), 5000 + 600000);
+  a.session.submit('+a1');
+  b.session.submit('+b1');
+  a.session.resign('r');
+  net2.advance(2000);
+  b.raw({ type: 'rematchOffer' });
+  const copy3 = reload(net2.room);
+  assert.deepEqual(copy3.snapshot('A', net2.now).rematch, { by: 'w' });
+  assert.equal(copy3.wakeAt(), net2.now + 300000);
+  const yes = JSON.stringify({ type: 'rematchAnswer', accept: true });
+  assert.deepEqual(copy3.receive('A', yes, net2.now), net2.room.receive('A', yes, net2.now));
+});
+
+test('reconcile: a socket that closed while the room was unloaded counts as away from the reload', () => {
+  const net = makeNet({ hostToken: TOKENS.a }, 0);
+  net.connect('A', TOKENS.a);
+  net.connect('B', TOKENS.b);
+  const copy = GameRoom.fromJSON(JSON.parse(JSON.stringify(net.room.toJSON())));
+  copy.restoreConnection('A', TOKENS.a); // white's socket did not survive
+  const rev = copy.revision;
+  copy.reconcile(50000);
+  assert.deepEqual(copy.awaySince, { r: null, w: 50000 });
+  assert.equal(copy.revision, rev + 1);
+  copy.restoreConnection('B', TOKENS.b);
+  copy.reconcile(60000);
+  assert.deepEqual(copy.awaySince, { r: null, w: null });
+});
+
+test('games stored by milestone 3 (data version 1) still load', () => {
+  const v1 = {
+    v: 1, config: { size: 5, mode: 'basic', winPoints: 6, firstPlayer: 'r', drawOnThreefold: true }, timeControl: null, hostColor: 'r',
+    moves: ['+a1', '+b1'], ended: null, clock: null, snaps: [], seats: { r: TOKENS.a, w: TOKENS.b }, takebackBy: null,
+    createdAt: 1000, lastActivity: 9000,
+  };
+  const room = GameRoom.fromJSON(v1);
+  room.reconcile(20000); // nobody is connected after the update
+  assert.deepEqual(room.awaySince, { r: 20000, w: 20000 });
+  assert.equal(room.rematch, null);
+  assert.equal(room.next, null);
+  assert.equal(room.toJSON().v, 2);
+  assert.equal(room.wakeAt(), 20000 + 30 * 60000); // both away in an untimed game: abandoned after 30 minutes
+});
+
+test('revision grows with every change to store, not with pings or refusals; leaving is stored but is not activity', () => {
   const net = makeNet();
   const room = net.room;
   const r = net.connect('A', TOKENS.a);
@@ -110,16 +179,20 @@ test('revision grows with every change to store, not with pings, refusals or lea
   r.session.submit('+a1');
   assert.ok(room.revision > rev2);
   const rev3 = room.revision;
+  const active = room.lastActivity;
+  net.advance(1000);
   w.close();
-  assert.equal(room.revision, rev3);
+  assert.equal(room.revision, rev3 + 1); // the disconnection time is stored
+  assert.equal(room.lastActivity, active); // but does not push the expiry back
 });
 
-test('expiry after 7 days without activity; wakeAt is the flag fall or the expiry', () => {
+test('expiry after 7 days without activity; wakeAt is the flag fall, an abort limit or the expiry', () => {
   const net = makeNet({ timeControl: { baseMs: 60000, incMs: 0 } }, 0);
   const room = net.room;
-  assert.equal(room.wakeAt(), EXPIRY_MS); // nothing runs yet
+  assert.equal(room.wakeAt(), 3600000); // the 1-hour limit for the second player to join
   const r = net.connect('A', TOKENS.a);
   const w = net.connect('B', TOKENS.b);
+  assert.equal(room.wakeAt(), 600000); // red has 10 minutes for the first move
   net.advance(1000);
   r.session.submit('+a1');
   w.session.submit('+b1');

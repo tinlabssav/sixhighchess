@@ -164,10 +164,10 @@ test('spectators cannot move, resign or ask for take-backs', () => {
 
 test('clocks start after both first moves; tick() decides flagging; later moves find the game over', () => {
   const { net, r, w, room } = game({ timeControl: { baseMs: 60000, incMs: 0 } });
-  net.advance(600000); // nobody has moved: no clock runs
+  net.advance(590000); // nobody has moved: no clock runs (and the 10-minute first-move limit is not reached)
   assert.deepEqual(net.tick(), []);
   assert.ok(r.session.submit('+a1').ok);
-  net.advance(600000);
+  net.advance(590000);
   assert.deepEqual(net.tick(), []);
   assert.ok(w.session.submit('+b1').ok); // now red's clock runs
   assert.equal(room.deadline(), net.now + 60000);
@@ -343,9 +343,10 @@ test('seats: the first token gets the host colour, the second the other, later o
   assert.equal(r.last('snapshot').you, 'r');
   assert.equal(w.last('snapshot').you, 'w');
   assert.equal(s.last('snapshot').you, 'spectator');
-  assert.deepEqual(s.last('presence'), { type: 'presence', seats: { r: 'connected', w: 'connected' }, spectators: 1 });
+  assert.deepEqual(s.last('presence'), { type: 'presence', seats: { r: 'connected', w: 'connected' }, away: { r: null, w: null }, spectators: 1, serverTime: net.now });
+  net.advance(500);
   w.close();
-  assert.deepEqual(r.last('presence'), { type: 'presence', seats: { r: 'connected', w: 'away' }, spectators: 1 });
+  assert.deepEqual(r.last('presence'), { type: 'presence', seats: { r: 'connected', w: 'away' }, away: { r: null, w: net.now }, spectators: 1, serverTime: net.now });
   const d = net.connect('D', TOKENS.d); // a newcomer does not get the empty-but-taken seat
   assert.equal(d.last('snapshot').you, 'spectator');
 });
@@ -438,8 +439,8 @@ test('malformed, oversize and unknown messages are refused with codes', () => {
     ['null', 'MALFORMED_MESSAGE', null],
     ['{"type":7}', 'MALFORMED_MESSAGE', null],
     ['{"type":"hello"}', 'UNKNOWN_TYPE', null],
-    ['{"type":"rematchOffer"}', 'UNKNOWN_TYPE', null],
     ['{"type":"drawOffer"}', 'UNKNOWN_TYPE', null],
+    ['{"type":"rematchAnswer","accept":1}', 'MALFORMED_MESSAGE', 'rematchAnswer'],
     ['{"type":"__proto__"}', 'UNKNOWN_TYPE', null],
     ['{"type":"join"}', 'MALFORMED_MESSAGE', 'join'],
     ['{"type":"join","token":5}', 'MALFORMED_MESSAGE', 'join'],

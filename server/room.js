@@ -9,7 +9,14 @@
  *   { to: connId, msg }        send `msg` (an object; JSON-encode it) to that connection
  *   { to: 'all', msg }         send it to every connection that has joined
  *   { to: connId, close }      close that connection with close = { code, reason }
+ *   { create: options }        (for the host only, never sent) both players accepted a rematch: create a new game with
+ *                              these GameRoom options, then call rematchCreated(id, now) or rematchFailed(now)
  * in the order they must be delivered. Messages carry codes and data only (see PROTOCOL.md).
+ *
+ * Timers (milestone 4, TIMERS in src/protocol.js): a game whose second seat stays empty, or whose players do not make
+ * their first moves, is aborted; a player whose opponent has been disconnected long enough may claim victory; an
+ * untimed game that both players have left is ended as abandoned; a rematch offer expires. All of these are decided
+ * when a message arrives or when the host calls tick() at wakeAt().
  *
  * Persistence: toJSON() gives plain data (config, seats, moves, clocks, result, open take-back, times) and
  * GameRoom.fromJSON(data) rebuilds an identical room, so a host can store it and reload it after being unloaded.
@@ -18,15 +25,19 @@
  */
 import { newGame, applyMove, finish, normalizeConfig, IllegalMoveError } from '../src/engine.js';
 import { Clock } from '../src/clock.js';
-import { parseClientMessage, checkClientMessage, rateLimit, isValidTimeControl, TOKEN_PATTERN, RATE_LIMIT, CLOSE_REPLACED } from '../src/protocol.js';
+import {
+  parseClientMessage, checkClientMessage, rateLimit, isValidTimeControl, isAborted,
+  TOKEN_PATTERN, RATE_LIMIT, TIMERS, MAX_SPECTATORS, CLOSE_REPLACED, CLOSE_ROOM_FULL,
+} from '../src/protocol.js';
 
 const other = (c) => (c === 'r' ? 'w' : 'r');
 
-/** A game is deleted after this long without activity (joins, moves, resignations, take-back messages). */
+/** A game is deleted after this long without activity (joins, moves, resignations, take-back and rematch messages). */
 export const EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Version of the stored data format (toJSON / fromJSON). */
-export const DATA_VERSION = 1;
+/** Version of the stored data format (toJSON / fromJSON). Version 1 (milestone 3) is still read. */
+export const DATA_VERSION = 2;
+const isToken = (t) => typeof t === 'string' && TOKEN_PATTERN.test(t);
 const error = (to, code, about = null) => ({ to, msg: { type: 'error', code, about } });
 
 export class GameRoom {
@@ -36,29 +47,41 @@ export class GameRoom {
    * @param options.hostColor    seat of the game's creator ('r' default); the other seat goes to the next new token
    * @param options.hostToken    the creator's token: the host seat is reserved for it. Without one, the first token
    *                             to join takes the host seat.
+   * @param options.tokens       { r, w }: both seats reserved (a rematch); replaces hostToken
    * @param options.rateLimit    { max, windowMs } per connection
+   * @param options.timers       overrides for TIMERS (tests and the FAST_TIMERS test server); not stored
+   * @param options.maxSpectators
    * @param now                  creation time, ms
    * @throws {RangeError} on an invalid config or time control
    */
   constructor(options = {}, now = 0) {
-    const { config = {}, timeControl = null, hostColor = 'r', hostToken = null, rateLimit: limit = RATE_LIMIT } = options;
+    const { config = {}, timeControl = null, hostColor = 'r', hostToken = null, tokens = null, rateLimit: limit = RATE_LIMIT } = options;
     this.config = normalizeConfig(config);
     if (!isValidTimeControl(timeControl)) throw new RangeError('Invalid time control.');
     if (hostColor !== 'r' && hostColor !== 'w') throw new RangeError(`Invalid hostColor: ${hostColor}`);
-    if (hostToken !== null && !(typeof hostToken === 'string' && TOKEN_PATTERN.test(hostToken))) throw new RangeError('Invalid hostToken.');
+    if (hostToken !== null && !isToken(hostToken)) throw new RangeError('Invalid hostToken.');
+    if (tokens !== null && !(tokens && isToken(tokens.r) && isToken(tokens.w) && tokens.r !== tokens.w)) throw new RangeError('Invalid tokens.');
     this.timeControl = timeControl ? { baseMs: timeControl.baseMs, incMs: timeControl.incMs } : null;
     this.hostColor = hostColor;
     this.limit = limit;
+    this.timers = { ...TIMERS, ...(options.timers || {}) };
+    this.maxSpectators = options.maxSpectators ?? MAX_SPECTATORS;
     this.states = [newGame(this.config)]; // engine state after each move; states[0] is the start
     this.ended = null; // the newest state with a result decided off the board (timeout, resignation)
     this.clock = this.timeControl ? new Clock(this.timeControl, now) : null;
     this.snaps = this.clock ? [this.clock.snapshot(now)] : []; // clock after each move, for take-backs
     this.seats = { r: null, w: null }; // token holding each seat; a seat is kept for good once taken
-    if (hostToken) this.seats[hostColor] = hostToken;
+    if (tokens) this.seats = { r: tokens.r, w: tokens.w };
+    else if (hostToken) this.seats[hostColor] = hostToken;
+    // server time since when each taken seat has had no open connection (null: connected, or seat empty)
+    this.awaySince = { r: this.seats.r ? now : null, w: this.seats.w ? now : null };
     this.conns = new Map(); // connId -> { token, role: 'r' | 'w' | 'spectator' }
     this.rates = new Map(); // connId -> rate-limit state
     this.takebackBy = null; // colour with an open take-back request
+    this.rematch = null; // { by, at, creating } while a rematch offer is open (creating: accepted, game being made)
+    this.next = null; // id of the rematch game, once it exists
     this.createdAt = now;
+    this.turnStartedAt = this.bothSeated ? now : null; // when the player to move got the turn (for the first-move limit)
     this.lastActivity = now;
     this.revision = 0; // grows with every change that must be stored
   }
@@ -76,20 +99,27 @@ export class GameRoom {
       clock: c ? { left: { ...c.left }, moved: { ...c.moved }, running: c.running, since: c.since, paused: c.paused, stopped: c.stopped } : null,
       snaps: this.snaps.map((s) => ({ left: { ...s.left }, moved: { ...s.moved }, running: s.running })),
       seats: { ...this.seats },
+      awaySince: { ...this.awaySince },
       takebackBy: this.takebackBy,
+      rematch: this.rematch ? { ...this.rematch } : null,
+      next: this.next,
       createdAt: this.createdAt,
+      turnStartedAt: this.turnStartedAt,
       lastActivity: this.lastActivity,
     };
   }
 
   /**
    * Rebuilds a room from toJSON() data: moves are replayed through the engine, clocks are put back exactly.
-   * @param options  { rateLimit } (not stored)
+   * Version 1 data (milestone 3) has no disconnection times, rematch or first-move time; they start empty
+   * (call reconcile(now) after restoring the connections).
+   * @param options  { rateLimit, timers, maxSpectators } (not stored)
    * @throws if the data is not a valid stored room
    */
   static fromJSON(data, options = {}) {
-    if (!data || data.v !== DATA_VERSION) throw new RangeError('Unknown stored room version.');
-    const room = new GameRoom({ config: data.config, timeControl: data.timeControl, hostColor: data.hostColor, rateLimit: options.rateLimit }, data.createdAt);
+    if (!data || (data.v !== DATA_VERSION && data.v !== 1)) throw new RangeError('Unknown stored room version.');
+    const { rateLimit: limit, timers, maxSpectators } = options;
+    const room = new GameRoom({ config: data.config, timeControl: data.timeControl, hostColor: data.hostColor, rateLimit: limit, timers, maxSpectators }, data.createdAt);
     for (const m of data.moves) room.states.push(applyMove(room.states[room.states.length - 1], m));
     if (data.ended) room.ended = finish(room.states[room.states.length - 1], data.ended.winner, data.ended.reason);
     if (room.clock) {
@@ -101,7 +131,34 @@ export class GameRoom {
     room.seats = { r: data.seats.r, w: data.seats.w };
     room.takebackBy = data.takebackBy;
     room.lastActivity = data.lastActivity;
+    if (data.v === 1) {
+      room.awaySince = { r: null, w: null };
+      room.turnStartedAt = room.bothSeated ? data.lastActivity : null;
+    } else {
+      room.awaySince = { r: data.awaySince.r, w: data.awaySince.w };
+      room.rematch = data.rematch ? { ...data.rematch } : null;
+      room.next = data.next;
+      room.turnStartedAt = data.turnStartedAt;
+    }
     return room;
+  }
+
+  /**
+   * After a reload and restoreConnection(): makes the stored disconnection times agree with the open connections
+   * (a socket may have closed while the room was not loaded, e.g. when the server restarted). Changes are stored.
+   */
+  reconcile(now) {
+    for (const color of ['r', 'w']) {
+      if (this.seats[color] === null) continue;
+      const here = this._seatConnected(color);
+      if (here && this.awaySince[color] !== null) {
+        this.awaySince[color] = null;
+        this.revision++;
+      } else if (!here && this.awaySince[color] === null) {
+        this.awaySince[color] = now;
+        this.revision++;
+      }
+    }
   }
 
   /**
@@ -133,15 +190,46 @@ export class GameRoom {
     return now >= this.expiresAt();
   }
 
-  /** When the host must wake the room next: the flag fall or the expiry, whichever comes first. */
+  /**
+   * When the host must wake the room next (call tick then): the flag fall, an abort or abandonment limit, a rematch
+   * offer expiring, or the expiry, whichever comes first.
+   */
   wakeAt() {
-    const d = this.deadline();
-    return d === null ? this.expiresAt() : Math.min(d, this.expiresAt());
+    const times = [this.expiresAt(), this.deadline(), this._timerDeadline()].filter((t) => t !== null);
+    return Math.min(...times);
   }
 
+  /** Number of moves played. */
+  get plies() {
+    return this.states.length - 1;
+  }
+
+  /** True once both players have made a move: from then on the game can no longer be aborted. */
+  get started() {
+    return this.plies >= 2;
+  }
+
+  /** The next time one of the abort / abandonment / rematch-offer limits runs out, or null. */
+  _timerDeadline() {
+    const T = this.timers;
+    if (this.result) return this.rematch ? this.rematch.at + T.rematchOfferMs : null;
+    if (!this.bothSeated) return this.createdAt + T.noOpponentMs;
+    if (!this.started) return this.turnStartedAt + T.noFirstMoveMs;
+    if (!this.clock && this.awaySince.r !== null && this.awaySince.w !== null) {
+      return Math.max(this.awaySince.r, this.awaySince.w) + T.abandonAfterMs;
+    }
+    return null;
+  }
+
+  /** A change that must be stored and counts as activity (pushes the expiry back). */
   _touch(now) {
     this.lastActivity = now;
     this.revision++;
+  }
+
+  _seatConnected(color) {
+    for (const c of this.conns.values()) if (c.role === color) return true;
+    return false;
   }
 
   /** Current engine state. */
@@ -156,6 +244,16 @@ export class GameRoom {
   /** Notation of every move played so far. */
   get moves() {
     return this.states.slice(1).map((s) => s.last.notation);
+  }
+
+  /**
+   * When `color`'s opponent became claimable, i.e. when the player `color` may claim victory (server ms), or null:
+   * the game is running and started, and the opponent has had no connection since awaySince.
+   */
+  claimableAt(color) {
+    const opp = other(color);
+    if (this.result || !this.started || this.awaySince[opp] === null || this._seatConnected(opp)) return null;
+    return this.awaySince[opp] + this.timers.claimAfterMs;
   }
 
   /** Ids of all joined connections (the receivers of `to: 'all'`). */
@@ -187,7 +285,7 @@ export class GameRoom {
     if (!parsed.ok) return [error(connId, parsed.code, parsed.about)];
     const msg = parsed.msg;
     const out = [];
-    this._checkFlag(now, out);
+    this._checkTimers(now, out);
     if (msg.type === 'join') {
       this._join(connId, msg, now, out);
       return out;
@@ -202,6 +300,10 @@ export class GameRoom {
       case 'resign': this._resign(connId, conn, now, out); break;
       case 'takebackRequest': this._takebackRequest(connId, conn, now, out); break;
       case 'takebackAnswer': this._takebackAnswer(connId, conn, msg.accept, now, out); break;
+      case 'abort': this._abort(connId, conn, now, out); break;
+      case 'claimVictory': this._claimVictory(connId, conn, now, out); break;
+      case 'rematchOffer': this._rematchOffer(connId, conn, now, out); break;
+      case 'rematchAnswer': this._rematchAnswer(connId, conn, msg.accept, now, out); break;
       case 'sync': out.push({ to: connId, msg: this.snapshot(connId, now) }); break;
       case 'ping': out.push({ to: connId, msg: 'id' in msg ? { type: 'pong', id: msg.id, serverTime: now } : { type: 'pong', serverTime: now } }); break;
       default: out.push(error(connId, 'UNKNOWN_TYPE', msg.type));
@@ -214,25 +316,50 @@ export class GameRoom {
     const parsed = checkClientMessage({ ...msg, type: 'join' });
     if (!parsed.ok) return [error(connId, parsed.code, 'join')];
     const out = [];
-    this._checkFlag(now, out);
+    this._checkTimers(now, out);
     this._join(connId, parsed.msg, now, out);
     return out;
   }
 
-  /** The socket closed. The seat stays with its token, so the player can come back. */
+  /**
+   * The socket closed. The seat stays with its token, so the player can come back. If it was the seat's last
+   * connection, the disconnection time is noted (stored, but not activity) and an open rematch offer is withdrawn.
+   */
   leave(connId, now) {
     this.rates.delete(connId);
-    if (!this.conns.delete(connId)) return [];
+    const conn = this.conns.get(connId);
+    if (!conn) return [];
+    this.conns.delete(connId);
     const out = [];
-    this._checkFlag(now, out);
-    out.push({ to: 'all', msg: this.presence() });
+    this._checkTimers(now, out);
+    if (conn.role !== 'spectator' && !this._seatConnected(conn.role)) this._seatLeft(conn.role, now, out);
+    out.push({ to: 'all', msg: this.presence(now) });
     return out;
   }
 
-  /** Decides flagging: ends the game on time if the running clock has run out. */
+  /** Decides everything time-based: flag fall, aborts, abandonment, rematch offers running out. */
   tick(now) {
     const out = [];
-    this._checkFlag(now, out);
+    this._checkTimers(now, out);
+    return out;
+  }
+
+  /** The host created the rematch game `id`: everyone is told where it is. */
+  rematchCreated(id, now) {
+    if (this.next) return [];
+    this.next = id;
+    this.rematch = null;
+    this._touch(now);
+    return [{ to: 'all', msg: { type: 'rematch', id } }];
+  }
+
+  /** The host could not create the rematch game: the offer is cancelled and the players are told. */
+  rematchFailed(now) {
+    if (!this.rematch) return [];
+    this.rematch = null;
+    this._touch(now);
+    const out = [];
+    for (const [id, c] of this.conns) if (c.role !== 'spectator') out.push(error(id, 'REMATCH_FAILED', 'rematchAnswer'));
     return out;
   }
 
@@ -254,12 +381,15 @@ export class GameRoom {
       seats: this._seatInfo(),
       spectators: this._spectatorCount(),
       takeback: this.takebackBy ? { by: this.takebackBy } : null,
+      away: { ...this.awaySince },
+      rematch: this.rematch ? { by: this.rematch.by } : null,
+      next: this.next,
       serverTime: now,
     };
   }
 
-  presence() {
-    return { type: 'presence', seats: this._seatInfo(), spectators: this._spectatorCount() };
+  presence(now) {
+    return { type: 'presence', seats: this._seatInfo(), away: { ...this.awaySince }, spectators: this._spectatorCount(), serverTime: now };
   }
 
   _clockInfo(now) {
@@ -276,7 +406,7 @@ export class GameRoom {
     const info = {};
     for (const color of ['r', 'w']) {
       if (this.seats[color] === null) info[color] = 'empty';
-      else info[color] = [...this.conns.values()].some((c) => c.role === color) ? 'connected' : 'away';
+      else info[color] = this._seatConnected(color) ? 'connected' : 'away';
     }
     return info;
   }
@@ -316,14 +446,21 @@ export class GameRoom {
         if (this.seats[color] === null) {
           this.seats[color] = token;
           role = color;
+          if (this.bothSeated) this.turnStartedAt = now; // the game can start: the first player's time begins
           break;
         }
       }
     }
+    if (role === 'spectator' && this._spectatorCount() >= this.maxSpectators) {
+      out.push(error(connId, 'ROOM_FULL', 'join'));
+      out.push({ to: connId, close: { ...CLOSE_ROOM_FULL } });
+      return;
+    }
     this.conns.set(connId, { token, role });
+    if (role !== 'spectator') this.awaySince[role] = null;
     this._touch(now);
     out.push({ to: connId, msg: this.snapshot(connId, now) });
-    out.push({ to: 'all', msg: this.presence() });
+    out.push({ to: 'all', msg: this.presence(now) });
   }
 
   _move(connId, conn, msg, now, out) {
@@ -347,6 +484,7 @@ export class GameRoom {
     }
     this.states.push(next);
     this.takebackBy = null; // a move cancels an open take-back request
+    this.turnStartedAt = now;
     this._touch(now);
     if (this.clock) {
       this.clock.onMove(conn.role, now);
@@ -394,6 +532,7 @@ export class GameRoom {
     // as LocalSession.undo in a timed game: drop the moves and put both clocks back as they were before them
     const plies = this._takebackPlies(by);
     this.states.length -= plies;
+    this.turnStartedAt = now;
     if (this.clock) {
       this.snaps.length -= plies;
       this.clock.restore(this.snaps[this.snaps.length - 1], now);
@@ -401,10 +540,97 @@ export class GameRoom {
     out.push({ to: 'all', msg: { type: 'takeback', by, ply: this.moves.length, clock: this._clockInfo(now), serverTime: now } });
   }
 
-  _checkFlag(now, out) {
-    if (!this.clock || this.result) return;
-    const flagged = this.clock.flagged(now);
-    if (flagged) this._end(other(flagged), 'timeout', now, out);
+  _abort(connId, conn, now, out) {
+    if (conn.role === 'spectator') return void out.push(error(connId, 'NOT_A_PLAYER', 'abort'));
+    if (this.result) return void out.push(error(connId, 'GAME_OVER', 'abort'));
+    if (this.started) return void out.push(error(connId, 'TOO_LATE_TO_ABORT', 'abort'));
+    this._end(null, 'aborted', now, out);
+  }
+
+  _claimVictory(connId, conn, now, out) {
+    if (conn.role === 'spectator') return void out.push(error(connId, 'NOT_A_PLAYER', 'claimVictory'));
+    if (this.result) return void out.push(error(connId, 'GAME_OVER', 'claimVictory'));
+    if (!this.started) return void out.push(error(connId, 'GAME_NOT_STARTED', 'claimVictory'));
+    const at = this.claimableAt(conn.role);
+    if (at === null) return void out.push(error(connId, 'OPPONENT_CONNECTED', 'claimVictory'));
+    if (now < at) return void out.push(error(connId, 'CLAIM_TOO_EARLY', 'claimVictory'));
+    this._end(conn.role, 'left', now, out);
+  }
+
+  /** Why `role` cannot offer or accept a rematch now, or null. */
+  _rematchRefusal(role) {
+    if (role === 'spectator') return 'NOT_A_PLAYER';
+    if (!this.result) return 'GAME_NOT_OVER';
+    if (isAborted(this.result)) return 'GAME_ABORTED';
+    if (this.next) return 'REMATCH_STARTED';
+    return null;
+  }
+
+  _rematchOffer(connId, conn, now, out) {
+    const refusal = this._rematchRefusal(conn.role);
+    if (refusal) return void out.push(error(connId, refusal, 'rematchOffer'));
+    const rm = this.rematch;
+    if (rm && rm.creating) return void out.push(error(connId, 'REMATCH_PENDING', 'rematchOffer'));
+    if (rm && rm.by === conn.role) return void out.push(error(connId, 'REMATCH_PENDING', 'rematchOffer'));
+    if (rm) return void this._rematchAccepted(now, out); // both offered: that is an agreement
+    if (!this._seatConnected(other(conn.role))) return void out.push(error(connId, 'OPPONENT_AWAY', 'rematchOffer'));
+    this.rematch = { by: conn.role, at: now, creating: false };
+    this._touch(now);
+    out.push({ to: 'all', msg: { type: 'rematchOffered', by: conn.role } });
+  }
+
+  _rematchAnswer(connId, conn, accept, now, out) {
+    const refusal = this._rematchRefusal(conn.role);
+    if (refusal) return void out.push(error(connId, refusal, 'rematchAnswer'));
+    const rm = this.rematch;
+    if (!rm || rm.by === conn.role) return void out.push(error(connId, 'NO_REMATCH_PENDING', 'rematchAnswer'));
+    if (rm.creating) return void out.push(error(connId, 'REMATCH_PENDING', 'rematchAnswer'));
+    if (accept) return void this._rematchAccepted(now, out);
+    this.rematch = null;
+    this._touch(now);
+    out.push({ to: 'all', msg: { type: 'rematchDeclined', by: rm.by } });
+  }
+
+  /** Same settings, colours swapped: whoever played white now plays red and moves first. Both seats are reserved. */
+  _rematchAccepted(now, out) {
+    this.rematch.creating = true;
+    this._touch(now);
+    out.push({
+      create: {
+        config: { ...this.config },
+        timeControl: this.timeControl ? { ...this.timeControl } : null,
+        tokens: { r: this.seats.w, w: this.seats.r },
+      },
+    });
+  }
+
+  /** The last connection of a player's seat closed. */
+  _seatLeft(color, now, out) {
+    this.awaySince[color] = now;
+    this.revision++; // stored, but not activity: it does not delay the expiry
+    if (this.rematch && !this.rematch.creating) {
+      this.rematch = null;
+      out.push({ to: 'all', msg: { type: 'rematchExpired', reason: 'left' } });
+    }
+  }
+
+  _checkTimers(now, out) {
+    if (this.clock && !this.result) {
+      const flagged = this.clock.flagged(now);
+      if (flagged) return void this._end(other(flagged), 'timeout', now, out);
+    }
+    const due = this._timerDeadline();
+    if (due === null || now < due) return;
+    if (this.result) {
+      // the rematch offer ran out (also one that was accepted but never created, e.g. after a server restart)
+      this.rematch = null;
+      this._touch(now);
+      out.push({ to: 'all', msg: { type: 'rematchExpired', reason: 'time' } });
+    } else if (!this.started) {
+      this._end(null, 'notStarted', now, out);
+    } else {
+      this._end(null, 'abandoned', now, out);
+    }
   }
 
   _end(winner, reason, now, out) {

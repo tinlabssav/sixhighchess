@@ -15,10 +15,35 @@ export const RATE_LIMIT = Object.freeze({ max: 20, windowMs: 5000 });
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 
 /** Message types a client may send. */
-export const CLIENT_TYPES = Object.freeze(['join', 'move', 'resign', 'takebackRequest', 'takebackAnswer', 'sync', 'ping']);
+export const CLIENT_TYPES = Object.freeze([
+  'join', 'move', 'resign', 'takebackRequest', 'takebackAnswer', 'sync', 'ping',
+  'abort', 'claimVictory', 'rematchOffer', 'rematchAnswer', // milestone 4
+]);
 
 /** Message types the server sends. */
-export const SERVER_TYPES = Object.freeze(['snapshot', 'move', 'result', 'takebackOffered', 'takebackDeclined', 'takeback', 'presence', 'error', 'pong']);
+export const SERVER_TYPES = Object.freeze([
+  'snapshot', 'move', 'result', 'takebackOffered', 'takebackDeclined', 'takeback', 'presence', 'error', 'pong',
+  'rematchOffered', 'rematchDeclined', 'rematchExpired', 'rematch', // milestone 4
+]);
+
+/**
+ * Time limits for games that are abandoned or never start (ms). The server decides with these; the client uses them
+ * only for countdowns. A test server can shorten them (see worker/index.js, FAST_TIMERS).
+ */
+export const TIMERS = Object.freeze({
+  claimAfterMs: 2 * 60 * 1000, // opponent disconnected this long in a started game: the other player may claim victory
+  abandonAfterMs: 30 * 60 * 1000, // both players disconnected this long in a started untimed game: ended, no winner
+  noOpponentMs: 60 * 60 * 1000, // the second seat still empty this long after creation: aborted
+  noFirstMoveMs: 10 * 60 * 1000, // a player has not made their first move this long after it became their turn: aborted
+  rematchOfferMs: 5 * 60 * 1000, // an unanswered rematch offer expires
+});
+
+/** At most this many spectators per game; players always get in. */
+export const MAX_SPECTATORS = 50;
+
+/** Result reasons of games that were aborted before they really started: no winner, no rematch, they do not count. */
+export const ABORT_REASONS = Object.freeze(['aborted', 'notStarted']);
+export const isAborted = (result) => !!result && ABORT_REASONS.includes(result.reason);
 
 /**
  * Error codes the server sends in `{type:'error', code, about}` (besides the engine's own move codes).
@@ -41,10 +66,26 @@ export const ERROR_CODES = Object.freeze([
   'TAKEBACK_PENDING', // a take-back request is already open
   'NO_TAKEBACK_PENDING', // there is no request from the opponent to answer
   'NO_SUCH_GAME', // sent by the host (worker/game-host.js) before closing with 4004: the game was never created or has expired
+  // milestone 4
+  'TOO_LATE_TO_ABORT', // abort: both players have already made a move
+  'GAME_NOT_STARTED', // claimVictory: fewer than 2 moves have been made (abort instead)
+  'OPPONENT_CONNECTED', // claimVictory: the opponent is connected
+  'CLAIM_TOO_EARLY', // claimVictory: the opponent has not been away long enough yet
+  'GAME_NOT_OVER', // rematch: only after the game has ended
+  'GAME_ABORTED', // rematch: not after an aborted game
+  'OPPONENT_AWAY', // rematchOffer: the opponent is not connected
+  'REMATCH_PENDING', // rematchOffer: you already offered one; rematchAnswer: the rematch is being created
+  'NO_REMATCH_PENDING', // rematchAnswer: there is no offer from the opponent to answer
+  'REMATCH_STARTED', // the rematch already exists (its id is in the snapshot)
+  'REMATCH_FAILED', // the server could not create the rematch game; the offer is cancelled
+  'ROOM_FULL', // too many spectators; sent before closing with 4029
 ]);
 
 /** WebSocket close code and reason the server uses when a newer connection takes over the same token. */
 export const CLOSE_REPLACED = Object.freeze({ code: 4000, reason: 'REPLACED' });
+
+/** WebSocket close code and reason when a game has no room for another connection. */
+export const CLOSE_ROOM_FULL = Object.freeze({ code: 4029, reason: 'ROOM_FULL' });
 
 const isInt = (v) => Number.isInteger(v);
 
@@ -56,6 +97,10 @@ const SHAPES = {
   takebackRequest: {},
   takebackAnswer: { accept: (v) => typeof v === 'boolean' },
   sync: {},
+  abort: {},
+  claimVictory: {},
+  rematchOffer: {},
+  rematchAnswer: { accept: (v) => typeof v === 'boolean' },
   ping: { id: (v) => isInt(v) || (typeof v === 'string' && v.length <= 32) },
 };
 const OPTIONAL = { ping: ['id'] };

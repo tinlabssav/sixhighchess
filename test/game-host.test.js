@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameHost, STORAGE_KEY } from '../worker/game-host.js';
 import { GameRoom, EXPIRY_MS } from '../server/room.js';
+import { TIMERS } from '../src/protocol.js';
 import { TOKENS } from './helpers/net.js';
 
 class FakeStorage {
@@ -88,12 +89,12 @@ async function startedGame(t0 = 1000) {
   return { obj, a, b };
 }
 
-test('create stores the room and sets the expiry alarm; a second create is refused', async () => {
+test('create stores the room and sets the alarm (the 1-hour limit for the opponent); a second create is refused', async () => {
   const obj = makeObject();
   assert.deepEqual(await obj.current.create(OPTIONS, 5000), { ok: true });
   const stored = obj.storage.data.get(STORAGE_KEY);
   assert.equal(stored.seats.r, TOKENS.a);
-  assert.equal(obj.storage.alarm, 5000 + EXPIRY_MS);
+  assert.equal(obj.storage.alarm, 5000 + TIMERS.noOpponentMs);
   assert.deepEqual(await obj.current.create(OPTIONS, 6000), { ok: false, code: 'EXISTS' });
   obj.unload();
   assert.deepEqual(await obj.current.create(OPTIONS, 6000), { ok: false, code: 'EXISTS' });
@@ -180,7 +181,7 @@ test('closing a socket: presence goes to the others, the seat stays', async () =
 
 test('the alarm follows the running clock and ends the game on time without any message', async () => {
   const { obj, a, b } = await startedGame(0);
-  assert.equal(obj.storage.alarm, EXPIRY_MS); // nobody has moved: only the expiry
+  assert.equal(obj.storage.alarm, TIMERS.noFirstMoveMs); // nobody has moved: red's first-move limit
   await obj.send(a, { type: 'move', notation: '+a1', ply: 1 }, 1000);
   await obj.send(b, { type: 'move', notation: '+b1', ply: 2 }, 2000);
   assert.equal(obj.storage.alarm, 2000 + 60000); // red's clock runs now
@@ -205,7 +206,8 @@ test('an early alarm changes nothing and is set again', async () => {
 
 test('cleanup: 7 days without activity deletes the game and closes its sockets', async () => {
   const { obj, a, b } = await startedGame(0);
-  await obj.send(a, { type: 'move', notation: '+a1', ply: 1 }, 1000);
+  await obj.send(a, { type: 'move', notation: '+a1', ply: 1 }, 500);
+  await obj.send(a, { type: 'resign' }, 1000);
   await obj.send(a, { type: 'ping' }, 2000); // pings do not count as activity
   assert.equal(obj.storage.alarm, 1000 + EXPIRY_MS);
   obj.unload();
