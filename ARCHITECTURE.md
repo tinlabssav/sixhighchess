@@ -5,7 +5,7 @@
 - `src/clock.js`: chess clocks, time is always passed in. First moves are free, clocks start after both players moved, base 0 starts with the increment.
 - `src/session.js`: `LocalSession` wraps engine and clock, history navigation, take-back, resign, tick. This is the interface the UI uses.
 - `src/i18n.js`: six languages, tests check all keys and placeholders. The product name is the key `app.name` ("Turrifex").
-- `src/storage.js`: saved settings under `turrifex.settings.v1`. Settings saved before the rename (`sixmaking.settings.v1`) are read once, copied to the new key and the old key is removed.
+- `src/storage.js`: saved settings under `turrifex.settings.v1`, one JSON object (language, board size, first move, repetition draw, the New game choices and, since milestone 5, `name`: the player's name for online games). Settings saved before the rename (`sixmaking.settings.v1`) are read once, copied to the new key and the old key is removed.
 - `src/ui.js`, `src/style.css`, `src/index.template.html`: the browser UI. `build.mjs` inlines everything into `dist/index.html`.
 
 ## Hosting (milestone 1: hello world on Cloudflare)
@@ -103,6 +103,28 @@ Pure modules, no Cloudflare or Node imports, no timers: everything is tested und
 - `TEST_SERVER=1` (only on the command line: `npm run dev:e2e`) shortens the limits and lifts the creation limit for the
   browser test, which now also covers rematch, claim victory and abort.
 
+## Guest names (milestone 5)
+- `src/names.js`: the one rule for names (`checkName`, pure, imported by the server and inlined into the page before
+  `protocol.js`). Cleaning (NFC, spaces trimmed and collapsed), length in grapheme clusters (`Intl.Segmenter`, with a
+  code-point fallback), allowed characters by Unicode property (letters, marks on letters, decimal digits, space, `_ - .`),
+  a letter required, reserved names compared by a key without case, accents, spaces and punctuation, and `BLOCKED_WORDS`,
+  the empty place for a future word list. Its error codes (`NAME_*`) are protocol error codes. `guestName(random)`
+  makes `Guest` + 4 digits from an injected random number.
+- `server/room.js`: `names {r, w}` next to `seats`, set when a seat's token first joins (a refused or missing name
+  becomes a guest name from the injected `random`, which `GameHost` takes from `crypto.getRandomValues`; a refused one
+  also gets an error code after the snapshot), sent in `snapshot` and `presence`, carried into the rematch options
+  (`names`, swapped like the tokens). Stored data is version 3 (adds `names`); versions 1 and 2 load with no names, and a
+  seat without a name gets one at its player's next join. Spectators' names are ignored.
+- `src/remote-session.js`: `join(token, name)` and `names` (from snapshots and presence). `src/online.js` sends the
+  name with every join. `src/ui.js`: `myName()` makes and saves the guest name on the first online game; Settings has
+  "Your name" (checked with `checkName`, saved when the field is left or Settings is closed). Names are shown only as
+  text: HTML built as strings contains an empty `<bdi class="pname" data-c="r|w">`, and `fillNames()` sets its
+  `textContent` (the `<bdi>` also keeps right-to-left names from reordering the line); notices use `textContent`.
+  `test/names-page.test.js` checks the source for this, and the browser test feeds a page a name made of markup.
+- Where names appear: the player rows (online only; local games keep Red/White), the winner's name under the
+  colour-based result, the rematch offer, the "declined the rematch" notice and the opponent-away line. Players see the
+  spectator count. Names never go to logs or to anyone outside the game.
+
 ## Later
-- Identity and display names (milestone 5), lobby and matchmaking (milestone 6).
+- Lobby and matchmaking (milestone 6); accounts (OAuth) after the lobby.
 - Possible: lag compensation for the clocks (the server would credit part of each move's round trip).

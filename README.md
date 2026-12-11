@@ -18,6 +18,7 @@ src/engine.js            rules only: state, legal moves, applying moves, notatio
 src/session.js           LocalSession: hot-seat game with undo/redo; the interface the UI talks to
 src/remote-session.js    RemoteSession: the same interface for an online game, driven by server messages
 src/protocol.js          online protocol: message checks, error codes, rate limit (see PROTOCOL.md)
+src/names.js             the rule for player names, shared by the server and the page
 server/room.js           GameRoom: one online game on the server, the only judge of moves and clocks
 server/create.js         checks "create game" requests, makes game ids
 server/limits.js         limit on creating games (20 an hour per client address)
@@ -26,7 +27,7 @@ src/online.js            browser side of online play: WebSocket, reconnecting, s
 worker/game-host.js      what the game's Durable Object does (storage, alarms, sockets), testable without Cloudflare
 worker/create-limiter.js counts game creations per client without storing addresses
 scripts/e2e-online.cjs   browser test of online play (npm run test:e2e, with npm run dev:e2e running)
-src/storage.js           saved settings (turrifex.settings.v1, moves the old sixmaking.settings.v1 once)
+src/storage.js           saved settings (turrifex.settings.v1, incl. your name; moves the old sixmaking.settings.v1 once)
 src/ui.js                browser UI (SVG board, selection, move list, overlays)
 src/style.css            styles (single dark theme, wooden board drawn with SVG noise filters)
 src/index.template.html  page skeleton, setup dialog, rules dialog
@@ -65,6 +66,13 @@ When someone disappears or never starts (milestone 4):
   settings and colours swapped. The offer lapses after 5 minutes or when a player leaves. Spectators get a link.
 - One browser can create at most 20 games an hour.
 
+Names (milestone 5):
+- Online, both players see each other's names next to the colour dots, and spectators see both. The first online game
+  gives you a guest name such as Guest4821; change it in **Settings → Your name** (2-20 characters: letters of any
+  language, digits, single spaces and `_ - .`; some names such as "admin" are reserved). The new name is used from your
+  next online game: a name is fixed for a game, and a rematch keeps both names. Spectators have no names; the players
+  see how many are watching. Local games still say Red and White.
+
 #### Testing online play on your computer
 1. `npm install` (once), then `npm run dev`. Wait for "Ready on http://localhost:8787".
 2. Open http://localhost:8787 in a normal browser window and create an online game. The link is copied.
@@ -72,6 +80,7 @@ When someone disappears or never starts (milestone 4):
    A private window has its own storage, so it gets its own token and takes the second seat. Two normal windows of the
    same browser share the token: the second one would take over the first one's seat ("opened in another tab").
 4. A third window (another private window in a different browser, or a second browser profile) becomes a spectator.
+   To see names, set a different name in each window first (Settings → Your name).
 5. To test a lost connection, stop `npm run dev` (Ctrl+C) and start it again: both windows show "Reconnecting…" and come back.
 
 The limits of milestone 4 take minutes; to try them quickly, use `npm run dev:e2e` instead of `npm run dev` (claim
@@ -146,8 +155,9 @@ Everything after the board is optional (reserves default to disks minus disks on
 
 `src/i18n.js` holds the dictionaries (en, hu, de, fr, ru, es). To add a language, add it to `LANGUAGES` and `STRINGS`;
 `test/i18n.test.js` checks that every key and placeholder exists. The translations are machine-written and the rules text
-should be checked by native speakers. Settings (language, board size, first move, repetition draw) live in the Settings
-dialog and are saved in localStorage; the mode and the Marathon target score are chosen in New game.
+should be checked by native speakers. Settings (language, your name, board size, first move, repetition draw) live in the
+Settings dialog and are saved in localStorage under `turrifex.settings.v1` (one JSON object; the name is its `name`
+field, added in milestone 5 without changing the key); the mode and the Marathon target score are chosen in New game.
 
 ## Clocks, layout and controls
 
