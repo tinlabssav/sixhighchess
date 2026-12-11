@@ -504,3 +504,19 @@ test('the game page does not contain the server room or the online session', () 
   assert.ok(!html.includes('class RemoteSession'));
   assert.ok(!html.includes('parseClientMessage'));
 });
+
+test('RemoteSession: nothing can be played while the socket is down; events are reported', () => {
+  const seen = [];
+  const { r, w } = game();
+  r.session._onEvent = (msg) => seen.push(msg.type);
+  r.session.setConnected(false);
+  assert.equal(r.session.canMove('r'), false);
+  assert.equal(r.session.submit('+a1').code, 'OFFLINE');
+  assert.equal(r.session.resign('r'), false);
+  r.session.setConnected(true);
+  assert.ok(r.session.submit('+a1').ok);
+  assert.ok(w.session.submit('+b1').ok);
+  assert.ok(r.session.undo());
+  w.session.answerTakeback(false);
+  assert.deepEqual(seen, ['move', 'move', 'takebackOffered', 'takebackDeclined']);
+});

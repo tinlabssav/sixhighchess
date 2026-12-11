@@ -17,14 +17,16 @@ import { newGame, applyMove, legalMoves, finish, IllegalMoveError } from './engi
  *   pause/resume   do nothing: online clocks cannot be paused
  *   ready          false until the first snapshot arrived (state is null until then)
  * Extra members: join(token), answerTakeback(accept), takeback ({by} | null), pending, lastError,
- * seats, spectators, sync().
+ * seats, spectators, sync(), connected / setConnected(bool) (while false nothing can be played or sent).
  */
 export class RemoteSession {
-  /** @param options { send: (msg) => void, now: () => ms } */
+  /** @param options { send: (msg) => void, now: () => ms, onEvent: (msg) => void (every server message, before subscribers run) } */
   constructor(options = {}) {
     if (typeof options.send !== 'function') throw new TypeError('RemoteSession needs a send function.');
     this._send = options.send;
     this._now = options.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
+    this._onEvent = options.onEvent || null;
+    this.connected = true; // the host adapter sets this to false while the socket is down
     this._subs = new Set();
     this.ready = false;
     this.states = [];
@@ -52,9 +54,17 @@ export class RemoteSession {
     this._send({ type: 'sync' });
   }
 
+  /** The host adapter reports whether the socket is open. A move waiting for confirmation is dropped when it closes. */
+  setConnected(open) {
+    this.connected = Boolean(open);
+    if (!this.connected) this.pending = false;
+    this._emit();
+  }
+
   /** Feeds one message from the server. `now` is the local time it arrived. */
   onMessage(msg, now = this._now()) {
     if (!msg || typeof msg !== 'object') return;
+    if (this._onEvent) this._onEvent(msg);
     switch (msg.type) {
       case 'snapshot': return this._onSnapshot(msg, now);
       case 'move': return this._onMove(msg, now);
@@ -184,7 +194,7 @@ export class RemoteSession {
   }
 
   canMove(color) {
-    if (!this.ready || this.pending || this.viewing) return false;
+    if (!this.ready || !this.connected || this.pending || this.viewing) return false;
     const st = this.state;
     return !st.result && st.turn === color && this.role === color;
   }
@@ -196,6 +206,7 @@ export class RemoteSession {
   /** Checks the move locally and sends it; the board changes when the server confirms. */
   submit(move) {
     if (!this.ready) return { ok: false, code: 'NOT_READY', error: 'Not connected to a game yet.' };
+    if (!this.connected) return { ok: false, code: 'OFFLINE', error: 'Not connected.' };
     if (this.viewing) return { ok: false, code: 'VIEWING', error: 'Return to the latest position to play.' };
     if (this.role === 'spectator') return { ok: false, code: 'NOT_A_PLAYER', error: 'Spectators cannot move.' };
     if (this.pending) return { ok: false, code: 'PENDING', error: 'Waiting for the server.' };
@@ -215,7 +226,7 @@ export class RemoteSession {
   }
 
   get canUndo() {
-    if (!this.ready || this.role === 'spectator' || this.takeback || this._live().result) return false;
+    if (!this.ready || !this.connected || this.role === 'spectator' || this.takeback || this._live().result) return false;
     return this.moves.some((m) => m.player === this.role);
   }
 
@@ -236,13 +247,13 @@ export class RemoteSession {
 
   /** Answers the opponent's take-back request. */
   answerTakeback(accept) {
-    if (!this.takeback || this.takeback.by === this.role || this.role === 'spectator') return false;
+    if (!this.connected || !this.takeback || this.takeback.by === this.role || this.role === 'spectator') return false;
     this._send({ type: 'takebackAnswer', accept: Boolean(accept) });
     return true;
   }
 
   resign(color) {
-    if (!this.ready || color !== this.role || this._live().result) return false;
+    if (!this.ready || !this.connected || color !== this.role || this._live().result) return false;
     this._send({ type: 'resign' });
     return true;
   }
