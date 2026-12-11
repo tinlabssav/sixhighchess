@@ -1,5 +1,6 @@
 // Cloudflare Worker entry point. Static files come from dist/ (see wrangler.jsonc); this script handles:
 //   POST /api/games   create an online game, answers {id} (at most 20 an hour per client: CreateLimiter)
+//   GET  /api/games/<id>  milestone 7: the replay of a finished game (worker/game-record-route.js)
 //   GET  /g/<id>      the normal game page (dist/index.html); the page sees the id and connects
 //   /ws/g/<id>        WebSocket to the game's Durable Object (GameRoomDO)
 //   /ws/lobby         WebSocket to the lobby (LobbyDO, milestone 6): open public games and Play now
@@ -11,6 +12,7 @@ import { CreateLimiterHost } from './create-limiter.js';
 import { LobbyHost } from './lobby-host.js';
 import { readLimited } from './read-body.js';
 import { createGameFlow } from './create-flow.js';
+import { gameRecordResponse } from './game-record-route.js';
 import { CREATE_LIMIT } from '../server/limits.js';
 import { GAME_ID_PATTERN, MAX_CREATE_LENGTH, makeGameId, parseCreateRequest } from '../server/create.js';
 
@@ -91,6 +93,11 @@ export default {
     const path = url.pathname;
 
     if (path === '/api/games') return createGame(request, env);
+    let r = /^\/api\/games\/([^/]+)$/.exec(path);
+    if (r) {
+      const res = await gameRecordResponse(request.method, r[1], (id) => env.GAME_ROOM.getByName(id).record());
+      return json(res.body, res.status);
+    }
     if (path === '/ws/lobby') return openLobby(request, env);
 
     let m = /^\/g\/([^/]+)\/?$/.exec(path);
@@ -141,6 +148,11 @@ export class GameRoomDO extends DurableObject {
   /** Called (RPC) by the Worker, or by another game for a rematch, when the game is created. */
   async create(options) {
     return this.host.create(options, Date.now());
+  }
+
+  /** Called (RPC) by the Worker for GET /api/games/<id> (milestone 7): the replay of a finished game. */
+  async record() {
+    return this.host.record(Date.now());
   }
 
   /** Called (RPC) by the lobby: hold the empty seat for a claimant's token until `until`. */

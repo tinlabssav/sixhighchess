@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameHost, STORAGE_KEY, MAX_SOCKETS, JOIN_WITHIN_MS } from '../worker/game-host.js';
 import { GameRoom, EXPIRY_MS } from '../server/room.js';
+import { RETENTION } from '../src/retention.js';
 import { TIMERS } from '../src/protocol.js';
 import { TOKENS } from './helpers/net.js';
 
@@ -191,7 +192,7 @@ test('the alarm follows the running clock and ends the game on time without any 
   await obj.current.alarm(72000);
   for (const ws of [a, b]) assert.deepEqual(ws.last('result').result, { winner: 'r', reason: 'timeout' });
   assert.deepEqual(obj.storage.data.get(STORAGE_KEY).ended, { winner: 'r', reason: 'timeout' });
-  assert.equal(obj.storage.alarm, 72000 + EXPIRY_MS); // game over: next is the cleanup
+  assert.equal(obj.storage.alarm, 72000 + RETENTION.finishedGameMs); // game over: next is the cleanup, a year later
 });
 
 test('an early alarm changes nothing and is set again', async () => {
@@ -204,13 +205,15 @@ test('an early alarm changes nothing and is set again', async () => {
   assert.equal(obj.storage.alarm, 60000);
 });
 
-test('cleanup: 7 days without activity deletes the game and closes its sockets', async () => {
-  const { obj, a, b } = await startedGame(0);
+test('cleanup: 7 days without activity deletes an unfinished game and closes its sockets', async () => {
+  const { obj, a, b } = await startedGame(0, { ...OPTIONS, timeControl: null }); // untimed: no flag fall
   await obj.send(a, { type: 'move', notation: '+a1', ply: 1 }, 500);
-  await obj.send(a, { type: 'resign' }, 1000);
+  await obj.send(b, { type: 'move', notation: '+b1', ply: 2 }, 1000);
   await obj.send(a, { type: 'ping' }, 2000); // pings do not count as activity
-  assert.equal(obj.storage.alarm, 1000 + EXPIRY_MS);
+  assert.equal(obj.storage.alarm, 1000 + EXPIRY_MS); // both connected: only the 7-day expiry
   obj.unload();
+  await obj.current.alarm(1000 + EXPIRY_MS - 1); // a moment early: nothing happens
+  assert.ok(obj.storage.data.size > 0);
   await obj.current.alarm(1000 + EXPIRY_MS);
   assert.equal(obj.storage.data.size, 0);
   assert.equal(obj.storage.alarm, null);
@@ -312,7 +315,7 @@ test('the alarm aborts a game nobody joins, even while the object was unloaded',
   obj.unload();
   await obj.current.alarm(TIMERS.noOpponentMs);
   assert.deepEqual(a.last('result').result, { winner: null, reason: 'notStarted' });
-  assert.equal(obj.storage.alarm, TIMERS.noOpponentMs + EXPIRY_MS);
+  assert.equal(obj.storage.alarm, TIMERS.noOpponentMs + RETENTION.abortedGameMs); // aborted: deleted a day later
 });
 
 test('connection limit: sockets that never join make room; past the limit new sockets get ROOM_FULL (4029)', async () => {

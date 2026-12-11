@@ -3,8 +3,10 @@
  * The address is used only to count requests (worker/create-limiter.js); it is never stored with a game or logged.
  */
 
-/** At most this many games per client in any hour. */
-export const CREATE_LIMIT = Object.freeze({ max: 20, windowMs: 60 * 60 * 1000 });
+import { RETENTION } from '../src/retention.js';
+
+/** At most this many games per client in any hour (the counts are kept for RETENTION.addressCountMs, one hour). */
+export const CREATE_LIMIT = Object.freeze({ max: 20, windowMs: RETENTION.addressCountMs });
 
 /**
  * The counting key for a client address (Cloudflare's CF-Connecting-IP header): an IPv4 address as it is, an IPv6

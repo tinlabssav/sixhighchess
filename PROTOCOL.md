@@ -1,7 +1,8 @@
 # Turrifex online protocol
 
 Version 1 (milestones 2 and 3), extended in milestone 4 (abort, claim victory, abandonment, rematch, limits),
-milestone 5 (player names) and milestone 6 (public games, the lobby and Play now: see the section Lobby). Implemented by `server/room.js` (`GameRoom`, the server), `worker/game-host.js` and
+milestone 5 (player names), milestone 6 (public games, the lobby and Play now: see the section Lobby) and milestone 7
+(finished games kept as replays: see the section Finished games and replays). Implemented by `server/room.js` (`GameRoom`, the server), `worker/game-host.js` and
 `worker/index.js` (the Cloudflare host), `src/remote-session.js` (`RemoteSession`, the client) and `src/online.js` (the
 browser's socket). Shared definitions and checks are in `src/protocol.js`, the name rule in `src/names.js`. `test/room.test.js` checks that every
 message type and error code below is mentioned here, so keep this file in sync with the code.
@@ -28,8 +29,11 @@ message type and error code below is mentioned here, so keep this file in sync w
   `{type: 'error', code: 'NO_SUCH_GAME', about: null}` and closes with code `4004`, reason `NO_SUCH_GAME`.
 - Keep-alive: the exact text `{"type":"ping"}` is answered with `{"type":"pong"}` by Cloudflare without waking the game
   (so this pong has no `serverTime`). The browser sends it every 20 s and reconnects after 45 s of silence.
-- A game is deleted 7 days after its last activity (join, move, resignation, take-back or rematch message, abort,
-  claim, flag fall). Disconnecting is not activity.
+- Deletion (milestone 7; the periods are in `src/retention.js`): a game that has not ended is deleted 7 days after its
+  last activity (join, move, resignation, take-back or rematch message, abort, claim, flag fall; disconnecting is not
+  activity). A finished game (any result with a winner, a draw, or abandoned) is kept 365 days after it ended, an
+  aborted one (`aborted`, `notStarted`) 24 hours after. Visits and rematch messages after the end do not extend this.
+  After deletion the game is answered like one that never existed.
 - Connections per game: at most 50 spectators (`ROOM_FULL`, then close `4029`); players always get in. At most 64
   open sockets per game: when that is reached, sockets that have not sent `join` within 10 s are closed (`4029`) to make
   room, otherwise the new socket is refused the same way.
@@ -80,7 +84,7 @@ Fields other than those listed make a message malformed. There is no draw offer 
 
 | Message | Fields | Sent to | When |
 |---|---|---|---|
-| `snapshot` | `config`, `timeControl`, `moves`, `clock`, `result`, `you`, `seats`, `names`, `away`, `spectators`, `takeback`, `rematch`, `next`, `listed`, `claimAfterMs`, `serverTime` | one connection | after `join`, `sync`, or `OUT_OF_SYNC` |
+| `snapshot` | `config`, `timeControl`, `moves`, `clock`, `result`, `you`, `seats`, `names`, `away`, `spectators`, `takeback`, `rematch`, `next`, `listed`, `endedAt`, `claimAfterMs`, `serverTime` | one connection | after `join`, `sync`, or `OUT_OF_SYNC` |
 | `move` | `ply`, `notation`, `clock`, `serverTime` | all | a move was accepted. `notation` is the engine's canonical form (with `#` for a King). |
 | `result` | `result`, `clock`, `serverTime` | all | the game ended: by the engine after a move (`king`, `points`, `repetition`, sent right after that `move`), or by `timeout`, `resignation`, `left`, `abandoned`, `aborted` or `notStarted` |
 | `takebackOffered` | `by` | all | a player asked for a take-back |
@@ -112,6 +116,7 @@ Field details:
 - `rematch`: `null` or `{by}` while a rematch offer is open. `next`: `null`, or the id of the rematch game once it exists.
 - `listed` (milestone 6): `true` for a public game (created with `public: true`), so the waiting screen can say that the
   game is in the lobby.
+- `endedAt` (milestone 7): the server time the game ended, or `null` while it runs (for the date of an exported game).
 
 ## Names (milestone 5)
 - Guests only: no accounts. The browser keeps the player's name in its saved settings (`name`) and sends it in every
@@ -237,6 +242,32 @@ The lobby also uses these game codes: `MESSAGE_TOO_LONG`, `MALFORMED_MESSAGE` (a
 `UNKNOWN_TYPE`, `RATE_LIMITED`, `NOT_JOINED` (send `hello` first), `ALREADY_JOINED` (`hello` twice), `BAD_TOKEN`, and
 `TOO_MANY_GAMES` (Play now, the hourly creation limit).
 
+## Finished games and replays (milestone 7)
+A finished game stays at its link `/g/<id>` as a read-only replay until it is deleted (365 days after it ended; 24 hours
+for an aborted one, see Addresses). Still guests only. Implemented by `GameRoom.publicRecord()` in `server/room.js`,
+`GameHost.record()` in `worker/game-host.js`, `worker/game-record-route.js` and, in the page, `src/game-record.js` and
+`src/replay-session.js`.
+
+- `GET /api/games/<id>` (also `HEAD`) answers, with `Cache-Control: no-store`:
+  - `200 {status: 'finished', game: {config, timeControl, names, moves, result, endedAt}}` for a finished (or aborted)
+    game. `config`, `timeControl`, `names`, `moves` and `result` as in `snapshot`; `endedAt` the server time it ended.
+    That is all: no seat tokens, no seats or presence, no away times, no spectator count, no rematch or `next`.
+  - `200 {status: 'live'}` for a game that has not ended, and nothing else about it. The page then connects to it.
+  - `404 {error: 'NO_SUCH_GAME'}` for an id that was never created, a deleted game, or text that is not a game id.
+  - `405 {error: 'METHOD_NOT_ALLOWED'}` for other methods.
+  Reading changes nothing and stores nothing (not activity). The id is the only key: anyone who has the link can see
+  the replay, nobody else can find it (games are never listed after they end; there is no list of finished games).
+- The page replays the moves through the same engine and checks that they lead to `result` (a finished position for
+  `king`, `points` and `repetition`; for `timeout`, `resignation`, `left`, `abandoned`, `aborted`, `notStarted` the
+  last position ended off the board). No clock is shown and nothing can be played.
+- A `join` to a finished game with a token that does not hold a seat gets `{type: 'error', code: 'GAME_FINISHED', about:
+  'join'}` and the socket is closed with `4010`, reason `GAME_FINISHED`. Nobody takes an empty seat after the end, and a
+  visitor never gets a `snapshot`, `presence` or anything else, so the replay never shows who is connected. The players
+  still join as before (their snapshot has the presence they need for a rematch); the page shows them the same replay
+  plus the rematch controls. Spectators who were connected when the game ended keep their connection as before.
+- The exported text form of a game (players and visitors can copy or download it; local games too) is described in
+  FORMAT.md. It holds only what the page shows: settings, names, result, date and moves.
+
 ## Rules the server enforces
 - A move is checked in this order: sender is a player (`NOT_A_PLAYER`), game not over (`GAME_OVER`), `ply` follows the
   server's move list (`OUT_OF_SYNC`, followed by a fresh `snapshot`), sender's turn (`NOT_YOUR_TURN`), then the engine
@@ -315,6 +346,7 @@ Protocol codes:
 | `REMATCH_STARTED` | the rematch already exists (`next` in the snapshot) |
 | `REMATCH_FAILED` | the server could not create the rematch game; offer again |
 | `ROOM_FULL` | 50 spectators are already watching; sent before closing with `4029` |
+| `GAME_FINISHED` | `join`: the game is over and this token did not play in it; sent before closing with `4010` (see Finished games and replays) |
 | `NAME_TOO_SHORT` | `join`: the name has fewer than 2 visible characters (or is not text); you play under a guest name |
 | `NAME_TOO_LONG` | `join`: more than 20 visible characters; guest name |
 | `NAME_BAD_CHARACTERS` | `join`: a character other than letters, digits, single spaces and `_ - .`; guest name |
@@ -332,6 +364,7 @@ Engine codes, passed through unchanged (from `IllegalMoveError` in `src/engine.j
 | `4000` | `REPLACED` | the same token joined on a newer connection (another tab or window) | stops; offers "Reconnect" |
 | `4004` | `NO_SUCH_GAME` | no such game | stops; says the game does not exist |
 | `4029` | `ROOM_FULL` | no room for another connection | stops; says the game is full |
+| `4010` | `GAME_FINISHED` | the game is over and you did not play in it | stops; shows the game as a replay (`GET /api/games/<id>`) |
 | other | | network loss, server restart | reconnects by itself (0.5 s, 1 s, 2 s ... up to 15 s) |
 
 ## Planned later

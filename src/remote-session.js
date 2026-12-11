@@ -59,6 +59,7 @@ export class RemoteSession {
     this.rematch = null; // { by } while a rematch offer is open
     this.next = null; // id of the rematch game once it exists
     this.listed = false; // milestone 6: a public game, listed in the lobby while it waits for an opponent
+    this.endedAt = null; // milestone 7: server time the game ended (from the snapshot or the result message)
     this.timeSync = new ClockSync();
     this._pings = new Map(); // ping id -> local time sent
     this._pingId = 0;
@@ -170,6 +171,7 @@ export class RemoteSession {
     this.rematch = msg.rematch || null;
     this.next = msg.next || null;
     this.listed = msg.listed === true;
+    this.endedAt = typeof msg.endedAt === 'number' ? msg.endedAt : null; // milestone 7: for the exported record
     if (typeof msg.claimAfterMs === 'number') this.claimAfterMs = msg.claimAfterMs;
     this.pending = false;
     this.ready = true;
@@ -191,6 +193,7 @@ export class RemoteSession {
     if (!this.ready) return;
     const live = this.states[this.states.length - 1];
     if (!live.result) this._ended = finish(live, msg.result.winner, msg.result.reason);
+    if (typeof msg.serverTime === 'number') this.endedAt = msg.serverTime;
     this.index = this.states.length - 1;
     this._setClock(msg.clock, msg.serverTime, now);
     this.takeback = null;
@@ -263,6 +266,11 @@ export class RemoteSession {
 
   _live() {
     return this._ended || this.states[this.states.length - 1];
+  }
+
+  /** The newest position with the game's result, whichever position is shown (milestone 7: for export). */
+  get finalState() {
+    return this.ready ? this._live() : null;
   }
 
   canMove(color) {

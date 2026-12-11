@@ -20,7 +20,9 @@
  * The players' names are part of the stored room (with the seats); they are sent only to this game's connections and
  * never logged.
  * One alarm is always set, at GameRoom.wakeAt(): a flag fall, an abort or abandonment limit, a rematch offer running
- * out, or the 7-day expiry, whichever comes first.
+ * out, or the deletion (src/retention.js: 7 days after the last activity of an unfinished game, 365 days after a
+ * finished game ended, 24 hours after an aborted one), whichever comes first.
+ * Milestone 7: record(now) gives the replay of a finished game for GET /api/games/<id>.
  *
  * Connection limit: at most MAX_SOCKETS open sockets per game. When a new one would exceed it, sockets that have not
  * joined within JOIN_WITHIN_MS are closed first; if there is still no room, the new socket is closed with 4029.
@@ -144,6 +146,19 @@ export class GameHost {
     const room = await this._load(now);
     if (!room) return;
     await this._handle(room.cancelOpen(now), now);
+  }
+
+  /**
+   * Milestone 7: what GET /api/games/<id> answers. A finished game: {status: 'finished', game: room.publicRecord()}
+   * (settings, names, moves, result, end time; never tokens or presence). A running one: {status: 'live'} and
+   * nothing else. None, or one past its retention period that the alarm has not deleted yet: {status: 'none'}.
+   * Changes and stores nothing.
+   */
+  async record(now) {
+    const room = await this._load(now);
+    if (!room || room.isExpired(now)) return { status: 'none' };
+    if (!room.result) return { status: 'live' };
+    return { status: 'finished', game: room.publicRecord() };
   }
 
   async close(ws, now) {

@@ -85,9 +85,14 @@ test('rematch through the sessions: offer, decline, offer again, accept, everyon
   net.deliver(room.rematchCreated('n3wgame2xyzq', net.now));
   for (const c of [r, w, s]) assert.equal(c.session.next, 'n3wgame2xyzq');
   assert.equal(r.session.canOfferRematch, false);
-  // a page that connects later learns it from the snapshot
+  // a player whose page connects later learns it from the snapshot
+  r.close();
+  const back = net.connect('R2', TOKENS.a);
+  assert.equal(back.session.next, 'n3wgame2xyzq');
+  // someone who did not play gets no snapshot of a finished game (milestone 7: a replay over HTTP, without `next`)
   const late = net.connect('D', TOKENS.d);
-  assert.equal(late.session.next, 'n3wgame2xyzq');
+  assert.equal(late.session.ready, false);
+  assert.equal(late.last('error').code, 'GAME_FINISHED');
 });
 
 test('rematch through the sessions: expiry and an opponent leaving clear the offer', () => {
