@@ -22,10 +22,15 @@ src/names.js             the rule for player names, shared by the server and the
 server/room.js           GameRoom: one online game on the server, the only judge of moves and clocks
 server/create.js         checks "create game" requests, makes game ids
 server/limits.js         limit on creating games (20 an hour per client address)
+server/lobby.js          Lobby: open public games and Play now pairing (pure, time passed in)
+src/lobby-protocol.js    lobby messages, limits and the Play now presets (shared by the lobby and the page)
+src/lobby-client.js      browser side of the lobby: WebSocket while the "Play online" window is open
 src/clock-sync.js        estimates the server's clock so online clocks show what the server counts
 src/online.js            browser side of online play: WebSocket, reconnecting, seat token
 worker/game-host.js      what the game's Durable Object does (storage, alarms, sockets), testable without Cloudflare
 worker/create-limiter.js counts game creations per client without storing addresses
+worker/lobby-host.js     what the lobby's Durable Object does (storage, alarm, sockets), testable without Cloudflare
+worker/create-flow.js    the steps of creating a game (limits, the lobby listing), testable without Cloudflare
 scripts/e2e-online.cjs   browser test of online play (npm run test:e2e, with npm run dev:e2e running)
 src/storage.js           saved settings (turrifex.settings.v1, incl. your name; moves the old sixmaking.settings.v1 once)
 src/ui.js                browser UI (SVG board, selection, move list, overlays)
@@ -73,6 +78,13 @@ Names (milestone 5):
   next online game: a name is fixed for a game, and a rematch keeps both names. Spectators have no names; the players
   see how many are watching. Local games still say Red and White.
 
+Finding strangers (milestone 6):
+- **Play online** in the header opens the lobby: **Play now** pairs you with the next player who picks the same game
+  (Classic or Marathon to 6 points; 3+2, 10+0, 15+10 or unlimited; colours random). Keep the window open while you
+  wait; after 2 minutes you can keep waiting or create a public game instead.
+- **Open games** lists public games: press **Join**. To list your own, choose **Create game** there, or in New game
+  choose Online and "Who can join: Anyone". Your own game is marked and has **Cancel**. Link-only stays the default.
+
 #### Testing online play on your computer
 1. `npm install` (once), then `npm run dev`. Wait for "Ready on http://localhost:8787".
 2. Open http://localhost:8787 in a normal browser window and create an online game. The link is copied.
@@ -88,6 +100,8 @@ victory after 3 s, abandoned after 20 s, first move within 60 s, a rematch offer
 - Claim victory: play one move each, then close the private window. The normal window counts down, then shows the button.
 - Abort: in a new game, press the cross in the move panel before the second move.
 - Rematch: finish a game (for example resign), press **Offer rematch** in one window and **Accept** in the other.
+- Lobby: a claimed game is held 10 s instead of 30, a creator may be away 20 s instead of 60, and Play now asks after
+  5 s instead of 2 minutes.
 
 Optional browser test: `npm install --no-save playwright && npx playwright install chromium` once, then with
 `npm run dev:e2e` running, `npm run test:e2e`.

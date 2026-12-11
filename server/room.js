@@ -40,8 +40,11 @@ const other = (c) => (c === 'r' ? 'w' : 'r');
 /** A game is deleted after this long without activity (joins, moves, resignations, take-back and rematch messages). */
 export const EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Version of the stored data format (toJSON / fromJSON). Versions 1 (milestone 3) and 2 (milestone 4) are still read. */
-export const DATA_VERSION = 3;
+/**
+ * Version of the stored data format (toJSON / fromJSON). Versions 1 (milestone 3), 2 (milestone 4) and 3 (milestone 5)
+ * are still read. Version 4 (milestone 6) adds `id`, `listed` and `reserved`.
+ */
+export const DATA_VERSION = 4;
 const isToken = (t) => typeof t === 'string' && TOKEN_PATTERN.test(t);
 const error = (to, code, about = null) => ({ to, msg: { type: 'error', code, about } });
 
@@ -53,7 +56,11 @@ export class GameRoom {
    * @param options.hostToken    the creator's token: the host seat is reserved for it. Without one, the first token
    *                             to join takes the host seat.
    * @param options.tokens       { r, w }: both seats reserved (a rematch); replaces hostToken
-   * @param options.names        { r, w }: the players' names for reserved seats (a rematch); each a valid name or null
+   * @param options.names        { r, w }: the players' names for reserved seats (a rematch, a lobby game); each a valid
+   *                             name or null
+   * @param options.id           the game id (stored, so the host can tell the lobby which game changed); may be null
+   * @param options.listed       true for a public game listed in the lobby (milestone 6): the host reports
+   *                             lobbyStatus() changes to the lobby
    * @param options.random       () => number in [0, 1), for guest names (the host passes a crypto-based one); not stored
    * @param options.rateLimit    { max, windowMs } per connection
    * @param options.timers       overrides for TIMERS (tests and the TEST_SERVER browser-test server); not stored
@@ -92,6 +99,10 @@ export class GameRoom {
     this.takebackBy = null; // colour with an open take-back request
     this.rematch = null; // { by, at, creating } while a rematch offer is open (creating: accepted, game being made)
     this.next = null; // id of the rematch game, once it exists
+    this.id = typeof options.id === 'string' ? options.id : null;
+    this.listed = options.listed === true;
+    // milestone 6: the empty seat is held for a lobby claimant's token until `until` (ms); other new tokens spectate
+    this.reserved = null;
     this.createdAt = now;
     this.turnStartedAt = this.bothSeated ? now : null; // when the player to move got the turn (for the first-move limit)
     this.lastActivity = now;
@@ -116,6 +127,9 @@ export class GameRoom {
       takebackBy: this.takebackBy,
       rematch: this.rematch ? { ...this.rematch } : null,
       next: this.next,
+      id: this.id,
+      listed: this.listed,
+      reserved: this.reserved ? { ...this.reserved } : null,
       createdAt: this.createdAt,
       turnStartedAt: this.turnStartedAt,
       lastActivity: this.lastActivity,
@@ -131,7 +145,7 @@ export class GameRoom {
    * @throws if the data is not a valid stored room
    */
   static fromJSON(data, options = {}) {
-    if (!data || ![1, 2, DATA_VERSION].includes(data.v)) throw new RangeError('Unknown stored room version.');
+    if (!data || ![1, 2, 3, DATA_VERSION].includes(data.v)) throw new RangeError('Unknown stored room version.');
     const { rateLimit: limit, timers, maxSpectators, random } = options;
     const room = new GameRoom({ config: data.config, timeControl: data.timeControl, hostColor: data.hostColor, rateLimit: limit, timers, maxSpectators, random }, data.createdAt);
     for (const m of data.moves) room.states.push(applyMove(room.states[room.states.length - 1], m));
@@ -155,6 +169,11 @@ export class GameRoom {
       room.rematch = data.rematch ? { ...data.rematch } : null;
       room.next = data.next;
       room.turnStartedAt = data.turnStartedAt;
+    }
+    if (data.v >= 4) {
+      room.id = typeof data.id === 'string' ? data.id : null;
+      room.listed = data.listed === true;
+      room.reserved = data.reserved ? { token: data.reserved.token, until: data.reserved.until } : null;
     }
     return room;
   }
@@ -380,6 +399,44 @@ export class GameRoom {
   }
 
   // ----------------------------------------------------------------------------------------------
+  // Lobby (milestone 6): what the host reports to the lobby, and what the lobby asks of the room
+  // ----------------------------------------------------------------------------------------------
+
+  /**
+   * What the lobby needs to know about a listed game: `open` while the second seat is empty and the game has not ended
+   * (abort, expiry), `hostConnected` while the creator has an open connection. The host reports every change.
+   */
+  lobbyStatus() {
+    return { open: !this.bothSeated && !this.result, hostConnected: this._seatConnected(this.hostColor) };
+  }
+
+  /** False while the empty seat is held for another token (a lobby claim that has not run out). */
+  _heldFor(token, now) {
+    return !this.reserved || now >= this.reserved.until || this.reserved.token === token;
+  }
+
+  /**
+   * The lobby gave this game's empty seat to a claimant: hold it for `token` until `until` (ms). Any other new token
+   * that joins before then becomes a spectator. A newer hold replaces an older one (the lobby decides who claims).
+   * @returns {boolean} false if the game is no longer waiting for an opponent (then the lobby drops it)
+   */
+  reserveSeat(token, until, now) {
+    if (!isToken(token) || !Number.isFinite(until)) return false;
+    if (!this.lobbyStatus().open || this.seats.r === token || this.seats.w === token) return false;
+    this.reserved = { token, until };
+    this.revision++; // stored; not activity
+    return true;
+  }
+
+  /** The creator cancelled the listing in the lobby: a game still waiting for its opponent is aborted. */
+  cancelOpen(now) {
+    const out = [];
+    this._checkTimers(now, out);
+    if (this.lobbyStatus().open) this._end(null, 'aborted', now, out);
+    return out;
+  }
+
+  // ----------------------------------------------------------------------------------------------
   // Outgoing message bodies
   // ----------------------------------------------------------------------------------------------
 
@@ -401,6 +458,7 @@ export class GameRoom {
       away: { ...this.awaySince },
       rematch: this.rematch ? { by: this.rematch.by } : null,
       next: this.next,
+      listed: this.listed,
       claimAfterMs: this.timers.claimAfterMs,
       serverTime: now,
     };
@@ -459,11 +517,14 @@ export class GameRoom {
     let role = 'spectator';
     if (this.seats.r === token) role = 'r';
     else if (this.seats.w === token) role = 'w';
-    else {
+    else if (!this._heldFor(token, now)) {
+      // the empty seat is held for a lobby claimant: anyone else watches (until the hold runs out)
+    } else {
       for (const color of [this.hostColor, other(this.hostColor)]) {
         if (this.seats[color] === null) {
           this.seats[color] = token;
           role = color;
+          this.reserved = null;
           if (this.bothSeated) this.turnStartedAt = now; // the game can start: the first player's time begins
           break;
         }

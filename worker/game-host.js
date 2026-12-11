@@ -10,6 +10,9 @@
  *   createGame  async (options) => id | null   creates another game (a rematch) with GameRoom options; null if it failed
  *   timers   overrides for the room's TIMERS (the TEST_SERVER browser-test server only)
  *   random   () => number in [0, 1) for guest names (in the Worker: from crypto.getRandomValues)
+ *   notifyLobby  async (gameId, {open, hostConnected})   milestone 6: a listed (public) game reports every change of
+ *            GameRoom.lobbyStatus() to the lobby: the second player joined or the game ended (open: false), the
+ *            creator connected or left. Repeating a report is harmless; after a wake-up the first change is re-sent.
  *
  * The room is kept in memory while the object is loaded and stored under the key 'room' after every change.
  * When the object wakes up again (a message, a closing socket or the alarm), the room is rebuilt from storage and the
@@ -35,7 +38,7 @@ export const MAX_SOCKETS = 64;
 export const JOIN_WITHIN_MS = 10000;
 
 export class GameHost {
-  constructor({ storage, sockets, makeId, rateLimit, createGame, timers, random } = {}) {
+  constructor({ storage, sockets, makeId, rateLimit, createGame, timers, random, notifyLobby } = {}) {
     this.storage = storage;
     this.sockets = sockets;
     this.makeId = makeId;
@@ -43,6 +46,8 @@ export class GameHost {
     this.createGame = createGame || (async () => null);
     this.timers = timers;
     this.random = random;
+    this.notifyLobby = notifyLobby || (async () => {});
+    this.lobbyReported = null; // the last lobbyStatus() sent (as JSON), in memory only
     this.room = null;
     this.loaded = false;
     this.savedRevision = -1;
@@ -122,6 +127,25 @@ export class GameHost {
     }
   }
 
+  /**
+   * The lobby gave the empty seat to a claimant (milestone 6): hold it for `token` until `until`.
+   * @returns {boolean} false if the game is not waiting for an opponent any more
+   */
+  async reserveSeat(token, until, now) {
+    const room = await this._load(now);
+    if (!room) return false;
+    const ok = room.reserveSeat(token, until, now);
+    await this._handle(room.tick(now), now);
+    return ok;
+  }
+
+  /** The creator cancelled the listing in the lobby: abort the game if it is still waiting for an opponent. */
+  async cancelOpen(now) {
+    const room = await this._load(now);
+    if (!room) return;
+    await this._handle(room.cancelOpen(now), now);
+  }
+
   async close(ws, now) {
     const room = await this._load(now);
     if (!room) return;
@@ -170,12 +194,28 @@ export class GameHost {
   async _persist(alwaysSetAlarm = false) {
     const room = this.room;
     if (!room) return;
+    await this._reportLobby();
     const changed = room.revision !== this.savedRevision;
     if (changed) {
       await this.storage.put(STORAGE_KEY, room.toJSON());
       this.savedRevision = room.revision;
     }
     if (changed || alwaysSetAlarm) await this.storage.setAlarm(room.wakeAt());
+  }
+
+  /** A listed game tells the lobby when its lobbyStatus() changed. A failed report is tried again on the next change. */
+  async _reportLobby() {
+    const room = this.room;
+    if (!room || !room.listed || !room.id) return;
+    const status = room.lobbyStatus();
+    const key = JSON.stringify(status);
+    if (key === this.lobbyReported) return;
+    this.lobbyReported = key;
+    try {
+      await this.notifyLobby(room.id, status);
+    } catch (e) {
+      this.lobbyReported = null; // the lobby also drops a seek by itself after its creator is away 60 s, or after 1 hour
+    }
   }
 
   _deliver(out) {

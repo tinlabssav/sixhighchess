@@ -2,12 +2,15 @@
 //   POST /api/games   create an online game, answers {id} (at most 20 an hour per client: CreateLimiter)
 //   GET  /g/<id>      the normal game page (dist/index.html); the page sees the id and connects
 //   /ws/g/<id>        WebSocket to the game's Durable Object (GameRoomDO)
+//   /ws/lobby         WebSocket to the lobby (LobbyDO, milestone 6): open public games and Play now
 //   /ws/echo/<room>   WebSocket echo test (milestone 1)
 import { DurableObject } from 'cloudflare:workers';
 import { parseEchoPath, echoReply } from './echo.js';
 import { GameHost } from './game-host.js';
 import { CreateLimiterHost } from './create-limiter.js';
+import { LobbyHost } from './lobby-host.js';
 import { readLimited } from './read-body.js';
+import { createGameFlow } from './create-flow.js';
 import { CREATE_LIMIT } from '../server/limits.js';
 import { GAME_ID_PATTERN, MAX_CREATE_LENGTH, makeGameId, parseCreateRequest } from '../server/create.js';
 
@@ -25,12 +28,17 @@ const randomUnit = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32
 const isTestServer = (env) => env.TEST_SERVER === '1';
 const TEST_TIMERS = Object.freeze({ claimAfterMs: 3000, abandonAfterMs: 20000, noOpponentMs: 120000, noFirstMoveMs: 60000, rematchOfferMs: 20000 });
 const timersFor = (env) => (isTestServer(env) ? TEST_TIMERS : undefined);
+const TEST_LOBBY_LIMITS = Object.freeze({ claimHoldMs: 10000, hostAwayMs: 20000, waitLongMs: 5000 });
+
+/** The one lobby (milestone 6). One object is enough for now; it can be split (by preset, by region) later. */
+const lobbyOf = (env) => env.LOBBY.getByName('global');
+const limiterOf = (env) => env.CREATE_LIMITER.getByName('global');
 
 /** Creates a game with GameRoom `options` under a fresh random id; the id, or null after 3 taken ids. */
 async function createWithFreshId(env, options) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const id = makeGameId(randomBytes(12));
-    const res = await env.GAME_ROOM.getByName(id).create(options);
+    const res = await env.GAME_ROOM.getByName(id).create({ ...options, id });
     if (res.ok) return id;
   }
   return null;
@@ -50,16 +58,32 @@ async function createGame(request, env) {
   }
   const parsed = parseCreateRequest(body, randomBytes(1)[0]);
   if (!parsed.ok) return json({ error: parsed.code }, 400);
-  // at most 20 games an hour per client address; the address goes to the counter only (never stored or logged)
-  const limit = await env.CREATE_LIMITER.getByName('global').check(request.headers.get('CF-Connecting-IP'));
-  if (!limit.ok) {
-    const res = json({ error: 'TOO_MANY_GAMES' }, 429);
-    res.headers.set('Retry-After', String(Math.ceil(limit.retryAfterMs / 1000)));
-    return res;
-  }
-  const id = await createWithFreshId(env, parsed.options);
-  return id ? json({ id }, 201) : json({ error: 'TRY_AGAIN' }, 503);
+  const limiter = limiterOf(env);
+  // the address goes to the counter only, which turns it into a keyed hash (never stored or logged)
+  const addr = await limiter.hash(request.headers.get('CF-Connecting-IP'));
+  const res = await createGameFlow(parsed, addr, {
+    limiter,
+    lobby: lobbyOf(env),
+    create: (options) => createWithFreshId(env, options),
+    cancelOpen: (id) => env.GAME_ROOM.getByName(id).cancelOpen(),
+  });
+  const answer = json(res.body, res.status);
+  if (res.retryAfterMs) answer.headers.set('Retry-After', String(Math.ceil(res.retryAfterMs / 1000)));
+  return answer;
 }
+
+/** /ws/lobby: the address is turned into its keyed hash here; the lobby object never sees the address. */
+async function openLobby(request, env) {
+  if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket upgrade', { status: 426 });
+  const addr = await limiterOf(env).hash(request.headers.get('CF-Connecting-IP'));
+  const headers = new Headers(request.headers);
+  for (const h of ['CF-Connecting-IP', 'X-Forwarded-For', 'X-Real-IP', 'True-Client-IP']) headers.delete(h);
+  headers.set(LOBBY_ADDR_HEADER, addr);
+  return lobbyOf(env).fetch(new Request(request.url, { method: 'GET', headers }));
+}
+
+/** Set by the Worker on the request it passes to the lobby (any value the client sent is replaced). */
+const LOBBY_ADDR_HEADER = 'X-Turrifex-Addr';
 
 export default {
   async fetch(request, env) {
@@ -67,6 +91,7 @@ export default {
     const path = url.pathname;
 
     if (path === '/api/games') return createGame(request, env);
+    if (path === '/ws/lobby') return openLobby(request, env);
 
     let m = /^\/g\/([^/]+)\/?$/.exec(path);
     if (m && GAME_ID_PATTERN.test(m[1])) {
@@ -107,6 +132,7 @@ export class GameRoomDO extends DurableObject {
       createGame: (options) => createWithFreshId(env, options), // a rematch: another GameRoomDO
       timers: timersFor(env),
       random: randomUnit,
+      notifyLobby: (gameId, status) => lobbyOf(env).roomUpdate(gameId, status), // listed games only
     });
     // keep-alive pings are answered without waking the object
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
@@ -115,6 +141,16 @@ export class GameRoomDO extends DurableObject {
   /** Called (RPC) by the Worker, or by another game for a rematch, when the game is created. */
   async create(options) {
     return this.host.create(options, Date.now());
+  }
+
+  /** Called (RPC) by the lobby: hold the empty seat for a claimant's token until `until`. */
+  async reserveSeat(token, until) {
+    return this.host.reserveSeat(token, until, Date.now());
+  }
+
+  /** Called (RPC) by the lobby or the Worker: the listing was cancelled; abort the game if it is still waiting. */
+  async cancelOpen() {
+    await this.host.cancelOpen(Date.now());
   }
 
   async fetch(request) {
@@ -157,8 +193,83 @@ export class CreateLimiter extends DurableObject {
     return this.host.check(ip, Date.now());
   }
 
+  /** The keyed hash of an address (the lobby keeps this, never the address). Counts nothing. */
+  async hash(ip) {
+    return this.host.hash(ip);
+  }
+
+  /** As check(), for a hash from hash(). */
+  async checkKey(addr) {
+    return this.host.checkKey(addr, Date.now());
+  }
+
   async alarm() {
     await this.host.cleanup(Date.now());
+  }
+}
+
+/**
+ * The lobby (milestone 6): the list of open public games and the Play now queue. One global instance for now (it can
+ * be split later). A thin wrapper: LobbyHost (worker/lobby-host.js) does the work, Lobby (server/lobby.js) holds the
+ * state. WebSocket Hibernation API, as GameRoomDO.
+ */
+export class LobbyDO extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.host = new LobbyHost({
+      storage: ctx.storage,
+      sockets: () => ctx.getWebSockets(),
+      makeId: () => crypto.randomUUID(),
+      makeSeekId: () => makeGameId(randomBytes(12)),
+      random: randomUnit,
+      limits: isTestServer(env) ? TEST_LOBBY_LIMITS : undefined,
+      reserveSeat: (gameId, token, until) => env.GAME_ROOM.getByName(gameId).reserveSeat(token, until),
+      cancelGame: (gameId) => env.GAME_ROOM.getByName(gameId).cancelOpen(),
+      createGame: (options) => createWithFreshId(env, options),
+      checkCreate: async (addr) => isTestServer(env) || (await limiterOf(env).checkKey(addr)).ok,
+    });
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
+  }
+
+  async fetch(request) {
+    if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket upgrade', { status: 426 });
+    const addr = request.headers.get(LOBBY_ADDR_HEADER);
+    const { 0: client, 1: server } = new WebSocketPair();
+    this.ctx.acceptWebSocket(server);
+    await this.host.accept(server, /^[0-9a-f]{32}$/.test(addr || '') ? addr : null, Date.now());
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws, message) {
+    await this.host.message(ws, message, Date.now());
+  }
+
+  async webSocketClose(ws, code, reason) {
+    try { ws.close(code, reason); } catch {}
+    await this.host.close(ws, Date.now());
+  }
+
+  async webSocketError(ws) {
+    await this.host.close(ws, Date.now());
+  }
+
+  async alarm() {
+    await this.host.alarm(Date.now());
+  }
+
+  /** RPC from the Worker: may this browser / address open a public game now? A code, or null. */
+  async seekRefusal(owner, addr) {
+    return this.host.seekRefusal(owner, addr);
+  }
+
+  /** RPC from the Worker: a public game was created; list it. */
+  async openSeek(seek) {
+    return this.host.openSeek(seek, Date.now());
+  }
+
+  /** RPC from a listed game: its state changed (see GameRoom.lobbyStatus). */
+  async roomUpdate(gameId, status) {
+    await this.host.roomUpdate(gameId, status, Date.now());
   }
 }
 

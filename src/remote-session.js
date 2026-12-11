@@ -58,6 +58,7 @@ export class RemoteSession {
     this.claimAfterMs = TIMERS.claimAfterMs;
     this.rematch = null; // { by } while a rematch offer is open
     this.next = null; // id of the rematch game once it exists
+    this.listed = false; // milestone 6: a public game, listed in the lobby while it waits for an opponent
     this.timeSync = new ClockSync();
     this._pings = new Map(); // ping id -> local time sent
     this._pingId = 0;
@@ -168,6 +169,7 @@ export class RemoteSession {
     this.away = msg.away ? { ...msg.away } : { r: null, w: null };
     this.rematch = msg.rematch || null;
     this.next = msg.next || null;
+    this.listed = msg.listed === true;
     if (typeof msg.claimAfterMs === 'number') this.claimAfterMs = msg.claimAfterMs;
     this.pending = false;
     this.ready = true;

@@ -21,6 +21,7 @@
     </div>
     <nav class="actions">
       <button type="button" id="btn-new" data-i18n="btn.new">New game</button>
+      <button type="button" id="btn-lobby" data-i18n="btn.playOnline" hidden>Play online</button>
       <button type="button" id="btn-settings" data-i18n="btn.settings">Settings</button>
       <button type="button" id="btn-rules" data-i18n="btn.rules">Rules</button>
     </nav>
@@ -88,8 +89,30 @@
       </div>
       <p class="muted small" data-i18n="ng.color.note"></p>
     </fieldset>
+    <fieldset id="whoSet" hidden>
+      <legend data-i18n="ng.who">Who can join</legend>
+      <label class="opt"><input type="radio" name="who" value="link" checked><span><b data-i18n="ng.who.link">Only people with the link</b></span></label>
+      <label class="opt"><input type="radio" name="who" value="public"><span><b data-i18n="ng.who.public">Anyone (listed in the lobby)</b></span></label>
+    </fieldset>
     <p id="ng-error" class="ngerror" role="alert"></p>
     <div class="row"><button type="button" class="primary" id="btn-start">Start game</button></div>
+  </div>
+</div>
+
+<div id="lobby" class="overlay" hidden>
+  <div class="card wide" role="dialog" aria-labelledby="lobby-title">
+    <div class="cardhead"><h2 id="lobby-title" data-i18n="lobby.title">Play online</h2><button type="button" id="lobby-close" data-i18n="btn.close">Close</button></div>
+    <p id="lobby-status" class="lobbystatus" role="status"></p>
+    <section class="lobbysec">
+      <h3 data-i18n="lobby.playNow">Play now</h3>
+      <div id="quick" class="quick"></div>
+    </section>
+    <section class="lobbysec">
+      <div class="lobbyhead"><h3 data-i18n="lobby.openGames">Open games</h3><button type="button" id="lobby-create" data-i18n="btn.createGame">Create game</button></div>
+      <p id="lobby-msg" class="ngerror" role="alert"></p>
+      <div id="seeks" class="seeks"></div>
+      <p id="lobby-waiting" class="muted small"></p>
+    </section>
   </div>
 </div>
 

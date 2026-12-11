@@ -1,6 +1,7 @@
 // Browser test of online play against a running local server. Not part of `npm test` (needs a browser).
 //   once:        npm install --no-save playwright && npx playwright install chromium
-//   terminal 1:  npm run dev:e2e     (the local server with TEST_SERVER=1: claim victory after 3 s instead of 2 minutes)
+//   terminal 1:  npm run dev:e2e     (the local server with TEST_SERVER=1: claim victory after 3 s instead of 2 minutes,
+//                                     the Play now question after 5 s instead of 2 minutes)
 //   terminal 2:  npm run test:e2e
 // Three separate browser contexts play the roles of a normal window, a private window and a spectator.
 const assert = require('node:assert/strict');
@@ -244,6 +245,125 @@ const BASE = process.env.BASE || 'http://localhost:8787';
   await T2.waitForSelector('#banner:not([hidden])', { timeout: 30000 });
   assert.equal(await T2.textContent('#banner .bcard p'), 'Red ran out of time.');
   step('a flag falls on the server and ends the game for both');
+
+  // ---------- lobby (milestone 6) ----------
+  const openLobby = async (p) => {
+    if (await p.isVisible('#newgame')) await p.click('#newgame-close');
+    await p.click('#btn-lobby');
+    await p.waitForSelector('#lobby:not([hidden])');
+  };
+  const rowOf = (p, name) => p.locator('#seeks tr', { has: p.locator('bdi', { hasText: name }) });
+
+  // P creates a public game from the lobby's Create game button
+  const P = await page('P');
+  await P.goto(BASE + '/');
+  await setName(P, 'Pál');
+  await openLobby(P);
+  await P.click('#lobby-create');
+  assert.ok(await P.isChecked('input[name="where"][value="online"]'));
+  assert.ok(await P.isChecked('input[name="who"][value="public"]'));
+  assert.equal(await P.textContent('#btn-start'), 'Create and list');
+  await P.click('#btn-start');
+  await P.waitForURL(/\/g\/[a-z2-9]{12}$/);
+  const pUrl = P.url();
+  await P.waitForSelector('.bcard.wait');
+  assert.match(await P.textContent('#banner'), /Your game is listed in the lobby/);
+  // the New game button still starts from "Only people with the link"
+  await P.click('#btn-new');
+  assert.ok(await P.isChecked('input[name="who"][value="link"]'));
+  await P.click('#newgame-close');
+  // the creator, still on the game page, sees the game marked as theirs, with Cancel
+  await openLobby(P);
+  await P.waitForSelector('#seeks tr.mine');
+  assert.match(await rowOf(P, 'Pál').textContent(), /Your game/);
+  assert.equal(await rowOf(P, 'Pál').locator('button').textContent(), 'Cancel');
+  await P.click('#lobby-close');
+  step('a public game: created from the lobby, listed, marked as the creator\'s own with Cancel');
+
+  // R opens the lobby too, but from now on its list is not updated (a stale list), until R clicks Join
+  const R = await page('R');
+  let stale = false;
+  await R.routeWebSocket(/\/ws\/lobby$/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => {
+      if (String(m).includes('"claim"')) stale = false;
+      server.send(m);
+    });
+    server.onMessage((m) => {
+      const msg = JSON.parse(String(m));
+      if (msg.type === 'list' && stale) return;
+      ws.send(m);
+    });
+  });
+  await R.goto(BASE + '/');
+  await openLobby(R);
+  await rowOf(R, 'Pál').waitFor();
+  stale = true;
+
+  // Q joins it from the lobby and lands in the game as the second player
+  const Q = await page('Q');
+  await Q.goto(BASE + '/');
+  await setName(Q, 'Quentin');
+  await openLobby(Q);
+  const qRow = rowOf(Q, 'Pál');
+  await qRow.waitFor();
+  const cells = await qRow.locator('td').allTextContents();
+  assert.deepEqual(cells.slice(1, 4), ['Classic', 'Unlimited', 'Random']);
+  await qRow.locator('button[data-join]').click();
+  await Q.waitForURL(pUrl);
+  await Q.waitForSelector('.board');
+  await P.waitForSelector('#banner', { state: 'hidden' });
+  await Q.waitForFunction(() => document.querySelector('#side-top .pname').textContent === 'Pál');
+  await P.waitForFunction(() => document.querySelector('#side-top .pname').textContent === 'Quentin');
+  step('a second window joins the listed game from the lobby and plays it');
+
+  // R still shows the game; Join is refused with a message, and the list is refreshed without it
+  assert.equal(await rowOf(R, 'Pál').count(), 1);
+  await rowOf(R, 'Pál').locator('button[data-join]').click();
+  await R.waitForFunction(() => document.querySelector('#lobby-msg').textContent === 'That game is no longer available.');
+  await rowOf(R, 'Pál').waitFor({ state: 'detached' });
+  assert.equal(new URL(R.url()).pathname, '/');
+  step('a third window with a stale list is told "That game is no longer available." and its list refreshes');
+
+  // Play now: two windows pick the same preset and are paired into one game with random colours
+  const S1 = await page('S1');
+  const S2 = await page('S2');
+  for (const s of [S1, S2]) {
+    await s.goto(BASE + '/');
+    await openLobby(s);
+  }
+  await S1.click('#quick button[data-preset="classic-3+2"]');
+  await S1.waitForFunction(() => document.querySelector('#quick').textContent.includes('Looking for an opponent: Classic · 3+2'));
+  await S2.waitForFunction(() => {
+    const b = document.querySelector('#quick button[data-preset="classic-3+2"]');
+    return b && b.textContent.includes('1 waiting');
+  });
+  await S2.click('#quick button[data-preset="classic-3+2"]');
+  await S1.waitForURL(/\/g\/[a-z2-9]{12}$/);
+  await S2.waitForURL(S1.url());
+  await S1.waitForSelector('.board');
+  await S2.waitForSelector('.board');
+  const you = [await S1.textContent('#netbar'), await S2.textContent('#netbar')].join(' ');
+  assert.match(you, /You play Red/);
+  assert.match(you, /You play White/);
+  step('Play now: two windows choosing Classic 3+2 are paired into the same game, one red and one white');
+
+  // the 2-minute question (5 s on the test server): create a public game instead
+  const S3 = await page('S3');
+  await S3.goto(BASE + '/');
+  await openLobby(S3);
+  await S3.click('#quick button[data-preset="marathon-unlimited"]');
+  await S3.waitForSelector('#quick [data-q="keep"]', { timeout: 15000 });
+  assert.match(await S3.textContent('#quick'), /Nobody has picked this game/);
+  await S3.click('#quick [data-q="keep"]');
+  await S3.waitForSelector('#quick [data-q="instead"]', { timeout: 15000 });
+  await S3.click('#quick [data-q="instead"]');
+  await S3.waitForURL(/\/g\/[a-z2-9]{12}$/);
+  await S3.waitForSelector('.bcard.wait');
+  assert.match(await S3.textContent('#banner'), /listed in the lobby/);
+  await openLobby(S2);
+  assert.match(await rowOf(S2, 'Guest').filter({ hasText: 'Marathon, 6 points' }).first().textContent(), /Marathon, 6 points/);
+  step('Play now: after the long wait, "Keep waiting" asks again later; "Create a public game instead" lists one');
 
   assert.deepEqual(errors, []);
   await browser.close();

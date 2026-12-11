@@ -18,11 +18,13 @@
   },
 
   // One Durable Object instance per name. GameRoomDO: one per online game (name = game id).
-  // CreateLimiter: one instance counting game creations per client. EchoRoom is the milestone 1 test room.
+  // CreateLimiter: one instance counting game creations per client. LobbyDO: one instance ('global'), the list of open
+  // public games and the Play now queue (milestone 6). EchoRoom is the milestone 1 test room.
   "durable_objects": {
     "bindings": [
       { "name": "GAME_ROOM", "class_name": "GameRoomDO" },
       { "name": "CREATE_LIMITER", "class_name": "CreateLimiter" },
+      { "name": "LOBBY", "class_name": "LobbyDO" },
       { "name": "ECHO_ROOM", "class_name": "EchoRoom" }
     ]
   },
@@ -32,7 +34,8 @@
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["EchoRoom"] },
     { "tag": "v2", "new_sqlite_classes": ["GameRoomDO"] },
-    { "tag": "v3", "new_sqlite_classes": ["CreateLimiter"] }
+    { "tag": "v3", "new_sqlite_classes": ["CreateLimiter"] },
+    { "tag": "v4", "new_sqlite_classes": ["LobbyDO"] }
   ]
 
   // No "observability" block on purpose: Workers Logs would record request details. Do not log client addresses or player names.
