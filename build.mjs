@@ -11,7 +11,8 @@ const stripModule = (src) =>
     .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];?[ \t]*\r?\n/gm, '')
     .replace(/^export\s+/gm, '');
 
-const js = ['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/storage.js', './src/ui.js'].map((f) => stripModule(read(f))).join('\n');
+// protocol.js, remote-session.js and online.js are the client side of online play (milestone 3).
+const js = ['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/storage.js', './src/protocol.js', './src/remote-session.js', './src/online.js', './src/ui.js'].map((f) => stripModule(read(f))).join('\n');
 const script = `(function () {\n'use strict';\n${js}\n})();`;
 if (script.includes('</script>')) throw new Error('script contains </script>');
 

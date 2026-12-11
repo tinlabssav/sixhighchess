@@ -1,12 +1,27 @@
 # Turrifex online protocol
 
-Version 1 (milestone 2). Implemented by `server/room.js` (`GameRoom`, the server) and `src/remote-session.js`
-(`RemoteSession`, the client); shared definitions and checks are in `src/protocol.js`. `test/room.test.js` checks
-that every message type and error code below is mentioned here, so keep this file in sync with the code.
+Version 1 (milestones 2 and 3). Implemented by `server/room.js` (`GameRoom`, the server), `worker/game-host.js` and
+`worker/index.js` (the Cloudflare host), `src/remote-session.js` (`RemoteSession`, the client) and `src/online.js` (the
+browser's socket). Shared definitions and checks are in `src/protocol.js`. `test/room.test.js` checks that every
+message type and error code below is mentioned here, so keep this file in sync with the code.
+
+## Addresses (milestone 3)
+- `POST /api/games` with `Content-Type: application/json` and body
+  `{config: {mode, winPoints, size, drawOnThreefold}, timeControl: {baseMs, incMs} | null, color: 'r' | 'w' | 'random', token}`
+  creates a game. Values must be ones the game page offers (the time lists in `src/clock.js`, 1-12 points, 4 or 5 squares).
+  Red always moves first online, so `color` decides who starts; `random` is drawn on the server. The creator's `token`
+  reserves their seat. Answer `201 {id}`; errors `400 / 413 / 415 {error: 'BAD_REQUEST'}`, `405`, `503 {error: 'TRY_AGAIN'}`.
+- The game id is 12 characters from `abcdefghijkmnpqrstuvwxyz23456789` (60 random bits from `crypto.getRandomValues`).
+- `GET /g/<id>` serves the normal game page; the page reads the id from the address and connects.
+- `/ws/g/<id>` is the game's WebSocket. For a game that was never created or has been deleted, the server sends
+  `{type: 'error', code: 'NO_SUCH_GAME', about: null}` and closes with code `4004`, reason `NO_SUCH_GAME`.
+- Keep-alive: the exact text `{"type":"ping"}` is answered with `{"type":"pong"}` by Cloudflare without waking the game
+  (so this pong has no `serverTime`). The browser sends it every 20 s and reconnects after 45 s of silence.
+- A game is deleted 7 days after its last activity (join, move, resignation, take-back message, flag fall).
 
 ## Basics
 - One WebSocket per browser tab, JSON text messages, one object per message, each with a `type`.
-- One room holds one game. Which game a socket belongs to comes from the URL (milestone 3: `/ws/game/<id>`), not from messages.
+- One room holds one game. Which game a socket belongs to comes from the URL (`/ws/g/<id>`), not from messages.
 - Messages carry codes and data only, never text for people. The client translates codes.
 - The server is the only judge: it replays every move through the engine, runs the clocks and decides flagging.
   Clients never send a position or a clock time.
@@ -18,9 +33,12 @@ that every message type and error code below is mentioned here, so keep this fil
 
 ## Seats and tokens
 - A token is a random string the client makes once and keeps (16-64 characters `A-Z a-z 0-9 _ -`). It is the key
-  to a seat, so it is never shown to other clients.
-- The first token to join takes the host colour (chosen when the room is created, red by default), the second
-  token takes the other colour, every later token is a spectator. A seat belongs to its token for good.
+  to a seat, so it is never shown to other clients. The browser makes 24 characters with `crypto.getRandomValues` and
+  keeps them in localStorage under `turrifex.token.<id>`, one per game. A token is sent only in `join` and in the
+  create request, never in an address, and no server message contains one (tested).
+- The creator's token holds the host seat from the start (the colour chosen when the game was created). The next new
+  token takes the other seat, every later token is a spectator. A seat belongs to its token for good.
+- Nothing can be played until both seats are taken: `move` and `resign` are refused with `WAITING_FOR_OPPONENT`.
 - Reconnecting: a `join` with a token that already has a connection replaces it. The old connection is closed by
   the server with WebSocket close code `4000`, reason `REPLACED`, and the new one gets a fresh `snapshot`.
 
@@ -90,15 +108,23 @@ Protocol codes:
 | `BAD_TOKEN` | the token is not 16-64 characters of `A-Z a-z 0-9 _ -` |
 | `NOT_A_PLAYER` | spectators cannot move, resign or use take-backs |
 | `NOT_YOUR_TURN` | |
+| `WAITING_FOR_OPPONENT` | the second seat is still empty: no moves, take-backs or resignation yet |
 | `OUT_OF_SYNC` | the move's `ply` does not fit; a fresh `snapshot` follows |
 | `NOTHING_TO_TAKE_BACK` | the requester has not moved yet |
 | `TAKEBACK_PENDING` | a request is already open |
 | `NO_TAKEBACK_PENDING` | there is no request from the opponent to answer |
+| `NO_SUCH_GAME` | sent by the host before closing with `4004`: the game was never created or has expired |
 
 Engine codes, passed through unchanged (from `IllegalMoveError` in `src/engine.js`):
 `GAME_OVER`, `MALFORMED` (unreadable notation or unknown square), `SQUARE_OCCUPIED`, `NO_DISKS`, `EMPTY_SOURCE`,
 `BAD_COUNT`, `UNREACHABLE`, `KO`.
 
+## WebSocket close codes
+| Code | Reason | Meaning | The browser |
+|---|---|---|---|
+| `4000` | `REPLACED` | the same token joined on a newer connection (another tab or window) | stops; offers "Reconnect" |
+| `4004` | `NO_SUCH_GAME` | no such game | stops; says the game does not exist |
+| other | | network loss, server restart | reconnects by itself (0.5 s, 1 s, 2 s ... up to 15 s) |
+
 ## Planned later
-- Milestone 3: the room is created with its config by the first visitor; the Durable Object wraps `GameRoom` and stores its state.
-- Milestone 4: abandonment timeout (a player who never makes a first move, or stays away), rematch.
+- Milestone 4: abandonment timeout (a player who never makes a first move, or stays away), rematch, limits on creating games.

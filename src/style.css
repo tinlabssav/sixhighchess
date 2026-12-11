@@ -212,3 +212,20 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 
 .linkbtn.quiet { color: var(--muted); align-self: flex-start; font-size: 13.5px; }
 .linkbtn.quiet:hover { color: var(--ink); }
+
+/* Online play (milestone 3) */
+.netbar { width: 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.netbar .who { color: var(--ink); font-weight: 600; }
+.netbar .warn { color: var(--accent); }
+.netbar .bad { color: var(--bad); }
+.netbar button, .linkrow button { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 4px 10px; cursor: pointer; font-size: 13px; }
+.netbar button:hover, .linkrow button:hover { border-color: var(--muted); }
+.linkrow button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.nameline .stag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 9px; padding: 0 7px; }
+.nameline .stag.you { color: var(--ink); border-color: var(--muted); }
+.bcard.wait { border-top-color: var(--accent); max-width: 420px; }
+.linkrow { display: flex; gap: 8px; }
+.linkrow input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: 13px var(--mono); }
+.notice.ok { color: var(--good); }
+.ngerror { min-height: 0; margin: 0; color: var(--bad); font-size: 14px; }
+.ngerror:empty { display: none; }

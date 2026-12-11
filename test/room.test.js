@@ -498,9 +498,27 @@ test('PROTOCOL.md lists every message type and error code', () => {
   }
 });
 
-test('the game page does not contain the server room or the online session', () => {
+test('the game page contains the online client but none of the server code', () => {
   const html = fs.readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
-  assert.ok(!html.includes('class GameRoom'));
-  assert.ok(!html.includes('class RemoteSession'));
-  assert.ok(!html.includes('parseClientMessage'));
+  assert.ok(html.includes('class RemoteSession'));
+  assert.ok(html.includes('class OnlineConnection'));
+  for (const serverOnly of ['class GameRoom', 'class GameHost', 'parseCreateRequest', 'makeGameId', 'cloudflare:workers']) {
+    assert.ok(!html.includes(serverOnly), serverOnly);
+  }
+});
+
+test('RemoteSession: nothing can be played while the socket is down; events are reported', () => {
+  const seen = [];
+  const { r, w } = game();
+  r.session._onEvent = (msg) => seen.push(msg.type);
+  r.session.setConnected(false);
+  assert.equal(r.session.canMove('r'), false);
+  assert.equal(r.session.submit('+a1').code, 'OFFLINE');
+  assert.equal(r.session.resign('r'), false);
+  r.session.setConnected(true);
+  assert.ok(r.session.submit('+a1').ok);
+  assert.ok(w.session.submit('+b1').ok);
+  assert.ok(r.session.undo());
+  w.session.answerTakeback(false);
+  assert.deepEqual(seen, ['move', 'move', 'takebackOffered', 'takebackDeclined']);
 });

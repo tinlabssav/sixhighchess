@@ -10,28 +10,42 @@
  *   { to: 'all', msg }         send it to every connection that has joined
  *   { to: connId, close }      close that connection with close = { code, reason }
  * in the order they must be delivered. Messages carry codes and data only (see PROTOCOL.md).
+ *
+ * Persistence: toJSON() gives plain data (config, seats, moves, clocks, result, open take-back, times) and
+ * GameRoom.fromJSON(data) rebuilds an identical room, so a host can store it and reload it after being unloaded.
+ * `revision` grows with every change that has to be stored. Connections are not stored: after a reload the host
+ * calls restoreConnection(connId, token) for each socket that is still open.
  */
 import { newGame, applyMove, finish, normalizeConfig, IllegalMoveError } from '../src/engine.js';
 import { Clock } from '../src/clock.js';
 import { parseClientMessage, checkClientMessage, rateLimit, isValidTimeControl, TOKEN_PATTERN, RATE_LIMIT, CLOSE_REPLACED } from '../src/protocol.js';
 
 const other = (c) => (c === 'r' ? 'w' : 'r');
+
+/** A game is deleted after this long without activity (joins, moves, resignations, take-back messages). */
+export const EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Version of the stored data format (toJSON / fromJSON). */
+export const DATA_VERSION = 1;
 const error = (to, code, about = null) => ({ to, msg: { type: 'error', code, about } });
 
 export class GameRoom {
   /**
    * @param options.config       engine config: { size, mode, winPoints, firstPlayer, drawOnThreefold }
    * @param options.timeControl  { baseMs, incMs } or null for an untimed game
-   * @param options.hostColor    seat given to the first token that joins ('r' default); the second token gets the other
+   * @param options.hostColor    seat of the game's creator ('r' default); the other seat goes to the next new token
+   * @param options.hostToken    the creator's token: the host seat is reserved for it. Without one, the first token
+   *                             to join takes the host seat.
    * @param options.rateLimit    { max, windowMs } per connection
    * @param now                  creation time, ms
    * @throws {RangeError} on an invalid config or time control
    */
   constructor(options = {}, now = 0) {
-    const { config = {}, timeControl = null, hostColor = 'r', rateLimit: limit = RATE_LIMIT } = options;
+    const { config = {}, timeControl = null, hostColor = 'r', hostToken = null, rateLimit: limit = RATE_LIMIT } = options;
     this.config = normalizeConfig(config);
     if (!isValidTimeControl(timeControl)) throw new RangeError('Invalid time control.');
     if (hostColor !== 'r' && hostColor !== 'w') throw new RangeError(`Invalid hostColor: ${hostColor}`);
+    if (hostToken !== null && !(typeof hostToken === 'string' && TOKEN_PATTERN.test(hostToken))) throw new RangeError('Invalid hostToken.');
     this.timeControl = timeControl ? { baseMs: timeControl.baseMs, incMs: timeControl.incMs } : null;
     this.hostColor = hostColor;
     this.limit = limit;
@@ -40,9 +54,94 @@ export class GameRoom {
     this.clock = this.timeControl ? new Clock(this.timeControl, now) : null;
     this.snaps = this.clock ? [this.clock.snapshot(now)] : []; // clock after each move, for take-backs
     this.seats = { r: null, w: null }; // token holding each seat; a seat is kept for good once taken
+    if (hostToken) this.seats[hostColor] = hostToken;
     this.conns = new Map(); // connId -> { token, role: 'r' | 'w' | 'spectator' }
     this.rates = new Map(); // connId -> rate-limit state
     this.takebackBy = null; // colour with an open take-back request
+    this.createdAt = now;
+    this.lastActivity = now;
+    this.revision = 0; // grows with every change that must be stored
+  }
+
+  /** Plain data to store; GameRoom.fromJSON(data) rebuilds the same room. Contains the seat tokens: keep it private. */
+  toJSON() {
+    const c = this.clock;
+    return {
+      v: DATA_VERSION,
+      config: { ...this.config },
+      timeControl: this.timeControl ? { ...this.timeControl } : null,
+      hostColor: this.hostColor,
+      moves: this.moves,
+      ended: this.ended ? { winner: this.ended.result.winner, reason: this.ended.result.reason } : null,
+      clock: c ? { left: { ...c.left }, moved: { ...c.moved }, running: c.running, since: c.since, paused: c.paused, stopped: c.stopped } : null,
+      snaps: this.snaps.map((s) => ({ left: { ...s.left }, moved: { ...s.moved }, running: s.running })),
+      seats: { ...this.seats },
+      takebackBy: this.takebackBy,
+      createdAt: this.createdAt,
+      lastActivity: this.lastActivity,
+    };
+  }
+
+  /**
+   * Rebuilds a room from toJSON() data: moves are replayed through the engine, clocks are put back exactly.
+   * @param options  { rateLimit } (not stored)
+   * @throws if the data is not a valid stored room
+   */
+  static fromJSON(data, options = {}) {
+    if (!data || data.v !== DATA_VERSION) throw new RangeError('Unknown stored room version.');
+    const room = new GameRoom({ config: data.config, timeControl: data.timeControl, hostColor: data.hostColor, rateLimit: options.rateLimit }, data.createdAt);
+    for (const m of data.moves) room.states.push(applyMove(room.states[room.states.length - 1], m));
+    if (data.ended) room.ended = finish(room.states[room.states.length - 1], data.ended.winner, data.ended.reason);
+    if (room.clock) {
+      const c = data.clock;
+      Object.assign(room.clock, { left: { ...c.left }, moved: { ...c.moved }, running: c.running, since: c.since, paused: c.paused, stopped: c.stopped });
+      room.snaps = data.snaps.map((s) => ({ left: { ...s.left }, moved: { ...s.moved }, running: s.running }));
+      if (room.snaps.length !== room.states.length) throw new RangeError('Stored clocks do not match the moves.');
+    }
+    room.seats = { r: data.seats.r, w: data.seats.w };
+    room.takebackBy = data.takebackBy;
+    room.lastActivity = data.lastActivity;
+    return room;
+  }
+
+  /**
+   * After a reload: a socket that was joined before is still open. Puts it back without sending anything.
+   * A token without a seat comes back as a spectator.
+   */
+  restoreConnection(connId, token) {
+    const role = this.seats.r === token ? 'r' : this.seats.w === token ? 'w' : 'spectator';
+    this.conns.set(connId, { token, role });
+  }
+
+  /** The token a joined connection used (for the host to remember on the socket), or null. Never send it to anyone. */
+  tokenOf(connId) {
+    const c = this.conns.get(connId);
+    return c ? c.token : null;
+  }
+
+  /** True once both seats have been taken (the game can start). */
+  get bothSeated() {
+    return this.seats.r !== null && this.seats.w !== null;
+  }
+
+  /** When the game expires for lack of activity (ms). */
+  expiresAt() {
+    return this.lastActivity + EXPIRY_MS;
+  }
+
+  isExpired(now) {
+    return now >= this.expiresAt();
+  }
+
+  /** When the host must wake the room next: the flag fall or the expiry, whichever comes first. */
+  wakeAt() {
+    const d = this.deadline();
+    return d === null ? this.expiresAt() : Math.min(d, this.expiresAt());
+  }
+
+  _touch(now) {
+    this.lastActivity = now;
+    this.revision++;
   }
 
   /** Current engine state. */
@@ -101,7 +200,7 @@ export class GameRoom {
     switch (msg.type) {
       case 'move': this._move(connId, conn, msg, now, out); break;
       case 'resign': this._resign(connId, conn, now, out); break;
-      case 'takebackRequest': this._takebackRequest(connId, conn, out); break;
+      case 'takebackRequest': this._takebackRequest(connId, conn, now, out); break;
       case 'takebackAnswer': this._takebackAnswer(connId, conn, msg.accept, now, out); break;
       case 'sync': out.push({ to: connId, msg: this.snapshot(connId, now) }); break;
       case 'ping': out.push({ to: connId, msg: 'id' in msg ? { type: 'pong', id: msg.id, serverTime: now } : { type: 'pong', serverTime: now } }); break;
@@ -222,6 +321,7 @@ export class GameRoom {
       }
     }
     this.conns.set(connId, { token, role });
+    this._touch(now);
     out.push({ to: connId, msg: this.snapshot(connId, now) });
     out.push({ to: 'all', msg: this.presence() });
   }
@@ -230,6 +330,7 @@ export class GameRoom {
     if (conn.role === 'spectator') return void out.push(error(connId, 'NOT_A_PLAYER', 'move'));
     const st = this.state;
     if (st.result) return void out.push(error(connId, 'GAME_OVER', 'move'));
+    if (!this.bothSeated) return void out.push(error(connId, 'WAITING_FOR_OPPONENT', 'move'));
     if (msg.ply !== this.states.length) {
       // the client saw a different move list (e.g. a take-back crossed its move): refuse and resend the truth
       out.push(error(connId, 'OUT_OF_SYNC', 'move'));
@@ -246,6 +347,7 @@ export class GameRoom {
     }
     this.states.push(next);
     this.takebackBy = null; // a move cancels an open take-back request
+    this._touch(now);
     if (this.clock) {
       this.clock.onMove(conn.role, now);
       if (next.result) this.clock.stop(now);
@@ -259,6 +361,7 @@ export class GameRoom {
   _resign(connId, conn, now, out) {
     if (conn.role === 'spectator') return void out.push(error(connId, 'NOT_A_PLAYER', 'resign'));
     if (this.result) return void out.push(error(connId, 'GAME_OVER', 'resign'));
+    if (!this.bothSeated) return void out.push(error(connId, 'WAITING_FOR_OPPONENT', 'resign'));
     this._end(other(conn.role), 'resignation', now, out);
   }
 
@@ -270,12 +373,13 @@ export class GameRoom {
     return 0;
   }
 
-  _takebackRequest(connId, conn, out) {
+  _takebackRequest(connId, conn, now, out) {
     if (conn.role === 'spectator') return void out.push(error(connId, 'NOT_A_PLAYER', 'takebackRequest'));
     if (this.result) return void out.push(error(connId, 'GAME_OVER', 'takebackRequest'));
     if (this.takebackBy) return void out.push(error(connId, 'TAKEBACK_PENDING', 'takebackRequest'));
     if (this._takebackPlies(conn.role) === 0) return void out.push(error(connId, 'NOTHING_TO_TAKE_BACK', 'takebackRequest'));
     this.takebackBy = conn.role;
+    this._touch(now);
     out.push({ to: 'all', msg: { type: 'takebackOffered', by: conn.role } });
   }
 
@@ -285,6 +389,7 @@ export class GameRoom {
     const by = this.takebackBy;
     if (!by || by === conn.role) return void out.push(error(connId, 'NO_TAKEBACK_PENDING', 'takebackAnswer'));
     this.takebackBy = null;
+    this._touch(now);
     if (!accept) return void out.push({ to: 'all', msg: { type: 'takebackDeclined', by } });
     // as LocalSession.undo in a timed game: drop the moves and put both clocks back as they were before them
     const plies = this._takebackPlies(by);
@@ -305,6 +410,7 @@ export class GameRoom {
   _end(winner, reason, now, out) {
     this.ended = finish(this.state, winner, reason);
     this.takebackBy = null;
+    this._touch(now);
     if (this.clock) this.clock.stop(now);
     out.push({ to: 'all', msg: { type: 'result', result: this.result, clock: this._clockInfo(now), serverTime: now } });
   }

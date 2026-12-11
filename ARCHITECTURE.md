@@ -45,9 +45,32 @@ Pure modules, no Cloudflare or Node imports, no timers: everything is tested und
 - `test/room.test.js` with `test/helpers/net.js`: in-memory network of a room and `RemoteSession` clients; every message
   goes through JSON as over a socket.
 
-## Online (planned, milestone 3 onward)
-- A Durable Object per game wraps `GameRoom`: socket messages to `receive`, socket close to `leave`, an alarm at `deadline()`
-  to `tick`. It must store the room state so a game survives the object being evicted.
-- `RemoteSession` replaces `LocalSession` in the UI for online games; new codes it can return (`NOT_A_PLAYER`, `PENDING`,
-  `NOT_READY`, `NOT_YOUR_TURN`) and the protocol error codes need `err.*` texts in all six languages.
-- Clock display: clients count down from the server's values from the moment a message arrives (network delay is ignored for now).
+## Playable by link (milestone 3)
+- `server/create.js`: checks the create request (`parseCreateRequest`, red always starts online, `random` colour drawn
+  from a byte the Worker passes in) and makes game ids (`makeGameId`: 12 characters, 60 random bits). Pure, tested.
+- `server/room.js` additions: `hostToken` reserves the creator's seat; `WAITING_FOR_OPPONENT` until both seats are taken;
+  `toJSON()` / `GameRoom.fromJSON()` for storage (moves are replayed through the engine, clocks are restored exactly);
+  `restoreConnection` and `tokenOf` for the host; `revision` (grows with every change to store); `wakeAt()` = the
+  running clock's flag fall or the expiry 7 days after the last activity, whichever is first.
+- `worker/game-host.js`: `GameHost`, everything the game's Durable Object does, written against the shapes of
+  `ctx.storage` and hibernatable WebSockets but importing nothing from Cloudflare, so `test/game-host.test.js` runs it
+  with a fake storage and fake sockets. It stores the room under the key `room` after every change, rebuilds it after the
+  object was unloaded (sockets come back from their attachments `{connId, token}`), keeps one alarm at `wakeAt()`, calls
+  `tick` when it fires, and deletes the game when it has expired.
+- `worker/index.js`: `GameRoomDO`, a thin Durable Object around `GameHost` (WebSocket Hibernation API; keep-alive pings
+  answered by `setWebSocketAutoResponse` without waking it), and the routes `POST /api/games`, `GET /g/<id>` (serves
+  `dist/index.html` through the `ASSETS` binding) and `/ws/g/<id>`. `wrangler.jsonc` migration `v2` adds the
+  SQLite-backed `GameRoomDO`; `EchoRoom` stays.
+- `src/online.js`: the browser side: `OnlineConnection` (the WebSocket, automatic reconnect with back-off, keep-alive),
+  the seat token (`crypto.getRandomValues`, localStorage `turrifex.token.<id>`), `createOnlineGame`.
+- `src/ui.js`: the New game window has Local / Online (shown only when the page is served over http(s), so the offline
+  single file stays local-only). An online game swaps `LocalSession` for `RemoteSession` and adds the status bar, the
+  waiting screen, the take-back prompt and a resign confirmation. Your colour is always at the bottom of the side panel;
+  the board itself is never turned (a1 stays bottom-left for everyone), because no piece has a direction in this game
+  and both players then read the same coordinates. The first-player setting is hidden while an online game is open.
+- `build.mjs` now inlines `protocol.js`, `remote-session.js` and `online.js` too; no server code goes into the page (tested).
+- `scripts/e2e-online.cjs` (`npm run test:e2e`): browser test against `npm run dev` with three browser contexts.
+
+## Later (milestone 4 onward)
+- Abandonment: a player who never moves or stays away; today the game simply waits (and is deleted after 7 days).
+- Rematch, limits on creating games, network-delay compensation for the clock display.
