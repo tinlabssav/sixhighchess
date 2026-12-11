@@ -1,0 +1,20 @@
+/**
+ * How long Turrifex keeps data on the server: every retention period in one place, so the privacy policy can quote
+ * them (see ARCHITECTURE.md, "Retention"). Pure constants, shared by the server and inlined into the page.
+ * Names start with RETENTION because the page puts every source file into one scope.
+ */
+const RETENTION_HOUR = 60 * 60 * 1000;
+const RETENTION_DAY = 24 * RETENTION_HOUR;
+
+export const RETENTION = Object.freeze({
+  /** An online game that has not ended: deleted this long after its last activity (join, move, resignation, ...). */
+  unfinishedGameMs: 7 * RETENTION_DAY,
+  /** A finished game (won, lost, drawn, resigned, lost on time, left, abandoned): deleted this long after it ended. */
+  finishedGameMs: 365 * RETENTION_DAY,
+  /** An aborted game (no result: aborted by a player, or never started): deleted this long after it was aborted. */
+  abortedGameMs: 24 * RETENTION_HOUR,
+  /** Game creations counted per client: the keyed hash of the address and the request times, kept this long. */
+  addressCountMs: RETENTION_HOUR,
+  /** A public game's listing in the lobby (creator's name, settings, address hash) is dropped after this long at most. */
+  lobbyListingMs: RETENTION_HOUR,
+});

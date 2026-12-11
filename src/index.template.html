@@ -95,7 +95,17 @@
       <label class="opt"><input type="radio" name="who" value="public"><span><b data-i18n="ng.who.public">Anyone (listed in the lobby)</b></span></label>
     </fieldset>
     <p id="ng-error" class="ngerror" role="alert"></p>
-    <div class="row"><button type="button" class="primary" id="btn-start">Start game</button></div>
+    <div class="row"><button type="button" class="linkbtn quiet" id="btn-loadgame" data-i18n="btn.loadGame">Load game</button><button type="button" class="primary" id="btn-start">Start game</button></div>
+  </div>
+</div>
+
+<div id="loadgame" class="overlay" hidden>
+  <div class="card" role="dialog" aria-labelledby="loadgame-title">
+    <div class="cardhead"><h2 id="loadgame-title" data-i18n="btn.loadGame">Load game</h2><button type="button" id="loadgame-close" data-i18n="btn.close">Close</button></div>
+    <p class="muted small" data-i18n="load.text"></p>
+    <textarea id="loadText" class="loadtext" rows="9" spellcheck="false" autocomplete="off" dir="ltr" data-i18n-title="load.label"></textarea>
+    <p id="load-error" class="ngerror" role="alert"></p>
+    <div class="row"><label class="filebtn"><input type="file" id="loadFile" accept=".txt,text/plain"><span data-i18n="btn.chooseFile">Choose a file…</span></label><button type="button" class="primary" id="btn-load" data-i18n="btn.loadGame">Load game</button></div>
   </div>
 </div>
 

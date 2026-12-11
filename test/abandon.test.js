@@ -190,11 +190,14 @@ test('the server aborts a game whose second player never comes (1 hour)', () => 
   net.tick();
   assert.deepEqual(net.room.result, { winner: null, reason: 'notStarted' });
   assert.deepEqual(a.last('result').result, { winner: null, reason: 'notStarted' });
-  // whoever comes now sees the aborted game, and cannot play
+  // whoever comes now cannot take the empty seat: the game is over, so it is a replay (milestone 7)
   const b = net.connect('B', TOKENS.b);
-  assert.deepEqual(b.last('snapshot').result, { winner: null, reason: 'notStarted' });
-  b.raw({ type: 'move', notation: '+a1', ply: 1 });
-  assert.equal(b.last('error').code, 'GAME_OVER');
+  assert.equal(b.last('snapshot'), undefined);
+  assert.equal(b.last('error').code, 'GAME_FINISHED');
+  assert.equal(net.room.seats.w, null);
+  // the creator still gets the game
+  a.raw({ type: 'move', notation: '+a1', ply: 1 });
+  assert.equal(a.last('error').code, 'GAME_OVER');
 });
 
 test('the server aborts a game whose players do not make their first moves (10 minutes each)', () => {

@@ -80,12 +80,19 @@ export const ERROR_CODES = Object.freeze([
   'REMATCH_STARTED', // the rematch already exists (its id is in the snapshot)
   'REMATCH_FAILED', // the server could not create the rematch game; the offer is cancelled
   'ROOM_FULL', // too many spectators; sent before closing with 4029
+  'GAME_FINISHED', // milestone 7: join to a finished game by someone who did not play in it; sent before closing with 4010
   // milestone 5: the player's name in `join` was not accepted (see src/names.js); they play under a guest name
   ...NAME_ERROR_CODES,
 ]);
 
 /** WebSocket close code and reason the server uses when a newer connection takes over the same token. */
 export const CLOSE_REPLACED = Object.freeze({ code: 4000, reason: 'REPLACED' });
+
+/**
+ * WebSocket close code and reason when someone who did not play in a finished game joins it (milestone 7): the page
+ * shows the game as a replay from GET /api/games/<id> instead, which carries no presence or connection data.
+ */
+export const CLOSE_GAME_FINISHED = Object.freeze({ code: 4010, reason: 'GAME_FINISHED' });
 
 /** WebSocket close code and reason when a game has no room for another connection. */
 export const CLOSE_ROOM_FULL = Object.freeze({ code: 4029, reason: 'ROOM_FULL' });

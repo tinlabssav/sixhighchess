@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameRoom, EXPIRY_MS, DATA_VERSION } from '../server/room.js';
+import { RETENTION } from '../src/retention.js';
 import { makeNet, TOKENS } from './helpers/net.js';
 
 const reload = (room) => {
@@ -187,7 +188,7 @@ test('revision grows with every change to store, not with pings or refusals; lea
   assert.equal(room.lastActivity, active); // but does not push the expiry back
 });
 
-test('expiry after 7 days without activity; wakeAt is the flag fall, an abort limit or the expiry', () => {
+test('expiry: wakeAt is the flag fall, an abort limit or the expiry; a finished game is kept 365 days', () => {
   const net = makeNet({ timeControl: { baseMs: 60000, incMs: 0 } }, 0);
   const room = net.room;
   assert.equal(room.wakeAt(), 3600000); // the 1-hour limit for the second player to join
@@ -202,9 +203,9 @@ test('expiry after 7 days without activity; wakeAt is the flag fall, an abort li
   r.session.submit('+c1');
   assert.equal(room.wakeAt(), 31000 + 60000); // white's flag
   w.session.resign('w');
-  assert.equal(room.wakeAt(), 31000 + EXPIRY_MS); // game over: only the expiry is left
-  assert.equal(room.isExpired(31000 + EXPIRY_MS - 1), false);
-  assert.equal(room.isExpired(31000 + EXPIRY_MS), true);
+  assert.equal(room.wakeAt(), 31000 + RETENTION.finishedGameMs); // game over: only the expiry is left
+  assert.equal(room.isExpired(31000 + RETENTION.finishedGameMs - 1), false);
+  assert.equal(room.isExpired(31000 + RETENTION.finishedGameMs), true);
 });
 
 test('tokens never appear in any message, to players or spectators', () => {

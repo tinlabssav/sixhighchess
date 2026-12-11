@@ -12,7 +12,7 @@ no chat at launch; server is authoritative for rules and clocks.
 | 4 | Robustness: reconnect, abandonment timeout, take-back by consent, rematch, validation, rate limits | Network loss mid-game recovers | Built; confirm on the live site |
 | 5 | Identity: guest id and display name, accounts later (OAuth) | History tied to a player | Guest names built; confirm on the live site (accounts later) |
 | 6 | Lobby and matchmaking: open games list, quick pairing by time control (ratings moved after accounts) | Strangers find each other | Built; confirm on the live site |
-| 7 | Persistence and replay: stored finished games with links | Permanent game pages | |
+| 7 | Persistence and replay: stored finished games with links, export and import | Permanent game pages | Built; confirm on the live site |
 | 8 | Launch prep: domain, privacy policy (EU), report button, monitoring, spend alerts, mobile UI, name and font rights | Safe to announce | |
 | 9 | Later: AI opponent, tournaments, puzzles | | |
 
@@ -68,5 +68,24 @@ Notes on milestone 6:
   reachable by its link); someone who opens a public game by its link during a 30 s hold only watches; the address
   limit uses the same hash as the creation limit, whose key is replaced after an hour without games, so a limit can
   in rare cases count one address twice; the lobby is one object in one place (latency for far-away players).
+
+Notes on milestone 7:
+- Decided (by Bálint): unfinished games 7 days after the last activity, finished games 365 days after they ended,
+  aborted games 24 hours (all in `src/retention.js`); finished games stay in their game object (no D1, R2 or other new
+  resource); `/g/<id>` of a finished game is a read-only replay for anyone with the link, its players also get the
+  rematch; replays are rebuilt from the saved record through the engine; Copy game / Download game as plain text
+  (FORMAT.md) and Load game with "Play on from here" (untimed, hot-seat); guests only, nothing in the lobby.
+- Also decided here (to confirm): Load game sits in the New game window (a link next to the start button); a visitor
+  who did not play gets the replay over HTTP and no socket at all (the server refuses them with `GAME_FINISHED`), so
+  a late visitor no longer sees the link to the rematch game; spectators who were watching when the game ended keep
+  their live view; nobody can take an empty seat after a game ended; an old finished game (stored before this
+  milestone) is kept 365 days from its last activity; the file also records the board size, who moved first and the
+  repetition-draw setting (needed to replay it); the file's date is the day the game ended (UTC) or, for local games,
+  the day of export; loaded games never run clocks; at most 3000 moves and 100 000 characters per file; "Play on from
+  here" only for loaded games (an online replay can be downloaded and loaded).
+- Known gaps: `GET /api/games/<id>` has no rate limit of its own (it reads one object and changes nothing); a replay
+  shows no clock times (the record has none); local games have no names in the file (`-`); there is no list of your
+  own past games (needs accounts and a database index, see ARCHITECTURE.md); stored finished games keep their seat
+  tokens for the year (server-side only, needed for the rematch while it lasts).
 
 Open before public launch: rights to the name Six MaKING; Abolition font licence; privacy policy.

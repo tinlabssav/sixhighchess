@@ -42,6 +42,16 @@ export class LocalSession {
     return this.clock !== null;
   }
 
+  /** {baseMs, incMs} of a timed game, or null (milestone 7: for the exported record). */
+  get timeControl() {
+    return this.clock ? { baseMs: this.clock.config.baseMs, incMs: this.clock.config.incMs } : null;
+  }
+
+  /** The newest position with the game's result, whichever position is shown (milestone 7: for export). */
+  get finalState() {
+    return this._ended || this.states[this.states.length - 1];
+  }
+
   get state() {
     return this.index === this.states.length - 1 && this._ended ? this._ended : this.states[this.index];
   }

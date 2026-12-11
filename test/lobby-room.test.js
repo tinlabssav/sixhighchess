@@ -70,7 +70,7 @@ test('stored data version 4 keeps id, listing and hold; version 3 games still lo
   net.room.reserveSeat(TOKENS.b, net.now + 30000, net.now);
   const data = JSON.parse(JSON.stringify(net.room.toJSON()));
   assert.equal(data.v, DATA_VERSION);
-  assert.equal(DATA_VERSION, 4);
+  assert.equal(DATA_VERSION, 5);
   const copy = GameRoom.fromJSON(data);
   assert.equal(copy.id, 'abcdefghijkm');
   assert.equal(copy.listed, true);

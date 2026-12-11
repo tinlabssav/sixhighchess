@@ -1,7 +1,9 @@
 import { KING_HEIGHT, squareIndex, squareName, pieceName } from './engine.js';
 import { LocalSession } from './session.js';
 import { RemoteSession } from './remote-session.js';
-import { GAME_PATH, OnlineConnection, onlineAvailable, newToken, tokenFor, rememberToken, createOnlineGame, gameUrl } from './online.js';
+import { GAME_PATH, OnlineConnection, onlineAvailable, newToken, tokenFor, rememberToken, createOnlineGame, gameUrl, hasToken, fetchGame } from './online.js';
+import { ReplaySession } from './replay-session.js';
+import { exportGameText, parseGameText, gameRecordFrom, gameRecordOfSession, gameRecordDate, gameTextFileName, GAME_TEXT_MAX_LENGTH } from './game-record.js';
 import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl, nearestIndex, parseNumber } from './clock.js';
 import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage, errorKey } from './i18n.js';
 import { isAborted } from './protocol.js';
@@ -15,6 +17,9 @@ import { LobbyConnection, lobbyToken } from './lobby-client.js';
 // Player names (milestone 5) come from other people: they are only ever put into the page with textContent, never
 // as HTML. Markup that shows a name has an empty <bdi class="pname" data-c="r|w"> that fillNames() fills as text.
 // The lobby (milestone 6) builds its list of open games with createElement and textContent only (renderSeeks).
+// Replays (milestone 7): a finished online game at /g/<id> is shown from its record (GET /api/games/<id>) in a
+// ReplaySession, read-only, to everyone who did not play in it; its players get it over the socket as before (with
+// the rematch). "Load game" opens an exported text the same way; `replayView` is set while a ReplaySession is shown.
 
 const CELL = 100;
 const DISK = {
@@ -25,7 +30,7 @@ const DISK = {
 // firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
 // name: the player's name for online games (null until the first online game, which makes a guest name such as Guest4821).
 const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null };
-const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby'];
+const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame'];
 const LIFT = 26; // how far selected disks rise above the tower
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -45,6 +50,8 @@ let lastShownIndex = -1;
 let online = null; // { id, conn, status } while an online game is open
 let lastPosition = ''; // online: selection is cleared only when the shown position changes
 let lobby = null; // while the "Play online" window is open: see openLobby()
+let replayView = null; // milestone 7: { id: game id or null, imported } while a ReplaySession is shown
+let openTicket = 0; // grows whenever another game is opened, so a late answer from the server is ignored
 
 const byId = (id) => document.getElementById(id);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -132,8 +139,10 @@ function commitName() {
   msg.textContent = t('set.nameSaved');
 }
 
+/** Online games and replays show the players' names; local games show the colours. */
+const showsNames = () => Boolean(online || replayView);
 /** A player's name as the server sent it, or the colour when there is none (local games, older online games). */
-const playerName = (c) => (online && session && session.names && session.names[c]) || colourName(c);
+const playerName = (c) => (showsNames() && session && session.names && session.names[c]) || colourName(c);
 /** Placeholder for a player's name in HTML that is built as a string; fillNames() puts the name in as text. */
 const nameSlot = (c) => `<bdi class="pname" data-c="${c === 'w' ? 'w' : 'r'}"></bdi>`;
 /** Fills every name placeholder under `root` with the name, as text (never HTML). */
@@ -265,9 +274,10 @@ function changeLanguage(code) {
 // Game lifecycle
 // ------------------------------------------------------------------------------------------------
 
-function startGame(config, restore) {
+/** A local game; `clock` (default: the chosen time control) is null for "Play on from here", which is untimed. */
+function startGame(config, restore, clock = clockOption()) {
   leaveOnline();
-  session = new LocalSession(config, { clock: clockOption() });
+  session = new LocalSession(config, { clock });
   if (restore && Array.isArray(restore.moves)) {
     for (const m of restore.moves) session.submit(m);
     if (Number.isInteger(restore.index)) session.index = Math.max(0, Math.min(session.states.length - 1, restore.index));
@@ -297,7 +307,9 @@ function startOnline(id) {
     session: remote,
     onStatus: (status) => {
       if (!online || online.conn.session !== remote) return;
+      const was = online.status;
       online.status = status;
+      if (status === 'finished' && was !== 'finished') replayAfterSocket(id); // not a player of this finished game
       render();
     },
   });
@@ -327,12 +339,179 @@ function goToGame(id, keepToken) {
   startOnline(id);
 }
 
-/** Closes the online game, if one is open. toRoot: also change the address back to "/". */
+/** Closes the online game or replay, if one is open. toRoot: also change the address back to "/". */
 function leaveOnline(toRoot = true) {
-  if (!online) return;
-  online.conn.stop();
+  openTicket++;
+  const atGame = Boolean(online || (replayView && replayView.id));
+  if (online) online.conn.stop();
   online = null;
-  if (toRoot && GAME_PATH.test(location.pathname)) history.pushState(null, '', '/');
+  replayView = null;
+  if (toRoot && atGame && GAME_PATH.test(location.pathname)) history.pushState(null, '', '/');
+}
+
+// ------------------------------------------------------------------------------------------------
+// Replays, export and import (milestone 7)
+// ------------------------------------------------------------------------------------------------
+
+/**
+ * Opens /g/<id> (the address is already there). A browser with a seat token for the game connects as before: a
+ * player sees the finished game with the rematch, anyone else is told GAME_FINISHED and gets the replay. Without a
+ * token, the record is asked for first: a finished game opens as a replay without any socket, a running one connects.
+ */
+async function openGame(id) {
+  if (hasToken(id)) return startOnline(id);
+  const ticket = ++openTicket;
+  if (!session) byId('status').innerHTML = `<strong>${t('replay.loading')}</strong>`;
+  let info = null;
+  try {
+    info = await fetchGame(id);
+  } catch (e) {
+    info = null; // no answer: the socket will tell
+  }
+  if (ticket !== openTicket) return; // something else was opened meanwhile
+  if (info && info.status === 'finished') {
+    if (!startReplay(info.game, { id })) showGameMessage(id, 'replayfailed');
+    return;
+  }
+  startOnline(id); // running, deleted (the socket says so) or no answer
+}
+
+/**
+ * Shows a replay: `data` is a record from the server (GET /api/games/<id>), or a record read by parseGameText
+ * (imported: true). Returns false if its moves do not replay (then nothing changes).
+ */
+function startReplay(data, { id = null, imported = false } = {}) {
+  let next;
+  try {
+    next = new ReplaySession(imported ? data : gameRecordFrom(data));
+  } catch (e) {
+    return false;
+  }
+  leaveOnline(imported); // an imported game is not at a game's address
+  replayView = { id, imported };
+  session = next;
+  session.subscribe(() => {
+    selection = null;
+    render();
+  });
+  selection = null;
+  pulsePly = session.state.plies;
+  dismissedBannerPly = -1;
+  setNotice('');
+  resignOpen = false;
+  abortOpen = false;
+  claimShown = '';
+  render();
+  return true;
+}
+
+/** A game page that has nothing to show but a message (status: as OnlineConnection's, or 'replayfailed'). */
+function showGameMessage(id, status) {
+  leaveOnline(false);
+  online = { id, status, conn: { stop() {}, send: () => false, reconnect() {} } };
+  session = new RemoteSession({ send: () => false });
+  render();
+}
+
+/** The socket said the game is over and this browser did not play in it: load the replay instead. */
+async function replayAfterSocket(id) {
+  const ticket = openTicket;
+  let info = null;
+  try {
+    info = await fetchGame(id);
+  } catch (e) {
+    info = null;
+  }
+  if (ticket !== openTicket || !online || online.id !== id) return;
+  if (info && info.status === 'finished' && startReplay(info.game, { id })) return;
+  online.status = info && info.status === 'none' ? 'notfound' : 'replayfailed';
+  render();
+}
+
+const today = () => gameRecordDate(Date.now());
+
+/** The record of the game on screen: its moves as they stand (after take-backs), its result, and for online games the names. */
+function currentRecord() {
+  if (replayView) return session.record;
+  if (online) return gameRecordOfSession(session, { names: session.names, date: gameRecordDate(session.endedAt) || today() });
+  return gameRecordOfSession(session, { date: today() });
+}
+
+/** Export is offered for local games, replays and finished online games (not while an online game runs). */
+const canExport = () => Boolean(session && session.state && (!online || session.finalState.result));
+
+function copyGame() {
+  if (!canExport()) return;
+  const text = exportGameText(currentRecord());
+  const fail = () => setNotice(t('game.copyFailed'));
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => setNotice(t('game.copied'), true), fail);
+  else fail();
+}
+
+/** Downloads the game as a .txt file (works offline too: the file is made in the page). */
+function downloadGame() {
+  if (!canExport()) return;
+  const record = currentRecord();
+  const url = URL.createObjectURL(new Blob([exportGameText(record)], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = gameTextFileName(record, (replayView && replayView.id) || (online && online.id) || null);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/** The translated reason an import was refused (never any of the imported text itself). */
+function importErrorText(res) {
+  if (res.code === 'IMPORT_ILLEGAL_MOVE') return t('imp.err.IMPORT_ILLEGAL_MOVE', { n: Math.ceil(res.ply / 2), color: colourName(res.color) });
+  return t('imp.err.' + res.code);
+}
+
+/** Load game: reads the text; a refused one shows why and changes nothing. */
+function loadGameText(text) {
+  const res = parseGameText(text);
+  const msg = byId('load-error');
+  if (!res.ok || !startReplay(res.record, { imported: true })) {
+    msg.textContent = importErrorText(res.ok ? { code: 'IMPORT_RESULT' } : res);
+    return;
+  }
+  msg.textContent = '';
+  closeOverlays();
+  setNotice(t('load.loaded'), true);
+}
+
+async function loadGameFile(file) {
+  const msg = byId('load-error');
+  if (file.size > GAME_TEXT_MAX_LENGTH * 4) {
+    msg.textContent = t('imp.err.IMPORT_TOO_BIG'); // not even read
+    return;
+  }
+  let text;
+  try {
+    text = await file.text();
+  } catch (e) {
+    msg.textContent = t('imp.err.IMPORT_NOT_A_GAME');
+    return;
+  }
+  byId('loadText').value = text.length <= GAME_TEXT_MAX_LENGTH ? text : '';
+  loadGameText(text);
+}
+
+/** "Play on from here": an imported game, continued as an untimed hot-seat game from the position shown. */
+const canPlayOn = () => Boolean(replayView && replayView.imported && !session.states[session.index].result);
+
+function playOn() {
+  if (!canPlayOn()) return;
+  const c = session.config;
+  const moves = session.moves.slice(0, session.index).map((m) => m.notation);
+  startGame({ mode: c.mode, size: c.size, firstPlayer: c.firstPlayer, winPoints: c.winPoints, drawOnThreefold: c.drawOnThreefold }, { moves }, null);
+  setNotice(t('playon.started'), true);
+}
+
+/** "Classic · 10+5 · 2026-12-11": what the replay's status line says about the game (our own texts only). */
+function gameInfoText(cfg, timeControl, date) {
+  return [modeLabel(cfg.mode, cfg.winPoints), timeLabel(timeControl), date].filter(Boolean).join(' · ');
 }
 
 function onServerEvent(msg) {
@@ -702,6 +881,14 @@ function render() {
 function renderNet() {
   const el = byId('netbar');
   byId('firstSet').hidden = Boolean(online); // red always starts online
+  if (replayView) {
+    // a replay: what it is, the game's settings and date. No presence, no connection state.
+    el.hidden = false;
+    el.innerHTML =
+      `<span class="who">${t(replayView.imported ? 'replay.imported' : 'replay.tag')}</span>` +
+      `<span class="info">${gameInfoText(session.config, session.timeControl, session.record.date)}</span>`;
+    return;
+  }
   if (!online) {
     el.hidden = true;
     return;
@@ -710,8 +897,14 @@ function renderNet() {
   const role = session.ready ? session.localPlayer : null;
   if (role === 'r' || role === 'w') parts.push(`<span class="who">${t('online.you.' + role)}</span>`);
   else if (role === 'spectator') parts.push(`<span class="who">${t('online.spectator')}</span>`);
+  if (session.ready && session.finalState.result) {
+    // a finished game: the same details as its replay page
+    parts.push(`<span class="info">${gameInfoText(session.config, session.timeControl, gameRecordDate(session.endedAt))}</span>`);
+  }
   const st = online.status;
   if (st === 'connecting') parts.push(`<span>${t('online.connecting')}</span>`);
+  else if (st === 'finished') parts.push(`<span>${t('replay.loading')}</span>`);
+  else if (st === 'replayfailed') parts.push(`<span class="bad">${t('replay.loadFailed')}</span><button type="button" data-net="new">${t('btn.new')}</button>`);
   else if (st === 'reconnecting') parts.push(`<span class="warn">${t('online.reconnecting')}</span>`);
   else if (st === 'replaced') parts.push(`<span class="warn">${t('online.replaced')}</span><button type="button" data-net="reconnect">${t('btn.reconnect')}</button>`);
   else if (st === 'notfound') parts.push(`<span class="bad">${t('online.notFound')}</span><button type="button" data-net="new">${t('btn.new')}</button>`);
@@ -735,7 +928,7 @@ function renderNet() {
   if (role === 'spectator' && session.next && st === 'open') {
     parts.push(`<span>${t('rm.spectator')}</span><button type="button" data-net="watch">${t('btn.watchRematch')}</button>`);
   }
-  if (role === 'spectator' && st !== 'notfound') parts.push(`<button type="button" data-net="leave">${t('btn.leave')}</button>`);
+  if (role === 'spectator' && st !== 'notfound' && st !== 'finished' && st !== 'replayfailed') parts.push(`<button type="button" data-net="leave">${t('btn.leave')}</button>`);
   el.hidden = false;
   el.innerHTML = parts.join('');
   fillNames(el);
@@ -762,7 +955,8 @@ function updateClaim() {
 /** Online, before the first snapshot: no board yet. */
 function renderNotReady() {
   const st = online && online.status;
-  byId('status').innerHTML = `<strong>${t(st === 'notfound' ? 'online.notFound' : st === 'full' ? 'online.full' : 'online.connecting')}</strong>`;
+  const key = { notfound: 'online.notFound', full: 'online.full', finished: 'replay.loading', replayfailed: 'replay.loadFailed' }[st] || 'online.connecting';
+  byId('status').innerHTML = `<strong>${t(key)}</strong>`;
   for (const id of ['board', 'moves', 'mactions', 'side-top', 'side-bottom']) byId(id).innerHTML = '';
   byId('banner').hidden = true;
   byId('hint').textContent = '';
@@ -926,8 +1120,8 @@ function sideHtml(c, top) {
     if (session.seats[c] === 'away') tags += `<small class="stag">${t('players.away')}</small>`;
     else if (session.seats[c] === 'empty') tags += `<small class="stag">${t('players.waiting')}</small>`;
   }
-  // online: the player's name (filled in as text by fillNames); the colour dot tells the two apart
-  const label = online ? `<b title="${escapeAttr(colourName(c))}">${nameSlot(c)}</b>` : `<b>${colourName(c)}</b>`;
+  // online and replays: the player's name (filled in as text by fillNames); the colour dot tells the two apart
+  const label = showsNames() ? `<b title="${escapeAttr(colourName(c))}">${nameSlot(c)}</b>` : `<b>${colourName(c)}</b>`;
   const name = `<div class="nameline"><span class="disc"></span>${label}${tags}</div>`;
   return top ? reserve + clock + name : name + clock + reserve;
 }
@@ -1025,10 +1219,26 @@ function renderMoves() {
 const ICON_TAKEBACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
 const ICON_FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/></svg>';
 const ICON_ABORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m9 9 6 6M15 9l-6 6"/></svg>';
+const ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>';
+const ICON_DOWNLOAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
+
+/** Copy game and Download game (milestone 7), as icons in the move panel. */
+function exportButtons() {
+  if (!canExport()) return '';
+  return (
+    `<button type="button" id="btn-copygame" title="${t('btn.copyGame')}" aria-label="${t('btn.copyGame')}">${ICON_COPY}</button>` +
+    `<button type="button" id="btn-download" title="${t('btn.downloadGame')}" aria-label="${t('btn.downloadGame')}">${ICON_DOWNLOAD}</button>`
+  );
+}
 
 function renderActions() {
   const el = byId('mactions');
   const over = Boolean(session.state.result);
+  if (replayView) {
+    // read-only: export, and for a loaded game "Play on from here" (untimed, on this screen)
+    el.innerHTML = exportButtons() + (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '');
+    return;
+  }
   if (online) return renderOnlineActions(el, over);
   if (resignOpen && !over) {
     el.innerHTML =
@@ -1039,18 +1249,19 @@ function renderActions() {
   }
   el.innerHTML =
     `<button type="button" id="btn-takeback" title="${t('btn.takeBack')} (U)" aria-label="${t('btn.takeBack')}"${session.canUndo ? '' : ' disabled'}>${ICON_TAKEBACK}</button>` +
-    `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${over ? ' disabled' : ''}>${ICON_FLAG}</button>`;
+    `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${over ? ' disabled' : ''}>${ICON_FLAG}</button>` +
+    exportButtons();
 }
 
 function renderOnlineActions(el, over) {
   const me = session.localPlayer;
   if (me !== 'r' && me !== 'w') {
-    el.innerHTML = ''; // spectators: view only
+    el.innerHTML = exportButtons(); // spectators: view only (export once the game is over)
     return;
   }
-  if (over) {
+  if (session.finalState.result) {
     // with the result banner closed ("View board"), the rematch controls are here
-    el.innerHTML = dismissedBannerPly === session.state.plies ? rematchHtml() : '';
+    el.innerHTML = (dismissedBannerPly === session.finalState.plies ? rematchHtml() : '') + exportButtons();
     return;
   }
   const tb = session.takeback;
@@ -1127,6 +1338,19 @@ function renderBanner() {
   }
   const r = resultText(st);
   el.hidden = false;
+  // milestone 7: export and "Play online" on every result card (online games and replays)
+  const exportRow =
+    `<div class="brow"><button type="button" id="bn-copygame">${t('btn.copyGame')}</button>` +
+    `<button type="button" id="bn-download">${t('btn.downloadGame')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div>`;
+  const lobbyBtn = onlineAvailable() ? `<button type="button" id="bn-lobby">${t('btn.playOnline')}</button>` : '';
+  if (replayView) {
+    const w = st.result.winner;
+    const winner = w && session.names[w] ? `<p class="winner"><span class="disc ${w}"></span>${nameSlot(w)}</p>` : '';
+    el.innerHTML =
+      `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + winner +
+      `<div class="brow rm"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>${lobbyBtn}</div>` + exportRow + `</div>`;
+    return;
+  }
   if (online) {
     const rematch = rematchHtml();
     const watch = session.next && session.localPlayer === 'spectator'
@@ -1138,8 +1362,8 @@ function renderBanner() {
     el.innerHTML =
       `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + winner + watch +
       (rematch ? `<div class="brow rm">${rematch}</div>` : '') +
-      `<div class="brow"><button type="button"${rematch || watch ? '' : ' class="primary"'} id="bn-new">${t('btn.new')}</button>` +
-      `<button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
+      `<div class="brow rm"><button type="button"${rematch || watch ? '' : ' class="primary"'} id="bn-new">${t('btn.new')}</button>${lobbyBtn}</div>` +
+      exportRow + `</div>`;
     return;
   }
   el.innerHTML =
@@ -1151,6 +1375,7 @@ function renderBanner() {
 
 function defaultHint() {
   const st = session.state;
+  if (replayView) return t('hint.replay');
   if (st.result) return t('hint.over');
   if ((session.timed || online) && session.viewing) return t('hint.viewing');
   if (online && session.localPlayer === 'spectator') return t('hint.spectator');
@@ -1394,6 +1619,9 @@ function bindEvents() {
     if (b.dataset.tb) session.answerTakeback(b.dataset.tb === 'yes');
     else if (b.dataset.rm) rematchClick(b.dataset.rm);
     else if (b.id === 'btn-takeback') session.undo();
+    else if (b.id === 'btn-copygame') copyGame();
+    else if (b.id === 'btn-download') downloadGame();
+    else if (b.id === 'btn-playon') playOn();
     else if (b.id === 'btn-abort') {
       abortOpen = true;
       renderActions();
@@ -1412,6 +1640,20 @@ function bindEvents() {
     }
   });
   byId('newgame-close').addEventListener('click', closeOverlays);
+  // Load game (milestone 7): from the New game window; paste the text or choose a file
+  byId('btn-loadgame').addEventListener('click', () => {
+    byId('load-error').textContent = '';
+    showOverlay('loadgame');
+    byId('loadText').focus();
+  });
+  byId('loadgame-close').addEventListener('click', closeOverlays);
+  byId('btn-load').addEventListener('click', () => loadGameText(byId('loadText').value));
+  byId('loadText').addEventListener('input', () => (byId('load-error').textContent = ''));
+  byId('loadFile').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (file) loadGameFile(file);
+  });
   byId('settings-close').addEventListener('click', closeOverlays);
   // Your name: checked and saved when the field is left, Enter is pressed or Settings is closed (commitName)
   byId('playerName').addEventListener('input', () => {
@@ -1441,6 +1683,9 @@ function bindEvents() {
     else if (b.dataset.rm) rematchClick(b.dataset.rm);
     else if (b.id === 'bn-watch' && session.next) goToGame(session.next, false);
     else if (b.id === 'bn-new') showOverlay('newgame');
+    else if (b.id === 'bn-lobby') showOverlay('lobby');
+    else if (b.id === 'bn-copygame') copyGame();
+    else if (b.id === 'bn-download') downloadGame();
     else if (b.id === 'bn-undo') session.undo();
     else if (b.id === 'bn-view') {
       dismissedBannerPly = session.state.plies;
@@ -1465,8 +1710,8 @@ function bindEvents() {
   window.addEventListener('popstate', () => {
     const m = GAME_PATH.exec(location.pathname);
     if (m && onlineAvailable()) {
-      if (!online || online.id !== m[1]) startOnline(m[1]);
-    } else if (online) {
+      if ((!online || online.id !== m[1]) && !(replayView && replayView.id === m[1])) openGame(m[1]);
+    } else if (online || (replayView && replayView.id)) {
       leaveOnline(false);
       startGame(gameConfig());
     }
@@ -1531,7 +1776,7 @@ function bindEvents() {
 
   document.querySelectorAll('.overlay').forEach((ov) =>
     ov.addEventListener('mousedown', (e) => {
-      if (e.target === ov && ov.id !== 'newgame') closeOverlays();
+      if (e.target === ov && ov.id !== 'newgame' && ov.id !== 'loadgame') closeOverlays();
     }),
   );
   document.addEventListener('keydown', onKeyDown);
@@ -1555,7 +1800,7 @@ function boot(data) {
   applyStaticText();
   const m = GAME_PATH.exec(location.pathname);
   if (m && onlineAvailable()) {
-    startOnline(m[1]);
+    openGame(m[1]);
   } else if (data && data.config && Array.isArray(data.moves)) {
     startGame(data.config, data);
   } else {
@@ -1567,7 +1812,7 @@ function boot(data) {
 const hot = typeof window !== 'undefined' && window.claude && window.claude.hot;
 if (hot && hot.snapshot) {
   hot.snapshot(() =>
-    session && !online ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
+    session && !online && !replayView ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
   );
 }
 if (hot && hot.ready) hot.ready(boot);

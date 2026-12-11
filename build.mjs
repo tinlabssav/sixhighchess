@@ -14,7 +14,7 @@ const stripModule = (src) =>
 // protocol.js, clock-sync.js, remote-session.js and online.js are the client side of online play (milestones 3 and 4);
 // names.js (milestone 5) is the name rule shared with the server, and must come before protocol.js, which uses it.
 // lobby-protocol.js (milestone 6, the presets and message lists) needs protocol.js; lobby-client.js needs online.js.
-const js = ['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/storage.js', './src/names.js', './src/protocol.js', './src/lobby-protocol.js', './src/clock-sync.js', './src/remote-session.js', './src/online.js', './src/lobby-client.js', './src/ui.js'].map((f) => stripModule(read(f))).join('\n');
+const js = ['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/storage.js', './src/names.js', './src/protocol.js', './src/retention.js', './src/lobby-protocol.js', './src/clock-sync.js', './src/remote-session.js', './src/game-record.js', './src/replay-session.js', './src/online.js', './src/lobby-client.js', './src/ui.js'].map((f) => stripModule(read(f))).join('\n');
 const script = `(function () {\n'use strict';\n${js}\n})();`;
 if (script.includes('</script>')) throw new Error('script contains </script>');
 

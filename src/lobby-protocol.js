@@ -7,6 +7,7 @@
  * are clearly lobby names), because the page inlines every source file into one script scope.
  */
 import { MAX_MESSAGE_LENGTH, TOKEN_PATTERN } from './protocol.js';
+import { RETENTION } from './retention.js';
 
 /** Message types the page may send to the lobby. */
 export const LOBBY_CLIENT_TYPES = Object.freeze(['hello', 'claim', 'cancel', 'queue', 'unqueue', 'keepWaiting', 'ping']);
@@ -36,7 +37,7 @@ export const LOBBY_LIMITS = Object.freeze({
   claimHoldMs: 30 * 1000, // a claimed game is held this long for the claimant, then listed again if they never arrive
   hostAwayMs: 60 * 1000, // a public game leaves the list when its creator has not been connected to it this long
   waitLongMs: 2 * 60 * 1000, // Play now: after this long, the page offers "Keep waiting" or "Create a public game"
-  seekLifetimeMs: 60 * 60 * 1000, // as the game's own 1-hour limit for a missing opponent
+  seekLifetimeMs: RETENTION.lobbyListingMs, // 1 hour, as the game's own limit for a missing opponent (src/retention.js)
   shown: 50, // at most this many games in the list, newest first
   perToken: 1, // open public games per browser
   perAddress: 3, // open public games per client address

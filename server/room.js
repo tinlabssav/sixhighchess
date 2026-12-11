@@ -31,20 +31,25 @@ import { newGame, applyMove, finish, normalizeConfig, IllegalMoveError } from '.
 import { Clock } from '../src/clock.js';
 import {
   parseClientMessage, checkClientMessage, rateLimit, isValidTimeControl, isAborted,
-  TOKEN_PATTERN, RATE_LIMIT, TIMERS, MAX_SPECTATORS, CLOSE_REPLACED, CLOSE_ROOM_FULL,
+  TOKEN_PATTERN, RATE_LIMIT, TIMERS, MAX_SPECTATORS, CLOSE_REPLACED, CLOSE_ROOM_FULL, CLOSE_GAME_FINISHED,
 } from '../src/protocol.js';
+import { RETENTION } from '../src/retention.js';
 import { checkName, guestName } from '../src/names.js';
 
 const other = (c) => (c === 'r' ? 'w' : 'r');
 
-/** A game is deleted after this long without activity (joins, moves, resignations, take-back and rematch messages). */
-export const EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * An unfinished game is deleted after this long without activity (joins, moves, resignations, take-back and rematch
+ * messages). Finished and aborted games are kept for fixed periods after they ended (milestone 7). All periods are in
+ * src/retention.js.
+ */
+export const EXPIRY_MS = RETENTION.unfinishedGameMs;
 
 /**
- * Version of the stored data format (toJSON / fromJSON). Versions 1 (milestone 3), 2 (milestone 4) and 3 (milestone 5)
- * are still read. Version 4 (milestone 6) adds `id`, `listed` and `reserved`.
+ * Version of the stored data format (toJSON / fromJSON). Versions 1 (milestone 3), 2 (milestone 4), 3 (milestone 5)
+ * and 4 (milestone 6, adds `id`, `listed` and `reserved`) are still read. Version 5 (milestone 7) adds `endedAt`.
  */
-export const DATA_VERSION = 4;
+export const DATA_VERSION = 5;
 const isToken = (t) => typeof t === 'string' && TOKEN_PATTERN.test(t);
 const error = (to, code, about = null) => ({ to, msg: { type: 'error', code, about } });
 
@@ -104,6 +109,7 @@ export class GameRoom {
     // milestone 6: the empty seat is held for a lobby claimant's token until `until` (ms); other new tokens spectate
     this.reserved = null;
     this.createdAt = now;
+    this.endedAt = null; // milestone 7: when the game ended (the retention period counts from here)
     this.turnStartedAt = this.bothSeated ? now : null; // when the player to move got the turn (for the first-move limit)
     this.lastActivity = now;
     this.revision = 0; // grows with every change that must be stored
@@ -131,6 +137,7 @@ export class GameRoom {
       listed: this.listed,
       reserved: this.reserved ? { ...this.reserved } : null,
       createdAt: this.createdAt,
+      endedAt: this.endedAt,
       turnStartedAt: this.turnStartedAt,
       lastActivity: this.lastActivity,
     };
@@ -145,7 +152,7 @@ export class GameRoom {
    * @throws if the data is not a valid stored room
    */
   static fromJSON(data, options = {}) {
-    if (!data || ![1, 2, 3, DATA_VERSION].includes(data.v)) throw new RangeError('Unknown stored room version.');
+    if (!data || ![1, 2, 3, 4, DATA_VERSION].includes(data.v)) throw new RangeError('Unknown stored room version.');
     const { rateLimit: limit, timers, maxSpectators, random } = options;
     const room = new GameRoom({ config: data.config, timeControl: data.timeControl, hostColor: data.hostColor, rateLimit: limit, timers, maxSpectators, random }, data.createdAt);
     for (const m of data.moves) room.states.push(applyMove(room.states[room.states.length - 1], m));
@@ -175,6 +182,9 @@ export class GameRoom {
       room.listed = data.listed === true;
       room.reserved = data.reserved ? { token: data.reserved.token, until: data.reserved.until } : null;
     }
+    // version 5 stores when the game ended; for an older finished game its last activity is the best guess
+    if (data.v >= 5 && Number.isFinite(data.endedAt)) room.endedAt = data.endedAt;
+    else room.endedAt = room.result ? data.lastActivity : null;
     return room;
   }
 
@@ -216,9 +226,14 @@ export class GameRoom {
     return this.seats.r !== null && this.seats.w !== null;
   }
 
-  /** When the game expires for lack of activity (ms). */
+  /**
+   * When the game is deleted (ms), by the periods in src/retention.js: an unfinished game 7 days after its last
+   * activity; a finished game 365 days after it ended; an aborted one (no result, fewer than two moves) 24 hours after.
+   */
   expiresAt() {
-    return this.lastActivity + EXPIRY_MS;
+    if (!this.result) return this.lastActivity + RETENTION.unfinishedGameMs;
+    const end = this.endedAt ?? this.lastActivity;
+    return end + (isAborted(this.result) ? RETENTION.abortedGameMs : RETENTION.finishedGameMs);
   }
 
   isExpired(now) {
@@ -436,6 +451,23 @@ export class GameRoom {
     return out;
   }
 
+  /**
+   * Milestone 7: what anyone with the link may see of a finished game, for its replay page: the settings, the players'
+   * names, the moves and the result, and when it ended. Never tokens, presence or connections. null while the game is
+   * running (it is not a replay yet).
+   */
+  publicRecord() {
+    if (!this.result) return null;
+    return {
+      config: { ...this.config },
+      timeControl: this.timeControl ? { ...this.timeControl } : null,
+      names: { ...this.names },
+      moves: this.moves,
+      result: { ...this.result },
+      endedAt: this.endedAt,
+    };
+  }
+
   // ----------------------------------------------------------------------------------------------
   // Outgoing message bodies
   // ----------------------------------------------------------------------------------------------
@@ -459,6 +491,7 @@ export class GameRoom {
       rematch: this.rematch ? { by: this.rematch.by } : null,
       next: this.next,
       listed: this.listed,
+      endedAt: this.endedAt,
       claimAfterMs: this.timers.claimAfterMs,
       serverTime: now,
     };
@@ -505,6 +538,13 @@ export class GameRoom {
     const { token } = msg;
     if (!TOKEN_PATTERN.test(token)) {
       out.push(error(connId, 'BAD_TOKEN', 'join'));
+      return;
+    }
+    // milestone 7: a finished game is a replay for everyone who did not play in it. They get it over HTTP
+    // (publicRecord), never a seat, a snapshot or anyone's presence. Players still come back for the rematch.
+    if (this.result && this.seats.r !== token && this.seats.w !== token) {
+      out.push(error(connId, 'GAME_FINISHED', 'join'));
+      out.push({ to: connId, close: { ...CLOSE_GAME_FINISHED } });
       return;
     }
     // reconnect: a newer connection with the same token replaces the old one
@@ -573,6 +613,7 @@ export class GameRoom {
     this.states.push(next);
     this.takebackBy = null; // a move cancels an open take-back request
     this.turnStartedAt = now;
+    if (next.result) this.endedAt = now;
     this._touch(now);
     if (this.clock) {
       this.clock.onMove(conn.role, now);
@@ -727,6 +768,7 @@ export class GameRoom {
 
   _end(winner, reason, now, out) {
     this.ended = finish(this.state, winner, reason);
+    this.endedAt = now;
     this.takebackBy = null;
     this._touch(now);
     if (this.clock) this.clock.stop(now);
