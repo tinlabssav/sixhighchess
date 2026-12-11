@@ -21,13 +21,19 @@ src/style.css            styles (single dark theme, wooden board drawn with SVG 
 src/index.template.html  page skeleton, setup dialog, rules dialog
 build.mjs                inlines everything into one file:  node build.mjs  ->  dist/index.html
 dist/index.html          the playable game (double-click to open; no server needed)
+src/echo.html            WebSocket echo test page, copied to dist/echo.html
+worker/                  Cloudflare Worker and the EchoRoom Durable Object (see ARCHITECTURE.md)
+wrangler.jsonc           Cloudflare configuration: Worker name, static files from dist/, Durable Objects
 test/                    engine tests (rules) and session tests
 .github/workflows/test.yml  CI: runs npm test on every push and pull request, checks dist/ is rebuilt
 ```
 
 ```
 npm test            # all tests
-node build.mjs      # rebuild dist/index.html after changing anything in src/
+node build.mjs      # rebuild dist/ after changing anything in src/
+npm install         # once, installs wrangler (Cloudflare's tool; needs Node 22.19+)
+npm run dev         # build and run the site locally at http://localhost:8787 (try /echo.html)
+npm run deploy      # build and publish to Cloudflare (logs you in the first time)
 ```
 
 ### How online play will plug in
