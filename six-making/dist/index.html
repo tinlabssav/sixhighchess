@@ -1,0 +1,2928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Six-High Chess</title>
+<meta name="claude:search" content="Six-High Chess is a two-player abstract strategy game based on Six MaKING by József Dorsonczky. Red and white wooden disks are stacked into towers that move like chess pieces on a wooden 5x5 board, and the goal is to build a six-disk King with your colour on top. This page plays it on one screen in a classic mode and a marathon mode where each King scores. Dark minimalist look, undo and move list.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@600&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Design plan: near-black neutral grey chrome (no blue), a walnut-and-maple wooden board, sharp 2px corners.
+   One loud thing: the condensed all-caps title. Layout: board left, controls right. Single dark theme by choice. */
+@font-face {
+  font-family: 'Abolition';
+  src:  local('Abolition'), local('Abolition Regular'), local('Abolition-Regular');
+  font-weight: 400;
+  font-display: swap;
+}
+:root {
+  --bg: #111111;
+  --panel: #1a1a1a;
+  --panel-2: #222222;
+  --ink: #ececec;
+  --muted: #9a9a9a;
+  --line: #303030;
+  --accent: #e0a526;
+  --red: #dc4a55;
+  --white: #f8f5ee;
+  --white-edge: #8c8571;
+  --good: #46c79a;
+  --bad: #f07a72;
+  --r: 2px;
+  --title: 'Abolition', 'Saira Extra Condensed', 'Arial Narrow', Impact, sans-serif;
+  --body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--body); }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+.app { max-width: 1400px; margin: 0 auto; padding: 14px 20px 22px; display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.brand { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.wordmark {
+  margin: 0; font: 600 52px/0.95 var(--title); font-synthesis: none; letter-spacing: 0.03em; text-transform: uppercase;
+}
+.tag { color: var(--muted); font-size: 13.5px; }
+.actions { display: flex; gap: 8px; }
+
+.actions button, .stepper button, .brow button, #sel-cancel, #newgame-close, #rules-close, #gamesettings-back {
+  border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 12px; cursor: pointer;
+}
+.actions button:hover, .stepper button:hover:not(:disabled), .brow button:hover, #sel-cancel:hover { border-color: var(--muted); }
+button:disabled { opacity: 0.35; cursor: default; }
+button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+button:focus-visible, input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.stage { display: grid; grid-template-columns: minmax(0, 760px) 340px; justify-content: center; gap: 30px; align-items: start; }
+.rightcol { align-self: center; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.boardcol { display: flex; flex-direction: column; gap: 8px; align-items: center; min-width: 0; }
+.status { width: 100%; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-height: 28px; font-size: 17px; }
+.status strong { font: 600 18px var(--body); }
+.status .evt { color: var(--muted); font-size: 14px; }
+.chip { align-self: center; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--white-edge); }
+.chip.r { background: var(--red); border-color: #6f1b25; }
+.chip.w { background: var(--white); }
+.chip.none { background: transparent; }
+
+.boardwrap { position: relative; width: min(100%, calc(100vh - 200px), 760px); min-width: 300px; aspect-ratio: 1; }
+#board { width: 100%; height: 100%; }
+.board { overflow: visible; display: block; width: 100%; height: 100%; border-radius: var(--r); user-select: none; outline: 1px solid #000; box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.9); }
+.sq { fill: rgba(0, 0, 0, 0); stroke: rgba(0, 0, 0, 0.3); stroke-width: 1; }
+.cell.actionable { cursor: pointer; }
+.cell.actionable:hover .sq { fill: rgba(255, 255, 255, 0.13); }
+.coord { font: 600 10.5px var(--body); pointer-events: none; }
+.coord.ondark { fill: rgba(255, 232, 205, 0.62); }
+.coord.onlight { fill: rgba(70, 40, 16, 0.7); }
+.lastring { fill: rgba(255, 208, 110, 0.2); stroke: rgba(255, 208, 110, 0.75); stroke-width: 2; pointer-events: none; }
+.selring { fill: rgba(240, 180, 41, 0.18); stroke: #f0b429; stroke-width: 4; pointer-events: none; }
+.tgt { fill: rgba(70, 199, 154, 0.2); stroke: #2fb487; stroke-width: 3.5; pointer-events: none; }
+.tgt.king { fill: rgba(240, 180, 41, 0.24); stroke: #f0b429; }
+.shadow { fill: rgba(0, 0, 0, 0.5); pointer-events: none; }
+.disk.sel { filter: drop-shadow(0 0 7px rgba(255, 200, 60, 0.95)) drop-shadow(0 0 2px #ffd36a); animation: lift 0.2s ease-out; }
+@keyframes lift { from { transform: translateY(16px); } to { transform: none; } }
+.liftshadow { fill: rgba(0, 0, 0, 0.38); pointer-events: none; }
+.badge { pointer-events: none; }
+.badge circle { fill: rgba(0, 0, 0, 0.5); }
+.badge text { fill: #fff; font: 700 12px var(--body); text-anchor: middle; dominant-baseline: central; }
+.kinglabel { pointer-events: none; }
+.kinglabel rect { fill: rgba(10, 10, 10, 0.85); }
+.kinglabel text { fill: #f6d27a; font: 700 10.5px var(--body); text-anchor: middle; }
+.ghost { opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.cell.empty.actionable:hover .ghost { opacity: 0.55; }
+@keyframes drop { from { transform: translateY(-14px); opacity: 0.35; } to { transform: none; opacity: 1; } }
+.cell.pulse .stack { animation: drop 0.28s ease-out; }
+@keyframes burst { 0% { transform: scale(0.6); opacity: 0; } 25% { opacity: 1; } 100% { transform: scale(1.7); opacity: 0; } }
+.burst { fill: #f0b429; stroke: #3b2a00; stroke-width: 1.5; font: 700 56px serif; text-anchor: middle; transform-box: fill-box; transform-origin: center; animation: burst 0.9s ease-out forwards; pointer-events: none; }
+
+.banner { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.62); border-radius: var(--r); padding: 16px; }
+.bcard { background: var(--panel); border: 1px solid var(--line); border-top: 5px solid var(--muted); border-radius: var(--r); padding: 18px 22px; max-width: 360px; text-align: center; }
+.bcard.r { border-top-color: var(--red); }
+.bcard.w { border-top-color: var(--white); }
+.bcard h2 { margin: 0 0 4px; font: 600 26px var(--title); letter-spacing: 0.04em; text-transform: uppercase; font-synthesis: none; }
+.bcard p { margin: 0 0 14px; color: var(--muted); }
+.brow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+.notice { min-height: 20px; color: var(--bad); font-size: 14px; width: 100%; }
+.hint { min-height: 22px; color: var(--muted); font-size: 14px; width: 100%; }
+
+.panel, .player { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
+.panelhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.panelhead h2 { margin: 0; font: 600 15px var(--body); }
+.muted { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
+.panel p { margin: 4px 0; }
+
+.stepper { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; }
+.stepper span { flex: 1; color: var(--muted); font-size: 14px; }
+.stepper button { width: 32px; padding: 4px 0; font-weight: 700; }
+.stepper output { min-width: 22px; text-align: center; font: 700 17px var(--mono); }
+.kingmsg { font-size: 14px; margin: 6px 0 0; }
+.kingmsg.good { color: var(--good); }
+.kingmsg.bad { color: var(--bad); }
+
+.overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.7); overflow-y: auto; }
+.card { width: min(520px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.card.wide { width: min(640px, 100%); }
+.card h2 { margin: 0; font: 600 30px/1 var(--title); letter-spacing: 0.04em; text-transform: uppercase; font-synthesis: none; }
+.card h3 { margin: 10px 0 2px; font: 600 15px var(--body); }
+.card p { margin: 0; }
+.cardhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
+.opt, .seg label { position: relative; display: block; cursor: pointer; }
+.opt input, .seg input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.opt span { display: block; border: 1px solid var(--line); border-radius: var(--r); padding: 9px 12px; }
+.opt small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.opt input:checked + span { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg label { flex: 1; min-width: 110px; }
+.seg span { display: block; text-align: center; border: 1px solid var(--line); border-radius: var(--r); padding: 7px 10px; }
+.seg input:checked + span { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.field { display: flex; align-items: center; gap: 10px; }
+.field input[type='number'] { width: 70px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: inherit; }
+.check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.row { display: flex; gap: 8px; justify-content: flex-end; }
+table.pieces { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); }
+.keys code, .card code { font-family: var(--mono); font-size: 13px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 0 4px; }
+.credit { color: var(--muted); font-size: 13px; }
+
+@media (max-width: 1100px) {
+  .stage { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
+  .rightcol { display: contents; }
+  #side-top { order: 1; } .boardcol { order: 2; } #side-bottom { order: 3; } .movespanel { order: 4; }
+  .pside, .movespanel { max-width: 760px; width: 100%; margin: 0 auto; }
+  .boardwrap { width: min(100%, 100vw - 32px); min-width: 0; }
+  .clock { font-size: 40px; }
+  .app { padding: 12px 16px 20px; }
+  .wordmark { font-size: 40px; }
+  .top { align-items: flex-start; flex-direction: column; }
+}
+
+.linkbtn { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+.summary { color: var(--muted); font-size: 13px; }
+.muted.small { font-size: 12.5px; color: var(--muted); }
+.rulesbody { display: flex; flex-direction: column; gap: 12px; }
+.rulesbody p { margin: 0; }
+.rulesbody h3 { margin: 6px 0 0; }
+.seg label { min-width: 96px; }
+
+.panel.movespanel { padding: 0; overflow: hidden; }
+.mnav { display: flex; border-bottom: 1px solid var(--line); }
+.mnav button { flex: 1; background: transparent; border: 0; padding: 9px 0; cursor: pointer; display: grid; place-items: center; }
+.mnav button svg { fill: var(--muted); }
+.mnav button:hover:not(:disabled) svg { fill: var(--ink); }
+.moves { height: 140px; overflow-y: auto; position: relative; font-family: var(--mono); }
+.mrow { display: grid; grid-template-columns: 38px 1fr 1fr; height: 28px; align-items: stretch; }
+.mrow .n { background: #141414; color: #777; font: 500 12px var(--mono); display: flex; align-items: center; justify-content: center; }
+.mv { border: 0; background: transparent; text-align: left; padding: 0 10px; font: 500 13px var(--mono); cursor: pointer; border-radius: 0; }
+.mv:hover { background: #292929; }
+.mv.cur { background: #3a3220; color: #fff; }
+.mactions { display: flex; justify-content: space-around; align-items: center; gap: 6px; border-top: 1px solid var(--line); min-height: 40px; padding: 4px 8px; font-size: 13px; }
+.mactions button { background: transparent; border: 0; padding: 6px 14px; cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r); }
+.mactions button:hover:not(:disabled) { color: var(--ink); background: #262626; }
+.mactions svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mactions .ask { color: var(--muted); }
+
+.pside { display: flex; flex-direction: column; gap: 4px; }
+.rrow { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: 13px; color: var(--muted); }
+.rrow .dots { flex-wrap: nowrap; gap: 2px; }
+.rrow .dots i { width: 7px; height: 7px; }
+.pside.r .dots i.on { background: var(--red); border-color: #6f1b25; }
+.pside.w .dots i.on { background: var(--white); border-color: var(--white-edge); }
+.rrow .rnum { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rrow .rnum b { color: var(--ink); }
+.rrow .rpts { margin-left: auto; white-space: nowrap; color: var(--ink); font-variant-numeric: tabular-nums; }
+.rrow .pips { flex-wrap: nowrap; gap: 0; }
+.pips i { width: 10px; height: 10px; border-radius: 1px; transform: rotate(45deg); margin: 2px 3px; border: 1.5px solid var(--line); }
+.pips i.on { background: var(--accent); border-color: #7a5600; }
+.nameline { display: flex; align-items: center; gap: 8px; padding: 7px 4px 7px 10px; border-left: 3px solid transparent; font-size: 15px; }
+.pside.active .nameline { border-left-color: #6aa534; background: rgba(106, 165, 52, 0.08); }
+.nameline .disc { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--white-edge); }
+.pside.r .nameline .disc { background: var(--red); border-color: #6f1b25; }
+.pside.w .nameline .disc { background: var(--white); }
+.clock { font: 500 52px/1 var(--mono); padding: 10px 14px; background: #202020; color: #b9b9b9; border-radius: var(--r); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; white-space: nowrap; }
+.clock small { font-size: 26px; color: inherit; opacity: 0.8; }
+.clock.running { background: #2f4b1c; color: #f0ffe6; }
+.clock.low { background: #5e2024; color: #ffe3e5; }
+.trow { display: grid; grid-template-columns: 1fr minmax(0, 1.2fr) 54px; align-items: center; gap: 10px; font-size: 14px; }
+.trow input[type='range'] { width: 100%; accent-color: var(--accent); }
+.trow input[type='text'] { width: 54px; padding: 5px 6px; text-align: center; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: inherit; }
+#timeSet.off .trow { opacity: 0.4; }
+.dots, .pips { display: flex; }
+.dots i { border-radius: 50%; border: 1.5px solid var(--line); display: block; }
+
+.linkbtn.quiet { color: var(--muted); align-self: flex-start; font-size: 13.5px; }
+.linkbtn.quiet:hover { color: var(--ink); }
+
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <h1 class="wordmark">Six-High Chess</h1>
+      <span class="tag" data-i18n="tag">based on Six MaKING by József Dorsonczky</span>
+    </div>
+    <nav class="actions">
+      <button type="button" id="btn-new" data-i18n="btn.new">New game</button>
+      <button type="button" id="btn-settings" data-i18n="btn.settings">Settings</button>
+      <button type="button" id="btn-rules" data-i18n="btn.rules">Rules</button>
+    </nav>
+  </header>
+
+  <main class="stage">
+    <section class="boardcol">
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <div class="boardwrap">
+        <div id="board"></div>
+        <div id="banner" class="banner" hidden></div>
+      </div>
+      <div id="notice" class="notice" role="alert"></div>
+      <div id="hint" class="hint"></div>
+    </section>
+
+    <aside class="rightcol">
+      <div id="side-top" class="pside"></div>
+      <div class="panel movespanel">
+        <div class="mnav">
+          <button type="button" id="nav-first" data-i18n-title="nav.first"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+          <button type="button" id="nav-prev" data-i18n-title="nav.prev"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M11 2v12L3 8z"/></svg></button>
+          <button type="button" id="nav-next" data-i18n-title="nav.next"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5 2v12l8-6z"/></svg></button>
+          <button type="button" id="nav-last" data-i18n-title="nav.last"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+        </div>
+        <div id="moves" class="moves"></div>
+        <div id="mactions" class="mactions"></div>
+      </div>
+      <div id="side-bottom" class="pside"></div>
+    </aside>
+  </main>
+</div>
+
+<div id="newgame" class="overlay" hidden>
+  <div class="card" role="dialog" aria-labelledby="newgame-title">
+    <div class="cardhead"><h2 id="newgame-title" data-i18n="ng.title">New game</h2><button type="button" id="newgame-close" data-i18n="btn.close">Close</button></div>
+    <fieldset>
+      <legend data-i18n="ng.mode">Mode</legend>
+      <label class="opt"><input type="radio" name="mode" value="basic" checked><span><b data-i18n="mode.classic">Classic</b><small data-i18n="mode.classic.desc"></small></span></label>
+      <label class="opt"><input type="radio" name="mode" value="sixth"><span><b data-i18n="mode.marathon">Marathon</b><small data-i18n="mode.marathon.desc"></small></span></label>
+    </fieldset>
+    <div id="pointsRow" class="field" hidden>
+      <label for="winPoints" data-i18n="ng.points">Points to win</label>
+      <input type="number" id="winPoints" min="1" max="12" value="6">
+    </div>
+    <fieldset id="timeSet">
+      <legend data-i18n="set.time">Time control</legend>
+      <label class="check"><input type="checkbox" id="unlimited" checked> <span data-i18n="set.unlimited"></span></label>
+      <div class="trow"><label for="baseText" data-i18n="set.base"></label><input type="range" id="baseRange" min="0" max="39" step="1" value="8"><input type="text" id="baseText" inputmode="decimal" size="4" autocomplete="off"></div>
+      <div class="trow"><label for="incText" data-i18n="set.inc"></label><input type="range" id="incRange" min="0" max="32" step="1" value="3"><input type="text" id="incText" inputmode="decimal" size="4" autocomplete="off"></div>
+      <p class="muted small" data-i18n="set.timeNote"></p>
+    </fieldset>
+    <div class="row"><button type="button" class="primary" id="btn-start" data-i18n="btn.start">Start game</button></div>
+  </div>
+</div>
+
+<div id="settings" class="overlay" hidden>
+  <div class="card" role="dialog" aria-labelledby="settings-title">
+    <div class="cardhead"><h2 id="settings-title" data-i18n="set.title">Settings</h2><button type="button" id="settings-close" class="primary" data-i18n="btn.close">Close</button></div>
+    <fieldset>
+      <legend data-i18n="set.language">Language</legend>
+      <div class="seg">
+        <label><input type="radio" name="lang" value="en"><span>English</span></label>
+        <label><input type="radio" name="lang" value="hu"><span>Magyar</span></label>
+        <label><input type="radio" name="lang" value="de"><span>Deutsch</span></label>
+        <label><input type="radio" name="lang" value="fr"><span>Français</span></label>
+        <label><input type="radio" name="lang" value="ru"><span>Русский</span></label>
+        <label><input type="radio" name="lang" value="es"><span>Español</span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend data-i18n="set.board">Board</legend>
+      <div class="seg">
+        <label><input type="radio" name="size" value="5" checked><span data-i18n="set.board5"></span></label>
+        <label><input type="radio" name="size" value="4"><span data-i18n="set.board4"></span></label>
+      </div>
+    </fieldset>
+    <p class="muted small" data-i18n="set.note"></p>
+    <button type="button" class="linkbtn quiet" id="btn-gamesettings" data-i18n="btn.gameSettings">Game settings</button>
+  </div>
+</div>
+
+<div id="gamesettings" class="overlay" hidden>
+  <div class="card" role="dialog" aria-labelledby="gamesettings-title">
+    <div class="cardhead"><h2 id="gamesettings-title" data-i18n="btn.gameSettings">Game settings</h2><button type="button" id="gamesettings-back" class="primary" data-i18n="btn.back">Back</button></div>
+    <fieldset>
+      <legend data-i18n="set.first">First move</legend>
+      <div class="seg">
+        <label><input type="radio" name="first" value="r" checked><span data-i18n="color.r">Red</span></label>
+        <label><input type="radio" name="first" value="w"><span data-i18n="color.w">White</span></label>
+      </div>
+    </fieldset>
+    <label class="check"><input type="checkbox" id="threefold" checked> <span data-i18n="set.draw3"></span></label>
+    <fieldset>
+      <legend data-i18n="gs.arrows">Up and down arrow keys</legend>
+      <div class="seg">
+        <label><input type="radio" name="arrows" value="more" checked><span data-i18n="gs.upMore"></span></label>
+        <label><input type="radio" name="arrows" value="fewer"><span data-i18n="gs.upFewer"></span></label>
+      </div>
+    </fieldset>
+    <p class="muted small" data-i18n="set.note"></p>
+  </div>
+</div>
+
+<div id="rules" class="overlay" hidden>
+  <div class="card wide" role="dialog" aria-labelledby="rules-title">
+    <div class="cardhead"><h2 id="rules-title" data-i18n="rules.title">How to play</h2><button type="button" id="rules-close" data-i18n="btn.close">Close</button></div>
+    <div id="rules-body" class="rulesbody"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+'use strict';
+/**
+ * Six MaKING rules engine (by József Dorsonczky's game; implementation of the rules as agreed).
+ *
+ * Design goals
+ *  - Pure and deterministic: no I/O, no randomness, no globals. Runs unchanged in the browser and Node.
+ *  - States are plain JSON objects and are never mutated; applyMove returns a new state.
+ *    => trivially serializable for networking, persistence, undo stacks and AI search.
+ *  - Moves are plain JSON objects too ({type:'place',to} / {type:'move',from,to,count}).
+ *    A human-readable notation (formatMove / parseMove) is provided on top.
+ *
+ * Board: squares are named a1..e5 (file a-e, rank 1-5, a1 bottom-left). Internally cell index = rank*size + file.
+ * A cell holds a stack written bottom -> top as a string of 'r' / 'w' ('' = empty), e.g. 'rw' = red under white.
+ *
+ * Rules summary (see README.md): tower of height h moves as pawn/rook/knight/bishop/queen for h = 1..5
+ * (the type depends on the ORIGINAL height, even when only the top k <= h disks are moved). A move always ends
+ * on top of another tower. Sliders stop on the first tower in their path. A tower of >= 6 disks is a King.
+ *   basic mode : the first King ends the game; the colour on top wins.
+ *   sixth mode : the King is removed, all its disks return to the reserves of their owners, the colour on top
+ *                scores a point, play continues with the opponent of the mover; first to winPoints wins.
+ * Ko: a move may not recreate the position (board + side to move) that existed two plies earlier.
+ * Optional (default on): the same position occurring three times is a draw.
+ */
+
+const RED = 'r';
+const WHITE = 'w';
+const KING_HEIGHT = 6;
+
+const DEFAULT_CONFIG = Object.freeze({
+  size: 5, // 5 (16 disks each) or 4 (12 disks each)
+  disks: null, // disks per player; null = default for the size
+  mode: 'basic', // 'basic' | 'sixth'
+  winPoints: 6, // sixth mode: points needed to win
+  drawOnThreefold: true, // same position (incl. side to move) three times = draw
+  firstPlayer: RED,
+});
+
+const DEFAULT_DISKS = { 4: 12, 5: 16 };
+
+class IllegalMoveError extends Error {
+  /** @param {string} code GAME_OVER | MALFORMED | SQUARE_OCCUPIED | NO_DISKS | EMPTY_SOURCE | BAD_COUNT | UNREACHABLE | KO */
+  constructor(code, message) {
+    super(message);
+    this.name = 'IllegalMoveError';
+    this.code = code;
+  }
+}
+
+function normalizeConfig(input = {}) {
+  const c = { ...DEFAULT_CONFIG, ...input };
+  if (!DEFAULT_DISKS[c.size]) throw new RangeError(`Unsupported board size: ${c.size}`);
+  if (c.disks == null) c.disks = DEFAULT_DISKS[c.size];
+  if (!Number.isInteger(c.disks) || c.disks < 1) throw new RangeError(`Invalid disk count: ${c.disks}`);
+  if (c.mode !== 'basic' && c.mode !== 'sixth') throw new RangeError(`Unknown mode: ${c.mode}`);
+  if (!Number.isInteger(c.winPoints) || c.winPoints < 1) throw new RangeError(`Invalid winPoints: ${c.winPoints}`);
+  if (c.firstPlayer !== RED && c.firstPlayer !== WHITE) throw new RangeError(`Invalid firstPlayer: ${c.firstPlayer}`);
+  c.drawOnThreefold = Boolean(c.drawOnThreefold);
+  return Object.freeze(c);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Squares and pieces
+// ---------------------------------------------------------------------------------------------
+
+const FILES = 'abcdefgh';
+
+function squareName(idx, size) {
+  const f = idx % size;
+  const r = (idx - f) / size;
+  return FILES[f] + (r + 1);
+}
+
+/** @returns {number} cell index, or -1 if the name is not a square of this board */
+function squareIndex(name, size) {
+  if (typeof name !== 'string') return -1;
+  const m = /^([a-h])([1-8])$/.exec(name);
+  if (!m) return -1;
+  const f = FILES.indexOf(m[1]);
+  const r = Number(m[2]) - 1;
+  if (f >= size || r >= size) return -1;
+  return r * size + f;
+}
+
+function pieceName(height) {
+  if (height >= KING_HEIGHT) return 'king';
+  return ['', 'pawn', 'rook', 'knight', 'bishop', 'queen'][height] || null;
+}
+
+const ORTH = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+const KNIGHT = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
+
+const MOVEMENT = {
+  1: { dirs: ORTH, maxSteps: 1 },
+  2: { dirs: ORTH, maxSteps: Infinity },
+  3: { jumps: KNIGHT },
+  4: { dirs: DIAG, maxSteps: Infinity },
+  5: { dirs: [...ORTH, ...DIAG], maxSteps: Infinity },
+};
+
+/** Indices of the towers a tower of `height` standing on `idx` can land on (before choosing how many disks). */
+function targetsFrom(cells, size, idx, height) {
+  const mv = MOVEMENT[height];
+  if (!mv) return [];
+  const f0 = idx % size;
+  const r0 = (idx - f0) / size;
+  const out = [];
+  if (mv.jumps) {
+    for (const [df, dr] of mv.jumps) {
+      const f = f0 + df;
+      const r = r0 + dr;
+      if (f < 0 || f >= size || r < 0 || r >= size) continue;
+      const j = r * size + f;
+      if (cells[j] !== '') out.push(j);
+    }
+    return out;
+  }
+  for (const [df, dr] of mv.dirs) {
+    let f = f0 + df;
+    let r = r0 + dr;
+    let steps = 1;
+    while (f >= 0 && f < size && r >= 0 && r < size && steps <= mv.maxSteps) {
+      const j = r * size + f;
+      if (cells[j] !== '') {
+        out.push(j);
+        break;
+      }
+      f += df;
+      r += dr;
+      steps++;
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------------------------
+
+const other = (c) => (c === RED ? WHITE : RED);
+const keyOf = (cells, turn) => `${turn}:${cells.join('|')}`;
+
+/** Canonical key of the position (board + side to move). Used for Ko and repetition. */
+function positionKey(state) {
+  return keyOf(state.cells, state.turn);
+}
+
+function countDisks(cells) {
+  const n = { r: 0, w: 0 };
+  for (const stack of cells) for (const ch of stack) n[ch]++;
+  return n;
+}
+
+function makeState(config, cells, turn, reserve, score) {
+  return {
+    config,
+    cells,
+    turn,
+    reserve,
+    score,
+    prevKey: null, // key of the position before the last move (Ko); null if none / reset
+    seen: { [keyOf(cells, turn)]: 1 }, // position -> occurrence count (repetition draw)
+    plies: 0,
+    result: null, // null | {winner:'r'|'w'|null, reason:'king'|'points'|'repetition'|'timeout'|'resignation', ...}
+    last: null, // description of the last move (for UIs): {player, notation, move, king}
+  };
+}
+
+function newGame(configInput = {}) {
+  const config = normalizeConfig(configInput);
+  const cells = new Array(config.size * config.size).fill('');
+  return makeState(config, cells, config.firstPlayer, { r: config.disks, w: config.disks }, { r: 0, w: 0 });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Move generation
+// ---------------------------------------------------------------------------------------------
+
+function moveCells(cells, from, to, k) {
+  const next = cells.slice();
+  const src = cells[from];
+  next[from] = src.slice(0, src.length - k);
+  next[to] = cells[to] + src.slice(src.length - k);
+  return next;
+}
+
+function generateMoves(state, ignoreKo) {
+  if (state.result) return [];
+  const { size } = state.config;
+  const { cells, turn } = state;
+  const opp = other(turn);
+  const moves = [];
+  if (state.reserve[turn] > 0) {
+    for (let i = 0; i < cells.length; i++) {
+      if (cells[i] === '') moves.push({ type: 'place', to: squareName(i, size) });
+    }
+  }
+  for (let i = 0; i < cells.length; i++) {
+    const h = cells[i].length;
+    if (h === 0) continue;
+    for (const t of targetsFrom(cells, size, i, h)) {
+      for (let k = 1; k <= h; k++) {
+        if (!ignoreKo && state.prevKey !== null && cells[t].length + k < KING_HEIGHT) {
+          if (keyOf(moveCells(cells, i, t, k), opp) === state.prevKey) continue; // Ko
+        }
+        moves.push({ type: 'move', from: squareName(i, size), to: squareName(t, size), count: k });
+      }
+    }
+  }
+  return moves;
+}
+
+/** All legal moves of the side to move ([] if the game is over). */
+function legalMoves(state) {
+  return generateMoves(state, false);
+}
+
+/** Legal moves of the tower on `square` (convenience for UIs). */
+function legalMovesFrom(state, square) {
+  return legalMoves(state).filter((m) => m.type === 'move' && m.from === square);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Moves: normalization, notation
+// ---------------------------------------------------------------------------------------------
+
+function normalizeMove(input) {
+  if (input && input.type === 'place' && typeof input.to === 'string') {
+    return { type: 'place', to: input.to };
+  }
+  if (
+    input && input.type === 'move' &&
+    typeof input.from === 'string' && typeof input.to === 'string' && Number.isInteger(input.count)
+  ) {
+    return { type: 'move', from: input.from, to: input.to, count: input.count };
+  }
+  throw new IllegalMoveError('MALFORMED', 'Malformed move object.');
+}
+
+const sameMove = (a, b) =>
+  a.type === b.type && a.to === b.to && (a.type === 'place' || (a.from === b.from && a.count === b.count));
+
+/**
+ * Notation:  '+c3'  place a disk;  'b2-b5' move the whole tower;  '2b2-b5' move the top 2 disks;
+ * a trailing '#' marks a move that builds a King. Must be called with the state BEFORE the move.
+ */
+function formatMove(state, moveInput) {
+  const m = normalizeMove(moveInput);
+  if (m.type === 'place') return `+${m.to}`;
+  const { size } = state.config;
+  const from = squareIndex(m.from, size);
+  const to = squareIndex(m.to, size);
+  if (from < 0 || to < 0) throw new IllegalMoveError('MALFORMED', 'Unknown square.');
+  const h = state.cells[from].length;
+  if (h === 0) throw new IllegalMoveError('EMPTY_SOURCE', `No tower on ${m.from}.`);
+  const prefix = m.count === h ? '' : String(m.count);
+  const king = state.cells[to].length + m.count >= KING_HEIGHT;
+  return `${prefix}${m.from}-${m.to}${king ? '#' : ''}`;
+}
+
+/** Parses notation (see formatMove) into a move object. Legality is checked by applyMove. */
+function parseMove(state, text) {
+  const s = String(text).trim();
+  let m = /^\+([a-h][1-8])$/.exec(s);
+  if (m) return { type: 'place', to: m[1] };
+  m = /^(\d+)?([a-h][1-8])-([a-h][1-8])#?$/.exec(s);
+  if (!m) throw new IllegalMoveError('MALFORMED', `Cannot parse move "${s}".`);
+  const { size } = state.config;
+  const from = squareIndex(m[2], size);
+  if (from < 0 || squareIndex(m[3], size) < 0) throw new IllegalMoveError('MALFORMED', `Unknown square in "${s}".`);
+  let count;
+  if (m[1] !== undefined) count = Number(m[1]);
+  else {
+    count = state.cells[from].length;
+    if (count === 0) throw new IllegalMoveError('EMPTY_SOURCE', `No tower on ${m[2]}.`);
+  }
+  return { type: 'move', from: m[2], to: m[3], count };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Applying moves
+// ---------------------------------------------------------------------------------------------
+
+function diagnose(state, move) {
+  if (state.result) throw new IllegalMoveError('GAME_OVER', 'The game is over.');
+  const { size } = state.config;
+  const to = squareIndex(move.to, size);
+  if (to < 0) throw new IllegalMoveError('MALFORMED', `Unknown square ${move.to}.`);
+  if (move.type === 'place') {
+    if (state.cells[to] !== '') throw new IllegalMoveError('SQUARE_OCCUPIED', `${move.to} is not empty.`);
+    throw new IllegalMoveError('NO_DISKS', 'No disks left in reserve.');
+  }
+  const from = squareIndex(move.from, size);
+  if (from < 0) throw new IllegalMoveError('MALFORMED', `Unknown square ${move.from}.`);
+  const h = state.cells[from].length;
+  if (h === 0) throw new IllegalMoveError('EMPTY_SOURCE', `No tower on ${move.from}.`);
+  if (move.count < 1 || move.count > h) throw new IllegalMoveError('BAD_COUNT', `Cannot move ${move.count} of ${h} disks.`);
+  throw new IllegalMoveError('UNREACHABLE', `The ${pieceName(h)} on ${move.from} cannot move to ${move.to}.`);
+}
+
+function isLegal(state, moveInput) {
+  let m;
+  try {
+    m = typeof moveInput === 'string' ? parseMove(state, moveInput) : normalizeMove(moveInput);
+  } catch {
+    return false;
+  }
+  return legalMoves(state).some((x) => sameMove(x, m));
+}
+
+/**
+ * Applies a move (object or notation string) and returns the NEW state. Never mutates `state`.
+ * @throws {IllegalMoveError} with a machine-readable `code` if the move is not legal
+ */
+function applyMove(state, input) {
+  const move = typeof input === 'string' ? parseMove(state, input) : normalizeMove(input);
+  if (!legalMoves(state).some((x) => sameMove(x, move))) {
+    if (!state.result && generateMoves(state, true).some((x) => sameMove(x, move))) {
+      throw new IllegalMoveError('KO', 'Ko rule: this move recreates the position from two plies ago.');
+    }
+    diagnose(state, move);
+  }
+
+  const { config } = state;
+  const { size } = config;
+  const me = state.turn;
+  const opp = other(me);
+  const notation = formatMove(state, move);
+  const oldKey = keyOf(state.cells, me);
+
+  let cells;
+  const reserve = { ...state.reserve };
+  const score = { ...state.score };
+  let result = null;
+  let king = null;
+  let removedKing = false;
+
+  if (move.type === 'place') {
+    cells = state.cells.slice();
+    cells[squareIndex(move.to, size)] = me;
+    reserve[me]--;
+  } else {
+    const from = squareIndex(move.from, size);
+    const to = squareIndex(move.to, size);
+    cells = moveCells(state.cells, from, to, move.count);
+    if (cells[to].length >= KING_HEIGHT) {
+      const stack = cells[to];
+      const top = stack[stack.length - 1];
+      king = { square: move.to, stack, top, disks: countDisks([stack]) };
+      if (config.mode === 'basic') {
+        result = { winner: top, reason: 'king', square: move.to, stack };
+      } else {
+        removedKing = true;
+        cells[to] = '';
+        reserve.r += king.disks.r;
+        reserve.w += king.disks.w;
+        score[top]++;
+        if (score[top] >= config.winPoints) result = { winner: top, reason: 'points', square: move.to, stack };
+      }
+    }
+  }
+
+  const newKey = keyOf(cells, opp);
+  let seen;
+  let prevKey;
+  if (removedKing) {
+    // the board changed irreversibly: Ko and repetition history restart
+    seen = { [newKey]: 1 };
+    prevKey = null;
+  } else {
+    seen = { ...state.seen };
+    seen[newKey] = (seen[newKey] || 0) + 1;
+    prevKey = oldKey;
+    if (!result && config.drawOnThreefold && seen[newKey] >= 3) result = { winner: null, reason: 'repetition' };
+  }
+
+  return {
+    config,
+    cells,
+    turn: opp,
+    reserve,
+    score,
+    prevKey,
+    seen,
+    plies: state.plies + 1,
+    result,
+    last: { player: me, notation, move, king },
+  };
+}
+
+/**
+ * Ends the game from outside the board rules (a clock ran out, a player resigned). Pure: returns a new state.
+ * reason: 'timeout' | 'resignation'; `winner` is the colour that wins.
+ */
+function finish(state, winner, reason) {
+  if (state.result) throw new IllegalMoveError('GAME_OVER', 'The game is already over.');
+  return { ...state, result: { winner, reason } };
+}
+
+/** Rebuilds a state by applying `moves` (objects or notation strings) to `initial`. */
+function replay(initial, moves) {
+  return moves.reduce((s, m) => applyMove(s, m), initial);
+}
+
+/** Number of leaf nodes at `depth` plies (for regression tests and AI work). */
+function perft(state, depth) {
+  if (depth === 0) return 1;
+  let n = 0;
+  for (const m of legalMoves(state)) n += perft(applyMove(state, m), depth - 1);
+  return n;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Position strings (for tests, bug reports and saved games)
+//   "<rank5>/<rank4>/.../<rank1> <turn> <reserveR>,<reserveW> <scoreR>,<scoreW>"
+//   cells separated by ',', '-' = empty, otherwise the stack bottom->top, e.g. "-,-,rw,-,-/..."
+//   everything after the board is optional. Missing reserves = disks minus disks on board.
+// ---------------------------------------------------------------------------------------------
+
+function serializePosition(state) {
+  const { size } = state.config;
+  const ranks = [];
+  for (let r = size - 1; r >= 0; r--) {
+    ranks.push(state.cells.slice(r * size, r * size + size).map((c) => c || '-').join(','));
+  }
+  return `${ranks.join('/')} ${state.turn} ${state.reserve.r},${state.reserve.w} ${state.score.r},${state.score.w}`;
+}
+
+function parsePosition(text, configInput = {}) {
+  const parts = String(text).trim().split(/\s+/);
+  const rows = parts[0].split('/');
+  const config = normalizeConfig({ size: rows.length, ...configInput });
+  const { size } = config;
+  if (rows.length !== size) throw new RangeError(`Expected ${size} ranks, got ${rows.length}.`);
+  const cells = new Array(size * size).fill('');
+  rows.forEach((row, i) => {
+    const toks = row.split(',');
+    if (toks.length !== size) throw new RangeError(`Rank ${size - i} needs ${size} cells.`);
+    toks.forEach((tok, f) => {
+      if (tok === '-') return;
+      if (!/^[rw]+$/.test(tok)) throw new RangeError(`Bad cell "${tok}".`);
+      if (tok.length >= KING_HEIGHT) throw new RangeError(`Tower of ${tok.length} disks is not a valid position.`);
+      cells[(size - 1 - i) * size + f] = tok;
+    });
+  });
+  const turn = parts[1] || config.firstPlayer;
+  if (turn !== RED && turn !== WHITE) throw new RangeError(`Bad side to move "${turn}".`);
+  const onBoard = countDisks(cells);
+  let reserve;
+  if (parts[2]) {
+    const [a, b] = parts[2].split(',').map(Number);
+    reserve = { r: a, w: b };
+  } else {
+    reserve = { r: config.disks - onBoard.r, w: config.disks - onBoard.w };
+  }
+  if (!(reserve.r >= 0 && reserve.w >= 0 && Number.isInteger(reserve.r) && Number.isInteger(reserve.w))) {
+    throw new RangeError('Invalid reserves.');
+  }
+  let score = { r: 0, w: 0 };
+  if (parts[3]) {
+    const [a, b] = parts[3].split(',').map(Number);
+    score = { r: a, w: b };
+  }
+  return makeState(config, cells, turn, reserve, score);
+}
+
+/** Human-readable board for debugging. */
+function toAscii(state) {
+  const { size } = state.config;
+  const w = Math.max(3, ...state.cells.map((c) => c.length + 1));
+  const lines = [];
+  for (let r = size - 1; r >= 0; r--) {
+    lines.push(`${r + 1}  ` + state.cells.slice(r * size, r * size + size).map((c) => (c || '.').padEnd(w)).join(''));
+  }
+  lines.push('   ' + [...FILES.slice(0, size)].map((f) => f.padEnd(w)).join(''));
+  return lines.join('\n');
+}
+
+/**
+ * Chess-style clocks. No DOM and no real timers: every method takes the current time in milliseconds, so the
+ * logic is deterministic and a future server can run exactly the same code.
+ *
+ * Rules (as on Lichess):
+ *  - a player's clock does not run until BOTH players have made their first move;
+ *  - a player's first move is free: nothing is deducted and no increment is added;
+ *  - every later move deducts the time used and then adds the increment;
+ *  - with base time 0 each player starts with the increment as their time (0 + 0 is not allowed).
+ */
+
+/** Allowed base times in minutes (0, 1/4, 1/2, 3/4, 1..20, 25..60 by 5, 75..180 by 15). */
+const BASE_MINUTES = [
+  0, 0.25, 0.5, 0.75, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+  25, 30, 35, 40, 45, 50, 55, 60, 75, 90, 105, 120, 135, 150, 165, 180,
+];
+
+/** Allowed increments in seconds. */
+const INCREMENT_SECONDS = [
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+  25, 30, 35, 40, 45, 50, 55, 60, 90, 120, 150, 180,
+];
+
+/** Index of the allowed value nearest to `value`. */
+function nearestIndex(list, value) {
+  let best = 0;
+  for (let i = 1; i < list.length; i++) if (Math.abs(list[i] - value) < Math.abs(list[best] - value)) best = i;
+  return best;
+}
+
+const FRACTIONS = { 0.25: '¼', 0.5: '½', 0.75: '¾' };
+
+/** 0.25 -> "¼", 5 -> "5". */
+function formatBase(minutes) {
+  return FRACTIONS[minutes] || String(minutes);
+}
+
+/** Reads "5", "0.25", "1/4", "¼", "1,5" into a number of minutes; NaN if it is not a number. */
+function parseNumber(text) {
+  let s = String(text).trim().replace(',', '.');
+  for (const [v, ch] of Object.entries(FRACTIONS)) s = s.replace(ch, ' ' + v);
+  const frac = s.match(/^(\d+)\s*\/\s*(\d+)$/);
+  if (frac) return Number(frac[2]) ? Number(frac[1]) / Number(frac[2]) : NaN;
+  return s.trim() === '' ? NaN : Number(s.trim().split(/\s+/).reduce((a, b) => a + Number(b), 0));
+}
+
+/** Label such as "5+3" or "¼+0". */
+function formatControl(baseMinutes, incSeconds) {
+  return `${formatBase(baseMinutes)}+${incSeconds}`;
+}
+
+/** Builds a clock config from the chosen values; returns null when 0 + 0 is chosen (not allowed). */
+function clockConfig(baseMinutes, incSeconds) {
+  if (baseMinutes === 0 && incSeconds === 0) return null;
+  return { baseMs: baseMinutes * 60000, incMs: incSeconds * 1000 };
+}
+
+const opposite = (c) => (c === 'r' ? 'w' : 'r');
+
+class Clock {
+  constructor(config, now = 0) {
+    this.config = config;
+    const start = config.baseMs > 0 ? config.baseMs : config.incMs;
+    this.left = { r: start, w: start };
+    this.moved = { r: false, w: false };
+    this.running = null; // colour whose time is counting down, or null
+    this.since = now;
+    this.paused = false;
+    this.stopped = false;
+  }
+
+  /** Milliseconds left for `color` at time `now`. */
+  timeLeft(color, now) {
+    const used = this.running === color && !this.paused && !this.stopped ? now - this.since : 0;
+    return Math.max(0, this.left[color] - used);
+  }
+
+  /** The colour whose time has run out, or null. */
+  flagged(now) {
+    return this.running && this.timeLeft(this.running, now) <= 0 ? this.running : null;
+  }
+
+  /** `player` has just moved. */
+  onMove(player, now) {
+    if (this.stopped) return;
+    if (this.running === player) {
+      this.left[player] = Math.max(0, this.timeLeft(player, now)) + this.config.incMs;
+    }
+    this.moved[player] = true;
+    this.running = this.moved.r && this.moved.w ? opposite(player) : null;
+    this.since = now;
+  }
+
+  pause(now) {
+    if (this.paused || this.stopped) return;
+    if (this.running) this.left[this.running] = this.timeLeft(this.running, now);
+    this.paused = true;
+  }
+
+  resume(now) {
+    if (!this.paused) return;
+    this.paused = false;
+    this.since = now;
+  }
+
+  /** The game is over: freeze both clocks. */
+  stop(now) {
+    if (this.stopped) return;
+    if (this.running) this.left[this.running] = this.timeLeft(this.running, now);
+    this.stopped = true;
+  }
+
+  snapshot(now) {
+    return { left: { r: this.timeLeft('r', now), w: this.timeLeft('w', now) }, moved: { ...this.moved }, running: this.running };
+  }
+
+  /** Puts the clock back to a snapshot (used by "take back"). Counting resumes from `now`. */
+  restore(snap, now) {
+    this.left = { ...snap.left };
+    this.moved = { ...snap.moved };
+    this.running = snap.running;
+    this.since = now;
+    this.stopped = false;
+  }
+}
+
+
+/**
+ * Local (hot-seat) game session: both colours are played from the same screen.
+ *
+ * This is the interface the UI talks to. A future RemoteSession (online play) will expose the same members,
+ * so the UI does not change:
+ *   state            current engine state (immutable)
+ *   config           game configuration
+ *   localPlayer      null = this client controls both colours, otherwise 'r' or 'w'
+ *   moves            [{player, notation, move, king}] for every move played so far (up to the newest one)
+ *   index            which position is shown (0 = start, moves.length = newest)
+ *   canMove(color)   may this client move `color` right now?
+ *   legalMoves()     legal moves in the shown position
+ *   submit(move)     -> {ok:true} | {ok:false, code, error}; move = object or notation string
+ *   undo/redo/goto   history navigation (local sessions only). In a timed game "undo" is a real take-back that
+ *                    restores both clocks, and moves can only be played from the newest position.
+ *   clock, timed     the Clock (or null) and whether the game is timed
+ *   timeLeft(color)  milliseconds left, or null in an untimed game
+ *   tick()           ends the game if a clock has run out; returns true when it did
+ *   resign(color)    `color` gives up
+ *   pause/resume     freeze the clocks (while a dialog is open)
+ *   subscribe(fn)    fn(session) is called after every change; returns an unsubscribe function
+ */
+class LocalSession {
+  /**
+   * @param config   engine config
+   * @param options  { clock: {baseMs, incMs} | null, now: () => ms }
+   */
+  constructor(config = {}, options = {}) {
+    this.states = [newGame(config)];
+    this.index = 0;
+    this._subs = new Set();
+    this._now = options.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
+    this.clock = options.clock ? new Clock(options.clock, this._now()) : null;
+    this._snaps = this.clock ? [this.clock.snapshot(this._now())] : [];
+    this._ended = null; // state with an externally decided result (timeout, resignation) for the newest position
+  }
+
+  get timed() {
+    return this.clock !== null;
+  }
+
+  get state() {
+    return this.index === this.states.length - 1 && this._ended ? this._ended : this.states[this.index];
+  }
+
+  /** True while an earlier position is shown. */
+  get viewing() {
+    return this.index !== this.states.length - 1;
+  }
+
+  timeLeft(color) {
+    return this.clock ? this.clock.timeLeft(color, this._now()) : null;
+  }
+
+  pause() {
+    if (this.clock) this.clock.pause(this._now());
+  }
+
+  resume() {
+    if (this.clock) this.clock.resume(this._now());
+  }
+
+  _end(winner, reason) {
+    const live = this._ended || this.states[this.states.length - 1];
+    this._ended = finish(live, winner, reason);
+    this.index = this.states.length - 1;
+    if (this.clock) this.clock.stop(this._now());
+    this._emit();
+  }
+
+  tick() {
+    if (!this.clock || this._ended || this.states[this.states.length - 1].result) return false;
+    const flagged = this.clock.flagged(this._now());
+    if (!flagged) return false;
+    this._end(flagged === 'r' ? 'w' : 'r', 'timeout');
+    return true;
+  }
+
+  resign(color) {
+    const live = this._ended || this.states[this.states.length - 1];
+    if (live.result) return false;
+    this._end(color === 'r' ? 'w' : 'r', 'resignation');
+    return true;
+  }
+
+  get config() {
+    return this.state.config;
+  }
+
+  get localPlayer() {
+    return null;
+  }
+
+  get moves() {
+    return this.states.slice(1).map((s) => s.last);
+  }
+
+  get canUndo() {
+    if (this._ended) return true;
+    return this.timed ? this.states.length > 1 : this.index > 0;
+  }
+
+  get canRedo() {
+    return !this.timed && this.index < this.states.length - 1;
+  }
+
+  canMove(color) {
+    const st = this.state;
+    if (this.timed && this.viewing) return false;
+    return !st.result && st.turn === color && (this.localPlayer === null || this.localPlayer === color);
+  }
+
+  legalMoves() {
+    return legalMoves(this.state);
+  }
+
+  submit(move) {
+    if (this.timed && this.viewing) return { ok: false, code: 'VIEWING', error: 'Return to the latest position to play.' };
+    if (this.tick()) return { ok: false, code: 'GAME_OVER', error: 'The game is over.' };
+    try {
+      const mover = this.state.turn;
+      const next = applyMove(this.state, move);
+      this.states = this.states.slice(0, this.index + 1);
+      this.states.push(next);
+      this._ended = null;
+      this.index++;
+      if (this.clock) {
+        const now = this._now();
+        this.clock.onMove(mover, now);
+        if (next.result) this.clock.stop(now);
+        this._snaps.length = this.states.length - 1;
+        this._snaps.push(this.clock.snapshot(now));
+      }
+      this._emit();
+      return { ok: true };
+    } catch (e) {
+      if (e instanceof IllegalMoveError) return { ok: false, code: e.code, error: e.message };
+      throw e;
+    }
+  }
+
+  undo() {
+    if (!this.canUndo) return false;
+    if (this._ended) {
+      // the game was ended from outside the board (timeout, resignation): take that back, keep the moves
+      this._ended = null;
+      this.index = this.states.length - 1;
+      if (this.clock) {
+        const now = this._now();
+        this.clock.restore(this._snaps[this._snaps.length - 1], now);
+        if (this.states[this.index].result) this.clock.stop(now);
+      }
+      this._emit();
+      return true;
+    }
+    if (this.timed) {
+      // take-back: drop the newest move and put both clocks back as they were before it
+      this.states.pop();
+      this._snaps.pop();
+      this._ended = null;
+      this.index = this.states.length - 1;
+      this.clock.restore(this._snaps[this._snaps.length - 1], this._now());
+      if (this.states[this.index].result) this.clock.stop(this._now());
+      this._emit();
+      return true;
+    }
+    this._ended = null;
+    this.index--;
+    this._emit();
+    return true;
+  }
+
+  redo() {
+    if (!this.canRedo) return false;
+    this.index++;
+    this._emit();
+    return true;
+  }
+
+  goto(i) {
+    const j = Math.max(0, Math.min(this.states.length - 1, i));
+    if (j === this.index) return;
+    this.index = j;
+    this._emit();
+  }
+
+  subscribe(fn) {
+    this._subs.add(fn);
+    return () => this._subs.delete(fn);
+  }
+
+  _emit() {
+    for (const fn of this._subs) fn(this);
+  }
+}
+
+/**
+ * Translations. Flat key -> string dictionaries, one per language (English is the reference).
+ *  - {name} placeholders are replaced from the params object.
+ *  - A value may be an object of plural forms ({one, few, many, other}); the form is picked with Intl.PluralRules
+ *    from params.n.
+ *  - Sentences that mention a colour have one key per colour (".r" / ".w"), so every language can use the
+ *    grammatically correct form instead of gluing a colour word into a template.
+ *  - Values prefixed "rules." / ending in "Html" may contain trusted inline HTML (<b>, <code>).
+ * To add a language: add an entry to LANGUAGES and a dictionary to STRINGS with the same keys (the tests check it).
+ */
+
+const LANGUAGES = [
+  { code: 'en', name: 'English' },
+  { code: 'hu', name: 'Magyar' },
+  { code: 'de', name: 'Deutsch' },
+  { code: 'fr', name: 'Français' },
+  { code: 'ru', name: 'Русский' },
+  { code: 'es', name: 'Español' },
+];
+
+const DEFAULT_LANGUAGE = 'en';
+
+const STRINGS = {
+  en: {
+    tag: 'based on Six MaKING by József Dorsonczky',
+    'btn.new': 'New game',
+    'btn.settings': 'Settings',
+    'btn.rules': 'Rules',
+    'btn.undo': 'Undo',
+    'btn.redo': 'Redo',
+    'btn.close': 'Close',
+    'btn.cancel': 'Cancel',
+    'btn.start': 'Start game',
+    'btn.view': 'View board',
+    'btn.takeBack': 'Take back last move',
+    'h.moves': 'Moves',
+    'h.selection': 'Selection',
+    'moves.start': 'Start',
+    'aria.board': 'Game board',
+    'ng.title': 'New game',
+    'ng.mode': 'Mode',
+    'mode.classic': 'Classic',
+    'mode.classic.desc': 'The first King ends the game. The colour on top wins.',
+    'mode.marathon': 'Marathon',
+    'mode.marathon.desc': 'Each King scores a point for the colour on top and is removed. First to the target score wins.',
+    'ng.points': 'Points to win',
+    'ng.summary': '{size} × {size} board · first move: {first} · repetition draw: {state}',
+    'ng.change': 'Change in Settings',
+    'state.on': 'on',
+    'state.off': 'off',
+    'set.title': 'Settings',
+    'set.language': 'Language',
+    'set.board': 'Board',
+    'set.board5': '5 × 5, 16 disks each',
+    'set.board4': '4 × 4, 12 disks each',
+    'set.first': 'First move',
+    'set.draw3': 'Draw when the same position occurs three times',
+    'set.note': 'Board size, first move and the repetition rule apply from the next new game.',
+    'color.r': 'Red',
+    'color.w': 'White',
+    'color.initial.r': 'R',
+    'color.initial.w': 'W',
+    'status.toMove.r': 'Red to move',
+    'status.toMove.w': 'White to move',
+    'flag.toMove': 'to move',
+    'res.win.r': 'Red wins',
+    'res.win.w': 'White wins',
+    'res.draw': 'Draw',
+    'res.drawSub': 'The same position occurred three times.',
+    'res.kingSub.r': 'A King of {n} disks was built on {sq} with red on top.',
+    'res.kingSub.w': 'A King of {n} disks was built on {sq} with white on top.',
+    'res.pointsSub.r': 'Red reached the target score ({n}).',
+    'res.pointsSub.w': 'White reached the target score ({n}).',
+    'evt.king': 'King built on {sq} ({n} disks).',
+    'evt.scores.r': 'Red scores.',
+    'evt.scores.w': 'White scores.',
+    'evt.returned': 'Disks returned to the reserves: {r} red, {w} white.',
+    'lbl.point.r': '+1 Red',
+    'lbl.point.w': '+1 White',
+    'players.reserveHtml': '<b>{n}</b> in reserve',
+    'players.points': 'Points: {s} / {w}',
+    'disks': { one: '{n} disk', other: '{n} disks' },
+    'piece.pawn': 'pawn',
+    'piece.rook': 'rook',
+    'piece.knight': 'knight',
+    'piece.bishop': 'bishop',
+    'piece.queen': 'queen',
+    'piece.king': 'king',
+    'piece.help.pawn': 'Moves one step, orthogonally.',
+    'piece.help.rook': 'Slides orthogonally.',
+    'piece.help.knight': 'Jumps in an L shape.',
+    'piece.help.bishop': 'Slides diagonally.',
+    'piece.help.queen': 'Slides in any of the 8 directions.',
+    'piece.help.king': 'This tower is a King.',
+    'sel.empty': 'Click a tower to pick it up. Click one of its disks to take that disk and the ones above it.',
+    'sel.desc': '{piece}, {disks}. {help}',
+    'sel.toMove': 'Disks to move',
+    'sel.fewer': 'Move one disk fewer',
+    'sel.more': 'Move one disk more',
+    'sel.dest': 'Destinations highlighted: {n}.',
+    'sel.noDest': 'No legal destination for this many disks.',
+    'sel.kingGood': 'Some destinations build a King with your colour on top.',
+    'sel.kingBad.r': 'Some destinations build a King with red on top, which helps red.',
+    'sel.kingBad.w': 'Some destinations build a King with white on top, which helps white.',
+    'hint.default': 'Click an empty square to place a disk, or a tower to move it.',
+    'hint.selected': 'Click a highlighted tower to move. Click a disk to change how many move. Esc cancels.',
+    'hint.over': 'Game over. Use the move list to look back through the game.',
+    'hint.noDisks.r': 'Red has no disks left in reserve and must move a tower.',
+    'hint.noDisks.w': 'White has no disks left in reserve and must move a tower.',
+    'hover.empty': '{sq}: empty',
+    'hover.tower.r': '{sq}: {piece}, {disks}, red on top. Bottom to top: {order}',
+    'hover.tower.w': '{sq}: {piece}, {disks}, white on top. Bottom to top: {order}',
+    'notice.noMoves': 'No legal moves from {sq} right now.',
+    'mv.title.r': 'Red, move {n}',
+    'mv.title.w': 'White, move {n}',
+    'err.GAME_OVER': 'The game is over.',
+    'err.MALFORMED': 'That move is not valid.',
+    'err.SQUARE_OCCUPIED': 'That square is not empty.',
+    'err.NO_DISKS': 'No disks left in reserve.',
+    'err.EMPTY_SOURCE': 'There is no tower there.',
+    'err.BAD_COUNT': 'That many disks cannot be moved.',
+    'err.UNREACHABLE': 'That tower cannot move there.',
+    'err.KO': 'Ko rule: this would recreate the position from two moves ago.',
+    'set.time': 'Time control',
+    'set.unlimited': 'Unlimited time',
+    'set.base': 'Base time (minutes)',
+    'set.inc': 'Increment (seconds)',
+    'time.unlimited': 'unlimited',
+    'ng.time': 'time: {time}',
+    'set.timeNote': 'Clocks start after both players have made their first move. With a base time of 0, each player starts with the increment.',
+    'btn.resign': 'Resign',
+    'resign.who': 'Who resigns?',
+    'err.VIEWING': 'Return to the latest move to play.',
+    'hint.viewing': 'Viewing an earlier position. Use the last-move button to return.',
+    'nav.first': 'First move',
+    'nav.prev': 'Previous move',
+    'nav.next': 'Next move',
+    'nav.last': 'Latest move',
+    'res.timeSub.r': 'White ran out of time.',
+    'res.timeSub.w': 'Red ran out of time.',
+    'res.resignSub.r': 'White resigned.',
+    'res.resignSub.w': 'Red resigned.',
+    'unit.min': 'min',
+    'unit.sec': 's',
+    'btn.gameSettings': 'Game settings',
+    'btn.back': 'Back',
+    'gs.arrows': 'Up and down arrow keys',
+    'gs.upMore': 'Up: more disks',
+    'gs.upFewer': 'Up: fewer disks',
+    'rules.title': 'How to play',
+    'rules.goal': '<b>Goal.</b> Build a tower of six or more disks, a King, with your colour on top.',
+    'rules.turn':
+      '<b>Your turn.</b> Do one of two things: place a disk from your reserve on an empty square, or move a tower, or just the top disks of a tower, onto another tower. Every move ends on top of another tower. Nothing is captured.',
+    'rules.h.pieces': 'Towers are pieces',
+    'rules.th.height': 'Height',
+    'rules.th.moves': 'Moves like',
+    'rules.th.where': 'Where it can land',
+    'rules.land.pawn': 'An adjacent tower, up, down, left or right',
+    'rules.land.rook': 'The first tower along a row or column',
+    'rules.land.knight': 'A tower an L-shaped jump away',
+    'rules.land.bishop': 'The first tower along a diagonal',
+    'rules.land.queen': 'The first tower in any of the 8 directions',
+    'rules.land.king': 'The tower that ends the game',
+    'rules.split':
+      'You may move only the top disks of a tower. They move the way the whole tower would, for example 2 disks off a bishop (4 disks) still move diagonally. Either colour\'s towers can be moved. The top disk only decides who benefits if the tower becomes a King, so building one with your opponent\'s colour on top hands them the win.',
+    'rules.ko': '<b>Ko.</b> You may not undo your opponent\'s last move, that is, recreate the position from two moves earlier.',
+    'rules.h.marathon': 'Marathon mode',
+    'rules.marathon':
+      'A King is removed from the board, every disk in it returns to its owner\'s reserve, and the colour on top scores a point. Play continues with the opponent of the player who built it. The first to the target score wins.',
+    'rules.h.controls': 'Controls',
+    'rules.controls':
+      'Click an empty square to place. Click a tower to pick it up, or one of its disks to take that disk and those above it. Click a highlighted tower to move. <code>Esc</code> cancels. Keys: <code>1</code>–<code>9</code> disks to move, <code>U</code> undo, <code>R</code> redo, <code>N</code> new game, arrows step through the game. <code>↑</code>/<code>↓</code> change the number of disks; going below one puts the tower down.',
+    'rules.credit': 'Six-High Chess is based on Six MaKING, a game by József Dorsonczky.',
+  },
+
+  hu: {
+    tag: 'Dorsonczky József Six MaKING játéka alapján',
+    'btn.new': 'Új játék',
+    'btn.settings': 'Beállítások',
+    'btn.rules': 'Szabályok',
+    'btn.undo': 'Visszavonás',
+    'btn.redo': 'Újra',
+    'btn.close': 'Bezár',
+    'btn.cancel': 'Mégse',
+    'btn.start': 'Játék indítása',
+    'btn.view': 'Tábla megtekintése',
+    'btn.takeBack': 'Utolsó lépés visszavonása',
+    'h.moves': 'Lépések',
+    'h.selection': 'Kijelölés',
+    'moves.start': 'Kezdés',
+    'aria.board': 'Játéktábla',
+    'ng.title': 'Új játék',
+    'ng.mode': 'Mód',
+    'mode.classic': 'Klasszikus',
+    'mode.classic.desc': 'Az első király véget vet a játéknak. Az nyer, akinek a színe van felül.',
+    'mode.marathon': 'Maraton',
+    'mode.marathon.desc': 'Minden király egy pontot ér annak a színnek, amelyik felül van, majd lekerül a tábláról. Az nyer, aki először eléri a célpontszámot.',
+    'ng.points': 'Győzelemhez szükséges pont',
+    'ng.summary': '{size} × {size} tábla · első lépés: {first} · ismétlési döntetlen: {state}',
+    'ng.change': 'Módosítás a Beállításokban',
+    'state.on': 'be',
+    'state.off': 'ki',
+    'set.title': 'Beállítások',
+    'set.language': 'Nyelv',
+    'set.board': 'Tábla',
+    'set.board5': '5 × 5, játékosonként 16 korong',
+    'set.board4': '4 × 4, játékosonként 12 korong',
+    'set.first': 'Első lépés',
+    'set.draw3': 'Döntetlen, ha ugyanaz az állás háromszor megismétlődik',
+    'set.note': 'A tábla mérete, az első lépés és az ismétlési szabály a következő új játéktól érvényes.',
+    'color.r': 'Piros',
+    'color.w': 'Fehér',
+    'color.initial.r': 'P',
+    'color.initial.w': 'F',
+    'status.toMove.r': 'Piros következik',
+    'status.toMove.w': 'Fehér következik',
+    'flag.toMove': 'következik',
+    'res.win.r': 'Piros nyert',
+    'res.win.w': 'Fehér nyert',
+    'res.draw': 'Döntetlen',
+    'res.drawSub': 'Ugyanaz az állás háromszor előfordult.',
+    'res.kingSub.r': '{sq} mezőn {n} korongos király épült, felül piros.',
+    'res.kingSub.w': '{sq} mezőn {n} korongos király épült, felül fehér.',
+    'res.pointsSub.r': 'Piros elérte a célpontszámot ({n}).',
+    'res.pointsSub.w': 'Fehér elérte a célpontszámot ({n}).',
+    'evt.king': 'Király épült: {sq} ({n} korong).',
+    'evt.scores.r': 'Piros pontot szerez.',
+    'evt.scores.w': 'Fehér pontot szerez.',
+    'evt.returned': 'Visszakerült a tartalékba: {r} piros, {w} fehér korong.',
+    'lbl.point.r': '+1 Piros',
+    'lbl.point.w': '+1 Fehér',
+    'players.reserveHtml': '<b>{n}</b> tartalékban',
+    'players.points': 'Pont: {s} / {w}',
+    'disks': { other: '{n} korong' },
+    'piece.pawn': 'gyalog',
+    'piece.rook': 'bástya',
+    'piece.knight': 'huszár',
+    'piece.bishop': 'futó',
+    'piece.queen': 'vezér',
+    'piece.king': 'király',
+    'piece.help.pawn': 'Egyet lép, vízszintesen vagy függőlegesen.',
+    'piece.help.rook': 'Egyenesen csúszik, sor vagy oszlop mentén.',
+    'piece.help.knight': 'L alakban ugrik.',
+    'piece.help.bishop': 'Átlósan csúszik.',
+    'piece.help.queen': 'A 8 irány bármelyikébe csúszik.',
+    'piece.help.king': 'Ez a torony király.',
+    'sel.empty': 'Kattints egy toronyra a felvételhez. Kattints az egyik korongjára, hogy az és a fölötte lévők legyenek kijelölve.',
+    'sel.desc': '{piece}, {disks}. {help}',
+    'sel.toMove': 'Mozgatandó korongok',
+    'sel.fewer': 'Eggyel kevesebb korong',
+    'sel.more': 'Eggyel több korong',
+    'sel.dest': 'Kiemelt célmezők: {n}.',
+    'sel.noDest': 'Ennyi koronggal nincs szabályos célmező.',
+    'sel.kingGood': 'Néhány célmezőn király épülne, felül a saját színeddel.',
+    'sel.kingBad.r': 'Néhány célmezőn király épülne, felül piros, ami a pirosnak kedvez.',
+    'sel.kingBad.w': 'Néhány célmezőn király épülne, felül fehér, ami a fehérnek kedvez.',
+    'hint.default': 'Kattints egy üres mezőre korong lerakásához, vagy egy toronyra a mozgatásához.',
+    'hint.selected': 'Kattints egy kiemelt toronyra a lépéshez. Egy korongra kattintva változtathatod a mozgatott darabszámot. Esc: mégse.',
+    'hint.over': 'Vége a játéknak. A lépéslistával visszanézheted a játszmát.',
+    'hint.noDisks.r': 'Pirosnak elfogyott a tartalék korongja, tornyot kell mozgatnia.',
+    'hint.noDisks.w': 'Fehérnek elfogyott a tartalék korongja, tornyot kell mozgatnia.',
+    'hover.empty': '{sq}: üres',
+    'hover.tower.r': '{sq}: {piece}, {disks}, felül piros. Alulról felfelé: {order}',
+    'hover.tower.w': '{sq}: {piece}, {disks}, felül fehér. Alulról felfelé: {order}',
+    'notice.noMoves': 'A(z) {sq} mezőről most nincs szabályos lépés.',
+    'mv.title.r': 'Piros, {n}. lépés',
+    'mv.title.w': 'Fehér, {n}. lépés',
+    'err.GAME_OVER': 'A játék véget ért.',
+    'err.MALFORMED': 'Érvénytelen lépés.',
+    'err.SQUARE_OCCUPIED': 'Ez a mező nem üres.',
+    'err.NO_DISKS': 'Elfogyott a tartalék korong.',
+    'err.EMPTY_SOURCE': 'Ott nincs torony.',
+    'err.BAD_COUNT': 'Ennyi korongot nem lehet mozgatni.',
+    'err.UNREACHABLE': 'Az a torony oda nem léphet.',
+    'err.KO': 'Ko-szabály: ez a két lépéssel korábbi állást hozná létre újra.',
+    'set.time': 'Időkorlát',
+    'set.unlimited': 'Korlátlan idő',
+    'set.base': 'Alapidő (perc)',
+    'set.inc': 'Növekmény (másodperc)',
+    'time.unlimited': 'korlátlan',
+    'ng.time': 'idő: {time}',
+    'set.timeNote': 'Az órák akkor indulnak, amikor mindkét játékos megtette az első lépését. 0 alapidőnél mindkét játékos a növekménnyel indul.',
+    'btn.resign': 'Feladás',
+    'resign.who': 'Ki adja fel?',
+    'err.VIEWING': 'A játékhoz térj vissza az utolsó lépéshez.',
+    'hint.viewing': 'Korábbi állást nézel. Az utolsó lépés gombbal térhetsz vissza.',
+    'nav.first': 'Első lépés',
+    'nav.prev': 'Előző lépés',
+    'nav.next': 'Következő lépés',
+    'nav.last': 'Utolsó lépés',
+    'res.timeSub.r': 'Fehér ideje lejárt.',
+    'res.timeSub.w': 'Piros ideje lejárt.',
+    'res.resignSub.r': 'Fehér feladta.',
+    'res.resignSub.w': 'Piros feladta.',
+    'unit.min': 'perc',
+    'unit.sec': 'mp',
+    'btn.gameSettings': 'Játékbeállítások',
+    'btn.back': 'Vissza',
+    'gs.arrows': 'Fel és le nyíl billentyűk',
+    'gs.upMore': 'Fel: több korong',
+    'gs.upFewer': 'Fel: kevesebb korong',
+    'rules.title': 'Játékszabály',
+    'rules.goal': '<b>Cél.</b> Építs hat vagy több korongból álló tornyot, vagyis királyt, amelynek tetején a te színed van.',
+    'rules.turn':
+      '<b>A te köröd.</b> Két dolog közül választhatsz: lerakhatsz egy korongot a tartalékodból egy üres mezőre, vagy áthelyezhetsz egy tornyot, illetve egy torony felső korongjait egy másik toronyra. Minden lépés egy másik torony tetején ér véget. Ütés nincs.',
+    'rules.h.pieces': 'A tornyok bábuk',
+    'rules.th.height': 'Magasság',
+    'rules.th.moves': 'Úgy lép, mint a',
+    'rules.th.where': 'Hová léphet',
+    'rules.land.pawn': 'Egy szomszédos toronyra: fel, le, balra vagy jobbra',
+    'rules.land.rook': 'Az első toronyra egy sor vagy oszlop mentén',
+    'rules.land.knight': 'Egy L-alakú ugrásnyira lévő toronyra',
+    'rules.land.bishop': 'Az első toronyra egy átló mentén',
+    'rules.land.queen': 'Az első toronyra a 8 irány bármelyikében',
+    'rules.land.king': 'A torony, amely véget vet a játéknak',
+    'rules.split':
+      'Egy toronynak csak a felső korongjait is mozgathatod. Úgy lépnek, ahogy az egész torony lépne: például egy futó (4 korong) két felső korongja is átlósan mozog. Bármelyik szín tornyát mozgathatod. A felső korong színe csak azt dönti el, kinek kedvez a király: ha az ellenfeled színével építesz királyt, neki adod a győzelmet.',
+    'rules.ko': '<b>Ko-szabály.</b> Nem vonhatod vissza az ellenfeled utolsó lépését, vagyis nem hozhatod létre újra a két lépéssel korábbi állást.',
+    'rules.h.marathon': 'Maraton mód',
+    'rules.marathon':
+      'A király lekerül a tábláról, minden korongja visszakerül a tulajdonosa tartalékába, a felül lévő szín pedig egy pontot kap. A játék a királyt építő játékos ellenfelével folytatódik. Az nyer, aki először eléri a célpontszámot.',
+    'rules.h.controls': 'Irányítás',
+    'rules.controls':
+      'Kattints egy üres mezőre a lerakáshoz. Kattints egy toronyra a felvételhez, vagy egyik korongjára, hogy az és a fölötte lévők legyenek kijelölve. Kattints egy kiemelt toronyra a lépéshez. <code>Esc</code>: mégse. Billentyűk: <code>1</code>–<code>9</code> a mozgatott korongok száma, <code>U</code> visszavonás, <code>R</code> újra, <code>N</code> új játék, nyilak: lépkedés a játszmában. <code>↑</code>/<code>↓</code>: a kijelölt korongok számának változtatása; eggyel alá lépve leteszed a tornyot.',
+    'rules.credit': 'A Six-High Chess Dorsonczky József Six MaKING című játékán alapul.',
+  },
+
+  de: {
+    tag: 'nach Six MaKING von József Dorsonczky',
+    'btn.new': 'Neues Spiel',
+    'btn.settings': 'Einstellungen',
+    'btn.rules': 'Regeln',
+    'btn.undo': 'Zurück',
+    'btn.redo': 'Wiederholen',
+    'btn.close': 'Schließen',
+    'btn.cancel': 'Abbrechen',
+    'btn.start': 'Spiel starten',
+    'btn.view': 'Brett ansehen',
+    'btn.takeBack': 'Letzten Zug zurücknehmen',
+    'h.moves': 'Züge',
+    'h.selection': 'Auswahl',
+    'moves.start': 'Start',
+    'aria.board': 'Spielbrett',
+    'ng.title': 'Neues Spiel',
+    'ng.mode': 'Modus',
+    'mode.classic': 'Klassisch',
+    'mode.classic.desc': 'Der erste König beendet das Spiel. Es gewinnt die Farbe, die oben liegt.',
+    'mode.marathon': 'Marathon',
+    'mode.marathon.desc': 'Jeder König bringt der obenliegenden Farbe einen Punkt und wird entfernt. Wer zuerst die Zielpunktzahl erreicht, gewinnt.',
+    'ng.points': 'Punkte zum Sieg',
+    'ng.summary': '{size} × {size}-Brett · erster Zug: {first} · Remis durch Wiederholung: {state}',
+    'ng.change': 'In den Einstellungen ändern',
+    'state.on': 'an',
+    'state.off': 'aus',
+    'set.title': 'Einstellungen',
+    'set.language': 'Sprache',
+    'set.board': 'Brett',
+    'set.board5': '5 × 5, je 16 Scheiben',
+    'set.board4': '4 × 4, je 12 Scheiben',
+    'set.first': 'Erster Zug',
+    'set.draw3': 'Remis, wenn dieselbe Stellung dreimal auftritt',
+    'set.note': 'Brettgröße, erster Zug und Wiederholungsregel gelten ab dem nächsten neuen Spiel.',
+    'color.r': 'Rot',
+    'color.w': 'Weiß',
+    'color.initial.r': 'R',
+    'color.initial.w': 'W',
+    'status.toMove.r': 'Rot ist am Zug',
+    'status.toMove.w': 'Weiß ist am Zug',
+    'flag.toMove': 'am Zug',
+    'res.win.r': 'Rot gewinnt',
+    'res.win.w': 'Weiß gewinnt',
+    'res.draw': 'Remis',
+    'res.drawSub': 'Dieselbe Stellung ist dreimal aufgetreten.',
+    'res.kingSub.r': 'Auf {sq} entstand ein König aus {n} Scheiben, oben liegt Rot.',
+    'res.kingSub.w': 'Auf {sq} entstand ein König aus {n} Scheiben, oben liegt Weiß.',
+    'res.pointsSub.r': 'Rot hat die Zielpunktzahl erreicht ({n}).',
+    'res.pointsSub.w': 'Weiß hat die Zielpunktzahl erreicht ({n}).',
+    'evt.king': 'König gebaut auf {sq} ({n} Scheiben).',
+    'evt.scores.r': 'Rot punktet.',
+    'evt.scores.w': 'Weiß punktet.',
+    'evt.returned': 'Zurück in den Vorrat: {r} rote, {w} weiße Scheiben.',
+    'lbl.point.r': '+1 Rot',
+    'lbl.point.w': '+1 Weiß',
+    'players.reserveHtml': '<b>{n}</b> im Vorrat',
+    'players.points': 'Punkte: {s} / {w}',
+    'disks': { one: '{n} Scheibe', other: '{n} Scheiben' },
+    'piece.pawn': 'Bauer',
+    'piece.rook': 'Turm',
+    'piece.knight': 'Springer',
+    'piece.bishop': 'Läufer',
+    'piece.queen': 'Dame',
+    'piece.king': 'König',
+    'piece.help.pawn': 'Zieht ein Feld waagerecht oder senkrecht.',
+    'piece.help.rook': 'Gleitet waagerecht oder senkrecht.',
+    'piece.help.knight': 'Springt in L-Form.',
+    'piece.help.bishop': 'Gleitet diagonal.',
+    'piece.help.queen': 'Gleitet in alle 8 Richtungen.',
+    'piece.help.king': 'Dieser Stapel ist ein König.',
+    'sel.empty': 'Klicke auf einen Stapel, um ihn aufzunehmen. Klicke auf eine seiner Scheiben, um diese und alle darüber zu nehmen.',
+    'sel.desc': '{piece}, {disks}. {help}',
+    'sel.toMove': 'Zu bewegende Scheiben',
+    'sel.fewer': 'Eine Scheibe weniger',
+    'sel.more': 'Eine Scheibe mehr',
+    'sel.dest': 'Markierte Zielfelder: {n}.',
+    'sel.noDest': 'Für so viele Scheiben gibt es kein erlaubtes Ziel.',
+    'sel.kingGood': 'Auf manchen Zielfeldern entsteht ein König mit der eigenen Farbe oben.',
+    'sel.kingBad.r': 'Auf manchen Zielfeldern entsteht ein König mit Rot oben, das nützt Rot.',
+    'sel.kingBad.w': 'Auf manchen Zielfeldern entsteht ein König mit Weiß oben, das nützt Weiß.',
+    'hint.default': 'Klicke auf ein leeres Feld, um eine Scheibe zu setzen, oder auf einen Stapel, um ihn zu bewegen.',
+    'hint.selected': 'Klicke auf einen markierten Stapel, um zu ziehen. Klicke auf eine Scheibe, um die Anzahl zu ändern. Esc bricht ab.',
+    'hint.over': 'Spiel beendet. Mit der Zugliste kannst du die Partie durchgehen.',
+    'hint.noDisks.r': 'Rot hat keine Scheiben mehr im Vorrat und muss einen Stapel bewegen.',
+    'hint.noDisks.w': 'Weiß hat keine Scheiben mehr im Vorrat und muss einen Stapel bewegen.',
+    'hover.empty': '{sq}: leer',
+    'hover.tower.r': '{sq}: {piece}, {disks}, oben Rot. Von unten nach oben: {order}',
+    'hover.tower.w': '{sq}: {piece}, {disks}, oben Weiß. Von unten nach oben: {order}',
+    'notice.noMoves': 'Von {sq} aus ist gerade kein Zug möglich.',
+    'mv.title.r': 'Rot, Zug {n}',
+    'mv.title.w': 'Weiß, Zug {n}',
+    'err.GAME_OVER': 'Das Spiel ist beendet.',
+    'err.MALFORMED': 'Dieser Zug ist ungültig.',
+    'err.SQUARE_OCCUPIED': 'Dieses Feld ist nicht leer.',
+    'err.NO_DISKS': 'Keine Scheiben mehr im Vorrat.',
+    'err.EMPTY_SOURCE': 'Dort steht kein Stapel.',
+    'err.BAD_COUNT': 'So viele Scheiben lassen sich nicht bewegen.',
+    'err.UNREACHABLE': 'Dieser Stapel kann dorthin nicht ziehen.',
+    'err.KO': 'Ko-Regel: Dadurch entstünde die Stellung von vor zwei Zügen erneut.',
+    'set.time': 'Bedenkzeit',
+    'set.unlimited': 'Unbegrenzte Zeit',
+    'set.base': 'Grundzeit (Minuten)',
+    'set.inc': 'Zeitzuschlag (Sekunden)',
+    'time.unlimited': 'unbegrenzt',
+    'ng.time': 'Zeit: {time}',
+    'set.timeNote': 'Die Uhren starten, wenn beide Spieler ihren ersten Zug gemacht haben. Bei 0 Minuten Grundzeit beginnt jeder mit dem Zeitzuschlag.',
+    'btn.resign': 'Aufgeben',
+    'resign.who': 'Wer gibt auf?',
+    'err.VIEWING': 'Gehe zum letzten Zug zurück, um zu spielen.',
+    'hint.viewing': 'Du siehst eine frühere Stellung. Mit der Schaltfläche für den letzten Zug kehrst du zurück.',
+    'nav.first': 'Erster Zug',
+    'nav.prev': 'Voriger Zug',
+    'nav.next': 'Nächster Zug',
+    'nav.last': 'Letzter Zug',
+    'res.timeSub.r': 'Weiß hat keine Zeit mehr.',
+    'res.timeSub.w': 'Rot hat keine Zeit mehr.',
+    'res.resignSub.r': 'Weiß hat aufgegeben.',
+    'res.resignSub.w': 'Rot hat aufgegeben.',
+    'unit.min': 'Min.',
+    'unit.sec': 's',
+    'btn.gameSettings': 'Spieleinstellungen',
+    'btn.back': 'Zurück',
+    'gs.arrows': 'Pfeiltasten hoch und runter',
+    'gs.upMore': 'Hoch: mehr Scheiben',
+    'gs.upFewer': 'Hoch: weniger Scheiben',
+    'rules.title': 'Spielregeln',
+    'rules.goal': '<b>Ziel.</b> Baue einen Stapel aus sechs oder mehr Scheiben, einen König, mit deiner Farbe oben.',
+    'rules.turn':
+      '<b>Dein Zug.</b> Du tust eines von beidem: Du setzt eine Scheibe aus deinem Vorrat auf ein leeres Feld, oder du bewegst einen Stapel, oder nur dessen oberste Scheiben, auf einen anderen Stapel. Jeder Zug endet auf einem anderen Stapel. Geschlagen wird nichts.',
+    'rules.h.pieces': 'Stapel sind Figuren',
+    'rules.th.height': 'Höhe',
+    'rules.th.moves': 'Zieht wie',
+    'rules.th.where': 'Mögliche Ziele',
+    'rules.land.pawn': 'Ein angrenzender Stapel: oben, unten, links oder rechts',
+    'rules.land.rook': 'Der erste Stapel in einer Reihe oder Spalte',
+    'rules.land.knight': 'Ein Stapel im Abstand eines Springersprungs (L-Form)',
+    'rules.land.bishop': 'Der erste Stapel auf einer Diagonale',
+    'rules.land.queen': 'Der erste Stapel in einer der 8 Richtungen',
+    'rules.land.king': 'Der Stapel, der das Spiel beendet',
+    'rules.split':
+      'Du darfst auch nur die obersten Scheiben eines Stapels bewegen. Sie ziehen so, wie der ganze Stapel ziehen würde; zum Beispiel ziehen 2 Scheiben von einem Läufer (4 Scheiben) weiterhin diagonal. Stapel beider Farben dürfen bewegt werden. Die oberste Scheibe entscheidet nur, wem ein König nützt: Wer einen König mit der Farbe des Gegners oben baut, schenkt ihm den Sieg.',
+    'rules.ko': '<b>Ko.</b> Du darfst den letzten Zug deines Gegners nicht rückgängig machen, also die Stellung von vor zwei Zügen nicht wiederherstellen.',
+    'rules.h.marathon': 'Marathon-Modus',
+    'rules.marathon':
+      'Ein König wird vom Brett genommen, alle seine Scheiben gehen zurück in den Vorrat ihres Besitzers, und die obenliegende Farbe erhält einen Punkt. Es spielt der Gegner dessen weiter, der den König gebaut hat. Wer zuerst die Zielpunktzahl erreicht, gewinnt.',
+    'rules.h.controls': 'Bedienung',
+    'rules.controls':
+      'Klicke auf ein leeres Feld, um zu setzen. Klicke auf einen Stapel, um ihn aufzunehmen, oder auf eine seiner Scheiben, um diese und alle darüber zu nehmen. Klicke auf einen markierten Stapel, um zu ziehen. <code>Esc</code> bricht ab. Tasten: <code>1</code>–<code>9</code> Anzahl der Scheiben, <code>U</code> zurück, <code>R</code> wiederholen, <code>N</code> neues Spiel, Pfeile blättern durch die Partie. <code>↑</code>/<code>↓</code> ändern die Anzahl der Scheiben; unter eins wird der Stapel abgelegt.',
+    'rules.credit': 'Six-High Chess basiert auf Six MaKING, einem Spiel von József Dorsonczky.',
+  },
+
+  fr: {
+    tag: 'd\'après Six MaKING de József Dorsonczky',
+    'btn.new': 'Nouvelle partie',
+    'btn.settings': 'Paramètres',
+    'btn.rules': 'Règles',
+    'btn.undo': 'Annuler',
+    'btn.redo': 'Rétablir',
+    'btn.close': 'Fermer',
+    'btn.cancel': 'Annuler',
+    'btn.start': 'Commencer',
+    'btn.view': 'Voir le plateau',
+    'btn.takeBack': 'Annuler le dernier coup',
+    'h.moves': 'Coups',
+    'h.selection': 'Sélection',
+    'moves.start': 'Début',
+    'aria.board': 'Plateau de jeu',
+    'ng.title': 'Nouvelle partie',
+    'ng.mode': 'Mode',
+    'mode.classic': 'Classique',
+    'mode.classic.desc': 'Le premier roi met fin à la partie. La couleur au sommet gagne.',
+    'mode.marathon': 'Marathon',
+    'mode.marathon.desc': 'Chaque roi rapporte un point à la couleur du sommet, puis il est retiré. Le premier à atteindre le score cible gagne.',
+    'ng.points': 'Points pour gagner',
+    'ng.summary': 'Plateau {size} × {size} · premier coup : {first} · nulle par répétition : {state}',
+    'ng.change': 'Modifier dans les paramètres',
+    'state.on': 'activé',
+    'state.off': 'désactivé',
+    'set.title': 'Paramètres',
+    'set.language': 'Langue',
+    'set.board': 'Plateau',
+    'set.board5': '5 × 5, 16 disques chacun',
+    'set.board4': '4 × 4, 12 disques chacun',
+    'set.first': 'Premier coup',
+    'set.draw3': 'Partie nulle si la même position se répète trois fois',
+    'set.note': 'La taille du plateau, le premier coup et la règle de répétition s\'appliquent à partir de la prochaine partie.',
+    'color.r': 'Rouge',
+    'color.w': 'Blanc',
+    'color.initial.r': 'R',
+    'color.initial.w': 'B',
+    'status.toMove.r': 'Rouge à jouer',
+    'status.toMove.w': 'Blanc à jouer',
+    'flag.toMove': 'à jouer',
+    'res.win.r': 'Rouge gagne',
+    'res.win.w': 'Blanc gagne',
+    'res.draw': 'Match nul',
+    'res.drawSub': 'La même position est apparue trois fois.',
+    'res.kingSub.r': 'Un roi de {n} disques a été construit en {sq}, rouge au sommet.',
+    'res.kingSub.w': 'Un roi de {n} disques a été construit en {sq}, blanc au sommet.',
+    'res.pointsSub.r': 'Rouge a atteint le score cible ({n}).',
+    'res.pointsSub.w': 'Blanc a atteint le score cible ({n}).',
+    'evt.king': 'Roi construit en {sq} ({n} disques).',
+    'evt.scores.r': 'Rouge marque un point.',
+    'evt.scores.w': 'Blanc marque un point.',
+    'evt.returned': 'Retour dans les réserves : {r} rouges, {w} blancs.',
+    'lbl.point.r': '+1 Rouge',
+    'lbl.point.w': '+1 Blanc',
+    'players.reserveHtml': '<b>{n}</b> en réserve',
+    'players.points': 'Points : {s} / {w}',
+    'disks': { one: '{n} disque', other: '{n} disques' },
+    'piece.pawn': 'pion',
+    'piece.rook': 'tour',
+    'piece.knight': 'cavalier',
+    'piece.bishop': 'fou',
+    'piece.queen': 'dame',
+    'piece.king': 'roi',
+    'piece.help.pawn': 'Avance d\'une case, horizontalement ou verticalement.',
+    'piece.help.rook': 'Glisse horizontalement ou verticalement.',
+    'piece.help.knight': 'Saute en forme de L.',
+    'piece.help.bishop': 'Glisse en diagonale.',
+    'piece.help.queen': 'Glisse dans les 8 directions.',
+    'piece.help.king': 'Cette pile est un roi.',
+    'sel.empty': 'Cliquez sur une pile pour la prendre. Cliquez sur l\'un de ses disques pour prendre ce disque et ceux du dessus.',
+    'sel.desc': '{piece}, {disks}. {help}',
+    'sel.toMove': 'Disques à déplacer',
+    'sel.fewer': 'Un disque de moins',
+    'sel.more': 'Un disque de plus',
+    'sel.dest': 'Destinations en surbrillance : {n}.',
+    'sel.noDest': 'Aucune destination possible avec ce nombre de disques.',
+    'sel.kingGood': 'Certaines destinations construisent un roi avec votre couleur au sommet.',
+    'sel.kingBad.r': 'Certaines destinations construisent un roi avec le rouge au sommet, ce qui avantage le rouge.',
+    'sel.kingBad.w': 'Certaines destinations construisent un roi avec le blanc au sommet, ce qui avantage le blanc.',
+    'hint.default': 'Cliquez sur une case vide pour poser un disque, ou sur une pile pour la déplacer.',
+    'hint.selected': 'Cliquez sur une pile en surbrillance pour jouer. Cliquez sur un disque pour changer le nombre déplacé. Échap annule.',
+    'hint.over': 'Partie terminée. Utilisez la liste des coups pour revoir la partie.',
+    'hint.noDisks.r': 'Rouge n\'a plus de disques en réserve et doit déplacer une pile.',
+    'hint.noDisks.w': 'Blanc n\'a plus de disques en réserve et doit déplacer une pile.',
+    'hover.empty': '{sq} : vide',
+    'hover.tower.r': '{sq} : {piece}, {disks}, rouge au sommet. De bas en haut : {order}',
+    'hover.tower.w': '{sq} : {piece}, {disks}, blanc au sommet. De bas en haut : {order}',
+    'notice.noMoves': 'Aucun coup possible depuis {sq} pour le moment.',
+    'mv.title.r': 'Rouge, coup {n}',
+    'mv.title.w': 'Blanc, coup {n}',
+    'err.GAME_OVER': 'La partie est terminée.',
+    'err.MALFORMED': 'Ce coup n\'est pas valide.',
+    'err.SQUARE_OCCUPIED': 'Cette case n\'est pas vide.',
+    'err.NO_DISKS': 'Plus de disques en réserve.',
+    'err.EMPTY_SOURCE': 'Il n\'y a pas de pile ici.',
+    'err.BAD_COUNT': 'On ne peut pas déplacer autant de disques.',
+    'err.UNREACHABLE': 'Cette pile ne peut pas aller là.',
+    'err.KO': 'Règle du ko : cela recréerait la position d\'il y a deux coups.',
+    'set.time': 'Cadence',
+    'set.unlimited': 'Temps illimité',
+    'set.base': 'Temps de base (minutes)',
+    'set.inc': 'Incrément (secondes)',
+    'time.unlimited': 'illimité',
+    'ng.time': 'temps : {time}',
+    'set.timeNote': 'Les pendules démarrent quand les deux joueurs ont joué leur premier coup. Avec un temps de base de 0, chacun commence avec l\'incrément.',
+    'btn.resign': 'Abandonner',
+    'resign.who': 'Qui abandonne ?',
+    'err.VIEWING': 'Revenez au dernier coup pour jouer.',
+    'hint.viewing': 'Vous regardez une position antérieure. Le bouton du dernier coup permet de revenir.',
+    'nav.first': 'Premier coup',
+    'nav.prev': 'Coup précédent',
+    'nav.next': 'Coup suivant',
+    'nav.last': 'Dernier coup',
+    'res.timeSub.r': 'Le temps de Blanc est écoulé.',
+    'res.timeSub.w': 'Le temps de Rouge est écoulé.',
+    'res.resignSub.r': 'Blanc a abandonné.',
+    'res.resignSub.w': 'Rouge a abandonné.',
+    'unit.min': 'min',
+    'unit.sec': 's',
+    'btn.gameSettings': 'Paramètres de jeu',
+    'btn.back': 'Retour',
+    'gs.arrows': 'Flèches haut et bas',
+    'gs.upMore': 'Haut : plus de disques',
+    'gs.upFewer': 'Haut : moins de disques',
+    'rules.title': 'Règles du jeu',
+    'rules.goal': '<b>But.</b> Construire une pile de six disques ou plus, un roi, avec votre couleur au sommet.',
+    'rules.turn':
+      '<b>Votre tour.</b> Faites l\'une de ces deux choses : poser un disque de votre réserve sur une case vide, ou déplacer une pile, ou seulement les disques du dessus d\'une pile, sur une autre pile. Chaque coup se termine sur une autre pile. Il n\'y a pas de prise.',
+    'rules.h.pieces': 'Les piles sont des pièces',
+    'rules.th.height': 'Hauteur',
+    'rules.th.moves': 'Se déplace comme',
+    'rules.th.where': 'Où elle peut arriver',
+    'rules.land.pawn': 'Une pile adjacente : haut, bas, gauche ou droite',
+    'rules.land.rook': 'La première pile sur une ligne ou une colonne',
+    'rules.land.knight': 'Une pile à un saut en L',
+    'rules.land.bishop': 'La première pile sur une diagonale',
+    'rules.land.queen': 'La première pile dans l\'une des 8 directions',
+    'rules.land.king': 'La pile qui met fin à la partie',
+    'rules.split':
+      'Vous pouvez ne déplacer que les disques du dessus d\'une pile. Ils se déplacent comme la pile entière le ferait : par exemple, 2 disques pris sur un fou (4 disques) vont toujours en diagonale. Les piles des deux couleurs peuvent être déplacées. Le disque du dessus décide seulement qui profite d\'un roi : en construire un avec la couleur de l\'adversaire au sommet lui offre la victoire.',
+    'rules.ko': '<b>Ko.</b> Vous ne pouvez pas annuler le dernier coup de l\'adversaire, c\'est-à-dire recréer la position d\'il y a deux coups.',
+    'rules.h.marathon': 'Mode Marathon',
+    'rules.marathon':
+      'Un roi est retiré du plateau, tous ses disques retournent dans la réserve de leur propriétaire, et la couleur du sommet marque un point. La partie continue avec l\'adversaire de celui qui a construit le roi. Le premier à atteindre le score cible gagne.',
+    'rules.h.controls': 'Commandes',
+    'rules.controls':
+      'Cliquez sur une case vide pour poser un disque. Cliquez sur une pile pour la prendre, ou sur l\'un de ses disques pour prendre ce disque et ceux du dessus. Cliquez sur une pile en surbrillance pour jouer. <code>Échap</code> annule. Touches : <code>1</code>–<code>9</code> nombre de disques, <code>U</code> annuler, <code>R</code> rétablir, <code>N</code> nouvelle partie, flèches pour parcourir la partie. <code>↑</code>/<code>↓</code> changent le nombre de disques ; en dessous de un, la pile est reposée.',
+    'rules.credit': 'Six-High Chess est inspiré de Six MaKING, un jeu de József Dorsonczky.',
+  },
+
+  ru: {
+    tag: 'по игре Six MaKING (József Dorsonczky)',
+    'btn.new': 'Новая игра',
+    'btn.settings': 'Настройки',
+    'btn.rules': 'Правила',
+    'btn.undo': 'Отменить',
+    'btn.redo': 'Вернуть',
+    'btn.close': 'Закрыть',
+    'btn.cancel': 'Отмена',
+    'btn.start': 'Начать игру',
+    'btn.view': 'Показать доску',
+    'btn.takeBack': 'Отменить последний ход',
+    'h.moves': 'Ходы',
+    'h.selection': 'Выбор',
+    'moves.start': 'Начало',
+    'aria.board': 'Игровая доска',
+    'ng.title': 'Новая игра',
+    'ng.mode': 'Режим',
+    'mode.classic': 'Классика',
+    'mode.classic.desc': 'Первый король завершает игру. Побеждает цвет, который сверху.',
+    'mode.marathon': 'Марафон',
+    'mode.marathon.desc': 'Каждый король приносит очко цвету сверху и убирается с доски. Побеждает первый, кто наберёт нужное число очков.',
+    'ng.points': 'Очков для победы',
+    'ng.summary': 'Доска {size} × {size} · первый ход: {first} · ничья по повторению: {state}',
+    'ng.change': 'Изменить в настройках',
+    'state.on': 'вкл.',
+    'state.off': 'выкл.',
+    'set.title': 'Настройки',
+    'set.language': 'Язык',
+    'set.board': 'Доска',
+    'set.board5': '5 × 5, по 16 дисков',
+    'set.board4': '4 × 4, по 12 дисков',
+    'set.first': 'Первый ход',
+    'set.draw3': 'Ничья, если одна и та же позиция встречается три раза',
+    'set.note': 'Размер доски, первый ход и правило повторения действуют со следующей новой игры.',
+    'color.r': 'Красные',
+    'color.w': 'Белые',
+    'color.initial.r': 'К',
+    'color.initial.w': 'Б',
+    'status.toMove.r': 'Ход красных',
+    'status.toMove.w': 'Ход белых',
+    'flag.toMove': 'ходят',
+    'res.win.r': 'Красные победили',
+    'res.win.w': 'Белые победили',
+    'res.draw': 'Ничья',
+    'res.drawSub': 'Одна и та же позиция встретилась три раза.',
+    'res.kingSub.r': 'На {sq} построен король из {n} дисков, сверху красный.',
+    'res.kingSub.w': 'На {sq} построен король из {n} дисков, сверху белый.',
+    'res.pointsSub.r': 'Красные набрали нужное число очков ({n}).',
+    'res.pointsSub.w': 'Белые набрали нужное число очков ({n}).',
+    'evt.king': 'Король построен на {sq} ({n} дисков).',
+    'evt.scores.r': 'Красные получают очко.',
+    'evt.scores.w': 'Белые получают очко.',
+    'evt.returned': 'Вернулись в запас: красных {r}, белых {w}.',
+    'lbl.point.r': '+1 Красные',
+    'lbl.point.w': '+1 Белые',
+    'players.reserveHtml': 'в запасе: <b>{n}</b>',
+    'players.points': 'Очки: {s} / {w}',
+    'disks': { one: '{n} диск', few: '{n} диска', many: '{n} дисков', other: '{n} диска' },
+    'piece.pawn': 'пешка',
+    'piece.rook': 'ладья',
+    'piece.knight': 'конь',
+    'piece.bishop': 'слон',
+    'piece.queen': 'ферзь',
+    'piece.king': 'король',
+    'piece.help.pawn': 'Ходит на одну клетку по горизонтали или вертикали.',
+    'piece.help.rook': 'Скользит по горизонтали или вертикали.',
+    'piece.help.knight': 'Прыгает буквой «Г».',
+    'piece.help.bishop': 'Скользит по диагонали.',
+    'piece.help.queen': 'Скользит в любом из 8 направлений.',
+    'piece.help.king': 'Эта башня — король.',
+    'sel.empty': 'Нажмите на башню, чтобы взять её. Нажмите на один из её дисков, чтобы взять этот диск и все выше него.',
+    'sel.desc': '{piece}, {disks}. {help}',
+    'sel.toMove': 'Сколько дисков перемещать',
+    'sel.fewer': 'На один диск меньше',
+    'sel.more': 'На один диск больше',
+    'sel.dest': 'Подсвеченных целей: {n}.',
+    'sel.noDest': 'Для такого числа дисков нет допустимых ходов.',
+    'sel.kingGood': 'На некоторых полях получится король со своим цветом сверху.',
+    'sel.kingBad.r': 'На некоторых полях получится король с красным сверху, это выгодно красным.',
+    'sel.kingBad.w': 'На некоторых полях получится король с белым сверху, это выгодно белым.',
+    'hint.default': 'Нажмите на пустую клетку, чтобы поставить диск, или на башню, чтобы переместить её.',
+    'hint.selected': 'Нажмите на подсвеченную башню, чтобы сходить. Нажмите на диск, чтобы изменить их число. Esc — отмена.',
+    'hint.over': 'Игра окончена. Список ходов позволяет просмотреть партию.',
+    'hint.noDisks.r': 'У красных закончились диски в запасе, нужно ходить башней.',
+    'hint.noDisks.w': 'У белых закончились диски в запасе, нужно ходить башней.',
+    'hover.empty': '{sq}: пусто',
+    'hover.tower.r': '{sq}: {piece}, {disks}, сверху красный. Снизу вверх: {order}',
+    'hover.tower.w': '{sq}: {piece}, {disks}, сверху белый. Снизу вверх: {order}',
+    'notice.noMoves': 'С поля {sq} сейчас нет допустимых ходов.',
+    'mv.title.r': 'Красные, ход {n}',
+    'mv.title.w': 'Белые, ход {n}',
+    'err.GAME_OVER': 'Игра окончена.',
+    'err.MALFORMED': 'Недопустимый ход.',
+    'err.SQUARE_OCCUPIED': 'Эта клетка не пуста.',
+    'err.NO_DISKS': 'В запасе не осталось дисков.',
+    'err.EMPTY_SOURCE': 'Там нет башни.',
+    'err.BAD_COUNT': 'Столько дисков переместить нельзя.',
+    'err.UNREACHABLE': 'Эта башня не может туда пойти.',
+    'err.KO': 'Правило ко: так воссоздалась бы позиция двухходовой давности.',
+    'set.time': 'Контроль времени',
+    'set.unlimited': 'Без ограничения времени',
+    'set.base': 'Основное время (минуты)',
+    'set.inc': 'Добавка (секунды)',
+    'time.unlimited': 'без ограничения',
+    'ng.time': 'время: {time}',
+    'set.timeNote': 'Часы запускаются, когда оба игрока сделали первый ход. При основном времени 0 каждый начинает с добавки.',
+    'btn.resign': 'Сдаться',
+    'resign.who': 'Кто сдаётся?',
+    'err.VIEWING': 'Вернитесь к последнему ходу, чтобы играть.',
+    'hint.viewing': 'Вы смотрите прежнюю позицию. Кнопка последнего хода вернёт в игру.',
+    'nav.first': 'Первый ход',
+    'nav.prev': 'Предыдущий ход',
+    'nav.next': 'Следующий ход',
+    'nav.last': 'Последний ход',
+    'res.timeSub.r': 'У белых закончилось время.',
+    'res.timeSub.w': 'У красных закончилось время.',
+    'res.resignSub.r': 'Белые сдались.',
+    'res.resignSub.w': 'Красные сдались.',
+    'unit.min': 'мин',
+    'unit.sec': 'с',
+    'btn.gameSettings': 'Настройки игры',
+    'btn.back': 'Назад',
+    'gs.arrows': 'Стрелки вверх и вниз',
+    'gs.upMore': 'Вверх: больше дисков',
+    'gs.upFewer': 'Вверх: меньше дисков',
+    'rules.title': 'Как играть',
+    'rules.goal': '<b>Цель.</b> Построить башню из шести или более дисков, короля, со своим цветом сверху.',
+    'rules.turn':
+      '<b>Ваш ход.</b> Сделайте одно из двух: поставьте диск из запаса на пустую клетку или переместите башню (либо только верхние диски башни) на другую башню. Каждый ход заканчивается на другой башне. Фигуры не бьют.',
+    'rules.h.pieces': 'Башни — это фигуры',
+    'rules.th.height': 'Высота',
+    'rules.th.moves': 'Ходит как',
+    'rules.th.where': 'Куда может встать',
+    'rules.land.pawn': 'На соседнюю башню: вверх, вниз, влево или вправо',
+    'rules.land.rook': 'На первую башню по горизонтали или вертикали',
+    'rules.land.knight': 'На башню на расстоянии прыжка «Г»',
+    'rules.land.bishop': 'На первую башню по диагонали',
+    'rules.land.queen': 'На первую башню в любом из 8 направлений',
+    'rules.land.king': 'Башня, которая завершает игру',
+    'rules.split':
+      'Можно переместить только верхние диски башни. Они ходят так, как ходила бы вся башня: например, 2 диска со слона (4 диска) по-прежнему идут по диагонали. Двигать можно башни любого цвета. Верхний диск лишь определяет, кому выгоден король: построив короля с цветом соперника сверху, вы отдаёте ему победу.',
+    'rules.ko': '<b>Ко.</b> Нельзя отменить последний ход соперника, то есть воссоздать позицию, бывшую два хода назад.',
+    'rules.h.marathon': 'Режим «Марафон»',
+    'rules.marathon':
+      'Король снимается с доски, все его диски возвращаются в запас владельцев, а цвет сверху получает очко. Игра продолжается ходом соперника того, кто построил короля. Побеждает тот, кто первым наберёт нужное число очков.',
+    'rules.h.controls': 'Управление',
+    'rules.controls':
+      'Нажмите на пустую клетку, чтобы поставить диск. Нажмите на башню, чтобы взять её, или на один из дисков, чтобы взять этот диск и все выше. Нажмите на подсвеченную башню, чтобы сходить. <code>Esc</code> — отмена. Клавиши: <code>1</code>–<code>9</code> — число дисков, <code>U</code> — отмена хода, <code>R</code> — вернуть, <code>N</code> — новая игра, стрелки — просмотр партии. <code>↑</code>/<code>↓</code> меняют число дисков; ниже одного башня опускается.',
+    'rules.credit': 'Six-High Chess создана по мотивам игры Six MaKING (József Dorsonczky).',
+  },
+
+  es: {
+    tag: 'basado en Six MaKING de József Dorsonczky',
+    'btn.new': 'Nueva partida',
+    'btn.settings': 'Ajustes',
+    'btn.rules': 'Reglas',
+    'btn.undo': 'Deshacer',
+    'btn.redo': 'Rehacer',
+    'btn.close': 'Cerrar',
+    'btn.cancel': 'Cancelar',
+    'btn.start': 'Empezar',
+    'btn.view': 'Ver tablero',
+    'btn.takeBack': 'Deshacer la última jugada',
+    'h.moves': 'Jugadas',
+    'h.selection': 'Selección',
+    'moves.start': 'Inicio',
+    'aria.board': 'Tablero de juego',
+    'ng.title': 'Nueva partida',
+    'ng.mode': 'Modo',
+    'mode.classic': 'Clásico',
+    'mode.classic.desc': 'El primer rey termina la partida. Gana el color que queda arriba.',
+    'mode.marathon': 'Maratón',
+    'mode.marathon.desc': 'Cada rey da un punto al color de arriba y se retira. Gana quien llegue primero a la puntuación objetivo.',
+    'ng.points': 'Puntos para ganar',
+    'ng.summary': 'Tablero {size} × {size} · primer movimiento: {first} · tablas por repetición: {state}',
+    'ng.change': 'Cambiar en Ajustes',
+    'state.on': 'activado',
+    'state.off': 'desactivado',
+    'set.title': 'Ajustes',
+    'set.language': 'Idioma',
+    'set.board': 'Tablero',
+    'set.board5': '5 × 5, 16 discos cada uno',
+    'set.board4': '4 × 4, 12 discos cada uno',
+    'set.first': 'Primer movimiento',
+    'set.draw3': 'Tablas si la misma posición se repite tres veces',
+    'set.note': 'El tamaño del tablero, el primer movimiento y la regla de repetición se aplican desde la próxima partida.',
+    'color.r': 'Rojas',
+    'color.w': 'Blancas',
+    'color.initial.r': 'R',
+    'color.initial.w': 'B',
+    'status.toMove.r': 'Turno de las rojas',
+    'status.toMove.w': 'Turno de las blancas',
+    'flag.toMove': 'su turno',
+    'res.win.r': 'Ganan las rojas',
+    'res.win.w': 'Ganan las blancas',
+    'res.draw': 'Tablas',
+    'res.drawSub': 'La misma posición se repitió tres veces.',
+    'res.kingSub.r': 'Se construyó un rey de {n} discos en {sq}, con rojo arriba.',
+    'res.kingSub.w': 'Se construyó un rey de {n} discos en {sq}, con blanco arriba.',
+    'res.pointsSub.r': 'Las rojas alcanzaron la puntuación objetivo ({n}).',
+    'res.pointsSub.w': 'Las blancas alcanzaron la puntuación objetivo ({n}).',
+    'evt.king': 'Rey construido en {sq} ({n} discos).',
+    'evt.scores.r': 'Las rojas anotan un punto.',
+    'evt.scores.w': 'Las blancas anotan un punto.',
+    'evt.returned': 'Vuelven a la reserva: {r} rojos, {w} blancos.',
+    'lbl.point.r': '+1 Rojas',
+    'lbl.point.w': '+1 Blancas',
+    'players.reserveHtml': '<b>{n}</b> en reserva',
+    'players.points': 'Puntos: {s} / {w}',
+    'disks': { one: '{n} disco', other: '{n} discos' },
+    'piece.pawn': 'peón',
+    'piece.rook': 'torre',
+    'piece.knight': 'caballo',
+    'piece.bishop': 'alfil',
+    'piece.queen': 'dama',
+    'piece.king': 'rey',
+    'piece.help.pawn': 'Se mueve una casilla en horizontal o vertical.',
+    'piece.help.rook': 'Se desliza en horizontal o vertical.',
+    'piece.help.knight': 'Salta en forma de L.',
+    'piece.help.bishop': 'Se desliza en diagonal.',
+    'piece.help.queen': 'Se desliza en las 8 direcciones.',
+    'piece.help.king': 'Esta pila es un rey.',
+    'sel.empty': 'Haz clic en una pila para cogerla. Haz clic en uno de sus discos para coger ese disco y los de arriba.',
+    'sel.desc': '{piece}, {disks}. {help}',
+    'sel.toMove': 'Discos a mover',
+    'sel.fewer': 'Un disco menos',
+    'sel.more': 'Un disco más',
+    'sel.dest': 'Destinos resaltados: {n}.',
+    'sel.noDest': 'No hay destino legal con esa cantidad de discos.',
+    'sel.kingGood': 'Algunos destinos construyen un rey con tu propio color arriba.',
+    'sel.kingBad.r': 'Algunos destinos construyen un rey con rojo arriba, lo que favorece a las rojas.',
+    'sel.kingBad.w': 'Algunos destinos construyen un rey con blanco arriba, lo que favorece a las blancas.',
+    'hint.default': 'Haz clic en una casilla vacía para colocar un disco, o en una pila para moverla.',
+    'hint.selected': 'Haz clic en una pila resaltada para mover. Haz clic en un disco para cambiar cuántos se mueven. Esc cancela.',
+    'hint.over': 'Fin de la partida. Usa la lista de jugadas para repasarla.',
+    'hint.noDisks.r': 'Las rojas no tienen discos en reserva y deben mover una pila.',
+    'hint.noDisks.w': 'Las blancas no tienen discos en reserva y deben mover una pila.',
+    'hover.empty': '{sq}: vacía',
+    'hover.tower.r': '{sq}: {piece}, {disks}, rojo arriba. De abajo arriba: {order}',
+    'hover.tower.w': '{sq}: {piece}, {disks}, blanco arriba. De abajo arriba: {order}',
+    'notice.noMoves': 'Ahora mismo no hay jugadas legales desde {sq}.',
+    'mv.title.r': 'Rojas, jugada {n}',
+    'mv.title.w': 'Blancas, jugada {n}',
+    'err.GAME_OVER': 'La partida ha terminado.',
+    'err.MALFORMED': 'Esa jugada no es válida.',
+    'err.SQUARE_OCCUPIED': 'Esa casilla no está vacía.',
+    'err.NO_DISKS': 'No quedan discos en la reserva.',
+    'err.EMPTY_SOURCE': 'No hay ninguna pila ahí.',
+    'err.BAD_COUNT': 'No se pueden mover tantos discos.',
+    'err.UNREACHABLE': 'Esa pila no puede moverse ahí.',
+    'err.KO': 'Regla del ko: esto recrearía la posición de hace dos jugadas.',
+    'set.time': 'Control de tiempo',
+    'set.unlimited': 'Tiempo ilimitado',
+    'set.base': 'Tiempo base (minutos)',
+    'set.inc': 'Incremento (segundos)',
+    'time.unlimited': 'ilimitado',
+    'ng.time': 'tiempo: {time}',
+    'set.timeNote': 'Los relojes empiezan cuando ambos jugadores han hecho su primera jugada. Con tiempo base 0, cada uno empieza con el incremento.',
+    'btn.resign': 'Abandonar',
+    'resign.who': '¿Quién abandona?',
+    'err.VIEWING': 'Vuelve a la última jugada para jugar.',
+    'hint.viewing': 'Estás viendo una posición anterior. El botón de la última jugada te devuelve a la partida.',
+    'nav.first': 'Primera jugada',
+    'nav.prev': 'Jugada anterior',
+    'nav.next': 'Jugada siguiente',
+    'nav.last': 'Última jugada',
+    'res.timeSub.r': 'A las blancas se les acabó el tiempo.',
+    'res.timeSub.w': 'A las rojas se les acabó el tiempo.',
+    'res.resignSub.r': 'Las blancas abandonaron.',
+    'res.resignSub.w': 'Las rojas abandonaron.',
+    'unit.min': 'min',
+    'unit.sec': 's',
+    'btn.gameSettings': 'Ajustes de partida',
+    'btn.back': 'Volver',
+    'gs.arrows': 'Flechas arriba y abajo',
+    'gs.upMore': 'Arriba: más discos',
+    'gs.upFewer': 'Arriba: menos discos',
+    'rules.title': 'Cómo se juega',
+    'rules.goal': '<b>Objetivo.</b> Construir una pila de seis o más discos, un rey, con tu color arriba.',
+    'rules.turn':
+      '<b>Tu turno.</b> Haz una de dos cosas: coloca un disco de tu reserva en una casilla vacía, o mueve una pila, o solo los discos de arriba de una pila, sobre otra pila. Todo movimiento termina encima de otra pila. No se captura nada.',
+    'rules.h.pieces': 'Las pilas son piezas',
+    'rules.th.height': 'Altura',
+    'rules.th.moves': 'Se mueve como',
+    'rules.th.where': 'Dónde puede caer',
+    'rules.land.pawn': 'Una pila adyacente: arriba, abajo, izquierda o derecha',
+    'rules.land.rook': 'La primera pila en una fila o columna',
+    'rules.land.knight': 'Una pila a un salto en L',
+    'rules.land.bishop': 'La primera pila en una diagonal',
+    'rules.land.queen': 'La primera pila en cualquiera de las 8 direcciones',
+    'rules.land.king': 'La pila que termina la partida',
+    'rules.split':
+      'Puedes mover solo los discos de arriba de una pila. Se mueven como lo haría la pila entera: por ejemplo, 2 discos de un alfil (4 discos) siguen moviéndose en diagonal. Se pueden mover pilas de ambos colores. El disco de arriba solo decide a quién favorece un rey: si construyes uno con el color del rival arriba, le regalas la victoria.',
+    'rules.ko': '<b>Ko.</b> No puedes deshacer la última jugada de tu rival, es decir, recrear la posición de hace dos jugadas.',
+    'rules.h.marathon': 'Modo Maratón',
+    'rules.marathon':
+      'Un rey se retira del tablero, todos sus discos vuelven a la reserva de su dueño y el color de arriba anota un punto. La partida sigue con el rival de quien construyó el rey. Gana quien primero alcance la puntuación objetivo.',
+    'rules.h.controls': 'Controles',
+    'rules.controls':
+      'Haz clic en una casilla vacía para colocar. Haz clic en una pila para cogerla, o en uno de sus discos para coger ese disco y los de arriba. Haz clic en una pila resaltada para mover. <code>Esc</code> cancela. Teclas: <code>1</code>–<code>9</code> discos a mover, <code>U</code> deshacer, <code>R</code> rehacer, <code>N</code> nueva partida, flechas para recorrer la partida. <code>↑</code>/<code>↓</code> cambian el número de discos; por debajo de uno se suelta la pila.',
+    'rules.credit': 'Six-High Chess se basa en Six MaKING, un juego de József Dorsonczky.',
+  },
+};
+
+let currentLanguage = DEFAULT_LANGUAGE;
+
+function isSupportedLanguage(code) {
+  return LANGUAGES.some((l) => l.code === code);
+}
+
+/** Picks a supported language from a browser locale such as "hu-HU"; falls back to English. */
+function detectLanguage(locale) {
+  const base = String(locale || '').toLowerCase().split('-')[0];
+  return isSupportedLanguage(base) ? base : DEFAULT_LANGUAGE;
+}
+
+function setLanguage(code) {
+  currentLanguage = isSupportedLanguage(code) ? code : DEFAULT_LANGUAGE;
+  return currentLanguage;
+}
+
+function getLanguage() {
+  return currentLanguage;
+}
+
+/** Translates `key` in the current language (falls back to English, then to the key itself). */
+function t(key, params = {}, lang = currentLanguage) {
+  let value = (STRINGS[lang] && STRINGS[lang][key]) ?? STRINGS[DEFAULT_LANGUAGE][key];
+  if (value === undefined) return key;
+  if (typeof value === 'object') {
+    const rule = new Intl.PluralRules(lang).select(Number(params.n));
+    value = value[rule] ?? value.other;
+  }
+  return value.replace(/\{(\w+)\}/g, (m, name) => (name in params ? String(params[name]) : m));
+}
+
+
+// Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
+
+const CELL = 100;
+const DISK = {
+  r: { top: '#dc4a55', side: '#a52c37', edge: '#6f1b25' },
+  w: { top: '#f8f5ee', side: '#c9c2af', edge: '#8c8571' },
+};
+// mode, winPoints: chosen in "New game". size, firstPlayer, drawOnThreefold, language: chosen in "Settings".
+const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true };
+const SETTINGS_KEY = 'sixmaking.settings.v1';
+const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules'];
+const LIFT = 26; // how far selected disks rise above the tower
+
+let settings = { ...DEFAULT_SETTINGS };
+let session = null;
+let selection = null; // { from: 'c3', count: 2 } - the top `count` disks of the tower on `from`
+let legalNow = [];
+let targetInfo = new Map(); // destination square -> { move, king, top }
+let pulsePly = -1;
+let dismissedBannerPly = -1;
+let hoverSquare = null;
+let noticeText = '';
+let noticeTimer = 0;
+let resignOpen = false;
+let lastShownIndex = -1;
+
+const byId = (id) => document.getElementById(id);
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const disksText = (n) => t('disks', { n });
+const colourName = (c) => t('color.' + c);
+const pieceLabel = (h) => t('piece.' + pieceName(h));
+const showNotation = (n) => n.replace('#', '♚︎');
+
+// ------------------------------------------------------------------------------------------------
+// Settings (kept in localStorage when available)
+// ------------------------------------------------------------------------------------------------
+
+function loadSettings() {
+  let s = { ...DEFAULT_SETTINGS };
+  try {
+    const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+    if (stored && typeof stored === 'object') s = { ...s, ...stored };
+  } catch (e) {
+    /* storage unavailable: use defaults */
+  }
+  if (!isSupportedLanguage(s.language)) s.language = detectLanguage(typeof navigator !== 'undefined' ? navigator.language : 'en');
+  if (s.mode !== 'basic' && s.mode !== 'sixth') s.mode = 'basic';
+  if (s.size !== 4 && s.size !== 5) s.size = 5;
+  if (s.firstPlayer !== 'r' && s.firstPlayer !== 'w') s.firstPlayer = 'r';
+  s.winPoints = Math.max(1, Math.min(12, parseInt(s.winPoints, 10) || 6));
+  s.drawOnThreefold = s.drawOnThreefold !== false; // default: three-fold repetition is a draw
+  s.arrowUpMore = s.arrowUpMore !== false; // default: Up selects more disks
+  s.unlimited = s.unlimited !== false; // default: no clocks
+  s.baseMin = BASE_MINUTES[nearestIndex(BASE_MINUTES, Number(s.baseMin))];
+  s.incSec = INCREMENT_SECONDS[nearestIndex(INCREMENT_SECONDS, Number(s.incSec))];
+  if (s.baseMin === 0 && s.incSec === 0) s.incSec = 1;
+  return s;
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+const checkedValue = (name) => {
+  const el = document.querySelector(`input[name="${name}"]:checked`);
+  return el ? el.value : null;
+};
+
+function writeForms() {
+  const set = (name, value) => {
+    const el = document.querySelector(`input[name="${name}"][value="${value}"]`);
+    if (el) el.checked = true;
+  };
+  set('lang', settings.language);
+  set('size', settings.size);
+  set('first', settings.firstPlayer);
+  set('mode', settings.mode);
+  set('arrows', settings.arrowUpMore ? 'more' : 'fewer');
+  byId('threefold').checked = settings.drawOnThreefold;
+  byId('winPoints').value = settings.winPoints;
+  byId('pointsRow').hidden = settings.mode !== 'sixth';
+  byId('unlimited').checked = settings.unlimited;
+  writeTimeFields();
+}
+
+function writeTimeFields() {
+  byId('baseRange').value = nearestIndex(BASE_MINUTES, settings.baseMin);
+  byId('incRange').value = nearestIndex(INCREMENT_SECONDS, settings.incSec);
+  byId('baseText').value = formatBase(settings.baseMin);
+  byId('incText').value = String(settings.incSec);
+  for (const id of ['baseRange', 'incRange', 'baseText', 'incText']) byId(id).disabled = settings.unlimited;
+  byId('timeSet').classList.toggle('off', settings.unlimited);
+}
+
+// 0 + 0 is not allowed: the value that was not just changed gives way.
+function setTime(baseMin, incSec, changed) {
+  if (baseMin === 0 && incSec === 0) {
+    if (changed === 'base') incSec = 1;
+    else baseMin = 0.25;
+  }
+  settings.baseMin = baseMin;
+  settings.incSec = incSec;
+  saveSettings();
+  writeTimeFields();
+}
+
+function clockOption() {
+  return settings.unlimited ? null : clockConfig(settings.baseMin, settings.incSec);
+}
+
+function gameConfig() {
+  return {
+    mode: settings.mode,
+    size: settings.size,
+    firstPlayer: settings.firstPlayer,
+    winPoints: settings.winPoints,
+    drawOnThreefold: settings.drawOnThreefold,
+  };
+}
+
+// ------------------------------------------------------------------------------------------------
+// Language
+// ------------------------------------------------------------------------------------------------
+
+function applyStaticText() {
+  document.documentElement.lang = getLanguage();
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+    el.title = t(el.dataset.i18nTitle);
+    el.setAttribute('aria-label', el.title);
+  });
+  renderRules();
+}
+
+function renderRules() {
+  const pieces = ['pawn', 'rook', 'knight', 'bishop', 'queen', 'king'];
+  const rows = pieces
+    .map((p, i) => `<tr><td>${i + 1 === 6 ? '6+' : i + 1}</td><td>${cap(t('piece.' + p))}</td><td>${t('rules.land.' + p)}</td></tr>`)
+    .join('');
+  byId('rules-body').innerHTML =
+    `<p>${t('rules.goal')}</p><p>${t('rules.turn')}</p>` +
+    `<h3>${t('rules.h.pieces')}</h3>` +
+    `<table class="pieces"><tr><th>${t('rules.th.height')}</th><th>${t('rules.th.moves')}</th><th>${t('rules.th.where')}</th></tr>${rows}</table>` +
+    `<p>${t('rules.split')}</p><p>${t('rules.ko')}</p>` +
+    `<h3>${t('rules.h.marathon')}</h3><p>${t('rules.marathon')}</p>` +
+    `<h3>${t('rules.h.controls')}</h3><p class="keys">${t('rules.controls')}</p>` +
+    `<p class="credit">${t('rules.credit')}</p>`;
+}
+
+function changeLanguage(code) {
+  settings.language = setLanguage(code);
+  saveSettings();
+  applyStaticText();
+  if (session) render();
+}
+
+// ------------------------------------------------------------------------------------------------
+// Game lifecycle
+// ------------------------------------------------------------------------------------------------
+
+function startGame(config, restore) {
+  session = new LocalSession(config, { clock: clockOption() });
+  if (restore && Array.isArray(restore.moves)) {
+    for (const m of restore.moves) session.submit(m);
+    if (Number.isInteger(restore.index)) session.index = Math.max(0, Math.min(session.states.length - 1, restore.index));
+  }
+  session.subscribe(() => {
+    selection = null;
+    render();
+  });
+  selection = null;
+  pulsePly = session.state.plies;
+  dismissedBannerPly = -1;
+  setNotice('');
+  resignOpen = false;
+  render();
+}
+
+// ------------------------------------------------------------------------------------------------
+// Rendering
+// ------------------------------------------------------------------------------------------------
+
+function render() {
+  computeDerived();
+  renderBoard();
+  renderPlayers();
+  renderStatus();
+  renderMoves();
+  renderActions();
+  renderNav();
+  renderBanner();
+  renderHint();
+}
+
+function computeDerived() {
+  const st = session.state;
+  const n = st.config.size;
+  legalNow = session.legalMoves();
+  targetInfo = new Map();
+  if (!selection) return;
+  const fromStack = st.cells[squareIndex(selection.from, n)];
+  const top = fromStack[fromStack.length - 1];
+  for (const m of legalNow) {
+    if (m.type !== 'move' || m.from !== selection.from || m.count !== selection.count) continue;
+    const king = st.cells[squareIndex(m.to, n)].length + m.count >= KING_HEIGHT;
+    targetInfo.set(m.to, { move: m, king, top });
+  }
+}
+
+function stackSvg(stack, cx, baseCy, liftFrom) {
+  const h = stack.length;
+  const rx = 34;
+  const ry = 12;
+  const thick = h > 1 ? Math.min(10, 60 / (h - 1)) : 10;
+  let out = '';
+  for (let i = 0; i < h; i++) {
+    const c = DISK[stack[i]];
+    const lifted = liftFrom !== null && i >= liftFrom;
+    if (lifted && i === liftFrom) {
+      // soft shadow cast by the raised disks onto what is left of the tower
+      out += `<ellipse class="liftshadow" cx="${cx}" cy="${baseCy - i * thick + 2}" rx="${rx - 4}" ry="${ry - 2}"/>`;
+    }
+    const cy = baseCy - i * thick - (lifted ? LIFT : 0);
+    const edge = lifted ? '#ffd36a' : c.edge;
+    const sw = lifted ? 1.8 : 1;
+    out +=
+      `<g class="disk${lifted ? ' sel' : ''}" data-level="${i}">` +
+      `<path d="M${cx - rx} ${cy}v${thick}a${rx} ${ry} 0 0 0 ${2 * rx} 0v${-thick}z" fill="${c.side}" stroke="${edge}" stroke-width="${sw}"/>` +
+      `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${c.top}" stroke="${edge}" stroke-width="${sw}"/>` +
+      `<ellipse cx="${cx}" cy="${cy}" rx="${rx - 10}" ry="${ry - 4}" fill="none" stroke="${c.edge}" stroke-opacity=".28"/>` +
+      `</g>`;
+  }
+  return out;
+}
+
+// Wood: the grain is generated by SVG noise stretched along the vertical axis, so it needs no image files.
+// Few octaves and a narrow value range keep the tiles smooth.
+function woodDefs(S) {
+  const region = `filterUnits="userSpaceOnUse" x="0" y="0" width="${S}" height="${S}" color-interpolation-filters="sRGB"`;
+  return (
+    `<defs>` +
+    `<filter id="woodDark" ${region}>` +
+    `<feTurbulence type="fractalNoise" baseFrequency="0.045 0.0032" numOctaves="2" seed="11" result="n"/>` +
+    `<feColorMatrix in="n" type="matrix" values="0.27 0 0 0 0.26  0.18 0 0 0 0.153  0.105 0 0 0 0.092  0 0 0 0 1" result="c"/>` +
+    `<feComposite in="c" in2="SourceAlpha" operator="in"/></filter>` +
+    `<filter id="woodLight" ${region}>` +
+    `<feTurbulence type="fractalNoise" baseFrequency="0.038 0.003" numOctaves="2" seed="4" result="n"/>` +
+    `<feColorMatrix in="n" type="matrix" values="0.15 0 0 0 0.772  0.13 0 0 0 0.61  0.10 0 0 0 0.436  0 0 0 0 1" result="c"/>` +
+    `<feComposite in="c" in2="SourceAlpha" operator="in"/></filter>` +
+    `<filter id="softShadow" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="3"/></filter>` +
+    `</defs>`
+  );
+}
+
+function renderBoard() {
+  const st = session.state;
+  const n = st.config.size;
+  const S = n * CELL;
+  const sixth = st.config.mode === 'sixth';
+  const canAct = !st.result && session.canMove(st.turn);
+  const canPlace = canAct && st.reserve[st.turn] > 0;
+  const movable = new Set(legalNow.filter((m) => m.type === 'move').map((m) => m.from));
+  const pulse = st.plies !== pulsePly;
+  pulsePly = st.plies;
+  const last = st.last;
+  const lastSquares = new Set(last ? (last.move.type === 'place' ? [last.move.to] : [last.move.from, last.move.to]) : []);
+
+  let svg = `<svg class="board" viewBox="0 0 ${S} ${S}" role="application" aria-label="${t('aria.board')}">`;
+  let darkSquares = '';
+  let lightSquares = '';
+  for (let r = n - 1; r >= 0; r--) {
+    for (let f = 0; f < n; f++) {
+      const rect = `<rect x="${f * CELL}" y="${(n - 1 - r) * CELL}" width="${CELL}" height="${CELL}"/>`;
+      if ((f + r) % 2 === 0) darkSquares += rect;
+      else lightSquares += rect;
+    }
+  }
+  svg += woodDefs(S) + `<g filter="url(#woodDark)">${darkSquares}</g><g filter="url(#woodLight)">${lightSquares}</g>`;
+
+  for (let r = n - 1; r >= 0; r--) {
+    for (let f = 0; f < n; f++) {
+      const idx = r * n + f;
+      const sq = squareName(idx, n);
+      const stack = st.cells[idx];
+      const x = f * CELL;
+      const y = (n - 1 - r) * CELL;
+      const isSel = selection && selection.from === sq;
+      const tgt = targetInfo.get(sq);
+      const actionable = stack ? (selection ? Boolean(tgt) || movable.has(sq) : movable.has(sq) && canAct) : canPlace || Boolean(selection);
+      const cls = ['cell', stack ? 'tower' : 'empty'];
+      if (actionable && canAct) cls.push('actionable');
+      if (pulse && lastSquares.has(sq)) cls.push('pulse');
+      const tone = (f + r) % 2 ? 'onlight' : 'ondark';
+      svg += `<g class="${cls.join(' ')}" data-sq="${sq}">`;
+      svg += `<rect class="sq" x="${x}" y="${y}" width="${CELL}" height="${CELL}"/>`;
+      if (lastSquares.has(sq)) svg += `<rect class="lastring" x="${x + 2}" y="${y + 2}" width="${CELL - 4}" height="${CELL - 4}" rx="1"/>`;
+      if (f === 0) svg += `<text class="coord ${tone}" x="${x + 6}" y="${y + 15}">${r + 1}</text>`;
+      if (r === 0) svg += `<text class="coord ${tone}" x="${x + CELL - 7}" y="${y + CELL - 7}" text-anchor="end">${'abcdefgh'[f]}</text>`;
+      if (isSel) svg += `<rect class="selring" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
+
+      if (stack) {
+        const liftFrom = isSel ? stack.length - selection.count : null;
+        svg += `<g class="stack"><ellipse class="shadow" cx="${x + CELL / 2}" cy="${y + CELL - 17}" rx="38" ry="12" filter="url(#softShadow)"/>${stackSvg(stack, x + CELL / 2, y + CELL - 30, liftFrom)}</g>`;
+        const h = stack.length;
+        svg += `<g class="badge"><circle cx="${x + CELL - 16}" cy="${y + 17}" r="11"/><text x="${x + CELL - 16}" y="${y + 17.5}">${h >= KING_HEIGHT ? '♚︎' : h}</text></g>`;
+        svg += `<title>${towerText(sq, stack)}</title>`;
+      } else if (canPlace && !selection) {
+        const c = DISK[st.turn];
+        svg += `<g class="ghost"><path d="M${x + CELL / 2 - 34} ${y + CELL - 30}v10a34 12 0 0 0 68 0v-10z" fill="${c.side}" stroke="${c.edge}"/><ellipse cx="${x + CELL / 2}" cy="${y + CELL - 30}" rx="34" ry="12" fill="${c.top}" stroke="${c.edge}"/></g>`;
+      }
+
+      if (tgt) {
+        svg += `<rect class="tgt${tgt.king ? ' king' : ''}" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
+        if (tgt.king) {
+          const label = sixth ? t('lbl.point.' + tgt.top) : t('res.win.' + tgt.top);
+          svg += `<g class="kinglabel"><rect x="${x + 4}" y="${y + CELL - 24}" width="${CELL - 8}" height="17" rx="2"/><text x="${x + CELL / 2}" y="${y + CELL - 12.5}">♚︎ ${label}</text></g>`;
+        }
+      }
+      if (pulse && last && last.king && sixth && last.king.square === sq) {
+        svg += `<text class="burst" x="${x + CELL / 2}" y="${y + CELL / 2 + 18}">♚︎</text>`;
+      }
+      svg += `</g>`;
+    }
+  }
+  svg += `</svg>`;
+  byId('board').innerHTML = svg;
+}
+
+function sideHtml(c, top) {
+  const st = session.state;
+  const cfg = st.config;
+  let dots = '';
+  for (let i = 0; i < cfg.disks; i++) dots += `<i class="${i < st.reserve[c] ? 'on' : ''}"></i>`;
+  let pts = '';
+  if (cfg.mode === 'sixth') {
+    pts = `<span class="rpts">${t('players.points', { s: st.score[c], w: cfg.winPoints })}</span>`;
+  }
+  const reserve = `<div class="rrow"><span class="dots" aria-hidden="true">${dots}</span><span class="rnum">${t('players.reserveHtml', { n: st.reserve[c] })}</span>${pts}</div>`;
+  const clock = session.timed ? `<div class="clock" data-c="${c}"><span class="cd"></span><small class="ct"></small></div>` : '';
+  const name = `<div class="nameline"><span class="disc"></span><b>${colourName(c)}</b></div>`;
+  return top ? reserve + clock + name : name + clock + reserve;
+}
+
+function renderPlayers() {
+  const st = session.state;
+  const set = (id, c, top) => {
+    const el = byId(id);
+    el.className = `pside ${c}${!st.result && st.turn === c ? ' active' : ''}`;
+    el.innerHTML = sideHtml(c, top);
+  };
+  set('side-top', 'w', true);
+  set('side-bottom', 'r', false);
+  updateClocks();
+}
+
+function formatClock(ms) {
+  const total = Math.floor(ms / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  const two = (n) => String(n).padStart(2, '0');
+  return { text: h ? `${h}:${two(m)}:${two(sec)}` : `${two(m)}:${two(sec)}`, tenth: ms < 10000 ? '.' + (Math.floor(ms / 100) % 10) : '' };
+}
+
+function updateClocks() {
+  if (!session || !session.timed) return;
+  const c = session.clock;
+  for (const color of ['r', 'w']) {
+    const el = document.querySelector(`.clock[data-c="${color}"]`);
+    if (!el) continue;
+    const ms = session.timeLeft(color);
+    const running = c.running === color && !c.paused && !c.stopped;
+    const f = formatClock(ms);
+    el.querySelector('.cd').textContent = f.text;
+    el.querySelector('.ct').textContent = f.tenth;
+    el.classList.toggle('running', running);
+    el.classList.toggle('low', ms < 10000 && (running || ms === 0));
+  }
+}
+
+function resultText(st) {
+  const r = st.result;
+  if (r.reason === 'repetition') return { title: t('res.draw'), sub: t('res.drawSub') };
+  const title = t('res.win.' + r.winner);
+  if (r.reason === 'timeout') return { title, sub: t('res.timeSub.' + r.winner) };
+  if (r.reason === 'resignation') return { title, sub: t('res.resignSub.' + r.winner) };
+  if (r.reason === 'king') return { title, sub: t('res.kingSub.' + r.winner, { n: r.stack.length, sq: r.square }) };
+  return { title, sub: t('res.pointsSub.' + r.winner, { n: st.config.winPoints }) };
+}
+
+function renderStatus() {
+  const st = session.state;
+  let html;
+  if (st.result) {
+    const r = resultText(st);
+    html = `<span class="chip ${st.result.winner || 'none'}"></span><strong>${r.title}</strong><span class="evt">${r.sub}</span>`;
+  } else {
+    html = `<span class="chip ${st.turn}"></span><strong>${t('status.toMove.' + st.turn)}</strong>`;
+    const k = st.last && st.last.king;
+    if (k && st.config.mode === 'sixth') {
+      html +=
+        `<span class="evt">${t('evt.king', { sq: k.square, n: k.stack.length })} ${t('evt.scores.' + k.top)} ` +
+        `${t('evt.returned', { r: k.disks.r, w: k.disks.w })}</span>`;
+    }
+  }
+  byId('status').innerHTML = html;
+}
+
+function renderMoves() {
+  const el = byId('moves');
+  const moves = session.moves;
+  const cell = (i) =>
+    `<button type="button" class="mv${session.index === i + 1 ? ' cur' : ''}" data-i="${i + 1}" title="${t('mv.title.' + moves[i].player, { n: i + 1 })}">${showNotation(moves[i].notation)}</button>`;
+  let html = '';
+  for (let i = 0; i < moves.length; i += 2) {
+    html += `<div class="mrow"><span class="n">${i / 2 + 1}</span>${cell(i)}${i + 1 < moves.length ? cell(i + 1) : '<span></span>'}</div>`;
+  }
+  el.innerHTML = html;
+  if (session.index !== lastShownIndex) {
+    lastShownIndex = session.index;
+    const cur = el.querySelector('.cur');
+    if (!cur) el.scrollTop = 0;
+    else if (cur.offsetTop < el.scrollTop) el.scrollTop = cur.offsetTop;
+    else if (cur.offsetTop + cur.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = cur.offsetTop + cur.offsetHeight - el.clientHeight;
+  }
+}
+
+const ICON_TAKEBACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
+const ICON_FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/></svg>';
+
+function renderActions() {
+  const el = byId('mactions');
+  const over = Boolean(session.state.result);
+  if (resignOpen && !over) {
+    el.innerHTML =
+      `<span class="ask">${t('resign.who')}</span>` +
+      `<button type="button" data-resign="r">${colourName('r')}</button><button type="button" data-resign="w">${colourName('w')}</button>` +
+      `<button type="button" data-resign="no" aria-label="${t('btn.cancel')}" title="${t('btn.cancel')}">\u2715</button>`;
+    return;
+  }
+  el.innerHTML =
+    `<button type="button" id="btn-takeback" title="${t('btn.takeBack')} (U)" aria-label="${t('btn.takeBack')}"${session.canUndo ? '' : ' disabled'}>${ICON_TAKEBACK}</button>` +
+    `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${over ? ' disabled' : ''}>${ICON_FLAG}</button>`;
+}
+
+function renderNav() {
+  const last = session.moves.length;
+  byId('nav-first').disabled = session.index === 0;
+  byId('nav-prev').disabled = session.index === 0;
+  byId('nav-next').disabled = session.index === last;
+  byId('nav-last').disabled = session.index === last;
+}
+
+function renderBanner() {
+  const el = byId('banner');
+  const st = session.state;
+  if (!st.result || dismissedBannerPly === st.plies) {
+    el.hidden = true;
+    return;
+  }
+  const r = resultText(st);
+  el.hidden = false;
+  el.innerHTML =
+    `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` +
+    `<div class="brow"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>` +
+    `<button type="button" id="bn-undo">${t('btn.takeBack')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
+}
+
+function defaultHint() {
+  const st = session.state;
+  if (st.result) return t('hint.over');
+  if (session.timed && session.viewing) return t('hint.viewing');
+  if (selection) return t('hint.selected');
+  if (st.reserve[st.turn] === 0) return t('hint.noDisks.' + st.turn);
+  return t('hint.default');
+}
+
+function towerText(sq, stack) {
+  const h = stack.length;
+  const order = stack.split('').map((c) => t('color.initial.' + c)).join(' ');
+  return t('hover.tower.' + stack[h - 1], { sq, piece: pieceLabel(h), disks: disksText(h), order });
+}
+
+function hintFor(sq) {
+  const st = session.state;
+  const stack = st.cells[squareIndex(sq, st.config.size)];
+  return stack ? towerText(sq, stack) : t('hover.empty', { sq });
+}
+
+function renderHint() {
+  byId('hint').textContent = hoverSquare ? hintFor(hoverSquare) : defaultHint();
+  byId('notice').textContent = noticeText;
+}
+
+function setNotice(text) {
+  noticeText = text;
+  clearTimeout(noticeTimer);
+  if (text) {
+    noticeTimer = setTimeout(() => {
+      noticeText = '';
+      if (session) byId('notice').textContent = '';
+    }, 3500);
+  }
+  if (session) byId('notice').textContent = noticeText;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Interaction
+// ------------------------------------------------------------------------------------------------
+
+function submitMove(move) {
+  const res = session.submit(move);
+  if (!res.ok) {
+    setNotice(t('err.' + res.code));
+    selection = null;
+    render();
+  }
+}
+
+function onBoardClick(e) {
+  const cellEl = e.target.closest('.cell');
+  if (!cellEl || !session) return;
+  const st = session.state;
+  if (st.result) return;
+  if (session.timed && session.viewing) {
+    setNotice(t('err.VIEWING'));
+    return;
+  }
+  if (!session.canMove(st.turn)) return;
+  const sq = cellEl.dataset.sq;
+  const diskEl = e.target.closest('.disk');
+  const level = diskEl ? Number(diskEl.dataset.level) : null;
+  const stack = st.cells[squareIndex(sq, st.config.size)];
+  setNotice('');
+
+  if (selection && targetInfo.has(sq)) {
+    submitMove(targetInfo.get(sq).move);
+    return;
+  }
+  if (stack) {
+    const h = stack.length;
+    const count = level === null ? h : h - level;
+    if (selection && selection.from === sq) {
+      selection = selection.count === count ? null : { from: sq, count };
+      render();
+      return;
+    }
+    if (!legalNow.some((m) => m.type === 'move' && m.from === sq)) {
+      setNotice(t('notice.noMoves', { sq }));
+      selection = null;
+      render();
+      return;
+    }
+    selection = { from: sq, count };
+    render();
+    return;
+  }
+  if (selection) {
+    selection = null;
+    render();
+    return;
+  }
+  submitMove({ type: 'place', to: sq });
+}
+
+function onBoardHover(e) {
+  const cellEl = e.target.closest('.cell');
+  const sq = cellEl ? cellEl.dataset.sq : null;
+  if (sq === hoverSquare) return;
+  hoverSquare = sq;
+  if (session) byId('hint').textContent = hoverSquare ? hintFor(hoverSquare) : defaultHint();
+}
+
+function setCount(n) {
+  if (!selection) return;
+  const st = session.state;
+  const h = st.cells[squareIndex(selection.from, st.config.size)].length;
+  if (n < 1) {
+    selection = null; // one disk fewer than one: put the tower down
+    render();
+    return;
+  }
+  if (n > h || n === selection.count) return;
+  selection = { from: selection.from, count: n };
+  render();
+}
+
+function showOverlay(id, visible = true) {
+  for (const o of OVERLAYS) byId(o).hidden = !(visible && o === id);
+  if (session) {
+    if (visible) session.pause();
+    else session.resume();
+  }
+  if (visible) {
+    const focusable = byId(id).querySelector('button.primary') || byId(id).querySelector('button');
+    if (focusable) focusable.focus();
+  }
+}
+
+const anyOverlayOpen = () => OVERLAYS.some((o) => !byId(o).hidden);
+const closeOverlays = () => {
+  OVERLAYS.forEach((o) => (byId(o).hidden = true));
+  if (session) session.resume();
+};
+
+function onKeyDown(e) {
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' && e.target.type === 'number') return;
+  if (anyOverlayOpen()) {
+    if (e.key === 'Escape') closeOverlays();
+    return;
+  }
+  if (!session) return;
+  const k = e.key;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && k.toLowerCase() === 'z') {
+    e.preventDefault();
+    if (e.shiftKey) session.redo();
+    else session.undo();
+    return;
+  }
+  if (mod && k.toLowerCase() === 'y') {
+    e.preventDefault();
+    session.redo();
+    return;
+  }
+  if (mod || e.altKey) return;
+  if (k === 'Escape') {
+    if (selection) {
+      selection = null;
+      render();
+    }
+  } else if (k === 'u' || k === 'U') session.undo();
+  else if (k === 'r' || k === 'R') session.redo();
+  else if (k === 'n' || k === 'N') showOverlay('newgame');
+  else if (k === '?') showOverlay('rules');
+  else if (k === 'ArrowLeft') {
+    e.preventDefault();
+    session.goto(session.index - 1);
+  } else if (k === 'ArrowRight') {
+    e.preventDefault();
+    session.goto(session.index + 1);
+  } else if ((k === 'ArrowUp' || k === 'ArrowDown') && selection) {
+    e.preventDefault();
+    const more = (k === 'ArrowUp') === settings.arrowUpMore;
+    setCount(selection.count + (more ? 1 : -1));
+  } else if (k === '0' && selection) {
+    setCount(0);
+  } else if (/^[1-9]$/.test(k)) setCount(Number(k));
+}
+
+function bindEvents() {
+  const board = byId('board');
+  board.addEventListener('click', onBoardClick);
+  board.addEventListener('mouseover', onBoardHover);
+  board.addEventListener('mouseleave', () => {
+    hoverSquare = null;
+    if (session) byId('hint').textContent = defaultHint();
+  });
+
+  byId('btn-new').addEventListener('click', () => showOverlay('newgame'));
+  byId('btn-settings').addEventListener('click', () => showOverlay('settings'));
+  byId('btn-rules').addEventListener('click', () => showOverlay('rules'));
+  byId('nav-first').addEventListener('click', () => session.goto(0));
+  byId('nav-prev').addEventListener('click', () => session.goto(session.index - 1));
+  byId('nav-next').addEventListener('click', () => session.goto(session.index + 1));
+  byId('nav-last').addEventListener('click', () => session.goto(session.moves.length));
+  byId('mactions').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'btn-takeback') session.undo();
+    else if (b.id === 'btn-resign') {
+      resignOpen = true;
+      renderActions();
+    } else if (b.dataset.resign) {
+      resignOpen = false;
+      if (b.dataset.resign === 'no') renderActions();
+      else session.resign(b.dataset.resign);
+    }
+  });
+  byId('newgame-close').addEventListener('click', closeOverlays);
+  byId('settings-close').addEventListener('click', closeOverlays);
+  byId('rules-close').addEventListener('click', closeOverlays);
+  byId('btn-gamesettings').addEventListener('click', () => showOverlay('gamesettings'));
+  byId('gamesettings-back').addEventListener('click', () => showOverlay('settings'));
+  document.querySelectorAll('input[name="arrows"]').forEach((el) =>
+    el.addEventListener('change', () => {
+      settings.arrowUpMore = el.value === 'more';
+      saveSettings();
+    }),
+  );
+
+  byId('moves').addEventListener('click', (e) => {
+    const b = e.target.closest('.mv');
+    if (b) session.goto(Number(b.dataset.i));
+  });
+
+  byId('banner').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'bn-new') showOverlay('newgame');
+    else if (b.id === 'bn-undo') session.undo();
+    else if (b.id === 'bn-view') {
+      dismissedBannerPly = session.state.plies;
+      renderBanner();
+    }
+  });
+
+  // Settings: take effect immediately (language) or from the next new game (the rest) and are remembered.
+  document.querySelectorAll('input[name="lang"]').forEach((el) => el.addEventListener('change', () => changeLanguage(el.value)));
+  document.querySelectorAll('input[name="size"]').forEach((el) =>
+    el.addEventListener('change', () => {
+      settings.size = Number(el.value);
+      saveSettings();
+        }),
+  );
+  document.querySelectorAll('input[name="first"]').forEach((el) =>
+    el.addEventListener('change', () => {
+      settings.firstPlayer = el.value;
+      saveSettings();
+        }),
+  );
+  byId('threefold').addEventListener('change', (e) => {
+    settings.drawOnThreefold = e.target.checked;
+    saveSettings();
+    });
+
+  // Time control.
+  byId('unlimited').addEventListener('change', (e) => {
+    settings.unlimited = e.target.checked;
+    saveSettings();
+    writeTimeFields();
+    });
+  byId('baseRange').addEventListener('input', (e) => setTime(BASE_MINUTES[Number(e.target.value)], settings.incSec, 'base'));
+  byId('incRange').addEventListener('input', (e) => setTime(settings.baseMin, INCREMENT_SECONDS[Number(e.target.value)], 'inc'));
+  byId('baseText').addEventListener('change', (e) => {
+    const v = parseNumber(e.target.value);
+    setTime(Number.isNaN(v) ? settings.baseMin : BASE_MINUTES[nearestIndex(BASE_MINUTES, v)], settings.incSec, 'base');
+  });
+  byId('incText').addEventListener('change', (e) => {
+    const v = parseNumber(e.target.value);
+    setTime(settings.baseMin, Number.isNaN(v) ? settings.incSec : INCREMENT_SECONDS[nearestIndex(INCREMENT_SECONDS, v)], 'inc');
+  });
+
+  // New game: mode and target score.
+  document.querySelectorAll('input[name="mode"]').forEach((el) =>
+    el.addEventListener('change', () => {
+      settings.mode = el.value;
+      byId('pointsRow').hidden = settings.mode !== 'sixth';
+    }),
+  );
+  byId('btn-start').addEventListener('click', () => {
+    settings.mode = checkedValue('mode') || 'basic';
+    settings.winPoints = Math.max(1, Math.min(12, parseInt(byId('winPoints').value, 10) || 6));
+    saveSettings();
+    startGame(gameConfig());
+    closeOverlays();
+  });
+
+  document.querySelectorAll('.overlay').forEach((ov) =>
+    ov.addEventListener('mousedown', (e) => {
+      if (e.target === ov && ov.id !== 'newgame') closeOverlays();
+    }),
+  );
+  document.addEventListener('keydown', onKeyDown);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Boot (restores the game when the hosting page is republished)
+// ------------------------------------------------------------------------------------------------
+
+function boot(data) {
+  settings = loadSettings();
+  setLanguage(settings.language);
+  bindEvents();
+  setInterval(() => {
+    if (!session || !session.timed) return;
+    if (!session.tick()) updateClocks();
+  }, 100);
+  writeForms();
+  applyStaticText();
+  if (data && data.config && Array.isArray(data.moves)) {
+    startGame(data.config, data);
+  } else {
+    startGame(gameConfig());
+    showOverlay('newgame');
+  }
+}
+
+const hot = typeof window !== 'undefined' && window.claude && window.claude.hot;
+if (hot && hot.snapshot) {
+  hot.snapshot(() =>
+    session ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
+  );
+}
+if (hot && hot.ready) hot.ready(boot);
+else boot((hot && hot.data) || {});
+
+})();
+</script>
+</body>
+</html>

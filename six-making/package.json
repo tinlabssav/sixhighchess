@@ -1,0 +1,9 @@
+{
+  "name": "six-making",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Rules engine for Six MaKING / Six-High Chess (basic + Sixth MaKING)",
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=18" }
+}

@@ -1,0 +1,36 @@
+// Builds dist/index.html: one self-contained file (CSS + engine + session + UI inlined).
+// A single file opens by double-click (browsers block ES-module imports from file://) and is easy to host anywhere.
+//   node build.mjs
+import fs from 'node:fs';
+
+const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+
+// Strip ES-module syntax so the three source files can share one script scope.
+const stripModule = (src) =>
+  src
+    .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];?[ \t]*\r?\n/gm, '')
+    .replace(/^export\s+/gm, '');
+
+const js = ['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/ui.js'].map((f) => stripModule(read(f))).join('\n');
+const script = `(function () {\n'use strict';\n${js}\n})();`;
+if (script.includes('</script>')) throw new Error('script contains </script>');
+
+// Optional: if you own a web licence for Abolition, put the file at fonts/Abolition-Regular.woff2 (or .woff / .otf / .ttf)
+// and it is embedded into dist/index.html. Without it the page uses a locally installed Abolition, else a free fallback.
+let abolitionSrc = '';
+for (const [ext, fmt, mime] of [['woff2', 'woff2', 'font/woff2'], ['woff', 'woff', 'font/woff'], ['otf', 'opentype', 'font/otf'], ['ttf', 'truetype', 'font/ttf']]) {
+  const url = new URL(`./fonts/Abolition-Regular.${ext}`, import.meta.url);
+  if (fs.existsSync(url)) {
+    abolitionSrc = `url(data:${mime};base64,${fs.readFileSync(url).toString('base64')}) format('${fmt}'), `;
+    console.log(`embedding fonts/Abolition-Regular.${ext}`);
+    break;
+  }
+}
+
+const html = read('./src/index.template.html')
+  .replace('/*__CSS__*/', () => read('./src/style.css').replace('/*__ABOLITION_SRC__*/', () => abolitionSrc))
+  .replace('/*__JS__*/', () => script);
+
+fs.mkdirSync(new URL('./dist/', import.meta.url), { recursive: true });
+fs.writeFileSync(new URL('./dist/index.html', import.meta.url), html);
+console.log(`dist/index.html written (${(html.length / 1024).toFixed(1)} KB)`);

@@ -1,0 +1,104 @@
+# Six-High Chess (based on Six MaKING by József Dorsonczky)
+
+Rules engine, hot-seat web game and tests. The name "Six MaKING" is deliberately not used as a product name until the rights are cleared:
+the page is titled "Six-High Chess" and credits the original game. Modes are called **Classic** (engine mode `basic`) and **Points** (engine mode `sixth`).
+
+Pure JavaScript (ES modules, no dependencies, Node >= 18 or any modern browser).
+
+```
+npm test        # runs test/engine.test.js with the built-in node:test runner
+```
+
+## Layout
+
+```
+src/engine.js            rules only: state, legal moves, applying moves, notation   (pure, no DOM)
+src/session.js           LocalSession: hot-seat game with undo/redo; the interface the UI talks to
+src/ui.js                browser UI (SVG board, selection, move list, overlays)
+src/style.css            styles (single dark theme, wooden board drawn with SVG noise filters)
+src/index.template.html  page skeleton, setup dialog, rules dialog
+build.mjs                inlines everything into one file:  node build.mjs  ->  dist/index.html
+dist/index.html          the playable game (double-click to open; no server needed)
+test/                    engine tests (rules) and session tests
+```
+
+```
+npm test            # all tests
+node build.mjs      # rebuild dist/index.html after changing anything in src/
+```
+
+### How online play will plug in
+The UI only uses the session interface documented in `src/session.js`. An online `RemoteSession` will expose the same
+members (`state`, `submit`, `canMove`, `subscribe`, ...) with `localPlayer` set to the colour this browser controls,
+and a small server will run the same `engine.js` to validate every move. Rooms by link come first; matchmaking and
+accounts sit on top of the same server later. The engine and UI do not need to change for that.
+
+### Title font (Abolition)
+The title is set in Abolition (Fort Foundry), a commercial font that is not bundled. The page uses it when it is installed
+on the viewer's computer, and otherwise falls back to the free Saira Extra Condensed. To ship Abolition with the page, buy a web
+licence, put the file at `fonts/Abolition-Regular.woff2` (or `.woff`, `.otf`, `.ttf`) and run `node build.mjs`;
+the build embeds it automatically. Do not publish the page with a font file you are not licensed to distribute.
+
+### Controls in the game
+Click an empty square to place a disk. Click a tower to pick it up, or one of its disks to take that disk and those
+above it (keys `1`-`9` also set the number). Click a highlighted tower to move. `Esc` cancels, `U` undo, `R` redo,
+`N` new game, arrow keys step through the game, `?` rules.
+
+## Using the engine
+
+```js
+import { newGame, legalMoves, applyMove, formatMove, parsePosition } from './src/engine.js';
+
+let s = newGame({ mode: 'sixth' });           // or { size: 4 }, { mode: 'basic' } ...
+s = applyMove(s, '+c3');                       // notation string ...
+s = applyMove(s, { type: 'place', to: 'a1' }); // ... or move object
+legalMoves(s);                                 // [{type:'place',to:'a1'}, {type:'move',from,to,count}, ...]
+s.turn, s.reserve, s.score, s.result, s.last   // everything the UI needs
+```
+
+* States and moves are plain JSON and are never mutated (`applyMove` returns a new state), so undo = keep old states.
+* Illegal moves throw `IllegalMoveError` with `code`: `GAME_OVER MALFORMED SQUARE_OCCUPIED NO_DISKS EMPTY_SOURCE BAD_COUNT UNREACHABLE KO`.
+* `state.result` is `null` or `{winner:'r'|'w'|null, reason:'king'|'points'|'repetition'}`.
+* `state.last` = `{player, notation, move, king}`; `king` (if a King was built) holds square, stack, top colour, disk counts. Use it for animations and logs.
+* A game is fully determined by its config plus the list of moves: `replay(newGame(config), moves)`.
+
+### Config
+`size` 5|4, `disks` (default 16 / 12), `mode` 'basic'|'sixth', `winPoints` (default 6), `drawOnThreefold` (default true), `firstPlayer` 'r'|'w'.
+
+### Notation
+`+c3` place a disk on c3; `b2-b5` move the whole tower; `2b2-b5` move the top 2 disks; trailing `#` = the move builds a King.
+Squares a1..e5 (a1 bottom-left). Colours: `r` red, `w` white.
+
+### Position strings
+`<rank5>/.../<rank1> <turn> <reserveR>,<reserveW> <scoreR>,<scoreW>`; cells are comma-separated, `-` = empty, a stack is written bottom -> top.
+Everything after the board is optional (reserves default to disks minus disks on board).
+`-,-,wrwr,-,-/-,-,-,-,-/-,-,rw,-,-/-,-,-,-,-/-,-,-,-,- r 13,13`
+
+## Rule decisions implemented
+
+* A tower of height 1..5 moves as pawn / rook / knight / bishop / queen; this depends on the **original** height even when only the top k <= h disks are moved.
+* A move always ends on top of another tower; sliders stop on the first tower in their path; the moved group keeps its order.
+* Either colour's towers may be moved; the top disk only decides who wins/scores if it becomes a King.
+* Each count k that makes a tower of >= 6 disks is a separate move (`2c3-c5#`, `3c3-c5#`, ...). The King's top disk is always the top disk of the moved group.
+* **Basic:** the first King ends the game; the colour on top wins.
+* **Sixth:** the King is removed from the board, **all** its disks return to the reserves of their owners, the colour on top scores a point, play continues with the opponent of the mover; first to `winPoints` wins. Ko / repetition history restarts.
+* **Ko:** a move may not produce the position (board + side to move) that existed two plies earlier.
+* **Repetition (optional rule, on by default):** the same position (board + side to move) three times is a draw.
+* No stalemate rule is needed: a player to move always has a legal move (checked on 600 random games per mode in the tests, and argued by the author).
+
+## Languages and settings
+
+`src/i18n.js` holds the dictionaries (en, hu, de, fr, ru, es). To add a language, add it to `LANGUAGES` and `STRINGS`;
+`test/i18n.test.js` checks that every key and placeholder exists. The translations are machine-written and the rules text
+should be checked by native speakers. Settings (language, board size, first move, repetition draw) live in the Settings
+dialog and are saved in localStorage; the mode and the Marathon target score are chosen in New game.
+
+## Clocks, layout and controls
+
+- `src/clock.js` holds the clock rules (no DOM, time is passed in, so a server can reuse it): base times 0, ¼, ½, ¾, 1–20, 25–60 step 5,
+  75–180 step 15 minutes; increments 0–20, 25–60 step 5, 90, 120, 150, 180 seconds; "unlimited" is the default. Clocks start after both
+  players' first moves, first moves are free, base 0 starts with the increment, 0+0 is refused. Running out of time ends the game
+  (`finish()` in the engine, reason `timeout`); resigning uses reason `resignation`.
+- In timed games history browsing is view-only and "take back" restores both clocks; clocks pause while a dialog is open.
+- Layout: selection panel on the left, board in the middle, on the right the Red/White reserve rows, clocks, names and the move list
+  (two moves per line). Controls: ↑/↓ change the number of selected disks (as do +/−, number keys and clicking a disk). Going below one disk, or pressing 0, puts the tower down. Settings → Game settings holds the rarely needed options (first move, repetition draw, arrow direction); time control lives in New game.

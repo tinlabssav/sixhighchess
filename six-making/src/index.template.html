@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Six-High Chess</title>
+<meta name="claude:search" content="Six-High Chess is a two-player abstract strategy game based on Six MaKING by József Dorsonczky. Red and white wooden disks are stacked into towers that move like chess pieces on a wooden 5x5 board, and the goal is to build a six-disk King with your colour on top. This page plays it on one screen in a classic mode and a marathon mode where each King scores. Dark minimalist look, undo and move list.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@600&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <h1 class="wordmark">Six-High Chess</h1>
+      <span class="tag" data-i18n="tag">based on Six MaKING by József Dorsonczky</span>
+    </div>
+    <nav class="actions">
+      <button type="button" id="btn-new" data-i18n="btn.new">New game</button>
+      <button type="button" id="btn-settings" data-i18n="btn.settings">Settings</button>
+      <button type="button" id="btn-rules" data-i18n="btn.rules">Rules</button>
+    </nav>
+  </header>
+
+  <main class="stage">
+    <section class="boardcol">
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <div class="boardwrap">
+        <div id="board"></div>
+        <div id="banner" class="banner" hidden></div>
+      </div>
+      <div id="notice" class="notice" role="alert"></div>
+      <div id="hint" class="hint"></div>
+    </section>
+
+    <aside class="rightcol">
+      <div id="side-top" class="pside"></div>
+      <div class="panel movespanel">
+        <div class="mnav">
+          <button type="button" id="nav-first" data-i18n-title="nav.first"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+          <button type="button" id="nav-prev" data-i18n-title="nav.prev"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M11 2v12L3 8z"/></svg></button>
+          <button type="button" id="nav-next" data-i18n-title="nav.next"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5 2v12l8-6z"/></svg></button>
+          <button type="button" id="nav-last" data-i18n-title="nav.last"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+        </div>
+        <div id="moves" class="moves"></div>
+        <div id="mactions" class="mactions"></div>
+      </div>
+      <div id="side-bottom" class="pside"></div>
+    </aside>
+  </main>
+</div>
+
+<div id="newgame" class="overlay" hidden>
+  <div class="card" role="dialog" aria-labelledby="newgame-title">
+    <div class="cardhead"><h2 id="newgame-title" data-i18n="ng.title">New game</h2><button type="button" id="newgame-close" data-i18n="btn.close">Close</button></div>
+    <fieldset>
+      <legend data-i18n="ng.mode">Mode</legend>
+      <label class="opt"><input type="radio" name="mode" value="basic" checked><span><b data-i18n="mode.classic">Classic</b><small data-i18n="mode.classic.desc"></small></span></label>
+      <label class="opt"><input type="radio" name="mode" value="sixth"><span><b data-i18n="mode.marathon">Marathon</b><small data-i18n="mode.marathon.desc"></small></span></label>
+    </fieldset>
+    <div id="pointsRow" class="field" hidden>
+      <label for="winPoints" data-i18n="ng.points">Points to win</label>
+      <input type="number" id="winPoints" min="1" max="12" value="6">
+    </div>
+    <fieldset id="timeSet">
+      <legend data-i18n="set.time">Time control</legend>
+      <label class="check"><input type="checkbox" id="unlimited" checked> <span data-i18n="set.unlimited"></span></label>
+      <div class="trow"><label for="baseText" data-i18n="set.base"></label><input type="range" id="baseRange" min="0" max="39" step="1" value="8"><input type="text" id="baseText" inputmode="decimal" size="4" autocomplete="off"></div>
+      <div class="trow"><label for="incText" data-i18n="set.inc"></label><input type="range" id="incRange" min="0" max="32" step="1" value="3"><input type="text" id="incText" inputmode="decimal" size="4" autocomplete="off"></div>
+      <p class="muted small" data-i18n="set.timeNote"></p>
+    </fieldset>
+    <div class="row"><button type="button" class="primary" id="btn-start" data-i18n="btn.start">Start game</button></div>
+  </div>
+</div>
+
+<div id="settings" class="overlay" hidden>
+  <div class="card" role="dialog" aria-labelledby="settings-title">
+    <div class="cardhead"><h2 id="settings-title" data-i18n="set.title">Settings</h2><button type="button" id="settings-close" class="primary" data-i18n="btn.close">Close</button></div>
+    <fieldset>
+      <legend data-i18n="set.language">Language</legend>
+      <div class="seg">
+        <label><input type="radio" name="lang" value="en"><span>English</span></label>
+        <label><input type="radio" name="lang" value="hu"><span>Magyar</span></label>
+        <label><input type="radio" name="lang" value="de"><span>Deutsch</span></label>
+        <label><input type="radio" name="lang" value="fr"><span>Français</span></label>
+        <label><input type="radio" name="lang" value="ru"><span>Русский</span></label>
+        <label><input type="radio" name="lang" value="es"><span>Español</span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend data-i18n="set.board">Board</legend>
+      <div class="seg">
+        <label><input type="radio" name="size" value="5" checked><span data-i18n="set.board5"></span></label>
+        <label><input type="radio" name="size" value="4"><span data-i18n="set.board4"></span></label>
+      </div>
+    </fieldset>
+    <p class="muted small" data-i18n="set.note"></p>
+    <button type="button" class="linkbtn quiet" id="btn-gamesettings" data-i18n="btn.gameSettings">Game settings</button>
+  </div>
+</div>
+
+<div id="gamesettings" class="overlay" hidden>
+  <div class="card" role="dialog" aria-labelledby="gamesettings-title">
+    <div class="cardhead"><h2 id="gamesettings-title" data-i18n="btn.gameSettings">Game settings</h2><button type="button" id="gamesettings-back" class="primary" data-i18n="btn.back">Back</button></div>
+    <fieldset>
+      <legend data-i18n="set.first">First move</legend>
+      <div class="seg">
+        <label><input type="radio" name="first" value="r" checked><span data-i18n="color.r">Red</span></label>
+        <label><input type="radio" name="first" value="w"><span data-i18n="color.w">White</span></label>
+      </div>
+    </fieldset>
+    <label class="check"><input type="checkbox" id="threefold" checked> <span data-i18n="set.draw3"></span></label>
+    <fieldset>
+      <legend data-i18n="gs.arrows">Up and down arrow keys</legend>
+      <div class="seg">
+        <label><input type="radio" name="arrows" value="more" checked><span data-i18n="gs.upMore"></span></label>
+        <label><input type="radio" name="arrows" value="fewer"><span data-i18n="gs.upFewer"></span></label>
+      </div>
+    </fieldset>
+    <p class="muted small" data-i18n="set.note"></p>
+  </div>
+</div>
+
+<div id="rules" class="overlay" hidden>
+  <div class="card wide" role="dialog" aria-labelledby="rules-title">
+    <div class="cardhead"><h2 id="rules-title" data-i18n="rules.title">How to play</h2><button type="button" id="rules-close" data-i18n="btn.close">Close</button></div>
+    <div id="rules-body" class="rulesbody"></div>
+  </div>
+</div>
+
+<script>
+/*__JS__*/
+</script>
+</body>
+</html>

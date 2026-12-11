@@ -1,0 +1,19 @@
+# Roadmap
+
+Decisions taken: Cloudflare Workers + Durable Objects (room logic kept host-agnostic); guest play first, accounts after the lobby;
+no chat at launch; server is authoritative for rules and clocks.
+
+| # | Milestone | Done when |
+|---|-----------|-----------|
+| 0 | Repo and process: docs, CI running `npm test` on every push | Tests run automatically |
+| 1 | Hello world deployed: static page plus WebSocket echo | A public URL works |
+| 2 | Protocol and room core: authoritative engine and clock on the server, tested with simulated clients | Passing tests without a browser |
+| 3 | Playable by link: create game, share `/g/<id>`, second visitor gets the other colour, others spectate | Two people play a timed game |
+| 4 | Robustness: reconnect, abandonment timeout, take-back by consent, rematch, validation, rate limits | Network loss mid-game recovers |
+| 5 | Identity: guest id and display name, accounts later (OAuth) | History tied to a player |
+| 6 | Lobby and matchmaking: open games list, quick pairing by time control, ratings (Glicko-2) | Strangers find each other |
+| 7 | Persistence and replay: stored finished games with links | Permanent game pages |
+| 8 | Launch prep: domain, privacy policy (EU), report button, monitoring, spend alerts, mobile UI, name and font rights | Safe to announce |
+| 9 | Later: AI opponent, tournaments, puzzles | |
+
+Open before public launch: rights to the name Six MaKING; Abolition font licence; privacy policy.
