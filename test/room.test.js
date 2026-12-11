@@ -343,10 +343,10 @@ test('seats: the first token gets the host colour, the second the other, later o
   assert.equal(r.last('snapshot').you, 'r');
   assert.equal(w.last('snapshot').you, 'w');
   assert.equal(s.last('snapshot').you, 'spectator');
-  assert.deepEqual(s.last('presence'), { type: 'presence', seats: { r: 'connected', w: 'connected' }, away: { r: null, w: null }, spectators: 1, serverTime: net.now });
+  assert.deepEqual(s.last('presence'), { type: 'presence', seats: { r: 'connected', w: 'connected' }, names: { r: 'Guest1234', w: 'Guest5678' }, away: { r: null, w: null }, spectators: 1, serverTime: net.now });
   net.advance(500);
   w.close();
-  assert.deepEqual(r.last('presence'), { type: 'presence', seats: { r: 'connected', w: 'away' }, away: { r: null, w: net.now }, spectators: 1, serverTime: net.now });
+  assert.deepEqual(r.last('presence'), { type: 'presence', seats: { r: 'connected', w: 'away' }, names: { r: 'Guest1234', w: 'Guest5678' }, away: { r: null, w: net.now }, spectators: 1, serverTime: net.now });
   const d = net.connect('D', TOKENS.d); // a newcomer does not get the empty-but-taken seat
   assert.equal(d.last('snapshot').you, 'spectator');
 });

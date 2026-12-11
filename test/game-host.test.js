@@ -330,3 +330,23 @@ test('connection limit: sockets that never join make room; past the limit new so
   await obj.send(late, { type: 'join', token: TOKENS.c }, 100 + JOIN_WITHIN_MS);
   assert.equal(late.last('snapshot').you, 'spectator');
 });
+
+test('names (milestone 5): stored with the seats, back after a wake-up, guest names from the injected random', async () => {
+  const obj = makeObject();
+  obj.host = () =>
+    new GameHost({ storage: obj.storage, sockets: () => obj.sockets.filter((s) => !s.closed), makeId: () => `c${++obj.n}`, random: () => 0.4821 });
+  obj.current = obj.host();
+  await obj.current.create(OPTIONS, 1000);
+  const a = await obj.open(1000);
+  await obj.send(a, { type: 'join', token: TOKENS.a, name: 'Bálint' }, 1000);
+  const b = await obj.open(1100);
+  await obj.send(b, { type: 'join', token: TOKENS.b, name: 'admin' }, 1100);
+  assert.deepEqual(b.last('snapshot').names, { r: 'Bálint', w: 'Guest4821' });
+  assert.deepEqual(b.last('error'), { type: 'error', code: 'NAME_RESERVED', about: 'join' });
+  assert.deepEqual(obj.storage.data.get(STORAGE_KEY).names, { r: 'Bálint', w: 'Guest4821' });
+  obj.unload();
+  await obj.send(a, { type: 'sync' }, 2000); // wakes the object: the room is rebuilt from storage
+  assert.deepEqual(a.last('snapshot').names, { r: 'Bálint', w: 'Guest4821' });
+  // no message to anyone ever contains a token
+  for (const ws of [a, b]) for (const text of ws.sent) for (const tok of Object.values(TOKENS)) assert.ok(!text.includes(tok));
+});

@@ -4,6 +4,7 @@
  *
  * Messages are JSON objects with a `type`. They carry codes and data only, never text meant for people.
  */
+import { NAME_ERROR_CODES } from './names.js';
 
 /** Longest message the server accepts, in characters of the JSON text. Real messages are well under 200. */
 export const MAX_MESSAGE_LENGTH = 512;
@@ -79,6 +80,8 @@ export const ERROR_CODES = Object.freeze([
   'REMATCH_STARTED', // the rematch already exists (its id is in the snapshot)
   'REMATCH_FAILED', // the server could not create the rematch game; the offer is cancelled
   'ROOM_FULL', // too many spectators; sent before closing with 4029
+  // milestone 5: the player's name in `join` was not accepted (see src/names.js); they play under a guest name
+  ...NAME_ERROR_CODES,
 ]);
 
 /** WebSocket close code and reason the server uses when a newer connection takes over the same token. */
@@ -89,9 +92,11 @@ export const CLOSE_ROOM_FULL = Object.freeze({ code: 4029, reason: 'ROOM_FULL' }
 
 const isInt = (v) => Number.isInteger(v);
 
+
 // Allowed fields per client message type: field -> check. Unknown fields make a message malformed.
 const SHAPES = {
-  join: { token: (v) => typeof v === 'string' },
+  // name: any value is let through here, so a bad name never locks a player out; the room checks it (src/names.js)
+  join: { token: (v) => typeof v === 'string', name: () => true },
   move: { notation: (v) => typeof v === 'string' && v.length <= 16, ply: (v) => isInt(v) && v >= 1 },
   resign: {},
   takebackRequest: {},
@@ -103,7 +108,7 @@ const SHAPES = {
   rematchAnswer: { accept: (v) => typeof v === 'boolean' },
   ping: { id: (v) => isInt(v) || (typeof v === 'string' && v.length <= 32) },
 };
-const OPTIONAL = { ping: ['id'] };
+const OPTIONAL = { ping: ['id'], join: ['name'] };
 
 /**
  * Parses and checks one raw message from a client.

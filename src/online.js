@@ -78,9 +78,10 @@ export const gameUrl = (id) => `${location.origin}/g/${id}`;
  *         'full' (no room for another spectator) | 'stopped'
  */
 export class OnlineConnection {
-  constructor({ gameId, token, session, onStatus }) {
+  constructor({ gameId, token, name, session, onStatus }) {
     this.gameId = gameId;
     this.token = token;
+    this.name = name || null; // the player's name, sent with every join; the server keeps the first one per seat
     this.session = session;
     this.onStatus = onStatus || (() => {});
     this.status = 'stopped';
@@ -138,7 +139,7 @@ export class OnlineConnection {
       this.lastHeard = Date.now();
       this._setStatus('open');
       this.session.setConnected(true);
-      this.session.join(this.token);
+      this.session.join(this.token, this.name);
       this._startPing();
     };
     ws.onmessage = (e) => {

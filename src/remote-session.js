@@ -18,12 +18,20 @@ import { TIMERS, isAborted } from './protocol.js';
  *   tick()         always false: only the server decides flagging; a `result` message ends the game
  *   pause/resume   do nothing: online clocks cannot be paused
  *   ready          false until the first snapshot arrived (state is null until then)
- * Extra members: join(token), answerTakeback(accept), takeback ({by} | null), pending, lastError,
+ * Extra members: join(token, name), answerTakeback(accept), takeback ({by} | null), pending, lastError,
  * seats, spectators, sync(), connected / setConnected(bool) (while false nothing can be played or sent).
  * Milestone 4: abort() / canAbort, claimVictory() / claimIn(), offerRematch() / canOfferRematch,
  * answerRematch(accept), rematch ({by} | null), next (rematch game id), away, measure() and timeSync (the server's
  * clock as seen from here: clocks are shown as the server counts them, not from when a message happened to arrive).
+ * Milestone 5: names ({r, w}: each player's name, or null when the server has none, e.g. an older game; show the
+ * colour then). Names are text from other people: the page must only ever show them as text, never as HTML.
  */
+/** {r, w} names from a server message: strings or null (an older server sends none). */
+function readNames(names) {
+  const one = (v) => (typeof v === 'string' && v ? v : null);
+  return names && typeof names === 'object' ? { r: one(names.r), w: one(names.w) } : { r: null, w: null };
+}
+
 export class RemoteSession {
   /** @param options { send: (msg) => void, now: () => ms, onEvent: (msg) => void (every server message, before subscribers run) } */
   constructor(options = {}) {
@@ -44,6 +52,7 @@ export class RemoteSession {
     this.pending = false; // a move was sent and the server has not answered yet
     this.lastError = null; // code of the last error from the server
     this.seats = { r: 'empty', w: 'empty' };
+    this.names = { r: null, w: null }; // the players' names, as the server decided them
     this.spectators = 0;
     this.away = { r: null, w: null }; // server time since when each seat has had no connection
     this.claimAfterMs = TIMERS.claimAfterMs;
@@ -56,9 +65,12 @@ export class RemoteSession {
 
   // ---------- connection ----------
 
-  /** Sends `join`. The token is the seat key: keep it (e.g. in localStorage) to come back to the same seat. */
-  join(token) {
-    this._send({ type: 'join', token });
+  /**
+   * Sends `join`. The token is the seat key: keep it (e.g. in localStorage) to come back to the same seat.
+   * `name` (optional) is the name to play under; the server decides (see src/names.js) and it is fixed for the game.
+   */
+  join(token, name) {
+    this._send(name === undefined || name === null ? { type: 'join', token } : { type: 'join', token, name });
   }
 
   /** Asks the server for a fresh snapshot. */
@@ -112,6 +124,7 @@ export class RemoteSession {
       case 'takeback': return this._onTakeback(msg, now);
       case 'presence':
         this.seats = { ...msg.seats };
+        if (msg.names) this.names = readNames(msg.names);
         if (msg.away) this.away = { ...msg.away };
         this.spectators = msg.spectators;
         return this._emit();
@@ -150,6 +163,7 @@ export class RemoteSession {
     this._setClock(msg.clock, msg.serverTime, now);
     this.takeback = msg.takeback;
     this.seats = { ...msg.seats };
+    this.names = readNames(msg.names);
     this.spectators = msg.spectators;
     this.away = msg.away ? { ...msg.away } : { r: null, w: null };
     this.rematch = msg.rematch || null;

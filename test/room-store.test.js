@@ -2,7 +2,7 @@
 // a room (wake-up after the host unloaded it), expiry and the wake-up time, and that tokens never leak.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GameRoom, EXPIRY_MS } from '../server/room.js';
+import { GameRoom, EXPIRY_MS, DATA_VERSION } from '../server/room.js';
 import { makeNet, TOKENS } from './helpers/net.js';
 
 const reload = (room) => {
@@ -159,7 +159,8 @@ test('games stored by milestone 3 (data version 1) still load', () => {
   assert.deepEqual(room.awaySince, { r: 20000, w: 20000 });
   assert.equal(room.rematch, null);
   assert.equal(room.next, null);
-  assert.equal(room.toJSON().v, 2);
+  assert.equal(room.toJSON().v, DATA_VERSION);
+  assert.deepEqual(room.names, { r: null, w: null }); // no names yet: clients show Red / White
   assert.equal(room.wakeAt(), 20000 + 30 * 60000); // both away in an untimed game: abandoned after 30 minutes
 });
 

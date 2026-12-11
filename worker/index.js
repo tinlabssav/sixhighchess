@@ -15,6 +15,8 @@ const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
 const randomBytes = (n) => crypto.getRandomValues(new Uint8Array(n));
+/** A number in [0, 1) from crypto.getRandomValues (for guest names). */
+const randomUnit = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 
 /**
  * Test server (npm run dev:e2e passes TEST_SERVER=1 on the command line) for the browser test: shorter abandonment
@@ -104,6 +106,7 @@ export class GameRoomDO extends DurableObject {
       makeId: () => crypto.randomUUID(),
       createGame: (options) => createWithFreshId(env, options), // a rematch: another GameRoomDO
       timers: timersFor(env),
+      random: randomUnit,
     });
     // keep-alive pings are answered without waking the object
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));

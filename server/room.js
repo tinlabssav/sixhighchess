@@ -1,7 +1,7 @@
 /**
  * GameRoom: one online game, held by the server. The server is the only judge: it replays every move through the
- * rules engine, runs the clocks and decides flagging. Pure: no Cloudflare or Node imports, no timers, no randomness.
- * The current time (ms) is passed into every call, as with Clock. A host adapter (a Cloudflare Durable Object in
+ * rules engine, runs the clocks and decides flagging. Pure: no Cloudflare or Node imports, no timers, and no randomness
+ * of its own (guest names use the injected `random`). The current time (ms) is passed into every call, as with Clock. A host adapter (a Cloudflare Durable Object in
  * milestone 3, or a Node server) owns the sockets: it passes each incoming message to `receive`, calls `leave`
  * when a socket closes, calls `tick` when `deadline()` is reached, and delivers what the methods return.
  *
@@ -18,7 +18,11 @@
  * untimed game that both players have left is ended as abandoned; a rematch offer expires. All of these are decided
  * when a message arrives or when the host calls tick() at wakeAt().
  *
- * Persistence: toJSON() gives plain data (config, seats, moves, clocks, result, open take-back, times) and
+ * Names (milestone 5): each seat has the player's name, fixed for the game. It is set when the seat's token first
+ * joins: the name in `join` if src/names.js accepts it, otherwise a guest name ("Guest" and 4 digits). A rematch
+ * carries both names over. Spectators have no names. Names go only into this game's messages and stored data.
+ *
+ * Persistence: toJSON() gives plain data (config, seats, names, moves, clocks, result, open take-back, times) and
  * GameRoom.fromJSON(data) rebuilds an identical room, so a host can store it and reload it after being unloaded.
  * `revision` grows with every change that has to be stored. Connections are not stored: after a reload the host
  * calls restoreConnection(connId, token) for each socket that is still open.
@@ -29,14 +33,15 @@ import {
   parseClientMessage, checkClientMessage, rateLimit, isValidTimeControl, isAborted,
   TOKEN_PATTERN, RATE_LIMIT, TIMERS, MAX_SPECTATORS, CLOSE_REPLACED, CLOSE_ROOM_FULL,
 } from '../src/protocol.js';
+import { checkName, guestName } from '../src/names.js';
 
 const other = (c) => (c === 'r' ? 'w' : 'r');
 
 /** A game is deleted after this long without activity (joins, moves, resignations, take-back and rematch messages). */
 export const EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Version of the stored data format (toJSON / fromJSON). Version 1 (milestone 3) is still read. */
-export const DATA_VERSION = 2;
+/** Version of the stored data format (toJSON / fromJSON). Versions 1 (milestone 3) and 2 (milestone 4) are still read. */
+export const DATA_VERSION = 3;
 const isToken = (t) => typeof t === 'string' && TOKEN_PATTERN.test(t);
 const error = (to, code, about = null) => ({ to, msg: { type: 'error', code, about } });
 
@@ -48,6 +53,8 @@ export class GameRoom {
    * @param options.hostToken    the creator's token: the host seat is reserved for it. Without one, the first token
    *                             to join takes the host seat.
    * @param options.tokens       { r, w }: both seats reserved (a rematch); replaces hostToken
+   * @param options.names        { r, w }: the players' names for reserved seats (a rematch); each a valid name or null
+   * @param options.random       () => number in [0, 1), for guest names (the host passes a crypto-based one); not stored
    * @param options.rateLimit    { max, windowMs } per connection
    * @param options.timers       overrides for TIMERS (tests and the TEST_SERVER browser-test server); not stored
    * @param options.maxSpectators
@@ -61,6 +68,9 @@ export class GameRoom {
     if (hostColor !== 'r' && hostColor !== 'w') throw new RangeError(`Invalid hostColor: ${hostColor}`);
     if (hostToken !== null && !isToken(hostToken)) throw new RangeError('Invalid hostToken.');
     if (tokens !== null && !(tokens && isToken(tokens.r) && isToken(tokens.w) && tokens.r !== tokens.w)) throw new RangeError('Invalid tokens.');
+    const names = options.names || { r: null, w: null };
+    for (const c of ['r', 'w']) if (names[c] != null && !checkName(names[c]).ok) throw new RangeError('Invalid name.');
+    this.random = options.random || Math.random;
     this.timeControl = timeControl ? { baseMs: timeControl.baseMs, incMs: timeControl.incMs } : null;
     this.hostColor = hostColor;
     this.limit = limit;
@@ -73,6 +83,8 @@ export class GameRoom {
     this.seats = { r: null, w: null }; // token holding each seat; a seat is kept for good once taken
     if (tokens) this.seats = { r: tokens.r, w: tokens.w };
     else if (hostToken) this.seats[hostColor] = hostToken;
+    // each seat's player name; null until the seat's token first joins (then a name is always set)
+    this.names = { r: names.r != null ? checkName(names.r).name : null, w: names.w != null ? checkName(names.w).name : null };
     // server time since when each taken seat has had no open connection (null: connected, or seat empty)
     this.awaySince = { r: this.seats.r ? now : null, w: this.seats.w ? now : null };
     this.conns = new Map(); // connId -> { token, role: 'r' | 'w' | 'spectator' }
@@ -99,6 +111,7 @@ export class GameRoom {
       clock: c ? { left: { ...c.left }, moved: { ...c.moved }, running: c.running, since: c.since, paused: c.paused, stopped: c.stopped } : null,
       snaps: this.snaps.map((s) => ({ left: { ...s.left }, moved: { ...s.moved }, running: s.running })),
       seats: { ...this.seats },
+      names: { ...this.names },
       awaySince: { ...this.awaySince },
       takebackBy: this.takebackBy,
       rematch: this.rematch ? { ...this.rematch } : null,
@@ -112,14 +125,15 @@ export class GameRoom {
   /**
    * Rebuilds a room from toJSON() data: moves are replayed through the engine, clocks are put back exactly.
    * Version 1 data (milestone 3) has no disconnection times, rematch or first-move time; they start empty
-   * (call reconcile(now) after restoring the connections).
-   * @param options  { rateLimit, timers, maxSpectators } (not stored)
+   * (call reconcile(now) after restoring the connections). Versions 1 and 2 have no names: the seats start without
+   * one (clients show the colour), and a seat gets its name the next time its player joins.
+   * @param options  { rateLimit, timers, maxSpectators, random } (not stored)
    * @throws if the data is not a valid stored room
    */
   static fromJSON(data, options = {}) {
-    if (!data || (data.v !== DATA_VERSION && data.v !== 1)) throw new RangeError('Unknown stored room version.');
-    const { rateLimit: limit, timers, maxSpectators } = options;
-    const room = new GameRoom({ config: data.config, timeControl: data.timeControl, hostColor: data.hostColor, rateLimit: limit, timers, maxSpectators }, data.createdAt);
+    if (!data || ![1, 2, DATA_VERSION].includes(data.v)) throw new RangeError('Unknown stored room version.');
+    const { rateLimit: limit, timers, maxSpectators, random } = options;
+    const room = new GameRoom({ config: data.config, timeControl: data.timeControl, hostColor: data.hostColor, rateLimit: limit, timers, maxSpectators, random }, data.createdAt);
     for (const m of data.moves) room.states.push(applyMove(room.states[room.states.length - 1], m));
     if (data.ended) room.ended = finish(room.states[room.states.length - 1], data.ended.winner, data.ended.reason);
     if (room.clock) {
@@ -129,6 +143,8 @@ export class GameRoom {
       if (room.snaps.length !== room.states.length) throw new RangeError('Stored clocks do not match the moves.');
     }
     room.seats = { r: data.seats.r, w: data.seats.w };
+    const storedName = (n) => (typeof n === 'string' && checkName(n).ok ? n : null);
+    room.names = data.v >= 3 && data.names ? { r: storedName(data.names.r), w: storedName(data.names.w) } : { r: null, w: null };
     room.takebackBy = data.takebackBy;
     room.lastActivity = data.lastActivity;
     if (data.v === 1) {
@@ -379,6 +395,7 @@ export class GameRoom {
       result: this.result,
       you: conn ? conn.role : 'spectator',
       seats: this._seatInfo(),
+      names: { ...this.names },
       spectators: this._spectatorCount(),
       takeback: this.takebackBy ? { by: this.takebackBy } : null,
       away: { ...this.awaySince },
@@ -390,7 +407,7 @@ export class GameRoom {
   }
 
   presence(now) {
-    return { type: 'presence', seats: this._seatInfo(), away: { ...this.awaySince }, spectators: this._spectatorCount(), serverTime: now };
+    return { type: 'presence', seats: this._seatInfo(), names: { ...this.names }, away: { ...this.awaySince }, spectators: this._spectatorCount(), serverTime: now };
   }
 
   _clockInfo(now) {
@@ -458,10 +475,19 @@ export class GameRoom {
       return;
     }
     this.conns.set(connId, { token, role });
+    // the seat's name is set once, by its player's first join; later joins (reconnects) do not change it
+    let nameRefused = null;
+    if (role !== 'spectator' && this.names[role] === null) {
+      const checked = checkName(msg.name);
+      this.names[role] = checked.ok ? checked.name : guestName(this.random);
+      if (!checked.ok && msg.name !== undefined) nameRefused = checked.code;
+    }
     if (role !== 'spectator') this.awaySince[role] = null;
     this._touch(now);
     out.push({ to: connId, msg: this.snapshot(connId, now) });
     out.push({ to: 'all', msg: this.presence(now) });
+    // the player is in, under a guest name: tell them why their own name was not used
+    if (nameRefused) out.push(error(connId, nameRefused, 'join'));
   }
 
   _move(connId, conn, msg, now, out) {
@@ -592,7 +618,10 @@ export class GameRoom {
     out.push({ to: 'all', msg: { type: 'rematchDeclined', by: rm.by } });
   }
 
-  /** Same settings, colours swapped: whoever played white now plays red and moves first. Both seats are reserved. */
+  /**
+   * Same settings, colours swapped: whoever played white now plays red and moves first. Both seats are reserved, and
+   * both names carried over.
+   */
   _rematchAccepted(now, out) {
     this.rematch.creating = true;
     this._touch(now);
@@ -601,6 +630,7 @@ export class GameRoom {
         config: { ...this.config },
         timeControl: this.timeControl ? { ...this.timeControl } : null,
         tokens: { r: this.seats.w, w: this.seats.r },
+        names: { r: this.names.w, w: this.names.r },
       },
     });
   }

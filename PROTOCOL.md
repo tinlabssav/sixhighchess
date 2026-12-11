@@ -1,8 +1,9 @@
 # Turrifex online protocol
 
-Version 1 (milestones 2 and 3), extended in milestone 4 (abort, claim victory, abandonment, rematch, limits). Implemented by `server/room.js` (`GameRoom`, the server), `worker/game-host.js` and
+Version 1 (milestones 2 and 3), extended in milestone 4 (abort, claim victory, abandonment, rematch, limits) and
+milestone 5 (player names). Implemented by `server/room.js` (`GameRoom`, the server), `worker/game-host.js` and
 `worker/index.js` (the Cloudflare host), `src/remote-session.js` (`RemoteSession`, the client) and `src/online.js` (the
-browser's socket). Shared definitions and checks are in `src/protocol.js`. `test/room.test.js` checks that every
+browser's socket). Shared definitions and checks are in `src/protocol.js`, the name rule in `src/names.js`. `test/room.test.js` checks that every
 message type and error code below is mentioned here, so keep this file in sync with the code.
 
 ## Addresses (milestone 3)
@@ -56,7 +57,7 @@ message type and error code below is mentioned here, so keep this file in sync w
 
 | Message | Fields | Meaning |
 |---|---|---|
-| `join` | `token` | First message on every connection. Answered with `snapshot`, then `presence` to everyone. |
+| `join` | `token`, `name` (optional) | First message on every connection. Answered with `snapshot`, then `presence` to everyone. `name`: see Names. |
 | `move` | `notation`, `ply` | Play a move. `notation` as in the engine (`+c3`, `b2-b5`, `2b2-b5`), `ply` = number of moves after it (moves seen + 1). |
 | `resign` | | The sender's colour gives up. |
 | `takebackRequest` | | Ask the opponent to take back the sender's last move (see Take-back). |
@@ -74,13 +75,13 @@ Fields other than those listed make a message malformed. There is no draw offer 
 
 | Message | Fields | Sent to | When |
 |---|---|---|---|
-| `snapshot` | `config`, `timeControl`, `moves`, `clock`, `result`, `you`, `seats`, `away`, `spectators`, `takeback`, `rematch`, `next`, `claimAfterMs`, `serverTime` | one connection | after `join`, `sync`, or `OUT_OF_SYNC` |
+| `snapshot` | `config`, `timeControl`, `moves`, `clock`, `result`, `you`, `seats`, `names`, `away`, `spectators`, `takeback`, `rematch`, `next`, `claimAfterMs`, `serverTime` | one connection | after `join`, `sync`, or `OUT_OF_SYNC` |
 | `move` | `ply`, `notation`, `clock`, `serverTime` | all | a move was accepted. `notation` is the engine's canonical form (with `#` for a King). |
 | `result` | `result`, `clock`, `serverTime` | all | the game ended: by the engine after a move (`king`, `points`, `repetition`, sent right after that `move`), or by `timeout`, `resignation`, `left`, `abandoned`, `aborted` or `notStarted` |
 | `takebackOffered` | `by` | all | a player asked for a take-back |
 | `takebackDeclined` | `by` | all | the opponent said no |
 | `takeback` | `by`, `ply`, `clock`, `serverTime` | all | accepted: the move list is cut to `ply` moves and the clocks are as given |
-| `presence` | `seats`, `away`, `spectators`, `serverTime` | all | someone joined or left |
+| `presence` | `seats`, `names`, `away`, `spectators`, `serverTime` | all | someone joined or left |
 | `error` | `code`, `about` | one connection | a message was refused; `about` is the refused message's `type` (or `null` if unreadable) |
 | `pong` | `id` (if sent), `serverTime` | one connection | answer to `ping` |
 | `rematchOffered` | `by` | all | a player offered a rematch |
@@ -98,10 +99,33 @@ Field details:
   count as a draw, and allow no rematch.
 - `you`: `'r'`, `'w'` or `'spectator'`. Everything else in a snapshot is the same for every client.
 - `seats`: `{r, w}`, each `'empty'` (nobody has taken it), `'connected'` or `'away'` (taken, no open connection). `spectators`: number of connected spectators.
+- `names`: `{r, w}`, each player's name, or `null` when the seat has none yet (nobody has joined it, or a game saved
+  before milestone 5 whose player has not come back yet). The page shows the colour ("Red", "White") instead of `null`.
 - `takeback`: `null` or `{by}` while a request is open.
 - `away`: `{r, w}`, for each seat the `serverTime` since which it has had no open connection, or `null` (connected, or
   nobody has taken it). With `claimAfterMs` (the 2-minute limit) the client shows the claim-victory countdown.
 - `rematch`: `null` or `{by}` while a rematch offer is open. `next`: `null`, or the id of the rematch game once it exists.
+
+## Names (milestone 5)
+- Guests only: no accounts. The browser keeps the player's name in its saved settings (`name`) and sends it in every
+  `join`. The first time someone plays online, the browser makes a guest name, `Guest` and 4 random digits (`Guest4821`).
+- The server decides, with `checkName` in `src/names.js` (the page uses the same function for its own message):
+  after Unicode NFC, trimming and collapsing runs of spaces, a name is 2-20 visible characters (grapheme clusters) of
+  letters of any script (with up to 3 combining marks each), digits, single spaces and `_ - .`; it contains a letter;
+  it is not reserved (compared without case, accents, spaces and punctuation: `turrifex`, `admin`, `administrator`,
+  `moderator`, `mod`, `support`, `staff`, `system`, `server`, `anonymous`, `guest`, `official`, `root`); and it does not
+  contain a blocked word (the list exists but is empty for now). Control, zero-width and text-direction characters,
+  emoji and invisible letters are refused.
+- The name is set once per seat, when the seat's token joins the first time, and is then fixed for the game (stored with
+  the seats). Later joins with the same token (reconnecting, another tab) do not change it. A rematch carries both names
+  over (with the colours swapped). Two players may have the same name. Spectators have no names: theirs is ignored.
+- A `join` with a refused name is not refused: the player takes the seat under a guest name made by the server, and gets
+  `snapshot` (with that name), `presence`, then `{type: 'error', code, about: 'join'}` with one of the name codes
+  (`NAME_TOO_SHORT`, `NAME_TOO_LONG`, `NAME_BAD_CHARACTERS`, `NAME_NEEDS_LETTER`, `NAME_RESERVED`, `NAME_NOT_ALLOWED`),
+  so the page can say why. A missing `name` (an older page) gets a guest name without an error. `name` may be any JSON
+  value in `join`; only the 512-character message limit applies to it.
+- Names are sent only to the connections of that game (players and spectators) and stored only in that game's data.
+  They are never logged. The page writes them into the document as text only (never as HTML).
 
 ## Rules the server enforces
 - A move is checked in this order: sender is a player (`NOT_A_PLAYER`), game not over (`GAME_OVER`), `ply` follows the
@@ -181,6 +205,12 @@ Protocol codes:
 | `REMATCH_STARTED` | the rematch already exists (`next` in the snapshot) |
 | `REMATCH_FAILED` | the server could not create the rematch game; offer again |
 | `ROOM_FULL` | 50 spectators are already watching; sent before closing with `4029` |
+| `NAME_TOO_SHORT` | `join`: the name has fewer than 2 visible characters (or is not text); you play under a guest name |
+| `NAME_TOO_LONG` | `join`: more than 20 visible characters; guest name |
+| `NAME_BAD_CHARACTERS` | `join`: a character other than letters, digits, single spaces and `_ - .`; guest name |
+| `NAME_NEEDS_LETTER` | `join`: only digits or punctuation; guest name |
+| `NAME_RESERVED` | `join`: a reserved name such as `admin`; guest name |
+| `NAME_NOT_ALLOWED` | `join`: contains a blocked word (the list is empty for now); guest name |
 
 Engine codes, passed through unchanged (from `IllegalMoveError` in `src/engine.js`):
 `GAME_OVER`, `MALFORMED` (unreadable notation or unknown square), `SQUARE_OCCUPIED`, `NO_DISKS`, `EMPTY_SOURCE`,
@@ -195,4 +225,4 @@ Engine codes, passed through unchanged (from `IllegalMoveError` in `src/engine.j
 | other | | network loss, server restart | reconnects by itself (0.5 s, 1 s, 2 s ... up to 15 s) |
 
 ## Planned later
-- Identity and display names (milestone 5); lag compensation for the clocks is not planned yet.
+- Accounts (after the lobby, milestone 6); lag compensation for the clocks is not planned yet.
