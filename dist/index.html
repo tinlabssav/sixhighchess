@@ -245,6 +245,16 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .brow.rm .ask { width: 100%; color: var(--ink); }
 .bcard p + p { margin-top: -6px; }
 .netbar button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+/* player names (milestone 5): always inserted as text; <bdi> keeps a right-to-left name from reordering the line */
+.pname { unicode-bidi: isolate; overflow-wrap: anywhere; }
+.nameline b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bcard .winner { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: -6px; color: var(--ink); font-weight: 600; }
+.bcard .winner .disc { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--white-edge); background: var(--white); }
+.bcard .winner .disc.r { background: var(--red); border-color: #6f1b25; }
+.namefield input { width: 100%; box-sizing: border-box; padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: inherit; }
+.namefield .namemsg { margin: 4px 0 0; font-size: 13px; min-height: 1em; }
+.namefield .namemsg.bad { color: var(--bad); }
+.namefield .namemsg:empty { display: none; }
 
 </style>
 </head>
@@ -342,6 +352,12 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
         <label><input type="radio" name="lang" value="ru"><span>Русский</span></label>
         <label><input type="radio" name="lang" value="es"><span>Español</span></label>
       </div>
+    </fieldset>
+    <fieldset class="namefield">
+      <legend><label for="playerName" data-i18n="set.name">Your name</label></legend>
+      <input type="text" id="playerName" maxlength="80" autocomplete="nickname" spellcheck="false" dir="auto" aria-describedby="nameHint nameMsg">
+      <p id="nameMsg" class="namemsg" role="status"></p>
+      <p id="nameHint" class="muted small" data-i18n="set.nameHint"></p>
     </fieldset>
     <fieldset>
       <legend data-i18n="set.board">Board</legend>
@@ -1212,6 +1228,21 @@ const DEFAULT_LANGUAGE = 'en';
 const STRINGS = {
   en: {
     'app.name': 'Turrifex',
+    // player names (milestone 5)
+    'err.NAME_TOO_SHORT': 'A name needs at least 2 characters.',
+    'err.NAME_TOO_LONG': 'A name can have at most 20 characters.',
+    'err.NAME_BAD_CHARACTERS': 'Use only letters, digits, single spaces and _ - .',
+    'err.NAME_NEEDS_LETTER': 'A name needs at least one letter.',
+    'err.NAME_RESERVED': 'This name is reserved. Choose another one.',
+    'err.NAME_NOT_ALLOWED': 'This name is not allowed. Choose another one.',
+    'set.name': 'Your name',
+    'set.nameHint': 'Your name is visible to your opponent and to spectators.',
+    'set.nameSaved': 'Saved. Your new name is used from your next online game.',
+    'name.usedGuest': 'In this game you play as {name}.',
+    'online.spectators': { one: '{n} spectator', other: '{n} spectators' },
+    'rm.incomingName': '{name} offers a rematch with colours swapped.',
+    'rm.declinedName': '{name} declined the rematch.',
+    'online.opponentAwayName': '{name} is not connected.',
     // online play (milestone 3)
     'ng.where': 'Players',
     'ng.local': 'Local game',
@@ -1452,6 +1483,21 @@ const STRINGS = {
 
   hu: {
     'app.name': 'Turrifex',
+    // player names (milestone 5)
+    'err.NAME_TOO_SHORT': 'A név legalább 2 karakterből álljon.',
+    'err.NAME_TOO_LONG': 'A név legfeljebb 20 karakter lehet.',
+    'err.NAME_BAD_CHARACTERS': 'Csak betűt, számjegyet, egyszeres szóközt és a _ - . jeleket használhatsz.',
+    'err.NAME_NEEDS_LETTER': 'A névben legyen legalább egy betű.',
+    'err.NAME_RESERVED': 'Ez a név foglalt. Válassz másikat.',
+    'err.NAME_NOT_ALLOWED': 'Ez a név nem engedélyezett. Válassz másikat.',
+    'set.name': 'A neved',
+    'set.nameHint': 'A nevedet az ellenfeled és a nézők is látják.',
+    'set.nameSaved': 'Elmentve. Az új neved a következő online játékodtól érvényes.',
+    'name.usedGuest': 'Ebben a játékban {name} néven játszol.',
+    'online.spectators': { other: '{n} néző' },
+    'rm.incomingName': '{name} visszavágót ajánl, felcserélt színekkel.',
+    'rm.declinedName': '{name} elutasította a visszavágót.',
+    'online.opponentAwayName': '{name} nincs csatlakozva.',
     // online play (milestone 3)
     'ng.where': 'Játékosok',
     'ng.local': 'Helyi játék',
@@ -1692,6 +1738,21 @@ const STRINGS = {
 
   de: {
     'app.name': 'Turrifex',
+    // player names (milestone 5)
+    'err.NAME_TOO_SHORT': 'Ein Name braucht mindestens 2 Zeichen.',
+    'err.NAME_TOO_LONG': 'Ein Name darf höchstens 20 Zeichen haben.',
+    'err.NAME_BAD_CHARACTERS': 'Erlaubt sind nur Buchstaben, Ziffern, einzelne Leerzeichen und _ - .',
+    'err.NAME_NEEDS_LETTER': 'Ein Name braucht mindestens einen Buchstaben.',
+    'err.NAME_RESERVED': 'Dieser Name ist reserviert. Wähle einen anderen.',
+    'err.NAME_NOT_ALLOWED': 'Dieser Name ist nicht erlaubt. Wähle einen anderen.',
+    'set.name': 'Dein Name',
+    'set.nameHint': 'Dein Name ist für deinen Gegner und für Zuschauer sichtbar.',
+    'set.nameSaved': 'Gespeichert. Dein neuer Name gilt ab deinem nächsten Online-Spiel.',
+    'name.usedGuest': 'In diesem Spiel spielst du als {name}.',
+    'online.spectators': { one: '{n} Zuschauer', other: '{n} Zuschauer' },
+    'rm.incomingName': '{name} bietet eine Revanche mit getauschten Farben an.',
+    'rm.declinedName': '{name} hat die Revanche abgelehnt.',
+    'online.opponentAwayName': '{name} ist nicht verbunden.',
     // online play (milestone 3)
     'ng.where': 'Spieler',
     'ng.local': 'Lokales Spiel',
@@ -1932,6 +1993,21 @@ const STRINGS = {
 
   fr: {
     'app.name': 'Turrifex',
+    // player names (milestone 5)
+    'err.NAME_TOO_SHORT': 'Un nom doit compter au moins 2 caractères.',
+    'err.NAME_TOO_LONG': 'Un nom peut compter au plus 20 caractères.',
+    'err.NAME_BAD_CHARACTERS': 'Utilisez seulement des lettres, des chiffres, des espaces simples et _ - .',
+    'err.NAME_NEEDS_LETTER': 'Un nom doit contenir au moins une lettre.',
+    'err.NAME_RESERVED': 'Ce nom est réservé. Choisissez-en un autre.',
+    'err.NAME_NOT_ALLOWED': 'Ce nom n’est pas autorisé. Choisissez-en un autre.',
+    'set.name': 'Votre nom',
+    'set.nameHint': 'Votre nom est visible par votre adversaire et par les spectateurs.',
+    'set.nameSaved': 'Enregistré. Votre nouveau nom servira dès votre prochaine partie en ligne.',
+    'name.usedGuest': 'Dans cette partie, vous jouez sous le nom {name}.',
+    'online.spectators': { one: '{n} spectateur', other: '{n} spectateurs' },
+    'rm.incomingName': '{name} propose une revanche, couleurs inversées.',
+    'rm.declinedName': '{name} a refusé la revanche.',
+    'online.opponentAwayName': '{name} n’est pas en ligne.',
     // online play (milestone 3)
     'ng.where': 'Joueurs',
     'ng.local': 'Partie locale',
@@ -2172,6 +2248,21 @@ const STRINGS = {
 
   ru: {
     'app.name': 'Turrifex',
+    // player names (milestone 5)
+    'err.NAME_TOO_SHORT': 'Имя должно содержать не меньше 2 символов.',
+    'err.NAME_TOO_LONG': 'Имя может содержать не больше 20 символов.',
+    'err.NAME_BAD_CHARACTERS': 'Используйте только буквы, цифры, одиночные пробелы и _ - .',
+    'err.NAME_NEEDS_LETTER': 'В имени должна быть хотя бы одна буква.',
+    'err.NAME_RESERVED': 'Это имя зарезервировано. Выберите другое.',
+    'err.NAME_NOT_ALLOWED': 'Это имя недопустимо. Выберите другое.',
+    'set.name': 'Ваше имя',
+    'set.nameHint': 'Ваше имя видят соперник и зрители.',
+    'set.nameSaved': 'Сохранено. Новое имя будет использоваться со следующей онлайн-игры.',
+    'name.usedGuest': 'В этой игре вы играете под именем {name}.',
+    'online.spectators': { one: '{n} зритель', few: '{n} зрителя', many: '{n} зрителей', other: '{n} зрителя' },
+    'rm.incomingName': '{name} предлагает реванш со сменой цветов.',
+    'rm.declinedName': 'Реванш отклонён: {name}.',
+    'online.opponentAwayName': '{name} не в сети.',
     // online play (milestone 3)
     'ng.where': 'Игроки',
     'ng.local': 'Игра на одном экране',
@@ -2412,6 +2503,21 @@ const STRINGS = {
 
   es: {
     'app.name': 'Turrifex',
+    // player names (milestone 5)
+    'err.NAME_TOO_SHORT': 'Un nombre necesita al menos 2 caracteres.',
+    'err.NAME_TOO_LONG': 'Un nombre puede tener como máximo 20 caracteres.',
+    'err.NAME_BAD_CHARACTERS': 'Usa solo letras, cifras, espacios simples y _ - .',
+    'err.NAME_NEEDS_LETTER': 'Un nombre necesita al menos una letra.',
+    'err.NAME_RESERVED': 'Este nombre está reservado. Elige otro.',
+    'err.NAME_NOT_ALLOWED': 'Este nombre no está permitido. Elige otro.',
+    'set.name': 'Tu nombre',
+    'set.nameHint': 'Tu nombre es visible para tu rival y para los espectadores.',
+    'set.nameSaved': 'Guardado. Tu nuevo nombre se usará desde tu próxima partida en línea.',
+    'name.usedGuest': 'En esta partida juegas como {name}.',
+    'online.spectators': { one: '{n} espectador', other: '{n} espectadores' },
+    'rm.incomingName': '{name} ofrece una revancha con los colores cambiados.',
+    'rm.declinedName': '{name} rechazó la revancha.',
+    'online.opponentAwayName': '{name} no está en línea.',
     // online play (milestone 3)
     'ng.where': 'Jugadores',
     'ng.local': 'Partida local',
@@ -2745,6 +2851,120 @@ function writeStoredSettings(storage, settings) {
 }
 
 /**
+ * Player names (milestone 5): the one rule for what a name may be, shared by the server (server/room.js decides) and
+ * the page (src/ui.js checks the same rule to give a friendly message before sending). Pure: no DOM, no storage.
+ * Randomness for guest names is passed in.
+ *
+ * A name, after cleaning (Unicode NFC, trimmed, runs of spaces collapsed to one):
+ *  - is 2-20 visible characters (grapheme clusters: "é" written as e + accent counts as one);
+ *  - contains only letters of any script (with their combining marks), digits, single spaces and _ - .
+ *    So no control characters, zero-width characters, text-direction controls (such as U+202E), emoji, or
+ *    invisible letters (Hangul fillers, variation selectors);
+ *  - contains at least one letter (not only digits or punctuation);
+ *  - is not a reserved name (compared without case, accents, spaces or punctuation);
+ *  - is not on the blocked-word list (empty for now; see BLOCKED_WORDS).
+ */
+
+const NAME_MIN = 2;
+const NAME_MAX = 20;
+/** A combining mark may not stand alone, and a visible character may carry at most this many (against "Zalgo" text). */
+const MAX_MARKS_PER_CHARACTER = 3;
+
+/** Error codes for a name that is not accepted. The server sends them; the page translates them. */
+const NAME_ERROR_CODES = Object.freeze([
+  'NAME_TOO_SHORT', // fewer than 2 visible characters (also: no name, or not text)
+  'NAME_TOO_LONG', // more than 20 visible characters
+  'NAME_BAD_CHARACTERS', // something other than letters, digits, single spaces and _ - .
+  'NAME_NEEDS_LETTER', // only digits and punctuation
+  'NAME_RESERVED', // a reserved name such as "admin"
+  'NAME_NOT_ALLOWED', // on the blocked-word list
+]);
+
+/** Reserved names, as keys (see nameKey): lower case letters and digits only. "guest" alone; "Guest4821" is fine. */
+const RESERVED_NAMES = Object.freeze([
+  'turrifex', 'admin', 'administrator', 'moderator', 'mod', 'support', 'staff', 'system', 'server',
+  'anonymous', 'guest', 'official', 'root',
+]);
+
+/**
+ * Words a name may not contain, as keys (lower case letters and digits, no accents). Empty on purpose: the list is
+ * decided separately. A name is refused with NAME_NOT_ALLOWED when its key contains one of these.
+ */
+const BLOCKED_WORDS = Object.freeze([]);
+
+const ALLOWED_CHAR = /^[\p{L}\p{Mn}\p{Mc}\p{Nd} _.\-]$/u;
+const MARK = /^\p{M}$/u;
+// letters and marks that show nothing: Hangul fillers, variation selectors, the combining grapheme joiner
+const INVISIBLE = /[\u115F\u1160\u3164\uFFA0\u034F\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/u;
+const LETTER = /\p{L}/u;
+
+/** Splits text into visible characters (grapheme clusters); falls back to code points plus following marks. */
+function graphemes(text) {
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (s) => s.segment);
+  }
+  const out = [];
+  for (const ch of text) {
+    if (MARK.test(ch) && out.length) out[out.length - 1] += ch;
+    else out.push(ch);
+  }
+  return out;
+}
+
+/**
+ * The cleaned form of a name: NFC, ordinary spaces trimmed and runs of them collapsed to one. Only U+0020 counts as a
+ * space here: other white space (tabs, no-break and zero-width spaces) is not cleaned away but refused by checkName.
+ */
+function cleanName(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw.normalize('NFC').replace(/ {2,}/g, ' ').replace(/^ | $/g, '');
+}
+
+/** The comparison key of a name: without case, accents, spaces or punctuation ("A.d m-í_n" -> "admin"). */
+function nameKey(name) {
+  return cleanName(name).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{Nd}]/gu, '');
+}
+
+/**
+ * Checks a name. Returns { ok: true, name } with the cleaned name to store and show, or { ok: false, code } with one
+ * of NAME_ERROR_CODES. Never throws, whatever `raw` is.
+ */
+function checkName(raw) {
+  // a very long string is refused before any work is done on it
+  if (typeof raw !== 'string') return { ok: false, code: 'NAME_TOO_SHORT' };
+  if (raw.length > NAME_MAX * 16) return { ok: false, code: 'NAME_TOO_LONG' };
+  const name = cleanName(raw);
+  const chars = graphemes(name);
+  for (const g of chars) {
+    const cps = Array.from(g);
+    // every visible character starts with a letter, digit, space or symbol and carries at most a few marks
+    if (MARK.test(cps[0]) || cps.length > 1 + MAX_MARKS_PER_CHARACTER) return { ok: false, code: 'NAME_BAD_CHARACTERS' };
+    for (const cp of cps) if (!ALLOWED_CHAR.test(cp) || INVISIBLE.test(cp)) return { ok: false, code: 'NAME_BAD_CHARACTERS' };
+    // a mark on a space or symbol (e.g. " \u0301") is not a letter's accent
+    if (cps.length > 1 && !LETTER.test(cps[0])) return { ok: false, code: 'NAME_BAD_CHARACTERS' };
+  }
+  if (chars.length < NAME_MIN) return { ok: false, code: 'NAME_TOO_SHORT' };
+  if (chars.length > NAME_MAX) return { ok: false, code: 'NAME_TOO_LONG' };
+  if (!LETTER.test(name)) return { ok: false, code: 'NAME_NEEDS_LETTER' };
+  const key = nameKey(name);
+  if (RESERVED_NAMES.includes(key)) return { ok: false, code: 'NAME_RESERVED' };
+  if (BLOCKED_WORDS.some((w) => key.includes(w))) return { ok: false, code: 'NAME_NOT_ALLOWED' };
+  return { ok: true, name };
+}
+
+/** True if `raw` is an acceptable name. */
+const isValidName = (raw) => checkName(raw).ok;
+
+/**
+ * A guest name: "Guest" and 4 digits, e.g. Guest4821. `random` returns a number in [0, 1)
+ * (the page and the server pass a crypto-based one).
+ */
+function guestName(random) {
+  const n = Math.floor(random() * 10000) % 10000;
+  return 'Guest' + String(n).padStart(4, '0');
+}
+
+/**
  * Online protocol: shared by the server room (server/room.js) and the client (src/remote-session.js).
  * Pure: no DOM, no network, no clock. Time is always passed in. See PROTOCOL.md for the full description.
  *
@@ -2825,6 +3045,8 @@ const ERROR_CODES = Object.freeze([
   'REMATCH_STARTED', // the rematch already exists (its id is in the snapshot)
   'REMATCH_FAILED', // the server could not create the rematch game; the offer is cancelled
   'ROOM_FULL', // too many spectators; sent before closing with 4029
+  // milestone 5: the player's name in `join` was not accepted (see src/names.js); they play under a guest name
+  ...NAME_ERROR_CODES,
 ]);
 
 /** WebSocket close code and reason the server uses when a newer connection takes over the same token. */
@@ -2835,9 +3057,11 @@ const CLOSE_ROOM_FULL = Object.freeze({ code: 4029, reason: 'ROOM_FULL' });
 
 const isInt = (v) => Number.isInteger(v);
 
+
 // Allowed fields per client message type: field -> check. Unknown fields make a message malformed.
 const SHAPES = {
-  join: { token: (v) => typeof v === 'string' },
+  // name: any value is let through here, so a bad name never locks a player out; the room checks it (src/names.js)
+  join: { token: (v) => typeof v === 'string', name: () => true },
   move: { notation: (v) => typeof v === 'string' && v.length <= 16, ply: (v) => isInt(v) && v >= 1 },
   resign: {},
   takebackRequest: {},
@@ -2849,7 +3073,7 @@ const SHAPES = {
   rematchAnswer: { accept: (v) => typeof v === 'boolean' },
   ping: { id: (v) => isInt(v) || (typeof v === 'string' && v.length <= 32) },
 };
-const OPTIONAL = { ping: ['id'] };
+const OPTIONAL = { ping: ['id'], join: ['name'] };
 
 /**
  * Parses and checks one raw message from a client.
@@ -2992,12 +3216,20 @@ function push(list, v, keep) {
  *   tick()         always false: only the server decides flagging; a `result` message ends the game
  *   pause/resume   do nothing: online clocks cannot be paused
  *   ready          false until the first snapshot arrived (state is null until then)
- * Extra members: join(token), answerTakeback(accept), takeback ({by} | null), pending, lastError,
+ * Extra members: join(token, name), answerTakeback(accept), takeback ({by} | null), pending, lastError,
  * seats, spectators, sync(), connected / setConnected(bool) (while false nothing can be played or sent).
  * Milestone 4: abort() / canAbort, claimVictory() / claimIn(), offerRematch() / canOfferRematch,
  * answerRematch(accept), rematch ({by} | null), next (rematch game id), away, measure() and timeSync (the server's
  * clock as seen from here: clocks are shown as the server counts them, not from when a message happened to arrive).
+ * Milestone 5: names ({r, w}: each player's name, or null when the server has none, e.g. an older game; show the
+ * colour then). Names are text from other people: the page must only ever show them as text, never as HTML.
  */
+/** {r, w} names from a server message: strings or null (an older server sends none). */
+function readNames(names) {
+  const one = (v) => (typeof v === 'string' && v ? v : null);
+  return names && typeof names === 'object' ? { r: one(names.r), w: one(names.w) } : { r: null, w: null };
+}
+
 class RemoteSession {
   /** @param options { send: (msg) => void, now: () => ms, onEvent: (msg) => void (every server message, before subscribers run) } */
   constructor(options = {}) {
@@ -3018,6 +3250,7 @@ class RemoteSession {
     this.pending = false; // a move was sent and the server has not answered yet
     this.lastError = null; // code of the last error from the server
     this.seats = { r: 'empty', w: 'empty' };
+    this.names = { r: null, w: null }; // the players' names, as the server decided them
     this.spectators = 0;
     this.away = { r: null, w: null }; // server time since when each seat has had no connection
     this.claimAfterMs = TIMERS.claimAfterMs;
@@ -3030,9 +3263,12 @@ class RemoteSession {
 
   // ---------- connection ----------
 
-  /** Sends `join`. The token is the seat key: keep it (e.g. in localStorage) to come back to the same seat. */
-  join(token) {
-    this._send({ type: 'join', token });
+  /**
+   * Sends `join`. The token is the seat key: keep it (e.g. in localStorage) to come back to the same seat.
+   * `name` (optional) is the name to play under; the server decides (see src/names.js) and it is fixed for the game.
+   */
+  join(token, name) {
+    this._send(name === undefined || name === null ? { type: 'join', token } : { type: 'join', token, name });
   }
 
   /** Asks the server for a fresh snapshot. */
@@ -3086,6 +3322,7 @@ class RemoteSession {
       case 'takeback': return this._onTakeback(msg, now);
       case 'presence':
         this.seats = { ...msg.seats };
+        if (msg.names) this.names = readNames(msg.names);
         if (msg.away) this.away = { ...msg.away };
         this.spectators = msg.spectators;
         return this._emit();
@@ -3124,6 +3361,7 @@ class RemoteSession {
     this._setClock(msg.clock, msg.serverTime, now);
     this.takeback = msg.takeback;
     this.seats = { ...msg.seats };
+    this.names = readNames(msg.names);
     this.spectators = msg.spectators;
     this.away = msg.away ? { ...msg.away } : { r: null, w: null };
     this.rematch = msg.rematch || null;
@@ -3458,9 +3696,10 @@ const gameUrl = (id) => `${location.origin}/g/${id}`;
  *         'full' (no room for another spectator) | 'stopped'
  */
 class OnlineConnection {
-  constructor({ gameId, token, session, onStatus }) {
+  constructor({ gameId, token, name, session, onStatus }) {
     this.gameId = gameId;
     this.token = token;
+    this.name = name || null; // the player's name, sent with every join; the server keeps the first one per seat
     this.session = session;
     this.onStatus = onStatus || (() => {});
     this.status = 'stopped';
@@ -3518,7 +3757,7 @@ class OnlineConnection {
       this.lastHeard = Date.now();
       this._setStatus('open');
       this.session.setConnected(true);
-      this.session.join(this.token);
+      this.session.join(this.token, this.name);
       this._startPing();
     };
     ws.onmessage = (e) => {
@@ -3623,15 +3862,18 @@ class OnlineConnection {
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
+// Player names (milestone 5) come from other people: they are only ever put into the page with textContent, never
+// as HTML. Markup that shows a name has an empty <bdi class="pname" data-c="r|w"> that fillNames() fills as text.
 
 const CELL = 100;
 const DISK = {
   r: { top: '#dc4a55', side: '#a52c37', edge: '#6f1b25' },
   w: { top: '#f8f5ee', side: '#c9c2af', edge: '#8c8571' },
 };
-// mode, winPoints, where, onlineColor: chosen in "New game". size, firstPlayer, drawOnThreefold, language: chosen in "Settings".
+// mode, winPoints, where, onlineColor: chosen in "New game". size, firstPlayer, drawOnThreefold, language, name: chosen in "Settings".
 // firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
-const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random' };
+// name: the player's name for online games (null until the first online game, which makes a guest name such as Guest4821).
+const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null };
 const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules'];
 const LIFT = 26; // how far selected disks rise above the tower
 
@@ -3697,7 +3939,54 @@ function loadSettings() {
   if (s.baseMin === 0 && s.incSec === 0) s.incSec = 1;
   if (s.where !== 'online') s.where = 'local';
   if (!['random', 'r', 'w'].includes(s.onlineColor)) s.onlineColor = 'random';
+  const name = checkName(s.name);
+  s.name = name.ok ? name.name : null; // a stored name that is no longer valid is replaced by a new guest name when needed
   return s;
+}
+
+/** A number in [0, 1) from crypto.getRandomValues (for guest names). */
+const randomUnit = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+
+/** The name to play online under; the first time, a guest name (Guest and 4 digits) is made and saved. */
+function myName() {
+  if (!settings.name) {
+    settings.name = guestName(randomUnit);
+    saveSettings();
+    const input = byId('playerName');
+    if (input && document.activeElement !== input) input.value = settings.name;
+  }
+  return settings.name;
+}
+
+/**
+ * Settings, "Your name": saves the typed name if it is valid (cleaned: spaces trimmed and collapsed), or shows why
+ * not and keeps the saved one. The same rule as the server's (src/names.js). An empty field changes nothing.
+ */
+function commitName() {
+  const input = byId('playerName');
+  const msg = byId('nameMsg');
+  if (input.value.trim() === '' || input.value === settings.name) return;
+  const r = checkName(input.value);
+  msg.classList.toggle('bad', !r.ok);
+  if (!r.ok) {
+    msg.textContent = errText(r.code);
+    return;
+  }
+  input.value = r.name;
+  if (r.name !== settings.name) {
+    settings.name = r.name;
+    saveSettings();
+  }
+  msg.textContent = t('set.nameSaved');
+}
+
+/** A player's name as the server sent it, or the colour when there is none (local games, older online games). */
+const playerName = (c) => (online && session && session.names && session.names[c]) || colourName(c);
+/** Placeholder for a player's name in HTML that is built as a string; fillNames() puts the name in as text. */
+const nameSlot = (c) => `<bdi class="pname" data-c="${c === 'w' ? 'w' : 'r'}"></bdi>`;
+/** Fills every name placeholder under `root` with the name, as text (never HTML). */
+function fillNames(root = document) {
+  for (const el of root.querySelectorAll('.pname')) el.textContent = playerName(el.dataset.c);
 }
 
 function saveSettings() {
@@ -3722,6 +4011,8 @@ function writeForms() {
   set('where', settings.where);
   set('color', settings.onlineColor);
   byId('threefold').checked = settings.drawOnThreefold;
+  byId('playerName').value = settings.name || '';
+  byId('nameMsg').textContent = '';
   byId('winPoints').value = settings.winPoints;
   byId('pointsRow').hidden = settings.mode !== 'sixth';
   byId('unlimited').checked = settings.unlimited;
@@ -3846,6 +4137,7 @@ function startOnline(id) {
   online.conn = new OnlineConnection({
     gameId: id,
     token: tokenFor(id),
+    name: myName(),
     session: remote,
     onStatus: (status) => {
       if (!online || online.conn.session !== remote) return;
@@ -3890,11 +4182,17 @@ function leaveOnline(toRoot = true) {
 function onServerEvent(msg) {
   const me = session.localPlayer;
   const player = me === 'r' || me === 'w';
-  if (msg.type === 'error' && msg.code !== 'NO_SUCH_GAME' && msg.code !== 'ROOM_FULL') setNotice(errText(msg.code));
+  if (msg.type === 'error' && msg.about === 'join' && /^NAME_/.test(msg.code) && player) {
+    // the server did not accept our name and seated us under a guest name; the snapshot with it came first
+    setNotice(`${errText(msg.code)} ${t('name.usedGuest', { name: session.names[me] || '' })}`);
+  } else if (msg.type === 'error' && msg.code !== 'NO_SUCH_GAME' && msg.code !== 'ROOM_FULL') setNotice(errText(msg.code));
   else if (msg.type === 'takebackDeclined' && msg.by === me) setNotice(t('tb.declined'));
   else if (msg.type === 'takeback') setNotice(t('tb.done'), true);
   else if (msg.type === 'rematchOffered' && msg.by !== me) dismissedBannerPly = -1; // show the offer
-  else if (msg.type === 'rematchDeclined' && msg.by === me) setNotice(t('rm.declined'));
+  else if (msg.type === 'rematchDeclined' && msg.by === me) {
+    const opp = session.names[otherColor(me)]; // the notice is shown with textContent
+    setNotice(opp ? t('rm.declinedName', { name: opp }) : t('rm.declined'));
+  }
   else if (msg.type === 'rematchExpired' && player && session.rematch) setNotice(t('rm.expired'));
   else if (msg.type === 'rematch' && player) {
     // both players go to the new game; the session handles the message first
@@ -3976,6 +4274,7 @@ function render() {
   renderNav();
   renderBanner();
   renderHint();
+  fillNames();
 }
 
 /** Online status line: your seat, the connection, the opponent's presence. */
@@ -4001,7 +4300,15 @@ function renderNet() {
     claimShown = wait === null ? '' : wait > 0 ? 'wait' : 'now';
     if (claimShown === 'wait') parts.push(`<span class="warn" id="claimline">${claimText(wait)}</span>`);
     else if (claimShown === 'now') parts.push(`<span class="warn">${t('online.claimNow')}</span><button type="button" class="primary" data-net="claim">${t('btn.claimVictory')}</button>`);
-    else parts.push(`<span class="warn">${t('online.opponentAway')}</span>`);
+    else {
+      const opp = otherColor(role);
+      const away = session.names[opp] ? t('online.opponentAwayName', { name: nameSlot(opp) }) : t('online.opponentAway');
+      parts.push(`<span class="warn">${away}</span>`);
+    }
+  }
+  // players see how many people are watching (spectators have no names)
+  if (st === 'open' && (role === 'r' || role === 'w') && session.spectators > 0) {
+    parts.push(`<span class="watchers">${t('online.spectators', { n: session.spectators })}</span>`);
   }
   if (st !== 'open' || !session.ready || session.state.result || (role !== 'r' && role !== 'w')) claimShown = '';
   if (role === 'spectator' && session.next && st === 'open') {
@@ -4010,6 +4317,7 @@ function renderNet() {
   if (role === 'spectator' && st !== 'notfound') parts.push(`<button type="button" data-net="leave">${t('btn.leave')}</button>`);
   el.hidden = false;
   el.innerHTML = parts.join('');
+  fillNames(el);
 }
 
 /** "You can claim victory in 1:23", for `ms` left. */
@@ -4197,7 +4505,9 @@ function sideHtml(c, top) {
     if (session.seats[c] === 'away') tags += `<small class="stag">${t('players.away')}</small>`;
     else if (session.seats[c] === 'empty') tags += `<small class="stag">${t('players.waiting')}</small>`;
   }
-  const name = `<div class="nameline"><span class="disc"></span><b>${colourName(c)}</b>${tags}</div>`;
+  // online: the player's name (filled in as text by fillNames); the colour dot tells the two apart
+  const label = online ? `<b title="${escapeAttr(colourName(c))}">${nameSlot(c)}</b>` : `<b>${colourName(c)}</b>`;
+  const name = `<div class="nameline"><span class="disc"></span>${label}${tags}</div>`;
   return top ? reserve + clock + name : name + clock + reserve;
 }
 
@@ -4360,7 +4670,9 @@ function rematchHtml() {
   const rm = session.rematch;
   const off = session.connected ? '' : ' disabled';
   if (rm && rm.by !== me) {
-    return `<span class="ask">${t('rm.incoming')}</span><button type="button" class="primary" data-rm="yes"${off}>${t('btn.accept')}</button>` +
+    const opp = otherColor(me);
+    const offer = session.names[opp] ? t('rm.incomingName', { name: nameSlot(opp) }) : t('rm.incoming');
+    return `<span class="ask">${offer}</span><button type="button" class="primary" data-rm="yes"${off}>${t('btn.accept')}</button>` +
       `<button type="button" data-rm="no"${off}>${t('btn.decline')}</button>`;
   }
   if (rm) return `<span class="ask">${t('rm.offered')}</span>`;
@@ -4399,8 +4711,11 @@ function renderBanner() {
     const watch = session.next && session.localPlayer === 'spectator'
       ? `<p>${t('rm.spectator')}</p><div class="brow"><button type="button" class="primary" id="bn-watch">${t('btn.watchRematch')}</button></div>`
       : '';
+    // the result text stays colour-based; the winner's name is shown below it
+    const w = st.result.winner;
+    const winner = w && session.names[w] ? `<p class="winner"><span class="disc ${w}"></span>${nameSlot(w)}</p>` : '';
     el.innerHTML =
-      `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + watch +
+      `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + winner + watch +
       (rematch ? `<div class="brow rm">${rematch}</div>` : '') +
       `<div class="brow"><button type="button"${rematch || watch ? '' : ' class="primary"'} id="bn-new">${t('btn.new')}</button>` +
       `<button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
@@ -4554,6 +4869,7 @@ function showOverlay(id, visible = true) {
 
 const anyOverlayOpen = () => OVERLAYS.some((o) => !byId(o).hidden);
 const closeOverlays = () => {
+  if (!byId('settings').hidden) commitName(); // a name typed but not yet confirmed (Esc or Close while in the field)
   OVERLAYS.forEach((o) => (byId(o).hidden = true));
   if (session) session.resume();
 };
@@ -4650,6 +4966,12 @@ function bindEvents() {
   });
   byId('newgame-close').addEventListener('click', closeOverlays);
   byId('settings-close').addEventListener('click', closeOverlays);
+  // Your name: checked and saved when the field is left, Enter is pressed or Settings is closed (commitName)
+  byId('playerName').addEventListener('input', () => {
+    byId('nameMsg').classList.remove('bad');
+    byId('nameMsg').textContent = '';
+  });
+  byId('playerName').addEventListener('change', commitName);
   byId('rules-close').addEventListener('click', closeOverlays);
   byId('btn-gamesettings').addEventListener('click', () => showOverlay('gamesettings'));
   byId('gamesettings-back').addEventListener('click', () => showOverlay('settings'));

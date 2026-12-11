@@ -9,10 +9,13 @@
  *   makeId   () => string        a new connection id (crypto.randomUUID())
  *   createGame  async (options) => id | null   creates another game (a rematch) with GameRoom options; null if it failed
  *   timers   overrides for the room's TIMERS (the TEST_SERVER browser-test server only)
+ *   random   () => number in [0, 1) for guest names (in the Worker: from crypto.getRandomValues)
  *
  * The room is kept in memory while the object is loaded and stored under the key 'room' after every change.
  * When the object wakes up again (a message, a closing socket or the alarm), the room is rebuilt from storage and the
  * still-open sockets are put back from their attachments ({connId, token}); the token never leaves the server.
+ * The players' names are part of the stored room (with the seats); they are sent only to this game's connections and
+ * never logged.
  * One alarm is always set, at GameRoom.wakeAt(): a flag fall, an abort or abandonment limit, a rematch offer running
  * out, or the 7-day expiry, whichever comes first.
  *
@@ -32,13 +35,14 @@ export const MAX_SOCKETS = 64;
 export const JOIN_WITHIN_MS = 10000;
 
 export class GameHost {
-  constructor({ storage, sockets, makeId, rateLimit, createGame, timers } = {}) {
+  constructor({ storage, sockets, makeId, rateLimit, createGame, timers, random } = {}) {
     this.storage = storage;
     this.sockets = sockets;
     this.makeId = makeId;
     this.rateLimit = rateLimit;
     this.createGame = createGame || (async () => null);
     this.timers = timers;
+    this.random = random;
     this.room = null;
     this.loaded = false;
     this.savedRevision = -1;
@@ -47,7 +51,7 @@ export class GameHost {
   async _load(now) {
     if (this.loaded) return this.room;
     const data = await this.storage.get(STORAGE_KEY);
-    this.room = data ? GameRoom.fromJSON(data, { rateLimit: this.rateLimit, timers: this.timers }) : null;
+    this.room = data ? GameRoom.fromJSON(data, { rateLimit: this.rateLimit, timers: this.timers, random: this.random }) : null;
     if (this.room) {
       for (const ws of this.sockets()) {
         const att = attachment(ws);
@@ -63,7 +67,7 @@ export class GameHost {
   /** Called once, right after a new id was picked (by the Worker, or by another game for a rematch). */
   async create(options, now) {
     if (await this._load(now)) return { ok: false, code: 'EXISTS' };
-    this.room = new GameRoom({ ...options, rateLimit: this.rateLimit, timers: this.timers }, now);
+    this.room = new GameRoom({ ...options, rateLimit: this.rateLimit, timers: this.timers, random: this.random }, now);
     this.savedRevision = -1;
     await this._persist();
     return { ok: true };

@@ -56,3 +56,12 @@ test('writeStoredSettings saves under the new key and reports failure', () => {
   assert.equal(st.getItem(OLD_KEY), null);
   assert.equal(writeStoredSettings(null, {}), false);
 });
+
+test('the player name (milestone 5) is saved with the other settings under the same key', () => {
+  const st = fakeStorage({ [SETTINGS_KEY]: JSON.stringify({ language: 'hu', size: 4 }) });
+  const s = readStoredSettings(st); // settings saved before names: no name yet, everything else kept
+  assert.equal(s.name, undefined);
+  assert.equal(writeStoredSettings(st, { ...s, name: 'Bálint' }), true);
+  assert.deepEqual(readStoredSettings(st), { language: 'hu', size: 4, name: 'Bálint' });
+  assert.deepEqual([...st.data.keys()], [SETTINGS_KEY]);
+});

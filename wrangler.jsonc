@@ -35,5 +35,5 @@
     { "tag": "v3", "new_sqlite_classes": ["CreateLimiter"] }
   ]
 
-  // No "observability" block on purpose: Workers Logs would record request details. Do not log client addresses.
+  // No "observability" block on purpose: Workers Logs would record request details. Do not log client addresses or player names.
 }

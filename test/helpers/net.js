@@ -6,8 +6,15 @@ import { legalMoves, applyMove } from '../../src/engine.js';
 
 export const TOKENS = { a: 'token-alice-000000', b: 'token-bob-00000000', c: 'token-carol-000000', d: 'token-dave-0000000' };
 
+/** Predictable "random" numbers for guest names: Guest1234, then Guest5678, then Guest9012, then again. */
+export function fakeRandom() {
+  const seq = [0.1234, 0.5678, 0.9012];
+  let i = 0;
+  return () => seq[i++ % seq.length];
+}
+
 export function makeNet(options = {}, t0 = 1000) {
-  const net = { now: t0, room: new GameRoom(options, t0), clients: new Map(), closed: [], log: [], created: [] };
+  const net = { now: t0, room: new GameRoom({ random: fakeRandom(), ...options }, t0), clients: new Map(), closed: [], log: [], created: [] };
 
   net.deliver = (out) => {
     for (const item of out) {
@@ -34,8 +41,8 @@ export function makeNet(options = {}, t0 = 1000) {
     return out;
   };
 
-  /** Opens a connection; `token` given = also join. */
-  net.connect = (id, token) => {
+  /** Opens a connection; `token` given = also join (with `name`, if given). */
+  net.connect = (id, token, name) => {
     const c = { id, open: true, inbox: [] };
     c.raw = (data) => net.deliver(net.room.receive(id, typeof data === 'string' ? data : JSON.stringify(data), net.now));
     c.session = new RemoteSession({ send: (msg) => c.raw(msg), now: () => net.now });
@@ -47,7 +54,7 @@ export function makeNet(options = {}, t0 = 1000) {
       return net.deliver(net.room.leave(id, net.now));
     };
     net.clients.set(id, c);
-    if (token) c.session.join(token);
+    if (token) c.session.join(token, name);
     return c;
   };
 

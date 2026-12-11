@@ -10,7 +10,7 @@ no chat at launch; server is authoritative for rules and clocks.
 | 2 | Protocol and room core: authoritative engine and clock on the server, tested with simulated clients | Passing tests without a browser | Done |
 | 3 | Playable by link: create game, share `/g/<id>`, second visitor gets the other colour, others spectate | Two people play a timed game | Built; confirm on the live site |
 | 4 | Robustness: reconnect, abandonment timeout, take-back by consent, rematch, validation, rate limits | Network loss mid-game recovers | Built; confirm on the live site |
-| 5 | Identity: guest id and display name, accounts later (OAuth) | History tied to a player | |
+| 5 | Identity: guest id and display name, accounts later (OAuth) | History tied to a player | Guest names built; confirm on the live site (accounts later) |
 | 6 | Lobby and matchmaking: open games list, quick pairing by time control, ratings (Glicko-2) | Strangers find each other | |
 | 7 | Persistence and replay: stored finished games with links | Permanent game pages | |
 | 8 | Launch prep: domain, privacy policy (EU), report button, monitoring, spend alerts, mobile UI, name and font rights | Safe to announce | |
@@ -35,5 +35,19 @@ Notes on milestone 4:
 - Known gaps: no lag compensation (the server's clock decides as it sees it); the creation limit is per address, so
   people behind one shared address (a school, a company) share it; a rematch is not counted against that limit;
   no "cancel my rematch offer" button (it lapses); one global limiter object (enough until there is real traffic).
+
+Notes on milestone 5:
+- Decided: guest names only (no accounts, passwords, email or ratings). The browser makes `Guest` + 4 digits on the
+  first online game and keeps the name in its settings; Settings → Your name changes it. The server checks every name
+  with the shared `src/names.js` (2-20 visible characters; letters of any script, digits, single spaces, `_ - .`; a
+  letter required; reserved names; no control, zero-width or bidi characters, no emoji). A refused name at join gets a
+  guest name and an error code, never a refusal. A name is fixed per game and carried into a rematch; spectators have
+  none (the players see a count). Shown only as text.
+- Also decided here (to confirm): invisible "letters" (Hangul fillers, variation selectors) and other white space
+  (tabs, no-break spaces) are refused; at most 3 combining marks per visible character; `administrator`, `official`
+  and `root` are reserved too; a seat in a game saved before names gets its name when its player next joins.
+- Known gaps: no profanity list yet (`BLOCKED_WORDS` is empty, to be decided); no Report button (milestone 8); look-alike
+  letters from other scripts (a Cyrillic "а" in "аdmin") are not caught; the zero-width non-joiner some Persian and
+  Indic names use is refused; a name is not unique, and nothing stops someone choosing another player's name.
 
 Open before public launch: rights to the name Six MaKING; Abolition font licence; privacy policy.

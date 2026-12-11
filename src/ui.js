@@ -6,18 +6,22 @@ import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl
 import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage, errorKey } from './i18n.js';
 import { isAborted } from './protocol.js';
 import { readStoredSettings, writeStoredSettings } from './storage.js';
+import { checkName, guestName } from './names.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
+// Player names (milestone 5) come from other people: they are only ever put into the page with textContent, never
+// as HTML. Markup that shows a name has an empty <bdi class="pname" data-c="r|w"> that fillNames() fills as text.
 
 const CELL = 100;
 const DISK = {
   r: { top: '#dc4a55', side: '#a52c37', edge: '#6f1b25' },
   w: { top: '#f8f5ee', side: '#c9c2af', edge: '#8c8571' },
 };
-// mode, winPoints, where, onlineColor: chosen in "New game". size, firstPlayer, drawOnThreefold, language: chosen in "Settings".
+// mode, winPoints, where, onlineColor: chosen in "New game". size, firstPlayer, drawOnThreefold, language, name: chosen in "Settings".
 // firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
-const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random' };
+// name: the player's name for online games (null until the first online game, which makes a guest name such as Guest4821).
+const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null };
 const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules'];
 const LIFT = 26; // how far selected disks rise above the tower
 
@@ -83,7 +87,54 @@ function loadSettings() {
   if (s.baseMin === 0 && s.incSec === 0) s.incSec = 1;
   if (s.where !== 'online') s.where = 'local';
   if (!['random', 'r', 'w'].includes(s.onlineColor)) s.onlineColor = 'random';
+  const name = checkName(s.name);
+  s.name = name.ok ? name.name : null; // a stored name that is no longer valid is replaced by a new guest name when needed
   return s;
+}
+
+/** A number in [0, 1) from crypto.getRandomValues (for guest names). */
+const randomUnit = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+
+/** The name to play online under; the first time, a guest name (Guest and 4 digits) is made and saved. */
+function myName() {
+  if (!settings.name) {
+    settings.name = guestName(randomUnit);
+    saveSettings();
+    const input = byId('playerName');
+    if (input && document.activeElement !== input) input.value = settings.name;
+  }
+  return settings.name;
+}
+
+/**
+ * Settings, "Your name": saves the typed name if it is valid (cleaned: spaces trimmed and collapsed), or shows why
+ * not and keeps the saved one. The same rule as the server's (src/names.js). An empty field changes nothing.
+ */
+function commitName() {
+  const input = byId('playerName');
+  const msg = byId('nameMsg');
+  if (input.value.trim() === '' || input.value === settings.name) return;
+  const r = checkName(input.value);
+  msg.classList.toggle('bad', !r.ok);
+  if (!r.ok) {
+    msg.textContent = errText(r.code);
+    return;
+  }
+  input.value = r.name;
+  if (r.name !== settings.name) {
+    settings.name = r.name;
+    saveSettings();
+  }
+  msg.textContent = t('set.nameSaved');
+}
+
+/** A player's name as the server sent it, or the colour when there is none (local games, older online games). */
+const playerName = (c) => (online && session && session.names && session.names[c]) || colourName(c);
+/** Placeholder for a player's name in HTML that is built as a string; fillNames() puts the name in as text. */
+const nameSlot = (c) => `<bdi class="pname" data-c="${c === 'w' ? 'w' : 'r'}"></bdi>`;
+/** Fills every name placeholder under `root` with the name, as text (never HTML). */
+function fillNames(root = document) {
+  for (const el of root.querySelectorAll('.pname')) el.textContent = playerName(el.dataset.c);
 }
 
 function saveSettings() {
@@ -108,6 +159,8 @@ function writeForms() {
   set('where', settings.where);
   set('color', settings.onlineColor);
   byId('threefold').checked = settings.drawOnThreefold;
+  byId('playerName').value = settings.name || '';
+  byId('nameMsg').textContent = '';
   byId('winPoints').value = settings.winPoints;
   byId('pointsRow').hidden = settings.mode !== 'sixth';
   byId('unlimited').checked = settings.unlimited;
@@ -232,6 +285,7 @@ function startOnline(id) {
   online.conn = new OnlineConnection({
     gameId: id,
     token: tokenFor(id),
+    name: myName(),
     session: remote,
     onStatus: (status) => {
       if (!online || online.conn.session !== remote) return;
@@ -276,11 +330,17 @@ function leaveOnline(toRoot = true) {
 function onServerEvent(msg) {
   const me = session.localPlayer;
   const player = me === 'r' || me === 'w';
-  if (msg.type === 'error' && msg.code !== 'NO_SUCH_GAME' && msg.code !== 'ROOM_FULL') setNotice(errText(msg.code));
+  if (msg.type === 'error' && msg.about === 'join' && /^NAME_/.test(msg.code) && player) {
+    // the server did not accept our name and seated us under a guest name; the snapshot with it came first
+    setNotice(`${errText(msg.code)} ${t('name.usedGuest', { name: session.names[me] || '' })}`);
+  } else if (msg.type === 'error' && msg.code !== 'NO_SUCH_GAME' && msg.code !== 'ROOM_FULL') setNotice(errText(msg.code));
   else if (msg.type === 'takebackDeclined' && msg.by === me) setNotice(t('tb.declined'));
   else if (msg.type === 'takeback') setNotice(t('tb.done'), true);
   else if (msg.type === 'rematchOffered' && msg.by !== me) dismissedBannerPly = -1; // show the offer
-  else if (msg.type === 'rematchDeclined' && msg.by === me) setNotice(t('rm.declined'));
+  else if (msg.type === 'rematchDeclined' && msg.by === me) {
+    const opp = session.names[otherColor(me)]; // the notice is shown with textContent
+    setNotice(opp ? t('rm.declinedName', { name: opp }) : t('rm.declined'));
+  }
   else if (msg.type === 'rematchExpired' && player && session.rematch) setNotice(t('rm.expired'));
   else if (msg.type === 'rematch' && player) {
     // both players go to the new game; the session handles the message first
@@ -362,6 +422,7 @@ function render() {
   renderNav();
   renderBanner();
   renderHint();
+  fillNames();
 }
 
 /** Online status line: your seat, the connection, the opponent's presence. */
@@ -387,7 +448,15 @@ function renderNet() {
     claimShown = wait === null ? '' : wait > 0 ? 'wait' : 'now';
     if (claimShown === 'wait') parts.push(`<span class="warn" id="claimline">${claimText(wait)}</span>`);
     else if (claimShown === 'now') parts.push(`<span class="warn">${t('online.claimNow')}</span><button type="button" class="primary" data-net="claim">${t('btn.claimVictory')}</button>`);
-    else parts.push(`<span class="warn">${t('online.opponentAway')}</span>`);
+    else {
+      const opp = otherColor(role);
+      const away = session.names[opp] ? t('online.opponentAwayName', { name: nameSlot(opp) }) : t('online.opponentAway');
+      parts.push(`<span class="warn">${away}</span>`);
+    }
+  }
+  // players see how many people are watching (spectators have no names)
+  if (st === 'open' && (role === 'r' || role === 'w') && session.spectators > 0) {
+    parts.push(`<span class="watchers">${t('online.spectators', { n: session.spectators })}</span>`);
   }
   if (st !== 'open' || !session.ready || session.state.result || (role !== 'r' && role !== 'w')) claimShown = '';
   if (role === 'spectator' && session.next && st === 'open') {
@@ -396,6 +465,7 @@ function renderNet() {
   if (role === 'spectator' && st !== 'notfound') parts.push(`<button type="button" data-net="leave">${t('btn.leave')}</button>`);
   el.hidden = false;
   el.innerHTML = parts.join('');
+  fillNames(el);
 }
 
 /** "You can claim victory in 1:23", for `ms` left. */
@@ -583,7 +653,9 @@ function sideHtml(c, top) {
     if (session.seats[c] === 'away') tags += `<small class="stag">${t('players.away')}</small>`;
     else if (session.seats[c] === 'empty') tags += `<small class="stag">${t('players.waiting')}</small>`;
   }
-  const name = `<div class="nameline"><span class="disc"></span><b>${colourName(c)}</b>${tags}</div>`;
+  // online: the player's name (filled in as text by fillNames); the colour dot tells the two apart
+  const label = online ? `<b title="${escapeAttr(colourName(c))}">${nameSlot(c)}</b>` : `<b>${colourName(c)}</b>`;
+  const name = `<div class="nameline"><span class="disc"></span>${label}${tags}</div>`;
   return top ? reserve + clock + name : name + clock + reserve;
 }
 
@@ -746,7 +818,9 @@ function rematchHtml() {
   const rm = session.rematch;
   const off = session.connected ? '' : ' disabled';
   if (rm && rm.by !== me) {
-    return `<span class="ask">${t('rm.incoming')}</span><button type="button" class="primary" data-rm="yes"${off}>${t('btn.accept')}</button>` +
+    const opp = otherColor(me);
+    const offer = session.names[opp] ? t('rm.incomingName', { name: nameSlot(opp) }) : t('rm.incoming');
+    return `<span class="ask">${offer}</span><button type="button" class="primary" data-rm="yes"${off}>${t('btn.accept')}</button>` +
       `<button type="button" data-rm="no"${off}>${t('btn.decline')}</button>`;
   }
   if (rm) return `<span class="ask">${t('rm.offered')}</span>`;
@@ -785,8 +859,11 @@ function renderBanner() {
     const watch = session.next && session.localPlayer === 'spectator'
       ? `<p>${t('rm.spectator')}</p><div class="brow"><button type="button" class="primary" id="bn-watch">${t('btn.watchRematch')}</button></div>`
       : '';
+    // the result text stays colour-based; the winner's name is shown below it
+    const w = st.result.winner;
+    const winner = w && session.names[w] ? `<p class="winner"><span class="disc ${w}"></span>${nameSlot(w)}</p>` : '';
     el.innerHTML =
-      `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + watch +
+      `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + winner + watch +
       (rematch ? `<div class="brow rm">${rematch}</div>` : '') +
       `<div class="brow"><button type="button"${rematch || watch ? '' : ' class="primary"'} id="bn-new">${t('btn.new')}</button>` +
       `<button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
@@ -940,6 +1017,7 @@ function showOverlay(id, visible = true) {
 
 const anyOverlayOpen = () => OVERLAYS.some((o) => !byId(o).hidden);
 const closeOverlays = () => {
+  if (!byId('settings').hidden) commitName(); // a name typed but not yet confirmed (Esc or Close while in the field)
   OVERLAYS.forEach((o) => (byId(o).hidden = true));
   if (session) session.resume();
 };
@@ -1036,6 +1114,12 @@ function bindEvents() {
   });
   byId('newgame-close').addEventListener('click', closeOverlays);
   byId('settings-close').addEventListener('click', closeOverlays);
+  // Your name: checked and saved when the field is left, Enter is pressed or Settings is closed (commitName)
+  byId('playerName').addEventListener('input', () => {
+    byId('nameMsg').classList.remove('bad');
+    byId('nameMsg').textContent = '';
+  });
+  byId('playerName').addEventListener('change', commitName);
   byId('rules-close').addEventListener('click', closeOverlays);
   byId('btn-gamesettings').addEventListener('click', () => showOverlay('gamesettings'));
   byId('gamesettings-back').addEventListener('click', () => showOverlay('settings'));
