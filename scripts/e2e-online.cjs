@@ -1,6 +1,6 @@
 // Browser test of online play against a running local server. Not part of `npm test` (needs a browser).
 //   once:        npm install --no-save playwright && npx playwright install chromium
-//   terminal 1:  npm run dev
+//   terminal 1:  npm run dev:e2e     (the local server with TEST_SERVER=1: claim victory after 3 s instead of 2 minutes)
 //   terminal 2:  npm run test:e2e
 // Three separate browser contexts play the roles of a normal window, a private window and a spectator.
 const assert = require('node:assert/strict');
@@ -86,7 +86,7 @@ const BASE = process.env.BASE || 'http://localhost:8787';
   step('take-back: declined, then accepted');
 
   await B.close();
-  await A.waitForFunction(() => document.querySelector('#netbar').textContent.includes('not connected'));
+  await A.waitForFunction(() => document.querySelector('#netbar').textContent.includes('Your opponent is disconnected'));
   const B2 = await contexts[2].newPage();
   await B2.goto(url);
   await B2.waitForSelector('.board');
@@ -99,6 +99,59 @@ const BASE = process.env.BASE || 'http://localhost:8787';
   await C.waitForSelector('#banner:not([hidden])');
   assert.equal(await C.textContent('#banner .bcard h2'), 'White wins');
   step('resignation reaches everyone');
+
+  // rematch: declined, then accepted; both players move to the new game with colours swapped
+  const bannerText = (p) => p.textContent('#banner');
+  await B2.waitForSelector('#banner [data-rm="offer"]');
+  await A.click('#banner [data-rm="offer"]');
+  await B2.waitForSelector('#banner [data-rm="no"]');
+  assert.match(await bannerText(B2), /offers a rematch/);
+  await B2.click('#banner [data-rm="no"]');
+  await A.waitForFunction(() => document.querySelector('#notice').textContent.includes('declined the rematch'));
+  await B2.click('#banner [data-rm="offer"]');
+  await A.waitForSelector('#banner [data-rm="yes"]');
+  await A.click('#banner [data-rm="yes"]');
+  await A.waitForURL((u) => u.href !== url && /\/g\/[a-z2-9]{12}$/.test(u.href));
+  const url2 = A.url();
+  await B2.waitForURL(url2);
+  await A.waitForSelector('.board');
+  await A.waitForFunction(() => document.querySelector('#netbar').textContent.includes('You play White'));
+  await B2.waitForFunction(() => document.querySelector('#netbar').textContent.includes('You play Red'));
+  await C.waitForSelector('#banner #bn-watch');
+  await C.click('#banner #bn-watch');
+  await C.waitForURL(url2);
+  await C.waitForFunction(() => document.querySelector('#netbar').textContent.includes('You are watching'));
+  step('rematch: declined, then accepted; players move to the new game with colours swapped; the spectator follows a link');
+
+  // claim victory: white (A) waits for red (B2), who has left
+  await click(B2, 'c3');
+  await moveCount(A, 1);
+  await click(A, 'c4');
+  await moveCount(B2, 2);
+  await B2.close();
+  await A.waitForFunction(() => /claim victory in 0:0\d/.test(document.querySelector('#netbar').textContent));
+  await A.waitForSelector('#netbar [data-net="claim"]', { timeout: 10000 });
+  await A.click('#netbar [data-net="claim"]');
+  await C.waitForFunction(() => document.querySelector('#banner .bcard p') && document.querySelector('#banner .bcard p').textContent === 'Red left the game.');
+  assert.equal(await C.textContent('#banner .bcard h2'), 'White wins');
+  step('claim victory: a countdown, then a button; the result reaches the spectator');
+
+  // abort before the second move: no result, no rematch
+  const E1 = await page('E1');
+  await E1.goto(BASE + '/');
+  await E1.check('input[name="where"][value="online"]', { force: true });
+  await E1.click('#btn-start');
+  await E1.waitForURL(/\/g\//);
+  const E2 = await page('E2');
+  await E2.goto(E1.url());
+  await E2.waitForSelector('.board');
+  await E1.waitForSelector('#banner', { state: 'hidden' });
+  await E1.click('#btn-abort');
+  await E1.click('[data-abort="yes"]');
+  await E2.waitForSelector('#banner:not([hidden])');
+  assert.equal(await E2.textContent('#banner .bcard h2'), 'Game aborted');
+  assert.equal(await E2.$('#banner [data-rm]'), null);
+  step('abort before the second move: "Game aborted" for both, no rematch');
 
   const D = await page('D');
   await D.goto(BASE + '/g/aaaaaaaaaaaa');
