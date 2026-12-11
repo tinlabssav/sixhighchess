@@ -13,8 +13,9 @@ no chat at launch; server is authoritative for rules and clocks.
 | 5 | Identity: guest id and display name, accounts later (OAuth) | History tied to a player | Guest names built; confirm on the live site (accounts later) |
 | 6 | Lobby and matchmaking: open games list, quick pairing by time control (ratings moved after accounts) | Strangers find each other | Built; confirm on the live site |
 | 7 | Persistence and replay: stored finished games with links, export and import | Permanent game pages | Built; confirm on the live site |
-| 8 | Launch prep: domain, privacy policy (EU), report button, monitoring, spend alerts, mobile UI, name and font rights | Safe to announce | |
-| 9 | Later: AI opponent, tournaments, puzzles | | |
+| 8 | Computer opponent: a local game against the computer in the browser, four levels, works offline | One person can play alone | In progress |
+| 9 | Launch prep: domain, privacy policy (EU), report button, monitoring, spend alerts, mobile UI, name and font rights | Safe to announce | |
+| 10 | Later: tournaments, puzzles | | |
 
 Notes on milestone 1:
 - Deployed on the `turrifex` Worker (workers.dev address); the game is at `/` and the WebSocket echo test at `/echo`.
@@ -46,7 +47,7 @@ Notes on milestone 5:
 - Also decided here (to confirm): invisible "letters" (Hangul fillers, variation selectors) and other white space
   (tabs, no-break spaces) are refused; at most 3 combining marks per visible character; `administrator`, `official`
   and `root` are reserved too; a seat in a game saved before names gets its name when its player next joins.
-- Known gaps: no profanity list yet (`BLOCKED_WORDS` is empty, to be decided); no Report button (milestone 8); look-alike
+- Known gaps: no profanity list yet (`BLOCKED_WORDS` is empty, to be decided); no Report button (milestone 9); look-alike
   letters from other scripts (a Cyrillic "а" in "аdmin") are not caught; the zero-width non-joiner some Persian and
   Indic names use is refused; a name is not unique, and nothing stops someone choosing another player's name.
 
