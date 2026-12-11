@@ -28,6 +28,7 @@
 
   <main class="stage">
     <section class="boardcol">
+      <div id="netbar" class="netbar" role="status" aria-live="polite" hidden></div>
       <div id="status" class="status" role="status" aria-live="polite"></div>
       <div class="boardwrap">
         <div id="board"></div>
@@ -57,6 +58,11 @@
 <div id="newgame" class="overlay" hidden>
   <div class="card" role="dialog" aria-labelledby="newgame-title">
     <div class="cardhead"><h2 id="newgame-title" data-i18n="ng.title">New game</h2><button type="button" id="newgame-close" data-i18n="btn.close">Close</button></div>
+    <fieldset id="whereSet" hidden>
+      <legend data-i18n="ng.where">Players</legend>
+      <label class="opt"><input type="radio" name="where" value="local" checked><span><b data-i18n="ng.local">Local game</b><small data-i18n="ng.local.desc"></small></span></label>
+      <label class="opt"><input type="radio" name="where" value="online"><span><b data-i18n="ng.online">Online game</b><small data-i18n="ng.online.desc"></small></span></label>
+    </fieldset>
     <fieldset>
       <legend data-i18n="ng.mode">Mode</legend>
       <label class="opt"><input type="radio" name="mode" value="basic" checked><span><b data-i18n="mode.classic">Classic</b><small data-i18n="mode.classic.desc"></small></span></label>
@@ -73,7 +79,17 @@
       <div class="trow"><label for="incText" data-i18n="set.inc"></label><input type="range" id="incRange" min="0" max="32" step="1" value="3"><input type="text" id="incText" inputmode="decimal" size="4" autocomplete="off"></div>
       <p class="muted small" data-i18n="set.timeNote"></p>
     </fieldset>
-    <div class="row"><button type="button" class="primary" id="btn-start" data-i18n="btn.start">Start game</button></div>
+    <fieldset id="colorSet" hidden>
+      <legend data-i18n="ng.color">Your colour</legend>
+      <div class="seg">
+        <label><input type="radio" name="color" value="random" checked><span data-i18n="ng.color.random">Random</span></label>
+        <label><input type="radio" name="color" value="r"><span data-i18n="color.r">Red</span></label>
+        <label><input type="radio" name="color" value="w"><span data-i18n="color.w">White</span></label>
+      </div>
+      <p class="muted small" data-i18n="ng.color.note"></p>
+    </fieldset>
+    <p id="ng-error" class="ngerror" role="alert"></p>
+    <div class="row"><button type="button" class="primary" id="btn-start">Start game</button></div>
   </div>
 </div>
 
@@ -106,7 +122,7 @@
 <div id="gamesettings" class="overlay" hidden>
   <div class="card" role="dialog" aria-labelledby="gamesettings-title">
     <div class="cardhead"><h2 id="gamesettings-title" data-i18n="btn.gameSettings">Game settings</h2><button type="button" id="gamesettings-back" class="primary" data-i18n="btn.back">Back</button></div>
-    <fieldset>
+    <fieldset id="firstSet">
       <legend data-i18n="set.first">First move</legend>
       <div class="seg">
         <label><input type="radio" name="first" value="r" checked><span data-i18n="color.r">Red</span></label>

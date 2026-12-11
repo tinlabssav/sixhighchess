@@ -224,6 +224,23 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .linkbtn.quiet { color: var(--muted); align-self: flex-start; font-size: 13.5px; }
 .linkbtn.quiet:hover { color: var(--ink); }
 
+/* Online play (milestone 3) */
+.netbar { width: 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.netbar .who { color: var(--ink); font-weight: 600; }
+.netbar .warn { color: var(--accent); }
+.netbar .bad { color: var(--bad); }
+.netbar button, .linkrow button { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 4px 10px; cursor: pointer; font-size: 13px; }
+.netbar button:hover, .linkrow button:hover { border-color: var(--muted); }
+.linkrow button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.nameline .stag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 9px; padding: 0 7px; }
+.nameline .stag.you { color: var(--ink); border-color: var(--muted); }
+.bcard.wait { border-top-color: var(--accent); max-width: 420px; }
+.linkrow { display: flex; gap: 8px; }
+.linkrow input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: 13px var(--mono); }
+.notice.ok { color: var(--good); }
+.ngerror { min-height: 0; margin: 0; color: var(--bad); font-size: 14px; }
+.ngerror:empty { display: none; }
+
 </style>
 </head>
 <body>
@@ -242,6 +259,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 
   <main class="stage">
     <section class="boardcol">
+      <div id="netbar" class="netbar" role="status" aria-live="polite" hidden></div>
       <div id="status" class="status" role="status" aria-live="polite"></div>
       <div class="boardwrap">
         <div id="board"></div>
@@ -271,6 +289,11 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 <div id="newgame" class="overlay" hidden>
   <div class="card" role="dialog" aria-labelledby="newgame-title">
     <div class="cardhead"><h2 id="newgame-title" data-i18n="ng.title">New game</h2><button type="button" id="newgame-close" data-i18n="btn.close">Close</button></div>
+    <fieldset id="whereSet" hidden>
+      <legend data-i18n="ng.where">Players</legend>
+      <label class="opt"><input type="radio" name="where" value="local" checked><span><b data-i18n="ng.local">Local game</b><small data-i18n="ng.local.desc"></small></span></label>
+      <label class="opt"><input type="radio" name="where" value="online"><span><b data-i18n="ng.online">Online game</b><small data-i18n="ng.online.desc"></small></span></label>
+    </fieldset>
     <fieldset>
       <legend data-i18n="ng.mode">Mode</legend>
       <label class="opt"><input type="radio" name="mode" value="basic" checked><span><b data-i18n="mode.classic">Classic</b><small data-i18n="mode.classic.desc"></small></span></label>
@@ -287,7 +310,17 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
       <div class="trow"><label for="incText" data-i18n="set.inc"></label><input type="range" id="incRange" min="0" max="32" step="1" value="3"><input type="text" id="incText" inputmode="decimal" size="4" autocomplete="off"></div>
       <p class="muted small" data-i18n="set.timeNote"></p>
     </fieldset>
-    <div class="row"><button type="button" class="primary" id="btn-start" data-i18n="btn.start">Start game</button></div>
+    <fieldset id="colorSet" hidden>
+      <legend data-i18n="ng.color">Your colour</legend>
+      <div class="seg">
+        <label><input type="radio" name="color" value="random" checked><span data-i18n="ng.color.random">Random</span></label>
+        <label><input type="radio" name="color" value="r"><span data-i18n="color.r">Red</span></label>
+        <label><input type="radio" name="color" value="w"><span data-i18n="color.w">White</span></label>
+      </div>
+      <p class="muted small" data-i18n="ng.color.note"></p>
+    </fieldset>
+    <p id="ng-error" class="ngerror" role="alert"></p>
+    <div class="row"><button type="button" class="primary" id="btn-start">Start game</button></div>
   </div>
 </div>
 
@@ -320,7 +353,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 <div id="gamesettings" class="overlay" hidden>
   <div class="card" role="dialog" aria-labelledby="gamesettings-title">
     <div class="cardhead"><h2 id="gamesettings-title" data-i18n="btn.gameSettings">Game settings</h2><button type="button" id="gamesettings-back" class="primary" data-i18n="btn.back">Back</button></div>
-    <fieldset>
+    <fieldset id="firstSet">
       <legend data-i18n="set.first">First move</legend>
       <div class="seg">
         <label><input type="radio" name="first" value="r" checked><span data-i18n="color.r">Red</span></label>
@@ -2484,16 +2517,633 @@ function writeStoredSettings(storage, settings) {
   }
 }
 
+/**
+ * Online protocol: shared by the server room (server/room.js) and the client (src/remote-session.js).
+ * Pure: no DOM, no network, no clock. Time is always passed in. See PROTOCOL.md for the full description.
+ *
+ * Messages are JSON objects with a `type`. They carry codes and data only, never text meant for people.
+ */
+
+/** Longest message the server accepts, in characters of the JSON text. Real messages are well under 200. */
+const MAX_MESSAGE_LENGTH = 512;
+
+/** Default rate limit: at most `max` messages per connection in any window of `windowMs`. */
+const RATE_LIMIT = Object.freeze({ max: 20, windowMs: 5000 });
+
+/** A seat token: chosen by the client (random), kept secret, proves which seat a connection holds. */
+const TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
+
+/** Message types a client may send. */
+const CLIENT_TYPES = Object.freeze(['join', 'move', 'resign', 'takebackRequest', 'takebackAnswer', 'sync', 'ping']);
+
+/** Message types the server sends. */
+const SERVER_TYPES = Object.freeze(['snapshot', 'move', 'result', 'takebackOffered', 'takebackDeclined', 'takeback', 'presence', 'error', 'pong']);
+
+/**
+ * Error codes the server sends in `{type:'error', code, about}` (besides the engine's own move codes).
+ * The engine's IllegalMoveError codes are passed through unchanged:
+ *   GAME_OVER, MALFORMED, SQUARE_OCCUPIED, NO_DISKS, EMPTY_SOURCE, BAD_COUNT, UNREACHABLE, KO
+ */
+const ERROR_CODES = Object.freeze([
+  'MESSAGE_TOO_LONG', // the raw message is longer than MAX_MESSAGE_LENGTH
+  'MALFORMED_MESSAGE', // not JSON, not an object, unknown fields or wrong field types
+  'UNKNOWN_TYPE', // `type` is not one of CLIENT_TYPES
+  'RATE_LIMITED', // too many messages; this one was dropped
+  'NOT_JOINED', // the connection must send `join` first
+  'ALREADY_JOINED', // `join` sent twice on the same connection
+  'BAD_TOKEN', // the token does not match TOKEN_PATTERN
+  'NOT_A_PLAYER', // spectators cannot move, resign or ask for take-backs
+  'NOT_YOUR_TURN',
+  'WAITING_FOR_OPPONENT', // the second seat is still empty: no moves, take-backs or resignation yet
+  'OUT_OF_SYNC', // the move's `ply` does not follow the server's move list; a fresh snapshot follows
+  'NOTHING_TO_TAKE_BACK', // the requester has not moved yet
+  'TAKEBACK_PENDING', // a take-back request is already open
+  'NO_TAKEBACK_PENDING', // there is no request from the opponent to answer
+]);
+
+/** WebSocket close code and reason the server uses when a newer connection takes over the same token. */
+const CLOSE_REPLACED = Object.freeze({ code: 4000, reason: 'REPLACED' });
+
+const isInt = (v) => Number.isInteger(v);
+
+// Allowed fields per client message type: field -> check. Unknown fields make a message malformed.
+const SHAPES = {
+  join: { token: (v) => typeof v === 'string' },
+  move: { notation: (v) => typeof v === 'string' && v.length <= 16, ply: (v) => isInt(v) && v >= 1 },
+  resign: {},
+  takebackRequest: {},
+  takebackAnswer: { accept: (v) => typeof v === 'boolean' },
+  sync: {},
+  ping: { id: (v) => isInt(v) || (typeof v === 'string' && v.length <= 32) },
+};
+const OPTIONAL = { ping: ['id'] };
+
+/**
+ * Parses and checks one raw message from a client.
+ * @returns {{ok:true, msg:object} | {ok:false, code:string, about:string|null}}
+ */
+function parseClientMessage(raw) {
+  if (typeof raw !== 'string') return { ok: false, code: 'MALFORMED_MESSAGE', about: null };
+  if (raw.length > MAX_MESSAGE_LENGTH) return { ok: false, code: 'MESSAGE_TOO_LONG', about: null };
+  let msg;
+  try {
+    msg = JSON.parse(raw);
+  } catch (e) {
+    return { ok: false, code: 'MALFORMED_MESSAGE', about: null };
+  }
+  return checkClientMessage(msg);
+}
+
+/** Checks an already parsed client message object (see parseClientMessage). */
+function checkClientMessage(msg) {
+  if (!msg || typeof msg !== 'object' || Array.isArray(msg) || typeof msg.type !== 'string') {
+    return { ok: false, code: 'MALFORMED_MESSAGE', about: null };
+  }
+  const shape = SHAPES[msg.type];
+  if (!Object.prototype.hasOwnProperty.call(SHAPES, msg.type)) return { ok: false, code: 'UNKNOWN_TYPE', about: null };
+  const optional = OPTIONAL[msg.type] || [];
+  for (const key of Object.keys(msg)) {
+    if (key === 'type') continue;
+    if (!shape[key] || !shape[key](msg[key])) return { ok: false, code: 'MALFORMED_MESSAGE', about: msg.type };
+  }
+  for (const key of Object.keys(shape)) {
+    if (!(key in msg) && !optional.includes(key)) return { ok: false, code: 'MALFORMED_MESSAGE', about: msg.type };
+  }
+  return { ok: true, msg };
+}
+
+/**
+ * Sliding-window rate limit, pure. Keep the returned `state` for the next call (start with null).
+ * @param {number[]|null} state  times of the recently accepted messages
+ * @param {number} now           ms
+ * @returns {{ok:boolean, state:number[]}}
+ */
+function rateLimit(state, now, limit = RATE_LIMIT) {
+  const recent = (state || []).filter((t) => now - t < limit.windowMs);
+  if (recent.length >= limit.max) return { ok: false, state: recent };
+  recent.push(now);
+  return { ok: true, state: recent };
+}
+
+/** True if `tc` is a valid time control ({baseMs, incMs}, not both 0) or null (untimed). */
+function isValidTimeControl(tc) {
+  if (tc === null) return true;
+  return (
+    !!tc && typeof tc === 'object' &&
+    isInt(tc.baseMs) && isInt(tc.incMs) && tc.baseMs >= 0 && tc.incMs >= 0 &&
+    tc.baseMs + tc.incMs > 0 &&
+    Object.keys(tc).length === 2
+  );
+}
+
+
+/**
+ * Online game session: the same interface as LocalSession (see session.js), driven by the server.
+ * No DOM and no WebSocket: messages go out through the injected `send(msgObject)` and come in through
+ * `onMessage(msgObject, now)`. The host code (milestone 3) owns the socket and does the JSON encoding.
+ *
+ * No optimistic moves: submit() checks the move with the engine (so illegal moves are refused at once, with the
+ * same codes as LocalSession), sends it, and the board changes only when the server's `move` message arrives.
+ * That keeps one source of truth and avoids rolling back a move the server refused (out of turn, too late on
+ * the clock, crossed by a take-back). A round trip is short enough for a turn-based game.
+ *
+ * Differences from LocalSession:
+ *   localPlayer    'r' | 'w' for a player, 'spectator' otherwise (never null: this client never controls both)
+ *   undo()         asks the opponent for a take-back (takebackRequest); redo is never possible
+ *   tick()         always false: only the server decides flagging; a `result` message ends the game
+ *   pause/resume   do nothing: online clocks cannot be paused
+ *   ready          false until the first snapshot arrived (state is null until then)
+ * Extra members: join(token), answerTakeback(accept), takeback ({by} | null), pending, lastError,
+ * seats, spectators, sync(), connected / setConnected(bool) (while false nothing can be played or sent).
+ */
+class RemoteSession {
+  /** @param options { send: (msg) => void, now: () => ms, onEvent: (msg) => void (every server message, before subscribers run) } */
+  constructor(options = {}) {
+    if (typeof options.send !== 'function') throw new TypeError('RemoteSession needs a send function.');
+    this._send = options.send;
+    this._now = options.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
+    this._onEvent = options.onEvent || null;
+    this.connected = true; // the host adapter sets this to false while the socket is down
+    this._subs = new Set();
+    this.ready = false;
+    this.states = [];
+    this.index = 0;
+    this._ended = null;
+    this.role = 'spectator';
+    this.timeControl = null;
+    this._clock = null; // { left: {r, w}, running, at: local time the values were received }
+    this.takeback = null; // { by } while a take-back request is open
+    this.pending = false; // a move was sent and the server has not answered yet
+    this.lastError = null; // code of the last error from the server
+    this.seats = { r: 'empty', w: 'empty' };
+    this.spectators = 0;
+  }
+
+  // ---------- connection ----------
+
+  /** Sends `join`. The token is the seat key: keep it (e.g. in localStorage) to come back to the same seat. */
+  join(token) {
+    this._send({ type: 'join', token });
+  }
+
+  /** Asks the server for a fresh snapshot. */
+  sync() {
+    this._send({ type: 'sync' });
+  }
+
+  /** The host adapter reports whether the socket is open. A move waiting for confirmation is dropped when it closes. */
+  setConnected(open) {
+    this.connected = Boolean(open);
+    if (!this.connected) this.pending = false;
+    this._emit();
+  }
+
+  /** Feeds one message from the server. `now` is the local time it arrived. */
+  onMessage(msg, now = this._now()) {
+    if (!msg || typeof msg !== 'object') return;
+    if (this._onEvent) this._onEvent(msg);
+    switch (msg.type) {
+      case 'snapshot': return this._onSnapshot(msg, now);
+      case 'move': return this._onMove(msg, now);
+      case 'result': return this._onResult(msg, now);
+      case 'takebackOffered':
+        this.takeback = { by: msg.by };
+        return this._emit();
+      case 'takebackDeclined':
+        this.takeback = null;
+        return this._emit();
+      case 'takeback': return this._onTakeback(msg, now);
+      case 'presence':
+        this.seats = { ...msg.seats };
+        this.spectators = msg.spectators;
+        return this._emit();
+      case 'error':
+        this.lastError = msg.code;
+        if (msg.about === 'move') this.pending = false;
+        return this._emit();
+      default:
+        return undefined; // pong and unknown types: nothing to show
+    }
+  }
+
+  _onSnapshot(msg, now) {
+    let s = newGame(msg.config);
+    const states = [s];
+    for (const m of msg.moves) {
+      s = applyMove(s, m);
+      states.push(s);
+    }
+    this.states = states;
+    this._ended = msg.result && !s.result ? finish(s, msg.result.winner, msg.result.reason) : null;
+    this.index = states.length - 1;
+    this.role = msg.you;
+    this.timeControl = msg.timeControl;
+    this._setClock(msg.clock, now);
+    this.takeback = msg.takeback;
+    this.seats = { ...msg.seats };
+    this.spectators = msg.spectators;
+    this.pending = false;
+    this.ready = true;
+    this._emit();
+  }
+
+  _onMove(msg, now) {
+    if (!this.ready || msg.ply !== this.states.length) return this.sync(); // missed something: ask for everything
+    const follow = this.index === this.states.length - 1;
+    this.states.push(applyMove(this.states[this.states.length - 1], msg.notation));
+    if (follow) this.index = this.states.length - 1;
+    this._setClock(msg.clock, now);
+    this.takeback = null;
+    this.pending = false;
+    this._emit();
+  }
+
+  _onResult(msg, now) {
+    if (!this.ready) return;
+    const live = this.states[this.states.length - 1];
+    if (!live.result) this._ended = finish(live, msg.result.winner, msg.result.reason);
+    this.index = this.states.length - 1;
+    this._setClock(msg.clock, now);
+    this.takeback = null;
+    this.pending = false;
+    this._emit();
+  }
+
+  _onTakeback(msg, now) {
+    if (!this.ready || msg.ply > this.states.length - 1) return this.sync();
+    this.states.length = msg.ply + 1;
+    this.index = this.states.length - 1;
+    this._ended = null;
+    this._setClock(msg.clock, now);
+    this.takeback = null;
+    this.pending = false;
+    this._emit();
+  }
+
+  _setClock(info, now) {
+    this._clock = info ? { left: { ...info.left }, running: info.running, at: now } : null;
+  }
+
+  // ---------- the LocalSession interface ----------
+
+  get state() {
+    if (!this.ready) return null;
+    return this.index === this.states.length - 1 && this._ended ? this._ended : this.states[this.index];
+  }
+
+  get config() {
+    return this.ready ? this.states[0].config : null;
+  }
+
+  get localPlayer() {
+    return this.role;
+  }
+
+  get timed() {
+    return this.timeControl !== null;
+  }
+
+  get viewing() {
+    return this.ready && this.index !== this.states.length - 1;
+  }
+
+  get moves() {
+    return this.states.slice(1).map((s) => s.last);
+  }
+
+  /** Clock-like view for the UI: running colour, never paused, stopped when the game is over. */
+  get clock() {
+    if (!this._clock) return null;
+    const over = !!this._live().result;
+    return { running: over ? null : this._clock.running, paused: false, stopped: over };
+  }
+
+  /** Server time minus what has passed locally since it was received (counted for the running side only). */
+  timeLeft(color) {
+    if (!this._clock) return null;
+    const c = this._clock;
+    const used = c.running === color && !this._live().result ? this._now() - c.at : 0;
+    return Math.max(0, c.left[color] - used);
+  }
+
+  _live() {
+    return this._ended || this.states[this.states.length - 1];
+  }
+
+  canMove(color) {
+    if (!this.ready || !this.connected || this.pending || this.viewing) return false;
+    const st = this.state;
+    return !st.result && st.turn === color && this.role === color;
+  }
+
+  legalMoves() {
+    return this.ready ? legalMoves(this.state) : [];
+  }
+
+  /** Checks the move locally and sends it; the board changes when the server confirms. */
+  submit(move) {
+    if (!this.ready) return { ok: false, code: 'NOT_READY', error: 'Not connected to a game yet.' };
+    if (!this.connected) return { ok: false, code: 'OFFLINE', error: 'Not connected.' };
+    if (this.viewing) return { ok: false, code: 'VIEWING', error: 'Return to the latest position to play.' };
+    if (this.role === 'spectator') return { ok: false, code: 'NOT_A_PLAYER', error: 'Spectators cannot move.' };
+    if (this.pending) return { ok: false, code: 'PENDING', error: 'Waiting for the server.' };
+    const st = this.state;
+    if (!st.result && st.turn !== this.role) return { ok: false, code: 'NOT_YOUR_TURN', error: 'It is not your turn.' };
+    let next;
+    try {
+      next = applyMove(st, move);
+    } catch (e) {
+      if (e instanceof IllegalMoveError) return { ok: false, code: e.code, error: e.message };
+      throw e;
+    }
+    this.pending = true;
+    this._send({ type: 'move', notation: next.last.notation, ply: this.states.length });
+    this._emit();
+    return { ok: true, pending: true };
+  }
+
+  get canUndo() {
+    if (!this.ready || !this.connected || this.role === 'spectator' || this.takeback || this._live().result) return false;
+    return this.moves.some((m) => m.player === this.role);
+  }
+
+  get canRedo() {
+    return false;
+  }
+
+  /** Online "undo" = ask the opponent to take back. Returns true if the request was sent. */
+  undo() {
+    if (!this.canUndo) return false;
+    this._send({ type: 'takebackRequest' });
+    return true;
+  }
+
+  redo() {
+    return false;
+  }
+
+  /** Answers the opponent's take-back request. */
+  answerTakeback(accept) {
+    if (!this.connected || !this.takeback || this.takeback.by === this.role || this.role === 'spectator') return false;
+    this._send({ type: 'takebackAnswer', accept: Boolean(accept) });
+    return true;
+  }
+
+  resign(color) {
+    if (!this.ready || !this.connected || color !== this.role || this._live().result) return false;
+    this._send({ type: 'resign' });
+    return true;
+  }
+
+  tick() {
+    return false;
+  }
+
+  pause() {}
+
+  resume() {}
+
+  goto(i) {
+    if (!this.ready) return;
+    const j = Math.max(0, Math.min(this.states.length - 1, i));
+    if (j === this.index) return;
+    this.index = j;
+    this._emit();
+  }
+
+  subscribe(fn) {
+    this._subs.add(fn);
+    return () => this._subs.delete(fn);
+  }
+
+  _emit() {
+    for (const fn of this._subs) fn(this);
+  }
+}
+
+// Browser side of online play: the real WebSocket, reconnecting, the seat token and creating a game.
+// RemoteSession (remote-session.js) stays free of WebSocket and DOM; this file connects the two.
+
+/** Path of an online game page: /g/<id> (id as made by server/create.js). */
+const GAME_PATH = /^\/g\/([a-km-np-z2-9]{12})\/?$/;
+
+const TOKEN_KEY = (id) => `turrifex.token.${id}`;
+const RETRY_MS = [500, 1000, 2000, 4000, 8000, 15000];
+const PING_EVERY_MS = 20000; // keep-alive; the server answers without waking the game
+const SILENCE_MS = 45000; // nothing heard for this long: treat the connection as dead and reconnect
+
+/** True when the page is served by our Worker (not opened as a file), so online games are possible. */
+function onlineAvailable() {
+  return typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:') && typeof WebSocket !== 'undefined';
+}
+
+/** A new random seat token: 24 characters of A-Z a-z 0-9 _ - from crypto.getRandomValues (144 bits). */
+function newToken() {
+  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  let s = '';
+  for (const b of bytes) s += abc[b & 63];
+  return s;
+}
+
+function storage() {
+  try {
+    return window.localStorage;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** The token this browser uses for game `id`; made and stored the first time. Never put in a URL. */
+function tokenFor(id) {
+  const st = storage();
+  let tok = null;
+  try {
+    tok = st && st.getItem(TOKEN_KEY(id));
+  } catch (e) {
+    tok = null;
+  }
+  if (tok && /^[A-Za-z0-9_-]{16,64}$/.test(tok)) return tok;
+  tok = newToken();
+  rememberToken(id, tok);
+  return tok;
+}
+
+function rememberToken(id, tok) {
+  try {
+    const st = storage();
+    if (st) st.setItem(TOKEN_KEY(id), tok);
+  } catch (e) {
+    /* storage blocked: the seat lasts as long as this page */
+  }
+}
+
+/** Asks the server for a new game. body = { config, timeControl, color, token }. Resolves to the game id. */
+async function createOnlineGame(body) {
+  const res = await fetch('/api/games', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (res.status !== 201) throw new Error(`create failed: ${res.status}`);
+  const data = await res.json();
+  if (!data || typeof data.id !== 'string') throw new Error('create failed: bad answer');
+  return data.id;
+}
+
+const gameUrl = (id) => `${location.origin}/g/${id}`;
+
+/**
+ * Keeps one WebSocket to the game open and feeds RemoteSession.
+ * status: 'connecting' | 'open' | 'reconnecting' | 'replaced' (another tab took the seat) | 'notfound' | 'stopped'
+ */
+class OnlineConnection {
+  constructor({ gameId, token, session, onStatus }) {
+    this.gameId = gameId;
+    this.token = token;
+    this.session = session;
+    this.onStatus = onStatus || (() => {});
+    this.status = 'stopped';
+    this.ws = null;
+    this.attempt = 0;
+    this.retryTimer = 0;
+    this.pingTimer = 0;
+    this.lastHeard = 0;
+    this._wake = () => {
+      if (this.status === 'reconnecting') this._connectNow();
+    };
+  }
+
+  start() {
+    window.addEventListener('online', this._wake);
+    document.addEventListener('visibilitychange', this._wake);
+    this.attempt = 0;
+    this._setStatus('connecting');
+    this._open();
+  }
+
+  stop() {
+    window.removeEventListener('online', this._wake);
+    document.removeEventListener('visibilitychange', this._wake);
+    this._setStatus('stopped');
+    this._drop();
+  }
+
+  /** Called by RemoteSession through its send function. */
+  send(msg) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(JSON.stringify(msg));
+    return true;
+  }
+
+  _setStatus(s) {
+    this.status = s;
+    this.onStatus(s);
+  }
+
+  _open() {
+    clearTimeout(this.retryTimer);
+    const url = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws/g/${this.gameId}`;
+    let ws;
+    try {
+      ws = new WebSocket(url);
+    } catch (e) {
+      this._closed(1006);
+      return;
+    }
+    this.ws = ws;
+    ws.onopen = () => {
+      this.attempt = 0;
+      this.lastHeard = Date.now();
+      this._setStatus('open');
+      this.session.setConnected(true);
+      this.session.join(this.token);
+      this._startPing();
+    };
+    ws.onmessage = (e) => {
+      this.lastHeard = Date.now();
+      let msg;
+      try {
+        msg = JSON.parse(e.data);
+      } catch (err) {
+        return;
+      }
+      if (msg.type === 'error' && msg.code === 'NO_SUCH_GAME') this._setStatus('notfound');
+      this.session.onMessage(msg);
+    };
+    ws.onclose = (e) => {
+      if (this.ws === ws) this._closed(e.code);
+    };
+  }
+
+  _closed(code) {
+    this._drop();
+    this.session.setConnected(false);
+    if (this.status === 'stopped') return;
+    if (code === 4000) return this._setStatus('replaced');
+    if (code === 4004 || this.status === 'notfound') return this._setStatus('notfound');
+    this._setStatus('reconnecting');
+    const delay = RETRY_MS[Math.min(this.attempt, RETRY_MS.length - 1)] * (0.8 + Math.random() * 0.4);
+    this.attempt++;
+    this.retryTimer = setTimeout(() => this._open(), delay);
+  }
+
+  _connectNow() {
+    clearTimeout(this.retryTimer);
+    if (!this.ws) this._open();
+  }
+
+  /** Reconnect by hand (after another tab took over). */
+  reconnect() {
+    this._drop();
+    this.attempt = 0;
+    this._setStatus('connecting');
+    this._open();
+  }
+
+  _startPing() {
+    clearInterval(this.pingTimer);
+    this.pingTimer = setInterval(() => {
+      if (Date.now() - this.lastHeard > SILENCE_MS) {
+        const ws = this.ws;
+        this._closed(1006); // dead connection: stop waiting for its close event
+        try {
+          ws.close();
+        } catch (e) {
+          /* ignore */
+        }
+        return;
+      }
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send('{"type":"ping"}');
+    }, PING_EVERY_MS);
+  }
+
+  _drop() {
+    clearInterval(this.pingTimer);
+    clearTimeout(this.retryTimer);
+    const ws = this.ws;
+    this.ws = null;
+    if (ws) {
+      ws.onopen = ws.onmessage = ws.onclose = null;
+      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+        try {
+          ws.close(1000);
+        } catch (e) {
+          /* ignore */
+        }
+      }
+    }
+  }
+}
+
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
+// Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
 
 const CELL = 100;
 const DISK = {
   r: { top: '#dc4a55', side: '#a52c37', edge: '#6f1b25' },
   w: { top: '#f8f5ee', side: '#c9c2af', edge: '#8c8571' },
 };
-// mode, winPoints: chosen in "New game". size, firstPlayer, drawOnThreefold, language: chosen in "Settings".
-const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true };
+// mode, winPoints, where, onlineColor: chosen in "New game". size, firstPlayer, drawOnThreefold, language: chosen in "Settings".
+// firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
+const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random' };
 const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules'];
 const LIFT = 26; // how far selected disks rise above the tower
 
@@ -2509,6 +3159,8 @@ let noticeText = '';
 let noticeTimer = 0;
 let resignOpen = false;
 let lastShownIndex = -1;
+let online = null; // { id, conn, status } while an online game is open
+let lastPosition = ''; // online: selection is cleared only when the shown position changes
 
 const byId = (id) => document.getElementById(id);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -2516,6 +3168,10 @@ const disksText = (n) => t('disks', { n });
 const colourName = (c) => t('color.' + c);
 const pieceLabel = (h) => t('piece.' + pieceName(h));
 const showNotation = (n) => n.replace('#', '♚︎');
+const otherColor = (c) => (c === 'r' ? 'w' : 'r');
+/** Translated text for an error code; codes without their own text get a generic one that names the code. */
+const errText = (code) => (STRINGS.en['err.' + code] !== undefined ? t('err.' + code) : t('err.generic', { code }));
+const escapeAttr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 // ------------------------------------------------------------------------------------------------
 // Settings (kept in localStorage when available)
@@ -2546,6 +3202,8 @@ function loadSettings() {
   s.baseMin = BASE_MINUTES[nearestIndex(BASE_MINUTES, Number(s.baseMin))];
   s.incSec = INCREMENT_SECONDS[nearestIndex(INCREMENT_SECONDS, Number(s.incSec))];
   if (s.baseMin === 0 && s.incSec === 0) s.incSec = 1;
+  if (s.where !== 'online') s.where = 'local';
+  if (!['random', 'r', 'w'].includes(s.onlineColor)) s.onlineColor = 'random';
   return s;
 }
 
@@ -2568,11 +3226,24 @@ function writeForms() {
   set('first', settings.firstPlayer);
   set('mode', settings.mode);
   set('arrows', settings.arrowUpMore ? 'more' : 'fewer');
+  set('where', settings.where);
+  set('color', settings.onlineColor);
   byId('threefold').checked = settings.drawOnThreefold;
   byId('winPoints').value = settings.winPoints;
   byId('pointsRow').hidden = settings.mode !== 'sixth';
   byId('unlimited').checked = settings.unlimited;
   writeTimeFields();
+  updateNewGameForm();
+}
+
+/** New game window: the Local / Online choice (only when served by our server), the colour choice, the button text. */
+function updateNewGameForm() {
+  const can = onlineAvailable();
+  byId('whereSet').hidden = !can;
+  const isOnline = can && checkedValue('where') === 'online';
+  byId('colorSet').hidden = !isOnline;
+  const btn = byId('btn-start');
+  if (!btn.disabled) btn.textContent = t(isOnline ? 'btn.createOnline' : 'btn.start');
 }
 
 function writeTimeFields() {
@@ -2624,6 +3295,7 @@ function applyStaticText() {
     el.title = t(el.dataset.i18nTitle);
     el.setAttribute('aria-label', el.title);
   });
+  updateNewGameForm();
   renderRules();
 }
 
@@ -2654,6 +3326,7 @@ function changeLanguage(code) {
 // ------------------------------------------------------------------------------------------------
 
 function startGame(config, restore) {
+  leaveOnline();
   session = new LocalSession(config, { clock: clockOption() });
   if (restore && Array.isArray(restore.moves)) {
     for (const m of restore.moves) session.submit(m);
@@ -2671,11 +3344,109 @@ function startGame(config, restore) {
   render();
 }
 
+/** Opens online game `id` (the page is already at /g/<id>). */
+function startOnline(id) {
+  leaveOnline(false);
+  const remote = new RemoteSession({ send: (m) => (online ? online.conn.send(m) : false), onEvent: onServerEvent });
+  online = { id, status: 'connecting', conn: null };
+  online.conn = new OnlineConnection({
+    gameId: id,
+    token: tokenFor(id),
+    session: remote,
+    onStatus: (status) => {
+      if (!online || online.conn.session !== remote) return;
+      online.status = status;
+      render();
+    },
+  });
+  session = remote;
+  lastPosition = '';
+  session.subscribe(() => {
+    const pos = `${session.index}:${session.moves.length}:${session.state && session.state.result ? 1 : 0}`;
+    if (pos !== lastPosition) selection = null;
+    lastPosition = pos;
+    render();
+  });
+  selection = null;
+  pulsePly = -1;
+  dismissedBannerPly = -1;
+  setNotice('');
+  resignOpen = false;
+  online.conn.start();
+  render();
+}
+
+/** Closes the online game, if one is open. toRoot: also change the address back to "/". */
+function leaveOnline(toRoot = true) {
+  if (!online) return;
+  online.conn.stop();
+  online = null;
+  if (toRoot && GAME_PATH.test(location.pathname)) history.pushState(null, '', '/');
+}
+
+function onServerEvent(msg) {
+  if (msg.type === 'error' && msg.code !== 'NO_SUCH_GAME') setNotice(errText(msg.code));
+  else if (msg.type === 'takebackDeclined' && msg.by === session.localPlayer) setNotice(t('tb.declined'));
+  else if (msg.type === 'takeback') setNotice(t('tb.done'), true);
+}
+
+/** Creates an online game from the New game window, copies its link and opens it. */
+async function createAndOpen() {
+  const btn = byId('btn-start');
+  btn.disabled = true;
+  btn.textContent = t('online.creating');
+  byId('ng-error').textContent = '';
+  const token = newToken();
+  const cfg = gameConfig();
+  try {
+    const id = await createOnlineGame({
+      config: { mode: cfg.mode, winPoints: cfg.winPoints, size: cfg.size, drawOnThreefold: cfg.drawOnThreefold },
+      timeControl: clockOption(),
+      color: settings.onlineColor,
+      token,
+    });
+    rememberToken(id, token);
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(gameUrl(id));
+      copied = true;
+    } catch (e) {
+      /* the waiting screen has a copy button */
+    }
+    history.pushState(null, '', `/g/${id}`);
+    closeOverlays();
+    startOnline(id);
+    if (copied) setNotice(t('online.copied'), true);
+  } catch (e) {
+    byId('ng-error').textContent = t('online.createFailed');
+  } finally {
+    btn.disabled = false;
+    updateNewGameForm();
+  }
+}
+
+function copyLink() {
+  if (!online) return;
+  const input = byId('gamelink');
+  const done = () => setNotice(t('online.copied'), true);
+  const fail = () => {
+    if (input) input.select();
+    setNotice(t('online.copyFailed'));
+  };
+  if (navigator.clipboard) navigator.clipboard.writeText(gameUrl(online.id)).then(done, fail);
+  else fail();
+}
+
 // ------------------------------------------------------------------------------------------------
 // Rendering
 // ------------------------------------------------------------------------------------------------
 
 function render() {
+  renderNet();
+  if (!session.state) {
+    renderNotReady();
+    return;
+  }
   computeDerived();
   renderBoard();
   renderPlayers();
@@ -2685,6 +3456,46 @@ function render() {
   renderNav();
   renderBanner();
   renderHint();
+}
+
+/** Online status line: your seat, the connection, the opponent's presence. */
+function renderNet() {
+  const el = byId('netbar');
+  byId('firstSet').hidden = Boolean(online); // red always starts online
+  if (!online) {
+    el.hidden = true;
+    return;
+  }
+  const parts = [];
+  const role = session.ready ? session.localPlayer : null;
+  if (role === 'r' || role === 'w') parts.push(`<span class="who">${t('online.you.' + role)}</span>`);
+  else if (role === 'spectator') parts.push(`<span class="who">${t('online.spectator')}</span>`);
+  const st = online.status;
+  if (st === 'connecting') parts.push(`<span>${t('online.connecting')}</span>`);
+  else if (st === 'reconnecting') parts.push(`<span class="warn">${t('online.reconnecting')}</span>`);
+  else if (st === 'replaced') parts.push(`<span class="warn">${t('online.replaced')}</span><button type="button" data-net="reconnect">${t('btn.reconnect')}</button>`);
+  else if (st === 'notfound') parts.push(`<span class="bad">${t('online.notFound')}</span><button type="button" data-net="new">${t('btn.new')}</button>`);
+  else if (st === 'open' && (role === 'r' || role === 'w') && session.seats[otherColor(role)] === 'away' && !session.state.result) {
+    parts.push(`<span class="warn">${t('online.opponentAway')}</span>`);
+  }
+  if (role === 'spectator' && st !== 'notfound') parts.push(`<button type="button" data-net="leave">${t('btn.leave')}</button>`);
+  el.hidden = false;
+  el.innerHTML = parts.join('');
+}
+
+/** Online, before the first snapshot: no board yet. */
+function renderNotReady() {
+  byId('status').innerHTML = `<strong>${t(online && online.status === 'notfound' ? 'online.notFound' : 'online.connecting')}</strong>`;
+  for (const id of ['board', 'moves', 'mactions', 'side-top', 'side-bottom']) byId(id).innerHTML = '';
+  byId('banner').hidden = true;
+  byId('hint').textContent = '';
+}
+
+/** Online: is this client a player whose opponent has not arrived yet? */
+function waitingForOpponent() {
+  if (!online || !session.ready) return false;
+  const me = session.localPlayer;
+  return (me === 'r' || me === 'w') && session.seats[otherColor(me)] === 'empty' && !session.state.result;
 }
 
 function computeDerived() {
@@ -2832,7 +3643,13 @@ function sideHtml(c, top) {
   }
   const reserve = `<div class="rrow"><span class="dots" aria-hidden="true">${dots}</span><span class="rnum">${t('players.reserveHtml', { n: st.reserve[c] })}</span>${pts}</div>`;
   const clock = session.timed ? `<div class="clock" data-c="${c}"><span class="cd"></span><small class="ct"></small></div>` : '';
-  const name = `<div class="nameline"><span class="disc"></span><b>${colourName(c)}</b></div>`;
+  let tags = '';
+  if (online) {
+    if (session.localPlayer === c) tags += `<small class="stag you">${t('players.you')}</small>`;
+    if (session.seats[c] === 'away') tags += `<small class="stag">${t('players.away')}</small>`;
+    else if (session.seats[c] === 'empty') tags += `<small class="stag">${t('players.waiting')}</small>`;
+  }
+  const name = `<div class="nameline"><span class="disc"></span><b>${colourName(c)}</b>${tags}</div>`;
   return top ? reserve + clock + name : name + clock + reserve;
 }
 
@@ -2843,8 +3660,10 @@ function renderPlayers() {
     el.className = `pside ${c}${!st.result && st.turn === c ? ' active' : ''}`;
     el.innerHTML = sideHtml(c, top);
   };
-  set('side-top', 'w', true);
-  set('side-bottom', 'r', false);
+  // you are at the bottom, whichever colour you play (the board itself is never turned: a1 stays bottom-left)
+  const me = online && (session.localPlayer === 'r' || session.localPlayer === 'w') ? session.localPlayer : 'r';
+  set('side-top', otherColor(me), true);
+  set('side-bottom', me, false);
   updateClocks();
 }
 
@@ -2926,6 +3745,7 @@ const ICON_FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"
 function renderActions() {
   const el = byId('mactions');
   const over = Boolean(session.state.result);
+  if (online) return renderOnlineActions(el, over);
   if (resignOpen && !over) {
     el.innerHTML =
       `<span class="ask">${t('resign.who')}</span>` +
@@ -2936,6 +3756,33 @@ function renderActions() {
   el.innerHTML =
     `<button type="button" id="btn-takeback" title="${t('btn.takeBack')} (U)" aria-label="${t('btn.takeBack')}"${session.canUndo ? '' : ' disabled'}>${ICON_TAKEBACK}</button>` +
     `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${over ? ' disabled' : ''}>${ICON_FLAG}</button>`;
+}
+
+function renderOnlineActions(el, over) {
+  const me = session.localPlayer;
+  if (me !== 'r' && me !== 'w') {
+    el.innerHTML = ''; // spectators: view only
+    return;
+  }
+  const tb = session.takeback;
+  if (tb && !over) {
+    el.innerHTML =
+      tb.by === me
+        ? `<span class="ask">${t('tb.requested')}</span>`
+        : `<span class="ask">${t('tb.offered')}</span><button type="button" data-tb="yes"${session.connected ? '' : ' disabled'}>${t('btn.accept')}</button>` +
+          `<button type="button" data-tb="no"${session.connected ? '' : ' disabled'}>${t('btn.decline')}</button>`;
+    return;
+  }
+  if (resignOpen && !over) {
+    el.innerHTML =
+      `<span class="ask">${t('resign.confirm')}</span><button type="button" data-resign="${me}">${t('btn.resign')}</button>` +
+      `<button type="button" data-resign="no" aria-label="${t('btn.cancel')}" title="${t('btn.cancel')}">\u2715</button>`;
+    return;
+  }
+  const canResign = !over && session.connected && !waitingForOpponent();
+  el.innerHTML =
+    `<button type="button" id="btn-takeback" title="${t('btn.requestTakeBack')} (U)" aria-label="${t('btn.requestTakeBack')}"${session.canUndo ? '' : ' disabled'}>${ICON_TAKEBACK}</button>` +
+    `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${canResign ? '' : ' disabled'}>${ICON_FLAG}</button>`;
 }
 
 function renderNav() {
@@ -2949,6 +3796,14 @@ function renderNav() {
 function renderBanner() {
   const el = byId('banner');
   const st = session.state;
+  if (waitingForOpponent()) {
+    el.hidden = false;
+    el.innerHTML =
+      `<div class="bcard wait"><h2>${t('online.waitTitle')}</h2><p>${t('online.waitText')}</p>` +
+      `<div class="linkrow"><input id="gamelink" readonly value="${escapeAttr(gameUrl(online.id))}" aria-label="${escapeAttr(t('btn.copyLink'))}">` +
+      `<button type="button" class="primary" id="bn-copy">${t('btn.copyLink')}</button></div></div>`;
+    return;
+  }
   if (!st.result || dismissedBannerPly === st.plies) {
     el.hidden = true;
     return;
@@ -2958,13 +3813,17 @@ function renderBanner() {
   el.innerHTML =
     `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` +
     `<div class="brow"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>` +
-    `<button type="button" id="bn-undo">${t('btn.takeBack')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
+    (online ? '' : `<button type="button" id="bn-undo">${t('btn.takeBack')}</button>`) +
+    `<button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
 }
 
 function defaultHint() {
   const st = session.state;
   if (st.result) return t('hint.over');
-  if (session.timed && session.viewing) return t('hint.viewing');
+  if ((session.timed || online) && session.viewing) return t('hint.viewing');
+  if (online && session.localPlayer === 'spectator') return t('hint.spectator');
+  if (waitingForOpponent()) return t('online.waitTitle');
+  if (online && st.turn !== session.localPlayer) return t('hint.opponentTurn');
   if (selection) return t('hint.selected');
   if (st.reserve[st.turn] === 0) return t('hint.noDisks.' + st.turn);
   return t('hint.default');
@@ -2987,8 +3846,9 @@ function renderHint() {
   byId('notice').textContent = noticeText;
 }
 
-function setNotice(text) {
+function setNotice(text, ok = false) {
   noticeText = text;
+  byId('notice').classList.toggle('ok', ok);
   clearTimeout(noticeTimer);
   if (text) {
     noticeTimer = setTimeout(() => {
@@ -3006,7 +3866,7 @@ function setNotice(text) {
 function submitMove(move) {
   const res = session.submit(move);
   if (!res.ok) {
-    setNotice(t('err.' + res.code));
+    setNotice(errText(res.code));
     selection = null;
     render();
   }
@@ -3017,11 +3877,15 @@ function onBoardClick(e) {
   if (!cellEl || !session) return;
   const st = session.state;
   if (st.result) return;
-  if (session.timed && session.viewing) {
+  if ((session.timed || online) && session.viewing) {
     setNotice(t('err.VIEWING'));
     return;
   }
-  if (!session.canMove(st.turn)) return;
+  if (!session.canMove(st.turn)) {
+    const me = online && session.localPlayer;
+    if (me === 'r' || me === 'w') setNotice(errText(waitingForOpponent() ? 'WAITING_FOR_OPPONENT' : !session.connected ? 'OFFLINE' : session.pending ? 'PENDING' : st.turn !== me ? 'NOT_YOUR_TURN' : 'NOT_READY'));
+    return;
+  }
   const sq = cellEl.dataset.sq;
   const diskEl = e.target.closest('.disk');
   const level = diskEl ? Number(diskEl.dataset.level) : null;
@@ -3163,7 +4027,8 @@ function bindEvents() {
   byId('mactions').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.id === 'btn-takeback') session.undo();
+    if (b.dataset.tb) session.answerTakeback(b.dataset.tb === 'yes');
+    else if (b.id === 'btn-takeback') session.undo();
     else if (b.id === 'btn-resign') {
       resignOpen = true;
       renderActions();
@@ -3193,11 +4058,33 @@ function bindEvents() {
   byId('banner').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.id === 'bn-new') showOverlay('newgame');
+    if (b.id === 'bn-copy') copyLink();
+    else if (b.id === 'bn-new') showOverlay('newgame');
     else if (b.id === 'bn-undo') session.undo();
     else if (b.id === 'bn-view') {
       dismissedBannerPly = session.state.plies;
       renderBanner();
+    }
+  });
+
+  byId('netbar').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !online) return;
+    if (b.dataset.net === 'reconnect') online.conn.reconnect();
+    else if (b.dataset.net === 'new') showOverlay('newgame');
+    else if (b.dataset.net === 'leave') {
+      startGame(gameConfig());
+      showOverlay('newgame');
+    }
+  });
+  document.querySelectorAll('input[name="where"], input[name="color"]').forEach((el) => el.addEventListener('change', updateNewGameForm));
+  window.addEventListener('popstate', () => {
+    const m = GAME_PATH.exec(location.pathname);
+    if (m && onlineAvailable()) {
+      if (!online || online.id !== m[1]) startOnline(m[1]);
+    } else if (online) {
+      leaveOnline(false);
+      startGame(gameConfig());
     }
   });
 
@@ -3247,7 +4134,13 @@ function bindEvents() {
   byId('btn-start').addEventListener('click', () => {
     settings.mode = checkedValue('mode') || 'basic';
     settings.winPoints = Math.max(1, Math.min(12, parseInt(byId('winPoints').value, 10) || 6));
+    settings.where = onlineAvailable() && checkedValue('where') === 'online' ? 'online' : 'local';
+    settings.onlineColor = checkedValue('color') || 'random';
     saveSettings();
+    if (settings.where === 'online') {
+      createAndOpen();
+      return;
+    }
     startGame(gameConfig());
     closeOverlays();
   });
@@ -3274,7 +4167,10 @@ function boot(data) {
   }, 100);
   writeForms();
   applyStaticText();
-  if (data && data.config && Array.isArray(data.moves)) {
+  const m = GAME_PATH.exec(location.pathname);
+  if (m && onlineAvailable()) {
+    startOnline(m[1]);
+  } else if (data && data.config && Array.isArray(data.moves)) {
     startGame(data.config, data);
   } else {
     startGame(gameConfig());
@@ -3285,7 +4181,7 @@ function boot(data) {
 const hot = typeof window !== 'undefined' && window.claude && window.claude.hot;
 if (hot && hot.snapshot) {
   hot.snapshot(() =>
-    session ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
+    session && !online ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
   );
 }
 if (hot && hot.ready) hot.ready(boot);

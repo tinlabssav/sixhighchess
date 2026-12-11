@@ -1,18 +1,22 @@
 import { KING_HEIGHT, squareIndex, squareName, pieceName } from './engine.js';
 import { LocalSession } from './session.js';
+import { RemoteSession } from './remote-session.js';
+import { GAME_PATH, OnlineConnection, onlineAvailable, newToken, tokenFor, rememberToken, createOnlineGame, gameUrl } from './online.js';
 import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl, nearestIndex, parseNumber } from './clock.js';
-import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage } from './i18n.js';
+import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage, STRINGS } from './i18n.js';
 import { readStoredSettings, writeStoredSettings } from './storage.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
+// Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
 
 const CELL = 100;
 const DISK = {
   r: { top: '#dc4a55', side: '#a52c37', edge: '#6f1b25' },
   w: { top: '#f8f5ee', side: '#c9c2af', edge: '#8c8571' },
 };
-// mode, winPoints: chosen in "New game". size, firstPlayer, drawOnThreefold, language: chosen in "Settings".
-const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true };
+// mode, winPoints, where, onlineColor: chosen in "New game". size, firstPlayer, drawOnThreefold, language: chosen in "Settings".
+// firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
+const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random' };
 const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules'];
 const LIFT = 26; // how far selected disks rise above the tower
 
@@ -28,6 +32,8 @@ let noticeText = '';
 let noticeTimer = 0;
 let resignOpen = false;
 let lastShownIndex = -1;
+let online = null; // { id, conn, status } while an online game is open
+let lastPosition = ''; // online: selection is cleared only when the shown position changes
 
 const byId = (id) => document.getElementById(id);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -35,6 +41,10 @@ const disksText = (n) => t('disks', { n });
 const colourName = (c) => t('color.' + c);
 const pieceLabel = (h) => t('piece.' + pieceName(h));
 const showNotation = (n) => n.replace('#', '♚︎');
+const otherColor = (c) => (c === 'r' ? 'w' : 'r');
+/** Translated text for an error code; codes without their own text get a generic one that names the code. */
+const errText = (code) => (STRINGS.en['err.' + code] !== undefined ? t('err.' + code) : t('err.generic', { code }));
+const escapeAttr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 // ------------------------------------------------------------------------------------------------
 // Settings (kept in localStorage when available)
@@ -65,6 +75,8 @@ function loadSettings() {
   s.baseMin = BASE_MINUTES[nearestIndex(BASE_MINUTES, Number(s.baseMin))];
   s.incSec = INCREMENT_SECONDS[nearestIndex(INCREMENT_SECONDS, Number(s.incSec))];
   if (s.baseMin === 0 && s.incSec === 0) s.incSec = 1;
+  if (s.where !== 'online') s.where = 'local';
+  if (!['random', 'r', 'w'].includes(s.onlineColor)) s.onlineColor = 'random';
   return s;
 }
 
@@ -87,11 +99,24 @@ function writeForms() {
   set('first', settings.firstPlayer);
   set('mode', settings.mode);
   set('arrows', settings.arrowUpMore ? 'more' : 'fewer');
+  set('where', settings.where);
+  set('color', settings.onlineColor);
   byId('threefold').checked = settings.drawOnThreefold;
   byId('winPoints').value = settings.winPoints;
   byId('pointsRow').hidden = settings.mode !== 'sixth';
   byId('unlimited').checked = settings.unlimited;
   writeTimeFields();
+  updateNewGameForm();
+}
+
+/** New game window: the Local / Online choice (only when served by our server), the colour choice, the button text. */
+function updateNewGameForm() {
+  const can = onlineAvailable();
+  byId('whereSet').hidden = !can;
+  const isOnline = can && checkedValue('where') === 'online';
+  byId('colorSet').hidden = !isOnline;
+  const btn = byId('btn-start');
+  if (!btn.disabled) btn.textContent = t(isOnline ? 'btn.createOnline' : 'btn.start');
 }
 
 function writeTimeFields() {
@@ -143,6 +168,7 @@ function applyStaticText() {
     el.title = t(el.dataset.i18nTitle);
     el.setAttribute('aria-label', el.title);
   });
+  updateNewGameForm();
   renderRules();
 }
 
@@ -173,6 +199,7 @@ function changeLanguage(code) {
 // ------------------------------------------------------------------------------------------------
 
 function startGame(config, restore) {
+  leaveOnline();
   session = new LocalSession(config, { clock: clockOption() });
   if (restore && Array.isArray(restore.moves)) {
     for (const m of restore.moves) session.submit(m);
@@ -190,11 +217,109 @@ function startGame(config, restore) {
   render();
 }
 
+/** Opens online game `id` (the page is already at /g/<id>). */
+function startOnline(id) {
+  leaveOnline(false);
+  const remote = new RemoteSession({ send: (m) => (online ? online.conn.send(m) : false), onEvent: onServerEvent });
+  online = { id, status: 'connecting', conn: null };
+  online.conn = new OnlineConnection({
+    gameId: id,
+    token: tokenFor(id),
+    session: remote,
+    onStatus: (status) => {
+      if (!online || online.conn.session !== remote) return;
+      online.status = status;
+      render();
+    },
+  });
+  session = remote;
+  lastPosition = '';
+  session.subscribe(() => {
+    const pos = `${session.index}:${session.moves.length}:${session.state && session.state.result ? 1 : 0}`;
+    if (pos !== lastPosition) selection = null;
+    lastPosition = pos;
+    render();
+  });
+  selection = null;
+  pulsePly = -1;
+  dismissedBannerPly = -1;
+  setNotice('');
+  resignOpen = false;
+  online.conn.start();
+  render();
+}
+
+/** Closes the online game, if one is open. toRoot: also change the address back to "/". */
+function leaveOnline(toRoot = true) {
+  if (!online) return;
+  online.conn.stop();
+  online = null;
+  if (toRoot && GAME_PATH.test(location.pathname)) history.pushState(null, '', '/');
+}
+
+function onServerEvent(msg) {
+  if (msg.type === 'error' && msg.code !== 'NO_SUCH_GAME') setNotice(errText(msg.code));
+  else if (msg.type === 'takebackDeclined' && msg.by === session.localPlayer) setNotice(t('tb.declined'));
+  else if (msg.type === 'takeback') setNotice(t('tb.done'), true);
+}
+
+/** Creates an online game from the New game window, copies its link and opens it. */
+async function createAndOpen() {
+  const btn = byId('btn-start');
+  btn.disabled = true;
+  btn.textContent = t('online.creating');
+  byId('ng-error').textContent = '';
+  const token = newToken();
+  const cfg = gameConfig();
+  try {
+    const id = await createOnlineGame({
+      config: { mode: cfg.mode, winPoints: cfg.winPoints, size: cfg.size, drawOnThreefold: cfg.drawOnThreefold },
+      timeControl: clockOption(),
+      color: settings.onlineColor,
+      token,
+    });
+    rememberToken(id, token);
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(gameUrl(id));
+      copied = true;
+    } catch (e) {
+      /* the waiting screen has a copy button */
+    }
+    history.pushState(null, '', `/g/${id}`);
+    closeOverlays();
+    startOnline(id);
+    if (copied) setNotice(t('online.copied'), true);
+  } catch (e) {
+    byId('ng-error').textContent = t('online.createFailed');
+  } finally {
+    btn.disabled = false;
+    updateNewGameForm();
+  }
+}
+
+function copyLink() {
+  if (!online) return;
+  const input = byId('gamelink');
+  const done = () => setNotice(t('online.copied'), true);
+  const fail = () => {
+    if (input) input.select();
+    setNotice(t('online.copyFailed'));
+  };
+  if (navigator.clipboard) navigator.clipboard.writeText(gameUrl(online.id)).then(done, fail);
+  else fail();
+}
+
 // ------------------------------------------------------------------------------------------------
 // Rendering
 // ------------------------------------------------------------------------------------------------
 
 function render() {
+  renderNet();
+  if (!session.state) {
+    renderNotReady();
+    return;
+  }
   computeDerived();
   renderBoard();
   renderPlayers();
@@ -204,6 +329,46 @@ function render() {
   renderNav();
   renderBanner();
   renderHint();
+}
+
+/** Online status line: your seat, the connection, the opponent's presence. */
+function renderNet() {
+  const el = byId('netbar');
+  byId('firstSet').hidden = Boolean(online); // red always starts online
+  if (!online) {
+    el.hidden = true;
+    return;
+  }
+  const parts = [];
+  const role = session.ready ? session.localPlayer : null;
+  if (role === 'r' || role === 'w') parts.push(`<span class="who">${t('online.you.' + role)}</span>`);
+  else if (role === 'spectator') parts.push(`<span class="who">${t('online.spectator')}</span>`);
+  const st = online.status;
+  if (st === 'connecting') parts.push(`<span>${t('online.connecting')}</span>`);
+  else if (st === 'reconnecting') parts.push(`<span class="warn">${t('online.reconnecting')}</span>`);
+  else if (st === 'replaced') parts.push(`<span class="warn">${t('online.replaced')}</span><button type="button" data-net="reconnect">${t('btn.reconnect')}</button>`);
+  else if (st === 'notfound') parts.push(`<span class="bad">${t('online.notFound')}</span><button type="button" data-net="new">${t('btn.new')}</button>`);
+  else if (st === 'open' && (role === 'r' || role === 'w') && session.seats[otherColor(role)] === 'away' && !session.state.result) {
+    parts.push(`<span class="warn">${t('online.opponentAway')}</span>`);
+  }
+  if (role === 'spectator' && st !== 'notfound') parts.push(`<button type="button" data-net="leave">${t('btn.leave')}</button>`);
+  el.hidden = false;
+  el.innerHTML = parts.join('');
+}
+
+/** Online, before the first snapshot: no board yet. */
+function renderNotReady() {
+  byId('status').innerHTML = `<strong>${t(online && online.status === 'notfound' ? 'online.notFound' : 'online.connecting')}</strong>`;
+  for (const id of ['board', 'moves', 'mactions', 'side-top', 'side-bottom']) byId(id).innerHTML = '';
+  byId('banner').hidden = true;
+  byId('hint').textContent = '';
+}
+
+/** Online: is this client a player whose opponent has not arrived yet? */
+function waitingForOpponent() {
+  if (!online || !session.ready) return false;
+  const me = session.localPlayer;
+  return (me === 'r' || me === 'w') && session.seats[otherColor(me)] === 'empty' && !session.state.result;
 }
 
 function computeDerived() {
@@ -351,7 +516,13 @@ function sideHtml(c, top) {
   }
   const reserve = `<div class="rrow"><span class="dots" aria-hidden="true">${dots}</span><span class="rnum">${t('players.reserveHtml', { n: st.reserve[c] })}</span>${pts}</div>`;
   const clock = session.timed ? `<div class="clock" data-c="${c}"><span class="cd"></span><small class="ct"></small></div>` : '';
-  const name = `<div class="nameline"><span class="disc"></span><b>${colourName(c)}</b></div>`;
+  let tags = '';
+  if (online) {
+    if (session.localPlayer === c) tags += `<small class="stag you">${t('players.you')}</small>`;
+    if (session.seats[c] === 'away') tags += `<small class="stag">${t('players.away')}</small>`;
+    else if (session.seats[c] === 'empty') tags += `<small class="stag">${t('players.waiting')}</small>`;
+  }
+  const name = `<div class="nameline"><span class="disc"></span><b>${colourName(c)}</b>${tags}</div>`;
   return top ? reserve + clock + name : name + clock + reserve;
 }
 
@@ -362,8 +533,10 @@ function renderPlayers() {
     el.className = `pside ${c}${!st.result && st.turn === c ? ' active' : ''}`;
     el.innerHTML = sideHtml(c, top);
   };
-  set('side-top', 'w', true);
-  set('side-bottom', 'r', false);
+  // you are at the bottom, whichever colour you play (the board itself is never turned: a1 stays bottom-left)
+  const me = online && (session.localPlayer === 'r' || session.localPlayer === 'w') ? session.localPlayer : 'r';
+  set('side-top', otherColor(me), true);
+  set('side-bottom', me, false);
   updateClocks();
 }
 
@@ -445,6 +618,7 @@ const ICON_FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"
 function renderActions() {
   const el = byId('mactions');
   const over = Boolean(session.state.result);
+  if (online) return renderOnlineActions(el, over);
   if (resignOpen && !over) {
     el.innerHTML =
       `<span class="ask">${t('resign.who')}</span>` +
@@ -455,6 +629,33 @@ function renderActions() {
   el.innerHTML =
     `<button type="button" id="btn-takeback" title="${t('btn.takeBack')} (U)" aria-label="${t('btn.takeBack')}"${session.canUndo ? '' : ' disabled'}>${ICON_TAKEBACK}</button>` +
     `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${over ? ' disabled' : ''}>${ICON_FLAG}</button>`;
+}
+
+function renderOnlineActions(el, over) {
+  const me = session.localPlayer;
+  if (me !== 'r' && me !== 'w') {
+    el.innerHTML = ''; // spectators: view only
+    return;
+  }
+  const tb = session.takeback;
+  if (tb && !over) {
+    el.innerHTML =
+      tb.by === me
+        ? `<span class="ask">${t('tb.requested')}</span>`
+        : `<span class="ask">${t('tb.offered')}</span><button type="button" data-tb="yes"${session.connected ? '' : ' disabled'}>${t('btn.accept')}</button>` +
+          `<button type="button" data-tb="no"${session.connected ? '' : ' disabled'}>${t('btn.decline')}</button>`;
+    return;
+  }
+  if (resignOpen && !over) {
+    el.innerHTML =
+      `<span class="ask">${t('resign.confirm')}</span><button type="button" data-resign="${me}">${t('btn.resign')}</button>` +
+      `<button type="button" data-resign="no" aria-label="${t('btn.cancel')}" title="${t('btn.cancel')}">\u2715</button>`;
+    return;
+  }
+  const canResign = !over && session.connected && !waitingForOpponent();
+  el.innerHTML =
+    `<button type="button" id="btn-takeback" title="${t('btn.requestTakeBack')} (U)" aria-label="${t('btn.requestTakeBack')}"${session.canUndo ? '' : ' disabled'}>${ICON_TAKEBACK}</button>` +
+    `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${canResign ? '' : ' disabled'}>${ICON_FLAG}</button>`;
 }
 
 function renderNav() {
@@ -468,6 +669,14 @@ function renderNav() {
 function renderBanner() {
   const el = byId('banner');
   const st = session.state;
+  if (waitingForOpponent()) {
+    el.hidden = false;
+    el.innerHTML =
+      `<div class="bcard wait"><h2>${t('online.waitTitle')}</h2><p>${t('online.waitText')}</p>` +
+      `<div class="linkrow"><input id="gamelink" readonly value="${escapeAttr(gameUrl(online.id))}" aria-label="${escapeAttr(t('btn.copyLink'))}">` +
+      `<button type="button" class="primary" id="bn-copy">${t('btn.copyLink')}</button></div></div>`;
+    return;
+  }
   if (!st.result || dismissedBannerPly === st.plies) {
     el.hidden = true;
     return;
@@ -477,13 +686,17 @@ function renderBanner() {
   el.innerHTML =
     `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` +
     `<div class="brow"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>` +
-    `<button type="button" id="bn-undo">${t('btn.takeBack')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
+    (online ? '' : `<button type="button" id="bn-undo">${t('btn.takeBack')}</button>`) +
+    `<button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
 }
 
 function defaultHint() {
   const st = session.state;
   if (st.result) return t('hint.over');
-  if (session.timed && session.viewing) return t('hint.viewing');
+  if ((session.timed || online) && session.viewing) return t('hint.viewing');
+  if (online && session.localPlayer === 'spectator') return t('hint.spectator');
+  if (waitingForOpponent()) return t('online.waitTitle');
+  if (online && st.turn !== session.localPlayer) return t('hint.opponentTurn');
   if (selection) return t('hint.selected');
   if (st.reserve[st.turn] === 0) return t('hint.noDisks.' + st.turn);
   return t('hint.default');
@@ -506,8 +719,9 @@ function renderHint() {
   byId('notice').textContent = noticeText;
 }
 
-function setNotice(text) {
+function setNotice(text, ok = false) {
   noticeText = text;
+  byId('notice').classList.toggle('ok', ok);
   clearTimeout(noticeTimer);
   if (text) {
     noticeTimer = setTimeout(() => {
@@ -525,7 +739,7 @@ function setNotice(text) {
 function submitMove(move) {
   const res = session.submit(move);
   if (!res.ok) {
-    setNotice(t('err.' + res.code));
+    setNotice(errText(res.code));
     selection = null;
     render();
   }
@@ -536,11 +750,15 @@ function onBoardClick(e) {
   if (!cellEl || !session) return;
   const st = session.state;
   if (st.result) return;
-  if (session.timed && session.viewing) {
+  if ((session.timed || online) && session.viewing) {
     setNotice(t('err.VIEWING'));
     return;
   }
-  if (!session.canMove(st.turn)) return;
+  if (!session.canMove(st.turn)) {
+    const me = online && session.localPlayer;
+    if (me === 'r' || me === 'w') setNotice(errText(waitingForOpponent() ? 'WAITING_FOR_OPPONENT' : !session.connected ? 'OFFLINE' : session.pending ? 'PENDING' : st.turn !== me ? 'NOT_YOUR_TURN' : 'NOT_READY'));
+    return;
+  }
   const sq = cellEl.dataset.sq;
   const diskEl = e.target.closest('.disk');
   const level = diskEl ? Number(diskEl.dataset.level) : null;
@@ -682,7 +900,8 @@ function bindEvents() {
   byId('mactions').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.id === 'btn-takeback') session.undo();
+    if (b.dataset.tb) session.answerTakeback(b.dataset.tb === 'yes');
+    else if (b.id === 'btn-takeback') session.undo();
     else if (b.id === 'btn-resign') {
       resignOpen = true;
       renderActions();
@@ -712,11 +931,33 @@ function bindEvents() {
   byId('banner').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.id === 'bn-new') showOverlay('newgame');
+    if (b.id === 'bn-copy') copyLink();
+    else if (b.id === 'bn-new') showOverlay('newgame');
     else if (b.id === 'bn-undo') session.undo();
     else if (b.id === 'bn-view') {
       dismissedBannerPly = session.state.plies;
       renderBanner();
+    }
+  });
+
+  byId('netbar').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !online) return;
+    if (b.dataset.net === 'reconnect') online.conn.reconnect();
+    else if (b.dataset.net === 'new') showOverlay('newgame');
+    else if (b.dataset.net === 'leave') {
+      startGame(gameConfig());
+      showOverlay('newgame');
+    }
+  });
+  document.querySelectorAll('input[name="where"], input[name="color"]').forEach((el) => el.addEventListener('change', updateNewGameForm));
+  window.addEventListener('popstate', () => {
+    const m = GAME_PATH.exec(location.pathname);
+    if (m && onlineAvailable()) {
+      if (!online || online.id !== m[1]) startOnline(m[1]);
+    } else if (online) {
+      leaveOnline(false);
+      startGame(gameConfig());
     }
   });
 
@@ -766,7 +1007,13 @@ function bindEvents() {
   byId('btn-start').addEventListener('click', () => {
     settings.mode = checkedValue('mode') || 'basic';
     settings.winPoints = Math.max(1, Math.min(12, parseInt(byId('winPoints').value, 10) || 6));
+    settings.where = onlineAvailable() && checkedValue('where') === 'online' ? 'online' : 'local';
+    settings.onlineColor = checkedValue('color') || 'random';
     saveSettings();
+    if (settings.where === 'online') {
+      createAndOpen();
+      return;
+    }
     startGame(gameConfig());
     closeOverlays();
   });
@@ -793,7 +1040,10 @@ function boot(data) {
   }, 100);
   writeForms();
   applyStaticText();
-  if (data && data.config && Array.isArray(data.moves)) {
+  const m = GAME_PATH.exec(location.pathname);
+  if (m && onlineAvailable()) {
+    startOnline(m[1]);
+  } else if (data && data.config && Array.isArray(data.moves)) {
     startGame(data.config, data);
   } else {
     startGame(gameConfig());
@@ -804,7 +1054,7 @@ function boot(data) {
 const hot = typeof window !== 'undefined' && window.claude && window.claude.hot;
 if (hot && hot.snapshot) {
   hot.snapshot(() =>
-    session ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
+    session && !online ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
   );
 }
 if (hot && hot.ready) hot.ready(boot);
