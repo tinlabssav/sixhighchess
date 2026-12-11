@@ -6,7 +6,7 @@ no chat at launch; server is authoritative for rules and clocks.
 | # | Milestone | Done when | Status |
 |---|-----------|-----------|--------|
 | 0 | Repo and process: docs, CI running `npm test` on every push | Tests run automatically | Done |
-| 1 | Hello world deployed: static page plus WebSocket echo | A public URL works | |
+| 1 | Hello world deployed: static page plus WebSocket echo | A public URL works | Done |
 | 2 | Protocol and room core: authoritative engine and clock on the server, tested with simulated clients | Passing tests without a browser | |
 | 3 | Playable by link: create game, share `/g/<id>`, second visitor gets the other colour, others spectate | Two people play a timed game | |
 | 4 | Robustness: reconnect, abandonment timeout, take-back by consent, rematch, validation, rate limits | Network loss mid-game recovers | |
@@ -15,5 +15,10 @@ no chat at launch; server is authoritative for rules and clocks.
 | 7 | Persistence and replay: stored finished games with links | Permanent game pages | |
 | 8 | Launch prep: domain, privacy policy (EU), report button, monitoring, spend alerts, mobile UI, name and font rights | Safe to announce | |
 | 9 | Later: AI opponent, tournaments, puzzles | | |
+
+Notes on milestone 1:
+- Deployed on the `turrifex` Worker (workers.dev address); the game is at `/` and the WebSocket echo test at `/echo`.
+- Cloudflare's automatic build ("Workers Builds: turrifex") fails for branches other than `main`: its preview build runs
+  `wrangler preview`, which needs a `previews` block in `wrangler.jsonc`. Ignored for now; only the GitHub "Tests" checks count.
 
 Open before public launch: rights to the name Six MaKING; Abolition font licence; privacy policy.
