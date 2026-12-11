@@ -40,6 +40,7 @@ export const ERROR_CODES = Object.freeze([
   'NOTHING_TO_TAKE_BACK', // the requester has not moved yet
   'TAKEBACK_PENDING', // a take-back request is already open
   'NO_TAKEBACK_PENDING', // there is no request from the opponent to answer
+  'NO_SUCH_GAME', // sent by the host (worker/game-host.js) before closing with 4004: the game was never created or has expired
 ]);
 
 /** WebSocket close code and reason the server uses when a newer connection takes over the same token. */
