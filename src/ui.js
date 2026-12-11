@@ -3,7 +3,8 @@ import { LocalSession } from './session.js';
 import { RemoteSession } from './remote-session.js';
 import { GAME_PATH, OnlineConnection, onlineAvailable, newToken, tokenFor, rememberToken, createOnlineGame, gameUrl } from './online.js';
 import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl, nearestIndex, parseNumber } from './clock.js';
-import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage, STRINGS } from './i18n.js';
+import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage, errorKey } from './i18n.js';
+import { isAborted } from './protocol.js';
 import { readStoredSettings, writeStoredSettings } from './storage.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
@@ -31,6 +32,8 @@ let hoverSquare = null;
 let noticeText = '';
 let noticeTimer = 0;
 let resignOpen = false;
+let abortOpen = false;
+let claimShown = ''; // what the claim-victory part of the status bar shows: '', 'wait' or 'now'
 let lastShownIndex = -1;
 let online = null; // { id, conn, status } while an online game is open
 let lastPosition = ''; // online: selection is cleared only when the shown position changes
@@ -43,7 +46,10 @@ const pieceLabel = (h) => t('piece.' + pieceName(h));
 const showNotation = (n) => n.replace('#', '♚︎');
 const otherColor = (c) => (c === 'r' ? 'w' : 'r');
 /** Translated text for an error code; codes without their own text get a generic one that names the code. */
-const errText = (code) => (STRINGS.en['err.' + code] !== undefined ? t('err.' + code) : t('err.generic', { code }));
+const errText = (code) => {
+  const key = errorKey(code);
+  return key ? t(key) : t('err.generic', { code }); // the generic text only for a code this page does not know
+};
 const escapeAttr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 // ------------------------------------------------------------------------------------------------
@@ -214,6 +220,7 @@ function startGame(config, restore) {
   dismissedBannerPly = -1;
   setNotice('');
   resignOpen = false;
+  abortOpen = false;
   render();
 }
 
@@ -245,8 +252,17 @@ function startOnline(id) {
   dismissedBannerPly = -1;
   setNotice('');
   resignOpen = false;
+  abortOpen = false;
+  claimShown = '';
   online.conn.start();
   render();
+}
+
+/** Moves to another online game (a rematch): this browser keeps its seat token for it. */
+function goToGame(id, keepToken) {
+  if (keepToken && online) rememberToken(id, tokenFor(online.id));
+  history.pushState(null, '', `/g/${id}`);
+  startOnline(id);
 }
 
 /** Closes the online game, if one is open. toRoot: also change the address back to "/". */
@@ -258,9 +274,26 @@ function leaveOnline(toRoot = true) {
 }
 
 function onServerEvent(msg) {
-  if (msg.type === 'error' && msg.code !== 'NO_SUCH_GAME') setNotice(errText(msg.code));
-  else if (msg.type === 'takebackDeclined' && msg.by === session.localPlayer) setNotice(t('tb.declined'));
+  const me = session.localPlayer;
+  const player = me === 'r' || me === 'w';
+  if (msg.type === 'error' && msg.code !== 'NO_SUCH_GAME' && msg.code !== 'ROOM_FULL') setNotice(errText(msg.code));
+  else if (msg.type === 'takebackDeclined' && msg.by === me) setNotice(t('tb.declined'));
   else if (msg.type === 'takeback') setNotice(t('tb.done'), true);
+  else if (msg.type === 'rematchOffered' && msg.by !== me) dismissedBannerPly = -1; // show the offer
+  else if (msg.type === 'rematchDeclined' && msg.by === me) setNotice(t('rm.declined'));
+  else if (msg.type === 'rematchExpired' && player && session.rematch) setNotice(t('rm.expired'));
+  else if (msg.type === 'rematch' && player) {
+    // both players go to the new game; the session handles the message first
+    const id = msg.id;
+    setTimeout(() => {
+      if (!online || session.next !== id) return;
+      goToGame(id, true);
+      setNotice(t('rm.started'), true);
+    }, 0);
+  } else if (msg.type === 'result') {
+    resignOpen = false;
+    abortOpen = false;
+  }
 }
 
 /** Creates an online game from the New game window, copies its link and opens it. */
@@ -291,7 +324,7 @@ async function createAndOpen() {
     startOnline(id);
     if (copied) setNotice(t('online.copied'), true);
   } catch (e) {
-    byId('ng-error').textContent = t('online.createFailed');
+    byId('ng-error').textContent = e && e.code ? errText(e.code) : t('online.createFailed');
   } finally {
     btn.disabled = false;
     updateNewGameForm();
@@ -348,17 +381,45 @@ function renderNet() {
   else if (st === 'reconnecting') parts.push(`<span class="warn">${t('online.reconnecting')}</span>`);
   else if (st === 'replaced') parts.push(`<span class="warn">${t('online.replaced')}</span><button type="button" data-net="reconnect">${t('btn.reconnect')}</button>`);
   else if (st === 'notfound') parts.push(`<span class="bad">${t('online.notFound')}</span><button type="button" data-net="new">${t('btn.new')}</button>`);
+  else if (st === 'full') parts.push(`<span class="bad">${t('online.full')}</span><button type="button" data-net="new">${t('btn.new')}</button>`);
   else if (st === 'open' && (role === 'r' || role === 'w') && session.seats[otherColor(role)] === 'away' && !session.state.result) {
-    parts.push(`<span class="warn">${t('online.opponentAway')}</span>`);
+    const wait = session.claimIn();
+    claimShown = wait === null ? '' : wait > 0 ? 'wait' : 'now';
+    if (claimShown === 'wait') parts.push(`<span class="warn" id="claimline">${claimText(wait)}</span>`);
+    else if (claimShown === 'now') parts.push(`<span class="warn">${t('online.claimNow')}</span><button type="button" class="primary" data-net="claim">${t('btn.claimVictory')}</button>`);
+    else parts.push(`<span class="warn">${t('online.opponentAway')}</span>`);
+  }
+  if (st !== 'open' || !session.ready || session.state.result || (role !== 'r' && role !== 'w')) claimShown = '';
+  if (role === 'spectator' && session.next && st === 'open') {
+    parts.push(`<span>${t('rm.spectator')}</span><button type="button" data-net="watch">${t('btn.watchRematch')}</button>`);
   }
   if (role === 'spectator' && st !== 'notfound') parts.push(`<button type="button" data-net="leave">${t('btn.leave')}</button>`);
   el.hidden = false;
   el.innerHTML = parts.join('');
 }
 
+/** "You can claim victory in 1:23", for `ms` left. */
+function claimText(ms) {
+  const sec = Math.ceil(ms / 1000);
+  return t('online.claimIn', { time: `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` });
+}
+
+/** Called often: keeps the claim-victory countdown live, and shows the button when it reaches zero. */
+function updateClaim() {
+  if (!online || !session.ready || online.status !== 'open') return;
+  const wait = session.claimIn();
+  const now = wait === null ? '' : wait > 0 ? 'wait' : 'now';
+  if (now !== claimShown) return renderNet();
+  if (now === 'wait') {
+    const el = byId('claimline');
+    if (el) el.textContent = claimText(wait);
+  }
+}
+
 /** Online, before the first snapshot: no board yet. */
 function renderNotReady() {
-  byId('status').innerHTML = `<strong>${t(online && online.status === 'notfound' ? 'online.notFound' : 'online.connecting')}</strong>`;
+  const st = online && online.status;
+  byId('status').innerHTML = `<strong>${t(st === 'notfound' ? 'online.notFound' : st === 'full' ? 'online.full' : 'online.connecting')}</strong>`;
   for (const id of ['board', 'moves', 'mactions', 'side-top', 'side-bottom']) byId(id).innerHTML = '';
   byId('banner').hidden = true;
   byId('hint').textContent = '';
@@ -568,7 +629,11 @@ function updateClocks() {
 function resultText(st) {
   const r = st.result;
   if (r.reason === 'repetition') return { title: t('res.draw'), sub: t('res.drawSub') };
+  if (r.reason === 'abandoned') return { title: t('res.abandoned'), sub: t('res.abandonedSub') };
+  if (r.reason === 'aborted') return { title: t('res.aborted'), sub: t('res.abortedSub') };
+  if (r.reason === 'notStarted') return { title: t('res.aborted'), sub: t('res.notStartedSub') };
   const title = t('res.win.' + r.winner);
+  if (r.reason === 'left') return { title, sub: t('res.leftSub.' + r.winner) };
   if (r.reason === 'timeout') return { title, sub: t('res.timeSub.' + r.winner) };
   if (r.reason === 'resignation') return { title, sub: t('res.resignSub.' + r.winner) };
   if (r.reason === 'king') return { title, sub: t('res.kingSub.' + r.winner, { n: r.stack.length, sq: r.square }) };
@@ -614,6 +679,7 @@ function renderMoves() {
 
 const ICON_TAKEBACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
 const ICON_FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/></svg>';
+const ICON_ABORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m9 9 6 6M15 9l-6 6"/></svg>';
 
 function renderActions() {
   const el = byId('mactions');
@@ -637,8 +703,13 @@ function renderOnlineActions(el, over) {
     el.innerHTML = ''; // spectators: view only
     return;
   }
+  if (over) {
+    // with the result banner closed ("View board"), the rematch controls are here
+    el.innerHTML = dismissedBannerPly === session.state.plies ? rematchHtml() : '';
+    return;
+  }
   const tb = session.takeback;
-  if (tb && !over) {
+  if (tb) {
     el.innerHTML =
       tb.by === me
         ? `<span class="ask">${t('tb.requested')}</span>`
@@ -646,16 +717,42 @@ function renderOnlineActions(el, over) {
           `<button type="button" data-tb="no"${session.connected ? '' : ' disabled'}>${t('btn.decline')}</button>`;
     return;
   }
-  if (resignOpen && !over) {
+  if (resignOpen) {
     el.innerHTML =
       `<span class="ask">${t('resign.confirm')}</span><button type="button" data-resign="${me}">${t('btn.resign')}</button>` +
       `<button type="button" data-resign="no" aria-label="${t('btn.cancel')}" title="${t('btn.cancel')}">\u2715</button>`;
     return;
   }
-  const canResign = !over && session.connected && !waitingForOpponent();
-  el.innerHTML =
-    `<button type="button" id="btn-takeback" title="${t('btn.requestTakeBack')} (U)" aria-label="${t('btn.requestTakeBack')}"${session.canUndo ? '' : ' disabled'}>${ICON_TAKEBACK}</button>` +
-    `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${canResign ? '' : ' disabled'}>${ICON_FLAG}</button>`;
+  if (abortOpen) {
+    el.innerHTML =
+      `<span class="ask">${t('abort.confirm')}</span><button type="button" data-abort="yes">${t('btn.abort')}</button>` +
+      `<button type="button" data-abort="no" aria-label="${t('btn.cancel')}" title="${t('btn.cancel')}">\u2715</button>`;
+    return;
+  }
+  const takeback = `<button type="button" id="btn-takeback" title="${t('btn.requestTakeBack')} (U)" aria-label="${t('btn.requestTakeBack')}"${session.canUndo ? '' : ' disabled'}>${ICON_TAKEBACK}</button>`;
+  if (session.plies < 2) {
+    // before both players have moved, the game can be aborted (it does not count) instead of resigned
+    el.innerHTML = takeback + `<button type="button" id="btn-abort" title="${t('btn.abort')}" aria-label="${t('btn.abort')}"${session.canAbort ? '' : ' disabled'}>${ICON_ABORT}</button>`;
+    return;
+  }
+  const canResign = session.connected && !waitingForOpponent();
+  el.innerHTML = takeback + `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${canResign ? '' : ' disabled'}>${ICON_FLAG}</button>`;
+}
+
+/** Rematch controls for a player after the game (empty for spectators and after an aborted game). */
+function rematchHtml() {
+  const me = session.localPlayer;
+  if ((me !== 'r' && me !== 'w') || session.aborted || session.next) return '';
+  const rm = session.rematch;
+  const off = session.connected ? '' : ' disabled';
+  if (rm && rm.by !== me) {
+    return `<span class="ask">${t('rm.incoming')}</span><button type="button" class="primary" data-rm="yes"${off}>${t('btn.accept')}</button>` +
+      `<button type="button" data-rm="no"${off}>${t('btn.decline')}</button>`;
+  }
+  if (rm) return `<span class="ask">${t('rm.offered')}</span>`;
+  const opp = me === 'r' ? 'w' : 'r';
+  const why = session.seats[opp] !== 'connected' ? ` title="${escapeAttr(t('online.opponentAway'))}"` : '';
+  return `<button type="button" class="primary" data-rm="offer"${session.canOfferRematch ? '' : ' disabled'}${why}>${t('btn.offerRematch')}</button>`;
 }
 
 function renderNav() {
@@ -683,10 +780,22 @@ function renderBanner() {
   }
   const r = resultText(st);
   el.hidden = false;
+  if (online) {
+    const rematch = rematchHtml();
+    const watch = session.next && session.localPlayer === 'spectator'
+      ? `<p>${t('rm.spectator')}</p><div class="brow"><button type="button" class="primary" id="bn-watch">${t('btn.watchRematch')}</button></div>`
+      : '';
+    el.innerHTML =
+      `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + watch +
+      (rematch ? `<div class="brow rm">${rematch}</div>` : '') +
+      `<div class="brow"><button type="button"${rematch || watch ? '' : ' class="primary"'} id="bn-new">${t('btn.new')}</button>` +
+      `<button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
+    return;
+  }
   el.innerHTML =
     `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` +
     `<div class="brow"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>` +
-    (online ? '' : `<button type="button" id="bn-undo">${t('btn.takeBack')}</button>`) +
+    `<button type="button" id="bn-undo">${t('btn.takeBack')}</button>` +
     `<button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
 }
 
@@ -881,6 +990,11 @@ function onKeyDown(e) {
   } else if (/^[1-9]$/.test(k)) setCount(Number(k));
 }
 
+function rematchClick(what) {
+  if (what === 'offer') session.offerRematch();
+  else session.answerRematch(what === 'yes');
+}
+
 function bindEvents() {
   const board = byId('board');
   board.addEventListener('click', onBoardClick);
@@ -901,7 +1015,16 @@ function bindEvents() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.tb) session.answerTakeback(b.dataset.tb === 'yes');
+    else if (b.dataset.rm) rematchClick(b.dataset.rm);
     else if (b.id === 'btn-takeback') session.undo();
+    else if (b.id === 'btn-abort') {
+      abortOpen = true;
+      renderActions();
+    } else if (b.dataset.abort) {
+      abortOpen = false;
+      if (b.dataset.abort === 'yes') session.abort();
+      renderActions();
+    }
     else if (b.id === 'btn-resign') {
       resignOpen = true;
       renderActions();
@@ -932,11 +1055,14 @@ function bindEvents() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.id === 'bn-copy') copyLink();
+    else if (b.dataset.rm) rematchClick(b.dataset.rm);
+    else if (b.id === 'bn-watch' && session.next) goToGame(session.next, false);
     else if (b.id === 'bn-new') showOverlay('newgame');
     else if (b.id === 'bn-undo') session.undo();
     else if (b.id === 'bn-view') {
       dismissedBannerPly = session.state.plies;
       renderBanner();
+      renderActions();
     }
   });
 
@@ -944,6 +1070,8 @@ function bindEvents() {
     const b = e.target.closest('button');
     if (!b || !online) return;
     if (b.dataset.net === 'reconnect') online.conn.reconnect();
+    else if (b.dataset.net === 'claim') session.claimVictory();
+    else if (b.dataset.net === 'watch' && session.next) goToGame(session.next, false);
     else if (b.dataset.net === 'new') showOverlay('newgame');
     else if (b.dataset.net === 'leave') {
       startGame(gameConfig());
@@ -1035,7 +1163,9 @@ function boot(data) {
   setLanguage(settings.language);
   bindEvents();
   setInterval(() => {
-    if (!session || !session.timed) return;
+    if (!session) return;
+    if (online) updateClaim();
+    if (!session.timed) return;
     if (!session.tick()) updateClocks();
   }, 100);
   writeForms();

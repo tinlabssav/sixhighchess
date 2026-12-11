@@ -57,9 +57,13 @@ export function rememberToken(id, tok) {
   }
 }
 
-/** Asks the server for a new game. body = { config, timeControl, color, token }. Resolves to the game id. */
+/**
+ * Asks the server for a new game. body = { config, timeControl, color, token }. Resolves to the game id.
+ * Rejects with an error whose `code` is TOO_MANY_GAMES when this client has created too many games recently.
+ */
 export async function createOnlineGame(body) {
   const res = await fetch('/api/games', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (res.status === 429) throw Object.assign(new Error('too many games'), { code: 'TOO_MANY_GAMES' });
   if (res.status !== 201) throw new Error(`create failed: ${res.status}`);
   const data = await res.json();
   if (!data || typeof data.id !== 'string') throw new Error('create failed: bad answer');
