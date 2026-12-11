@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Six-High Chess: WebSocket echo test</title>
+<title>Turrifex: WebSocket echo test</title>
 <style>
   :root { --bg: #111; --panel: #1a1a1a; --ink: #ececec; --muted: #9a9a9a; --line: #303030; --accent: #e0a526; --good: #46c79a; --bad: #f07a72; }
   * { box-sizing: border-box; }
@@ -125,7 +125,7 @@
 
   function applyLanguage() {
     document.documentElement.lang = lang;
-    document.title = 'Six-High Chess: ' + t('title');
+    document.title = 'Turrifex: ' + t('title');
     for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
     $('text').placeholder = t('placeholder');
   }
