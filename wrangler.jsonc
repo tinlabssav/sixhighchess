@@ -39,7 +39,15 @@
     { "tag": "v3", "new_sqlite_classes": ["CreateLimiter"] },
     { "tag": "v4", "new_sqlite_classes": ["LobbyDO"] },
     { "tag": "v5", "new_sqlite_classes": ["ReportsDO"] }
-  ]
+  ],
 
-  // No "observability" block on purpose: Workers Logs would record request details. Do not log client addresses or player names.
+  // Milestone 9: Cloudflare's built-in Workers Logs, for our own error lines only (worker/log.js: fixed fields, never
+  // tokens, names, game ids, game contents or addresses). Invocation logs are off: they would record every request's
+  // address (URL with the game id) and details. Logs are kept by Cloudflare for its standard period (a few days).
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true, "invocation_logs": false },
+    "redact_query_string": true
+  }
 }

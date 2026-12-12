@@ -72,3 +72,12 @@ test('the Worker route names used in logs are all known', () => {
   assert.ok(names.length >= 8);
   for (const n of names) assert.ok(LOG_ROUTES.includes(n), `unknown route name ${n}`);
 });
+
+test('Cloudflare Workers Logs keep only our own log lines (no invocation logs with request details)', () => {
+  const text = fs.readFileSync('wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  const config = JSON.parse(text);
+  assert.equal(config.observability.enabled, true);
+  assert.equal(config.observability.logs.invocation_logs, false);
+  assert.equal(config.observability.redact_query_string, true);
+  assert.equal(config.observability.traces, undefined, 'no traces: they would record request details');
+});
