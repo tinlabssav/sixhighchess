@@ -263,6 +263,54 @@ no bot games online, no bots in the lobby, no ratings.
   levels, colours alternating, both modes) and `npm run bot:check` (legal moves inside the budget on several hundred
   random positions).
 
+## Launch preparation, part 1 (milestone 9)
+- **Reports.** `POST /api/games/<id>/report` with `{token, reason, text?}` (PROTOCOL.md). Rules in `server/reports.js`
+  (reason codes in `src/protocol.js`, text at most 500 code points, control characters removed); the HTTP side in
+  `worker/moderation.js` (pure, tested). The game's object answers `playerStatus(token)`: only a seat holder may report.
+  Reports are stored by **`ReportsDO`**, one global SQLite-backed Durable Object (migration `v5`, binding `REPORTS`),
+  whose logic is the plain class `ReportsHost` (`worker/reports-host.js`). Keys: `r:<time>:<id>` (the report),
+  `d:<hash>` (salted SHA-256 of game id and seat token, for "once per game"), `a:<addr hash>` (report times per client),
+  `f:<addr hash>` (failed admin sign-ins), `global`, `salt`. An hourly alarm deletes what is past its period. Limits:
+  10 reports per client per hour, 300 per hour in all, at most 5000 stored.
+- **Player delete.** `POST /api/games/<id>/delete` with `{token}`: a player of a finished game removes it for everyone
+  (`GameHost.deleteByPlayer` → `wipe`: open sockets get `NO_SUCH_GAME` and close 4004, storage and alarm are cleared,
+  a listed game is reported closed to the lobby). The page offers "Delete this game" on the result card and in the
+  move panel. This is also how privacy deletion requests are met.
+- **Admin.** `/admin` is the normal page in admin mode (`src/admin.js`); the Worker serves it, and `/api/admin/*`
+  (`check`, `reports`, `reports/<id>/handled`, `games/<id>/takedown`), only when the Worker secret `ADMIN_TOKEN` is set
+  (at least 24 characters), otherwise 404. The token travels in `Authorization: Bearer`, is compared in constant time
+  (SHA-256 of both, then a byte loop: `server/admin-auth.js`), and 5 failures per client within 15 minutes lock that
+  client out for the rest of the window. Takedown wipes the game like a player's delete and removes the lobby listing.
+  Setup steps for the dashboard: ADMIN.md.
+- **Legal texts.** `src/legal.js` (Privacy Policy, Terms of Use, Credits in six languages, plain-text blocks),
+  `src/site-config.js` (the operator's name, address, contact email, date and the DRAFT switch, as placeholders),
+  footer links on the main page and in Play online. `npm run check:launch` (`scripts/check-launch.mjs`) lists the
+  placeholders and DRAFT markers left; it is not part of CI.
+- **No other sites.** Fonts are our own files: the title font "Turrifex Title" (a renamed Latin subset of Saira Extra
+  Condensed, 17 KB) is embedded in `dist/index.html`; IBM Plex Sans and Mono are in `static/fonts/` and served from
+  `/fonts/` with `fonts.css`, loaded by a small script in `<head>` only when the page is served (the offline file uses
+  system fonts for body text). Licences and credits: THIRD-PARTY.md, and the font licence at `/fonts/OFL.txt`.
+- **Security headers** (`worker/headers.js`, one source): the Worker adds them to its responses, and `build.mjs` writes
+  the same into `dist/_headers` for static files, plus `dist/robots.txt`.
+
+  | Header | Value |
+  |---|---|
+  | `Content-Security-Policy` | `default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; manifest-src 'self'` |
+  | `X-Content-Type-Options` | `nosniff` |
+  | `Referrer-Policy` | `no-referrer` |
+  | `X-Frame-Options` | `DENY` |
+  | `Cross-Origin-Opener-Policy` | `same-origin` |
+  | `Permissions-Policy` | camera, microphone, geolocation, payment, usb all off |
+  | `X-Robots-Tag: noindex, nofollow` | on `/g/*`, `/admin`, `/admin/*`, `/ws/*`, `/api/*` (also disallowed in robots.txt) |
+
+  Inline script and style are needed because the page is one file; the computer opponent's worker starts from a
+  `blob:` URL. The browser test checks that the policy causes no console errors and that the page contacts no other host.
+- **Logs.** Cloudflare Workers Logs are on (`observability` in `wrangler.jsonc`) without invocation logs, so only our
+  own lines are kept. `worker/log.js` is the only server-side code that logs: one JSON line with allowlisted fields
+  (`where`, `route`, `code`, `status`, `count`) whose values are checked; `test/logging.test.js` scans the server code.
+- **First visit.** With no saved language, the page picks the browser's language if it is one of the six, else
+  English (`detectLanguage`, since milestone 1).
+
 ## Retention
 Every period is in `src/retention.js` (`RETENTION`), the one place the privacy policy should quote:
 
@@ -273,11 +321,18 @@ Every period is in `src/retention.js` (`RETENTION`), the one place the privacy p
 | An aborted game (aborted by a player, or not started in time) | 24 hours after it was aborted | `abortedGameMs` |
 | Game creations per client: a keyed hash of the address and the request times (`CreateLimiter`) | 1 hour | `addressCountMs` (also `CREATE_LIMIT.windowMs`) |
 | A public game's listing in the lobby (creator's name, settings, address hash) | at most 1 hour, usually far less | `lobbyListingMs` (also `LOBBY_LIMITS.seekLifetimeMs`) |
+| A report (game id, reason code, text, time, handled flag; `ReportsDO`) | 90 days after it was made | `reportMs` (also `REPORT_LIMITS.keepMs`) |
+| "Once per game" check for reports: a salted SHA-256 of game id and seat token | 90 days, like the report | `reportMs` |
+| Report and failed admin sign-in counts per client: a keyed hash of the address and the times | 1 hour | `reportAddressMs` |
 
 Not on a timer, for completeness: the lobby's per-socket data (browser token, address hash, Play now entry) lives in the
 socket's attachment and goes when the socket closes. In the browser (not on the server), settings and seat tokens
-stay in localStorage until the person clears them. No addresses are stored with games, and nothing is logged.
-A stored finished game still holds the seat tokens (needed for the rematch); they never leave the server.
+stay in localStorage until the person clears them; the admin token stays in sessionStorage until its tab closes.
+No addresses are stored with games or reports. Logs hold only our own error lines (see milestone 9), never tokens,
+names, game ids, game contents or addresses. A stored finished game still holds the seat tokens (needed for the
+rematch, reports and deletion); they never leave the server. A game is deleted earlier when a player deletes it
+(finished games only) or the admin takes it down. The Privacy Policy (`src/legal.js`) fills its periods in from
+`RETENTION`.
 
 Later, with accounts: a game's own object cannot answer "all games of this player" or statistics. That will need a
 database index (for example D1) written when a game ends: game id, players' account ids, result, date. Not built now.

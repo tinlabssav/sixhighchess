@@ -41,6 +41,17 @@ worker/create-limiter.js counts game creations per client without storing addres
 worker/lobby-host.js     what the lobby's Durable Object does (storage, alarm, sockets), testable without Cloudflare
 worker/create-flow.js    the steps of creating a game (limits, the lobby listing), testable without Cloudflare
 scripts/e2e-online.cjs   browser test of online play (npm run test:e2e, with npm run dev:e2e running)
+server/reports.js        milestone 9: the rules for a report and for deleting a game (pure)
+server/admin-auth.js     milestone 9: the admin token check (constant-time comparison)
+worker/reports-host.js   milestone 9: what the reports Durable Object does (storage, limits, 90-day cleanup)
+worker/moderation.js     milestone 9: the report, delete and admin HTTP routes (pure, testable)
+worker/headers.js        milestone 9: security headers, noindex paths, _headers and robots.txt text
+worker/log.js            milestone 9: the only server-side logging (fixed fields, never personal data)
+src/admin.js             milestone 9: the admin page at /admin (reports, mark handled, take down)
+src/legal.js             milestone 9: Privacy Policy, Terms of Use and Credits in six languages (DRAFTS)
+src/site-config.js       milestone 9: your name, address, contact email (placeholders to fill in before launch)
+scripts/check-launch.mjs milestone 9: lists placeholders and DRAFT markers left (npm run check:launch)
+static/fonts/            self-hosted fonts (open licence, THIRD-PARTY.md); build.mjs copies them to dist/fonts/
 src/storage.js           saved settings (turrifex.settings.v1, incl. your name; moves the old sixmaking.settings.v1 once)
 src/ui.js                browser UI (SVG board, selection, move list, overlays)
 src/style.css            styles (single dark theme, wooden board drawn with SVG noise filters)
@@ -59,7 +70,8 @@ npm test            # all tests
 node build.mjs      # rebuild dist/ after changing anything in src/
 npm install         # once, installs wrangler (Cloudflare's tool; needs Node 22.19+)
 npm run dev         # build and run the site locally at http://localhost:8787 (try /echo.html)
-npm run dev:e2e     # the same, with short limits for testing (claim victory after 3 s instead of 2 minutes)
+npm run dev:e2e     # the same, with short limits for testing (claim victory after 3 s instead of 2 minutes) and a test admin token
+npm run check:launch  # lists placeholders and DRAFT markers left in the legal texts (not part of CI)
 npm run deploy      # build and publish to Cloudflare (logs you in the first time)
 ```
 
@@ -136,9 +148,25 @@ and the server (`server/room.js`, hosted by a Cloudflare Durable Object per game
 
 ### Title font (Abolition)
 The title is set in Abolition (Fort Foundry), a commercial font that is not bundled. The page uses it when it is installed
-on the viewer's computer, and otherwise falls back to the free Saira Extra Condensed. To ship Abolition with the page, buy a web
+on the viewer's computer, and otherwise falls back to the free Saira Extra Condensed (embedded in the page as a renamed
+subset, "Turrifex Title"; see THIRD-PARTY.md). To ship Abolition with the page, buy a web
 licence, put the file at `fonts/Abolition-Regular.woff2` (or `.woff`, `.otf`, `.ttf`) and run `node build.mjs`;
 the build embeds it automatically. Do not publish the page with a font file you are not licensed to distribute.
+
+### Reports, deleting games, the admin page (milestone 9)
+- A player of an online game can **Report** it (the warning-sign button in the move panel, or Report on the result card):
+  pick a reason, optionally write up to 500 characters. One report per game per player. Reports are kept 90 days.
+- After the game, a player can **Delete this game** (the bin button, or on the result card). It is removed for
+  everyone; the link then says "This game no longer exists". This is also the answer to privacy deletion requests:
+  people can do it themselves, and the admin can take any game down.
+- The admin page is at `/admin`, not linked anywhere. It only works once the Worker secret `ADMIN_TOKEN` is set in
+  Cloudflare: see **ADMIN.md** for the steps.
+- Footer links open the **Privacy Policy**, **Terms of Use** and **Credits** (src/legal.js), marked DRAFT for now.
+
+### Before launch
+- Fill in your details in `src/site-config.js` (name, postal address, contact email, date), have the Privacy Policy
+  and Terms of Use reviewed, then set `legalDraft: false`. `npm run check:launch` lists what is still to do.
+- Set `ADMIN_TOKEN` (ADMIN.md). The page loads nothing from other sites; fonts and their licences: THIRD-PARTY.md.
 
 ### Controls in the game
 Click an empty square to place a disk. Click a tower to pick it up, or one of its disks to take that disk and those
