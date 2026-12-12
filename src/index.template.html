@@ -60,6 +60,11 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
       <div id="side-bottom" class="pside"></div>
     </aside>
   </main>
+  <nav class="foot" aria-label="Legal">
+    <button type="button" class="linkbtn quiet" data-legal="privacy" data-i18n="footer.privacy">Privacy</button>
+    <button type="button" class="linkbtn quiet" data-legal="terms" data-i18n="footer.terms">Terms</button>
+    <button type="button" class="linkbtn quiet" data-legal="credits" data-i18n="footer.credits">Credits</button>
+  </nav>
 </div>
 
 <section id="admin" class="adminpage" hidden>
@@ -165,6 +170,11 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
       <div id="seeks" class="seeks"></div>
       <p id="lobby-waiting" class="muted small"></p>
     </section>
+    <nav class="foot lobbyfoot" aria-label="Legal">
+      <button type="button" class="linkbtn quiet" data-legal="privacy" data-i18n="footer.privacy">Privacy</button>
+      <button type="button" class="linkbtn quiet" data-legal="terms" data-i18n="footer.terms">Terms</button>
+      <button type="button" class="linkbtn quiet" data-legal="credits" data-i18n="footer.credits">Credits</button>
+    </nav>
   </div>
 </div>
 
@@ -193,6 +203,14 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
     <p id="delgame-text" data-i18n="delete.text"></p>
     <p id="delgame-error" class="ngerror" role="alert"></p>
     <div class="row"><button type="button" class="danger" id="btn-delgame" data-i18n="delete.yes">Delete for everyone</button></div>
+  </div>
+</div>
+
+<div id="legal" class="overlay" hidden>
+  <div class="card wide" role="dialog" aria-labelledby="legal-title">
+    <div class="cardhead"><h2 id="legal-title"></h2><button type="button" id="legal-close" data-i18n="btn.close">Close</button></div>
+    <p id="legal-draft" class="draftmark" hidden></p>
+    <div id="legal-body" class="legalbody"></div>
   </div>
 </div>
 

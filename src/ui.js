@@ -14,6 +14,7 @@ import { checkName, guestName } from './names.js';
 import { LOBBY_PRESETS, lobbyPreset } from './lobby-protocol.js';
 import { LobbyConnection, lobbyToken } from './lobby-client.js';
 import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
+import { legalBlocks, legalIsDraft } from './legal.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -35,7 +36,7 @@ const DISK = {
 // firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
 // name: the player's name for online games (null until the first online game, which makes a guest name such as Guest4821).
 const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null, opponent: 'person', botLevel: 'easy', botColor: 'random' };
-const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame'];
+const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal'];
 const LIFT = 26; // how far selected disks rise above the tower
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -294,11 +295,63 @@ function renderRules() {
     `<p class="credit">${t('rules.credit')}</p>`;
 }
 
+// ------------------------------------------------------------------------------------------------
+// Privacy Policy, Terms of Use and Credits (milestone 9): our own texts, shown as plain text
+// ------------------------------------------------------------------------------------------------
+
+let legalShown = null;
+
+function renderLegal() {
+  if (!legalShown) return;
+  byId('legal-title').textContent = t('legal.' + legalShown + '.title');
+  const draft = byId('legal-draft');
+  draft.hidden = !legalIsDraft(legalShown);
+  draft.textContent = t('legal.draft');
+  const nodes = [];
+  for (const [type, content] of legalBlocks(legalShown, getLanguage())) {
+    if (type === 'licence') {
+      if (!onlineAvailable()) continue; // the licence file is on the site, not next to the offline page
+      const p = document.createElement('p');
+      const a = document.createElement('a');
+      a.href = '/fonts/OFL.txt';
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = t('legal.licence');
+      p.append(a);
+      nodes.push(p);
+      continue;
+    }
+    const el = document.createElement(type === 'h' ? 'h3' : type);
+    if (type === 'ul') {
+      for (const item of content) {
+        const li = document.createElement('li');
+        li.textContent = item;
+        el.append(li);
+      }
+    } else {
+      el.textContent = content;
+    }
+    nodes.push(el);
+  }
+  byId('legal-body').replaceChildren(...nodes);
+}
+
+let legalReturn = null; // the window the text was opened from (the lobby), shown again on Close
+
+function openLegal(page) {
+  legalReturn = OVERLAYS.find((o) => o !== 'legal' && !byId(o).hidden) || null;
+  legalShown = page;
+  renderLegal();
+  showOverlay('legal');
+  byId('legal-body').scrollTop = 0;
+}
+
 function changeLanguage(code) {
   settings.language = setLanguage(code);
   saveSettings();
   applyStaticText();
   adminRefreshText();
+  renderLegal();
   if (session) render();
   renderLobby();
 }
@@ -1958,6 +2011,11 @@ function bindEvents() {
   byId('playerName').addEventListener('change', commitName);
   byId('rules-close').addEventListener('click', closeOverlays);
   byId('report-close').addEventListener('click', closeOverlays);
+  byId('legal-close').addEventListener('click', () => (legalReturn ? showOverlay(legalReturn) : closeOverlays()));
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-legal]');
+    if (b) openLegal(b.dataset.legal);
+  });
   byId('reportText').addEventListener('input', updateReportCount);
   byId('btn-sendreport').addEventListener('click', sendReport);
   byId('delgame-close').addEventListener('click', closeOverlays);

@@ -344,6 +344,18 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .arow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .arow .ask { margin-right: 6px; }
 
+/* Milestone 9: footer links, and the Privacy, Terms and Credits texts */
+.foot { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin-top: auto; padding-top: 6px; }
+.foot .linkbtn.quiet { align-self: center; font-size: 13px; }
+.lobbyfoot { margin-top: 14px; }
+.draftmark { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: var(--r); color: var(--accent); font-weight: 600; }
+.legalbody { max-height: min(65vh, 640px); overflow-y: auto; padding-right: 6px; }
+.legalbody h3 { margin: 16px 0 6px; font-size: 15px; }
+.legalbody p, .legalbody li { color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; }
+.legalbody ul { padding-left: 20px; }
+.legalbody a { color: var(--accent); }
+#legal-close { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }
+
 </style>
 </head>
 <body>
@@ -388,6 +400,11 @@ label.stacked { display: block; margin: 12px 0 6px; }
       <div id="side-bottom" class="pside"></div>
     </aside>
   </main>
+  <nav class="foot" aria-label="Legal">
+    <button type="button" class="linkbtn quiet" data-legal="privacy" data-i18n="footer.privacy">Privacy</button>
+    <button type="button" class="linkbtn quiet" data-legal="terms" data-i18n="footer.terms">Terms</button>
+    <button type="button" class="linkbtn quiet" data-legal="credits" data-i18n="footer.credits">Credits</button>
+  </nav>
 </div>
 
 <section id="admin" class="adminpage" hidden>
@@ -493,6 +510,11 @@ label.stacked { display: block; margin: 12px 0 6px; }
       <div id="seeks" class="seeks"></div>
       <p id="lobby-waiting" class="muted small"></p>
     </section>
+    <nav class="foot lobbyfoot" aria-label="Legal">
+      <button type="button" class="linkbtn quiet" data-legal="privacy" data-i18n="footer.privacy">Privacy</button>
+      <button type="button" class="linkbtn quiet" data-legal="terms" data-i18n="footer.terms">Terms</button>
+      <button type="button" class="linkbtn quiet" data-legal="credits" data-i18n="footer.credits">Credits</button>
+    </nav>
   </div>
 </div>
 
@@ -521,6 +543,14 @@ label.stacked { display: block; margin: 12px 0 6px; }
     <p id="delgame-text" data-i18n="delete.text"></p>
     <p id="delgame-error" class="ngerror" role="alert"></p>
     <div class="row"><button type="button" class="danger" id="btn-delgame" data-i18n="delete.yes">Delete for everyone</button></div>
+  </div>
+</div>
+
+<div id="legal" class="overlay" hidden>
+  <div class="card wide" role="dialog" aria-labelledby="legal-title">
+    <div class="cardhead"><h2 id="legal-title"></h2><button type="button" id="legal-close" data-i18n="btn.close">Close</button></div>
+    <p id="legal-draft" class="draftmark" hidden></p>
+    <div id="legal-body" class="legalbody"></div>
   </div>
 </div>
 
@@ -2031,6 +2061,16 @@ const STRINGS = {
     'admin.alreadyGone': 'The game no longer existed.',
     'admin.failed': 'The request failed. Check your connection and try again.',
     'admin.noText': '(no text)',
+    'footer.privacy': 'Privacy',
+    'footer.terms': 'Terms',
+    'footer.credits': 'Credits',
+    'legal.privacy.title': 'Privacy Policy',
+    'legal.terms.title': 'Terms of Use',
+    'legal.credits.title': 'Credits',
+    'legal.draft': 'DRAFT: this text has not been reviewed yet and may change.',
+    'legal.licence': 'Read the font licence (SIL Open Font License 1.1)',
+    'dur.days': { one: '{n} day', other: '{n} days' },
+    'dur.hours': { one: '{n} hour', other: '{n} hours' },
   },
 
   hu: {
@@ -2412,6 +2452,16 @@ const STRINGS = {
     'admin.alreadyGone': 'A játszma már nem létezett.',
     'admin.failed': 'A kérés nem sikerült. Ellenőrizd a kapcsolatot, és próbáld újra.',
     'admin.noText': '(nincs szöveg)',
+    'footer.privacy': 'Adatvédelem',
+    'footer.terms': 'Feltételek',
+    'footer.credits': 'Köszönet',
+    'legal.privacy.title': 'Adatvédelmi tájékoztató',
+    'legal.terms.title': 'Felhasználási feltételek',
+    'legal.credits.title': 'Köszönetnyilvánítás',
+    'legal.draft': 'TERVEZET: ezt a szöveget még nem ellenőrizték, és változhat.',
+    'legal.licence': 'A betűtípusok licence (SIL Open Font License 1.1)',
+    'dur.days': '{n} nap',
+    'dur.hours': '{n} óra',
   },
 
   de: {
@@ -2793,6 +2843,16 @@ const STRINGS = {
     'admin.alreadyGone': 'Die Partie gab es schon nicht mehr.',
     'admin.failed': 'Die Anfrage ist fehlgeschlagen. Prüfe deine Verbindung und versuche es noch einmal.',
     'admin.noText': '(kein Text)',
+    'footer.privacy': 'Datenschutz',
+    'footer.terms': 'Nutzungsbedingungen',
+    'footer.credits': 'Danksagung',
+    'legal.privacy.title': 'Datenschutzerklärung',
+    'legal.terms.title': 'Nutzungsbedingungen',
+    'legal.credits.title': 'Danksagung',
+    'legal.draft': 'ENTWURF: Dieser Text wurde noch nicht geprüft und kann sich ändern.',
+    'legal.licence': 'Die Schriftlizenz lesen (SIL Open Font License 1.1)',
+    'dur.days': { one: '{n} Tag', other: '{n} Tage' },
+    'dur.hours': { one: '{n} Stunde', other: '{n} Stunden' },
   },
 
   fr: {
@@ -3174,6 +3234,16 @@ const STRINGS = {
     'admin.alreadyGone': 'La partie n’existait déjà plus.',
     'admin.failed': 'La requête a échoué. Vérifiez votre connexion et réessayez.',
     'admin.noText': '(pas de texte)',
+    'footer.privacy': 'Confidentialité',
+    'footer.terms': 'Conditions',
+    'footer.credits': 'Crédits',
+    'legal.privacy.title': 'Politique de confidentialité',
+    'legal.terms.title': 'Conditions d’utilisation',
+    'legal.credits.title': 'Crédits',
+    'legal.draft': 'BROUILLON : ce texte n’a pas encore été vérifié et peut changer.',
+    'legal.licence': 'Lire la licence des polices (SIL Open Font License 1.1)',
+    'dur.days': { one: '{n} jour', other: '{n} jours' },
+    'dur.hours': { one: '{n} heure', other: '{n} heures' },
   },
 
   ru: {
@@ -3555,6 +3625,16 @@ const STRINGS = {
     'admin.alreadyGone': 'Этой партии уже не было.',
     'admin.failed': 'Запрос не удался. Проверьте соединение и попробуйте ещё раз.',
     'admin.noText': '(без текста)',
+    'footer.privacy': 'Конфиденциальность',
+    'footer.terms': 'Условия',
+    'footer.credits': 'Благодарности',
+    'legal.privacy.title': 'Политика конфиденциальности',
+    'legal.terms.title': 'Условия использования',
+    'legal.credits.title': 'Благодарности',
+    'legal.draft': 'ЧЕРНОВИК: этот текст ещё не проверен и может измениться.',
+    'legal.licence': 'Лицензия шрифтов (SIL Open Font License 1.1)',
+    'dur.days': { one: '{n} день', few: '{n} дня', many: '{n} дней', other: '{n} дня' },
+    'dur.hours': { one: '{n} час', few: '{n} часа', many: '{n} часов', other: '{n} часа' },
   },
 
   es: {
@@ -3936,6 +4016,16 @@ const STRINGS = {
     'admin.alreadyGone': 'La partida ya no existía.',
     'admin.failed': 'La solicitud ha fallado. Comprueba tu conexión e inténtalo de nuevo.',
     'admin.noText': '(sin texto)',
+    'footer.privacy': 'Privacidad',
+    'footer.terms': 'Condiciones',
+    'footer.credits': 'Créditos',
+    'legal.privacy.title': 'Política de privacidad',
+    'legal.terms.title': 'Condiciones de uso',
+    'legal.credits.title': 'Créditos',
+    'legal.draft': 'BORRADOR: este texto aún no se ha revisado y puede cambiar.',
+    'legal.licence': 'Leer la licencia de las fuentes (SIL Open Font License 1.1)',
+    'dur.days': { one: '{n} día', other: '{n} días' },
+    'dur.hours': { one: '{n} hora', other: '{n} horas' },
   },
 };
 
@@ -6416,6 +6506,565 @@ class LobbyConnection {
   }
 }
 
+/**
+ * Milestone 9: who runs Turrifex, in ONE place. The Privacy Policy, the Terms of Use and the Credits show these.
+ * Replace every value in square brackets before launch; `npm run check:launch` lists what is left.
+ * Names start with SITE because the page puts every source file into one scope.
+ */
+const SITE_CONFIG = Object.freeze({
+  /** Your full name, as the person responsible for the site and its data. */
+  operatorName: '[YOUR NAME]',
+  /** Where you can be reached by post, or at least your city and country (ask your reviewer what is required). */
+  operatorAddress: '[YOUR POSTAL ADDRESS]',
+  /** The address people write to about privacy, deletion requests, reports and the terms. */
+  contactEmail: '[CONTACT EMAIL]',
+  /** The date the reviewed texts take effect, for example 2027-01-15. */
+  legalUpdated: '[DATE]',
+  /**
+   * While true, the Privacy Policy and the Terms of Use carry a DRAFT marker at the top. Set it to false only after the
+   * texts have been reviewed.
+   */
+  legalDraft: true,
+});
+
+/**
+ * Milestone 9: the Privacy Policy, the Terms of Use and the Credits, in the six languages. DRAFTS for review: the person
+ * who runs Turrifex must have them checked before launch (see README, "Before launch").
+ *
+ * Each text is a list of blocks: ['h', heading], ['p', paragraph], ['ul', [items]], or ['licence'] (a link to the font
+ * licence, only on the served page). Placeholders are filled in by legalBlocks():
+ *   {name} {address} {email} {date}     from src/site-config.js
+ *   {finished} {unfinished} {aborted} {lobby} {report} {addr}   from src/retention.js, as "365 days", "1 hour", ...
+ * The privacy text must describe exactly what the code does; test/legal.test.js checks that every language has the same
+ * blocks and placeholders, and that the retention periods come from src/retention.js.
+ * The page shows these texts with textContent only.
+ */
+
+const LEGAL_PAGES = ['privacy', 'terms', 'credits'];
+
+const LEGAL_TEXTS = {
+  privacy: {
+    en: [
+      ['p', 'Last updated: {date}.'],
+      ['h', 'Who runs Turrifex'],
+      ['p', 'Turrifex is run by {name}, {address}. If you have a question about this policy or about your data, write to {email}.'],
+      ['h', 'In short'],
+      ['ul', [
+        'There are no accounts, no cookies, no analytics and no advertising.',
+        'Online games are stored so that they can be replayed, and are deleted automatically after a set time.',
+        'Games on one screen and against the computer stay in your browser.',
+      ]],
+      ['h', 'What is kept in your browser'],
+      ['p', 'Turrifex saves the following in your browser’s local storage, on your device:'],
+      ['ul', [
+        'your settings, including the language and the name you chose (or a guest name such as Guest4821);',
+        'a random seat code for each online game you join. It lets you return to your seat, and shows that you played the game when you report or delete it;',
+        'a random code that lets the list of open games (“Play online”) recognise your own game.',
+      ]],
+      ['p', 'The page sends your name and these codes to the server only when you play online or use “Play online”. You can remove all of it by clearing this site’s data in your browser.'],
+      ['h', 'What the server stores'],
+      ['ul', [
+        'Online games: the settings, the players’ names, the moves, the result and the times, and each player’s seat code. Finished games are deleted {finished} after they end, unfinished games {unfinished} after the last activity, and aborted games {aborted} after they were aborted.',
+        'Public games listed under “Play online”: the creator’s name and the game settings, while the game waits for an opponent, at most {lobby}.',
+        'Reports: the game, the reason, the text written by the reporter and the time, and a salted hash of the reporter’s seat code, used only so that each player can report a game once. Reports are deleted {report} after they are made.',
+        'Limits against abuse: to limit how many games, listings, reports and admin sign-in attempts come from one connection, the server keeps a scrambled code made from your internet address (a keyed hash, not the address itself) together with the times of your requests, for {addr}.',
+      ]],
+      ['h', 'What is not stored'],
+      ['p', 'Turrifex does not store your internet address. The page loads nothing from other websites. Turrifex’s own error logs contain no names, codes, game contents or addresses.'],
+      ['h', 'Who can see what'],
+      ['p', 'Your opponent and spectators see your name and your moves during a game. Anyone who has a finished game’s link can see it as a replay: the names, the moves and the result, never the seat codes. The person who runs Turrifex can read reports and remove games.'],
+      ['h', 'Hosting'],
+      ['p', 'Turrifex runs on Cloudflare (Cloudflare, Inc.). As the hosting provider, Cloudflare receives every connection to the site, including your internet address, in order to deliver the page and protect the site against attacks, and processes it under its own privacy policy.'],
+      ['h', 'Deleting your data'],
+      ['ul', [
+        'A finished online game you played: open it and choose “Delete this game”. It is deleted for everyone at once.',
+        'The data in your browser: clear this site’s data in your browser’s settings.',
+        'Anything else, or if you can no longer use the button (for example, on another device): write to {email} and include the game’s link.',
+      ]],
+      ['h', 'Your rights'],
+      ['p', 'Turrifex uses this data to provide the game you asked for and to protect it from abuse. Depending on where you live, you may have the right to see, correct or delete your personal data, to object to its use, and to complain to a data protection authority. To use these rights, write to {email}.'],
+      ['h', 'Changes'],
+      ['p', 'If this policy changes, the new version will be published here with a new date.'],
+    ],
+    hu: [
+      ['p', 'Utolsó módosítás: {date}.'],
+      ['h', 'Ki üzemelteti a Turrifexet'],
+      ['p', 'A Turrifexet {name} üzemelteti, címe: {address}. Ha kérdésed van erről a tájékoztatóról vagy az adataidról, írj erre a címre: {email}.'],
+      ['h', 'Röviden'],
+      ['ul', [
+        'Nincs felhasználói fiók, nincs süti (cookie), nincs látogatottságmérés és nincs reklám.',
+        'Az online játszmákat tároljuk, hogy vissza lehessen nézni őket, és meghatározott idő után automatikusan töröljük.',
+        'Az egy képernyőn és a gép ellen játszott játszmák a böngésződben maradnak.',
+      ]],
+      ['h', 'Mit tárol a böngésződ'],
+      ['p', 'A Turrifex a következőket menti a böngésző helyi tárhelyére (local storage), a saját eszközödön:'],
+      ['ul', [
+        'a beállításaidat, köztük a nyelvet és a választott nevedet (vagy egy vendégnevet, például Guest4821);',
+        'minden online játszmához, amelybe beléptél, egy véletlen helykódot. Ezzel tudsz visszatérni a helyedre, és ez igazolja, hogy te játszottad a játszmát, amikor jelented vagy törlöd;',
+        'egy véletlen kódot, amelyből a nyitott játszmák listája („Játék online”) felismeri a saját játszmádat.',
+      ]],
+      ['p', 'Az oldal a nevedet és ezeket a kódokat csak akkor küldi el a szervernek, ha online játszol vagy a „Játék online” részt használod. Mindent törölhetsz, ha a böngésződben törlöd ennek az oldalnak az adatait.'],
+      ['h', 'Mit tárol a szerver'],
+      ['ul', [
+        'Online játszmák: a beállítások, a játékosok neve, a lépések, az eredmény és az időpontok, valamint mindkét játékos helykódja. A befejezett játszmákat a végük után {finished} elteltével, a befejezetleneket az utolsó aktivitás után {unfinished} elteltével, a megszakítottakat a megszakítás után {aborted} elteltével töröljük.',
+        'A „Játék online” listáján szereplő nyilvános játszmák: a létrehozó neve és a játszma beállításai, amíg a játszma ellenfélre vár, legfeljebb {lobby} időtartamig.',
+        'Jelentések: a játszma, az ok, a bejelentő által írt szöveg és az időpont, valamint a bejelentő helykódjának sózott hash-e (kivonata), amely csak arra szolgál, hogy minden játékos egyszer jelenthessen egy játszmát. A jelentéseket a beküldésük után {report} elteltével töröljük.',
+        'Visszaélések elleni korlátok: hogy korlátozni lehessen, hány játszma, listabejegyzés, jelentés és adminbelépési kísérlet érkezik egy kapcsolatról, a szerver {addr} időtartamig megőriz egy, az internetcímedből képzett kódolt azonosítót (kulcsos hash-t, nem magát a címet) a kéréseid időpontjaival együtt.',
+      ]],
+      ['h', 'Mit nem tárolunk'],
+      ['p', 'A Turrifex nem tárolja az internetcímedet. Az oldal semmit nem tölt be más webhelyekről. A Turrifex saját hibanaplói nem tartalmaznak neveket, kódokat, játszmatartalmat vagy címeket.'],
+      ['h', 'Ki mit lát'],
+      ['p', 'Játszma közben az ellenfeled és a nézők látják a nevedet és a lépéseidet. Egy befejezett játszmát visszajátszásként bárki megnézhet, akinek megvan a linkje: a neveket, a lépéseket és az eredményt, a helykódokat soha. A Turrifex üzemeltetője elolvashatja a jelentéseket, és eltávolíthat játszmákat.'],
+      ['h', 'Tárhelyszolgáltató'],
+      ['p', 'A Turrifex a Cloudflare (Cloudflare, Inc.) szolgáltatásán fut. Tárhelyszolgáltatóként a Cloudflare megkap minden, az oldalra irányuló kapcsolatot, az internetcímedet is, hogy kiszolgálja az oldalt és megvédje a támadásoktól, és ezeket a saját adatvédelmi szabályai szerint kezeli.'],
+      ['h', 'Az adataid törlése'],
+      ['ul', [
+        'Egy általad játszott befejezett online játszma: nyisd meg, és válaszd a „Játszma törlése” gombot. Azonnal mindenki számára törlődik.',
+        'A böngésződben tárolt adatok: töröld ennek az oldalnak az adatait a böngésző beállításaiban.',
+        'Minden más esetben, vagy ha már nem tudod használni a gombot (például másik eszközön): írj erre a címre: {email}, és küldd el a játszma linkjét.',
+      ]],
+      ['h', 'A jogaid'],
+      ['p', 'A Turrifex ezeket az adatokat arra használja, hogy biztosítsa a kért játékot, és megvédje a visszaélésektől. Attól függően, hol élsz, jogod lehet a személyes adataidhoz hozzáférni, kijavíttatni vagy töröltetni őket, tiltakozni a kezelésük ellen, és panaszt tenni egy adatvédelmi hatóságnál. Ha élni szeretnél ezekkel a jogokkal, írj erre a címre: {email}.'],
+      ['h', 'Változások'],
+      ['p', 'Ha ez a tájékoztató megváltozik, az új változatot itt tesszük közzé, új dátummal.'],
+    ],
+    de: [
+      ['p', 'Zuletzt aktualisiert: {date}.'],
+      ['h', 'Wer Turrifex betreibt'],
+      ['p', 'Turrifex wird von {name} betrieben, {address}. Fragen zu dieser Erklärung oder zu deinen Daten schickst du an {email}.'],
+      ['h', 'Kurz gesagt'],
+      ['ul', [
+        'Es gibt keine Konten, keine Cookies, keine Analyse und keine Werbung.',
+        'Online-Partien werden gespeichert, damit man sie nachspielen kann, und nach einer festen Zeit automatisch gelöscht.',
+        'Partien an einem Bildschirm und gegen den Computer bleiben in deinem Browser.',
+      ]],
+      ['h', 'Was in deinem Browser gespeichert wird'],
+      ['p', 'Turrifex speichert Folgendes im lokalen Speicher (local storage) deines Browsers, auf deinem Gerät:'],
+      ['ul', [
+        'deine Einstellungen, darunter die Sprache und den gewählten Namen (oder einen Gastnamen wie Guest4821);',
+        'für jede Online-Partie, der du beitrittst, einen zufälligen Platzcode. Damit kommst du an deinen Platz zurück, und er zeigt, dass du die Partie gespielt hast, wenn du sie meldest oder löschst;',
+        'einen zufälligen Code, an dem die Liste offener Partien („Online spielen“) deine eigene Partie erkennt.',
+      ]],
+      ['p', 'Die Seite schickt deinen Namen und diese Codes nur an den Server, wenn du online spielst oder „Online spielen“ benutzt. Du kannst alles entfernen, indem du die Daten dieser Website in deinem Browser löschst.'],
+      ['h', 'Was der Server speichert'],
+      ['ul', [
+        'Online-Partien: die Einstellungen, die Namen der Spieler, die Züge, das Ergebnis und die Zeiten sowie den Platzcode jedes Spielers. Beendete Partien werden {finished} nach ihrem Ende gelöscht, unbeendete {unfinished} nach der letzten Aktivität und abgebrochene {aborted} nach dem Abbruch.',
+        'Öffentliche Partien in der Liste unter „Online spielen“: der Name des Erstellers und die Einstellungen, solange die Partie auf einen Gegner wartet, höchstens {lobby}.',
+        'Meldungen: die Partie, der Grund, der vom Meldenden geschriebene Text und die Zeit sowie ein gesalzener Hash des Platzcodes des Meldenden, der nur dazu dient, dass jeder Spieler eine Partie einmal melden kann. Meldungen werden {report} nach ihrem Eingang gelöscht.',
+        'Schutz vor Missbrauch: Um zu begrenzen, wie viele Partien, Listeneinträge, Meldungen und Admin-Anmeldeversuche von einer Verbindung kommen, speichert der Server {addr} lang einen aus deiner Internetadresse gebildeten verschlüsselten Code (einen Hash mit geheimem Schlüssel, nicht die Adresse selbst) zusammen mit den Zeiten deiner Anfragen.',
+      ]],
+      ['h', 'Was nicht gespeichert wird'],
+      ['p', 'Turrifex speichert deine Internetadresse nicht. Die Seite lädt nichts von anderen Websites. Die eigenen Fehlerprotokolle von Turrifex enthalten keine Namen, Codes, Spielinhalte oder Adressen.'],
+      ['h', 'Wer was sieht'],
+      ['p', 'Dein Gegner und Zuschauer sehen während einer Partie deinen Namen und deine Züge. Wer den Link einer beendeten Partie hat, kann sie nachspielen: die Namen, die Züge und das Ergebnis, nie die Platzcodes. Die Person, die Turrifex betreibt, kann Meldungen lesen und Partien entfernen.'],
+      ['h', 'Hosting'],
+      ['p', 'Turrifex läuft bei Cloudflare (Cloudflare, Inc.). Als Hosting-Anbieter erhält Cloudflare jede Verbindung zur Website, einschließlich deiner Internetadresse, um die Seite auszuliefern und die Website vor Angriffen zu schützen, und verarbeitet sie nach seiner eigenen Datenschutzerklärung.'],
+      ['h', 'Deine Daten löschen'],
+      ['ul', [
+        'Eine beendete Online-Partie, die du gespielt hast: Öffne sie und wähle „Diese Partie löschen“. Sie wird sofort für alle gelöscht.',
+        'Die Daten in deinem Browser: Lösche die Daten dieser Website in den Einstellungen deines Browsers.',
+        'Alles andere, oder wenn du die Schaltfläche nicht mehr benutzen kannst (zum Beispiel auf einem anderen Gerät): Schreib an {email} und füge den Link der Partie bei.',
+      ]],
+      ['h', 'Deine Rechte'],
+      ['p', 'Turrifex nutzt diese Daten, um das gewünschte Spiel bereitzustellen und vor Missbrauch zu schützen. Je nachdem, wo du lebst, hast du möglicherweise das Recht, deine personenbezogenen Daten einzusehen, berichtigen oder löschen zu lassen, der Verarbeitung zu widersprechen und dich bei einer Datenschutzbehörde zu beschweren. Schreib dafür an {email}.'],
+      ['h', 'Änderungen'],
+      ['p', 'Wenn sich diese Erklärung ändert, wird die neue Fassung hier mit neuem Datum veröffentlicht.'],
+    ],
+    fr: [
+      ['p', 'Dernière mise à jour : {date}.'],
+      ['h', 'Qui gère Turrifex'],
+      ['p', 'Turrifex est géré par {name}, {address}. Pour toute question sur cette politique ou sur vos données, écrivez à {email}.'],
+      ['h', 'En bref'],
+      ['ul', [
+        'Pas de compte, pas de cookies, pas de mesure d’audience et pas de publicité.',
+        'Les parties en ligne sont enregistrées pour pouvoir être revues, puis supprimées automatiquement après un délai fixé.',
+        'Les parties sur un seul écran et contre l’ordinateur restent dans votre navigateur.',
+      ]],
+      ['h', 'Ce qui est gardé dans votre navigateur'],
+      ['p', 'Turrifex enregistre les éléments suivants dans le stockage local (local storage) de votre navigateur, sur votre appareil :'],
+      ['ul', [
+        'vos réglages, dont la langue et le nom choisi (ou un nom d’invité comme Guest4821) ;',
+        'un code de place aléatoire pour chaque partie en ligne que vous rejoignez. Il vous permet de retrouver votre place et montre que vous avez joué la partie quand vous la signalez ou la supprimez ;',
+        'un code aléatoire qui permet à la liste des parties ouvertes (« Jouer en ligne ») de reconnaître votre propre partie.',
+      ]],
+      ['p', 'La page n’envoie votre nom et ces codes au serveur que lorsque vous jouez en ligne ou utilisez « Jouer en ligne ». Vous pouvez tout effacer en supprimant les données de ce site dans votre navigateur.'],
+      ['h', 'Ce que le serveur enregistre'],
+      ['ul', [
+        'Parties en ligne : les réglages, les noms des joueurs, les coups, le résultat et les horaires, ainsi que le code de place de chaque joueur. Les parties terminées sont supprimées {finished} après leur fin, les parties inachevées {unfinished} après la dernière activité, et les parties annulées {aborted} après leur annulation.',
+        'Parties publiques dans la liste de « Jouer en ligne » : le nom du créateur et les réglages de la partie, tant que la partie attend un adversaire, au plus {lobby}.',
+        'Signalements : la partie, le motif, le texte écrit par l’auteur du signalement et l’heure, ainsi qu’une empreinte salée (hash) du code de place de l’auteur, qui sert uniquement à n’accepter qu’un signalement par joueur et par partie. Les signalements sont supprimés {report} après leur envoi.',
+        'Limites contre les abus : pour limiter le nombre de parties, d’annonces, de signalements et de tentatives de connexion à l’administration venant d’une même connexion, le serveur garde pendant {addr} un code brouillé calculé à partir de votre adresse internet (une empreinte avec clé secrète, pas l’adresse elle-même), avec les heures de vos requêtes.',
+      ]],
+      ['h', 'Ce qui n’est pas enregistré'],
+      ['p', 'Turrifex n’enregistre pas votre adresse internet. La page ne charge rien depuis d’autres sites. Les journaux d’erreurs de Turrifex ne contiennent ni noms, ni codes, ni contenu de partie, ni adresses.'],
+      ['h', 'Qui voit quoi'],
+      ['p', 'Pendant une partie, votre adversaire et les spectateurs voient votre nom et vos coups. Toute personne qui a le lien d’une partie terminée peut la revoir : les noms, les coups et le résultat, jamais les codes de place. La personne qui gère Turrifex peut lire les signalements et retirer des parties.'],
+      ['h', 'Hébergement'],
+      ['p', 'Turrifex fonctionne chez Cloudflare (Cloudflare, Inc.). En tant qu’hébergeur, Cloudflare reçoit chaque connexion au site, y compris votre adresse internet, afin de livrer la page et de protéger le site contre les attaques, et la traite selon sa propre politique de confidentialité.'],
+      ['h', 'Supprimer vos données'],
+      ['ul', [
+        'Une partie en ligne terminée que vous avez jouée : ouvrez-la et choisissez « Supprimer cette partie ». Elle est supprimée immédiatement pour tout le monde.',
+        'Les données de votre navigateur : effacez les données de ce site dans les réglages du navigateur.',
+        'Pour tout le reste, ou si vous ne pouvez plus utiliser le bouton (par exemple sur un autre appareil) : écrivez à {email} en indiquant le lien de la partie.',
+      ]],
+      ['h', 'Vos droits'],
+      ['p', 'Turrifex utilise ces données pour fournir le jeu que vous avez demandé et le protéger contre les abus. Selon l’endroit où vous vivez, vous pouvez avoir le droit d’accéder à vos données personnelles, de les faire rectifier ou effacer, de vous opposer à leur utilisation et de porter plainte auprès d’une autorité de protection des données. Pour exercer ces droits, écrivez à {email}.'],
+      ['h', 'Modifications'],
+      ['p', 'Si cette politique change, la nouvelle version sera publiée ici avec une nouvelle date.'],
+    ],
+    ru: [
+      ['p', 'Последнее обновление: {date}.'],
+      ['h', 'Кто ведёт Turrifex'],
+      ['p', 'Turrifex ведёт {name}, {address}. С вопросами об этой политике или о ваших данных пишите на {email}.'],
+      ['h', 'Коротко'],
+      ['ul', [
+        'Нет учётных записей, файлов cookie, аналитики и рекламы.',
+        'Онлайн-партии сохраняются, чтобы их можно было пересмотреть, и автоматически удаляются через установленный срок.',
+        'Партии на одном экране и против компьютера остаются в вашем браузере.',
+      ]],
+      ['h', 'Что хранится в вашем браузере'],
+      ['p', 'Turrifex сохраняет в локальном хранилище (local storage) браузера на вашем устройстве:'],
+      ['ul', [
+        'ваши настройки, в том числе язык и выбранное имя (или гостевое имя, например Guest4821);',
+        'случайный код места для каждой онлайн-партии, к которой вы присоединились. Он позволяет вернуться на своё место и подтверждает, что вы играли в партии, когда вы жалуетесь на неё или удаляете её;',
+        'случайный код, по которому список открытых партий («Играть онлайн») узнаёт вашу собственную партию.',
+      ]],
+      ['p', 'Страница отправляет ваше имя и эти коды на сервер, только когда вы играете онлайн или пользуетесь разделом «Играть онлайн». Всё это можно удалить, очистив данные этого сайта в браузере.'],
+      ['h', 'Что хранит сервер'],
+      ['ul', [
+        'Онлайн-партии: настройки, имена игроков, ходы, результат и время, а также код места каждого игрока. Законченные партии удаляются через {finished} после окончания, незаконченные — через {unfinished} после последнего действия, прерванные — через {aborted} после прерывания.',
+        'Открытые партии в списке «Играть онлайн»: имя создателя и настройки партии, пока партия ждёт соперника, максимум {lobby}.',
+        'Жалобы: партия, причина, текст автора жалобы и время, а также «солёный» хеш кода места автора, который нужен только для того, чтобы каждый игрок мог пожаловаться на партию один раз. Жалобы удаляются через {report} после отправки.',
+        'Защита от злоупотреблений: чтобы ограничить число партий, записей в списке, жалоб и попыток входа в администрирование с одного подключения, сервер хранит зашифрованный код, полученный из вашего интернет-адреса (хеш с секретным ключом, а не сам адрес), вместе со временем ваших запросов. Срок хранения — {addr}.',
+      ]],
+      ['h', 'Что не хранится'],
+      ['p', 'Turrifex не хранит ваш интернет-адрес. Страница ничего не загружает с других сайтов. Собственные журналы ошибок Turrifex не содержат имён, кодов, содержания партий или адресов.'],
+      ['h', 'Кто что видит'],
+      ['p', 'Во время партии соперник и зрители видят ваше имя и ваши ходы. Любой, у кого есть ссылка на законченную партию, может пересмотреть её: имена, ходы и результат, но никогда не коды мест. Человек, который ведёт Turrifex, может читать жалобы и удалять партии.'],
+      ['h', 'Хостинг'],
+      ['p', 'Turrifex работает на Cloudflare (Cloudflare, Inc.). Как хостинг-провайдер Cloudflare получает каждое подключение к сайту, включая ваш интернет-адрес, чтобы доставлять страницу и защищать сайт от атак, и обрабатывает эти данные по своей политике конфиденциальности.'],
+      ['h', 'Удаление ваших данных'],
+      ['ul', [
+        'Законченная онлайн-партия, в которой вы играли: откройте её и выберите «Удалить эту партию». Она сразу удаляется для всех.',
+        'Данные в браузере: очистите данные этого сайта в настройках браузера.',
+        'Во всех остальных случаях или если вы больше не можете воспользоваться кнопкой (например, на другом устройстве): напишите на {email} и приложите ссылку на партию.',
+      ]],
+      ['h', 'Ваши права'],
+      ['p', 'Turrifex использует эти данные, чтобы предоставить игру, которую вы выбрали, и защитить её от злоупотреблений. В зависимости от того, где вы живёте, у вас может быть право получить доступ к своим персональным данным, исправить или удалить их, возразить против их использования и подать жалобу в орган по защите данных. Чтобы воспользоваться этими правами, напишите на {email}.'],
+      ['h', 'Изменения'],
+      ['p', 'Если эта политика изменится, новая версия будет опубликована здесь с новой датой.'],
+    ],
+    es: [
+      ['p', 'Última actualización: {date}.'],
+      ['h', 'Quién gestiona Turrifex'],
+      ['p', 'Turrifex lo gestiona {name}, {address}. Si tienes preguntas sobre esta política o sobre tus datos, escribe a {email}.'],
+      ['h', 'En resumen'],
+      ['ul', [
+        'No hay cuentas, ni cookies, ni analítica, ni publicidad.',
+        'Las partidas en línea se guardan para poder verlas de nuevo y se eliminan automáticamente tras un plazo fijo.',
+        'Las partidas en una sola pantalla y contra el ordenador se quedan en tu navegador.',
+      ]],
+      ['h', 'Qué se guarda en tu navegador'],
+      ['p', 'Turrifex guarda lo siguiente en el almacenamiento local (local storage) de tu navegador, en tu dispositivo:'],
+      ['ul', [
+        'tus ajustes, incluidos el idioma y el nombre que elegiste (o un nombre de invitado como Guest4821);',
+        'un código de asiento aleatorio por cada partida en línea en la que entras. Te permite volver a tu sitio y demuestra que jugaste la partida cuando la denuncias o la eliminas;',
+        'un código aleatorio con el que la lista de partidas abiertas («Jugar en línea») reconoce tu propia partida.',
+      ]],
+      ['p', 'La página envía tu nombre y estos códigos al servidor solo cuando juegas en línea o usas «Jugar en línea». Puedes borrarlo todo eliminando los datos de este sitio en tu navegador.'],
+      ['h', 'Qué guarda el servidor'],
+      ['ul', [
+        'Partidas en línea: los ajustes, los nombres de los jugadores, las jugadas, el resultado y las horas, además del código de asiento de cada jugador. Las partidas terminadas se eliminan {finished} después de terminar, las no terminadas {unfinished} después de la última actividad y las anuladas {aborted} después de anularse.',
+        'Partidas públicas en la lista de «Jugar en línea»: el nombre de quien la crea y los ajustes de la partida, mientras la partida espera rival, como máximo {lobby}.',
+        'Denuncias: la partida, el motivo, el texto escrito por quien denuncia y la hora, además de un hash con sal del código de asiento de quien denuncia, que solo sirve para que cada jugador pueda denunciar una partida una vez. Las denuncias se eliminan {report} después de enviarse.',
+        'Límites contra el abuso: para limitar cuántas partidas, anuncios, denuncias e intentos de acceso a la administración llegan desde una misma conexión, el servidor guarda durante {addr} un código cifrado obtenido de tu dirección de internet (un hash con clave secreta, no la dirección en sí) junto con las horas de tus solicitudes.',
+      ]],
+      ['h', 'Qué no se guarda'],
+      ['p', 'Turrifex no guarda tu dirección de internet. La página no carga nada de otros sitios web. Los registros de errores propios de Turrifex no contienen nombres, códigos, contenido de partidas ni direcciones.'],
+      ['h', 'Quién ve qué'],
+      ['p', 'Durante una partida, tu rival y los espectadores ven tu nombre y tus jugadas. Cualquiera que tenga el enlace de una partida terminada puede verla de nuevo: los nombres, las jugadas y el resultado, nunca los códigos de asiento. La persona que gestiona Turrifex puede leer las denuncias y retirar partidas.'],
+      ['h', 'Alojamiento'],
+      ['p', 'Turrifex funciona en Cloudflare (Cloudflare, Inc.). Como proveedor de alojamiento, Cloudflare recibe cada conexión al sitio, incluida tu dirección de internet, para entregar la página y proteger el sitio contra ataques, y la trata según su propia política de privacidad.'],
+      ['h', 'Eliminar tus datos'],
+      ['ul', [
+        'Una partida en línea terminada que jugaste: ábrela y elige «Eliminar esta partida». Se elimina al momento para todos.',
+        'Los datos de tu navegador: borra los datos de este sitio en los ajustes del navegador.',
+        'Para todo lo demás, o si ya no puedes usar el botón (por ejemplo, en otro dispositivo): escribe a {email} e incluye el enlace de la partida.',
+      ]],
+      ['h', 'Tus derechos'],
+      ['p', 'Turrifex usa estos datos para ofrecerte el juego que pediste y protegerlo del abuso. Según dónde vivas, puedes tener derecho a acceder a tus datos personales, rectificarlos o suprimirlos, oponerte a su uso y presentar una reclamación ante una autoridad de protección de datos. Para ejercer estos derechos, escribe a {email}.'],
+      ['h', 'Cambios'],
+      ['p', 'Si esta política cambia, la nueva versión se publicará aquí con una nueva fecha.'],
+    ],
+  },
+
+  terms: {
+    en: [
+      ['p', 'Last updated: {date}.'],
+      ['h', 'About Turrifex'],
+      ['p', 'Turrifex is a free browser game run by {name}. It is based on Six MaKING by József Dorsonczky. Turrifex is an independent project: it is not made or endorsed by József Dorsonczky.'],
+      ['p', 'By using Turrifex you agree to these terms. If you do not agree, please do not use it.'],
+      ['h', 'Play fair'],
+      ['ul', [
+        'Do not cheat, for example by letting a computer program choose your moves in a game against a person.',
+        'Do not insult, harass or threaten other players.',
+        'Do not try to disrupt or overload the site, or to get around its limits.',
+        'Do not use Turrifex for anything illegal.',
+      ]],
+      ['h', 'Names'],
+      ['p', 'Choose a name that is not offensive, does not pretend to be someone else, and contains no personal details such as an email address or a phone number. Your name is visible to your opponents, to spectators and to anyone with the game’s link.'],
+      ['h', 'Reports and removal'],
+      ['p', 'You can report a game you played. The person who runs Turrifex may remove any game or listing and block abuse, at their discretion and without notice, especially when these terms are broken.'],
+      ['h', 'No warranty'],
+      ['p', 'Turrifex is provided free of charge and as it is, without any warranty. It may change, be interrupted or shut down at any time, and stored games may be lost. As far as the law allows, the person who runs Turrifex is not liable for any loss arising from its use.'],
+      ['h', 'Your games'],
+      ['p', 'By playing online you allow Turrifex to store and show your name, your moves and your games as described in the Privacy Policy.'],
+      ['h', 'Credits'],
+      ['p', 'Turrifex is based on Six MaKING by József Dorsonczky. All rights in Six MaKING remain with their owners.'],
+      ['h', 'Contact'],
+      ['p', '{email}'],
+    ],
+    hu: [
+      ['p', 'Utolsó módosítás: {date}.'],
+      ['h', 'A Turrifexről'],
+      ['p', 'A Turrifex ingyenes böngészős játék, amelyet {name} üzemeltet. Dorsonczky József Six MaKING című játékán alapul. A Turrifex független projekt: nem Dorsonczky József készítette, és nem is ő ajánlja.'],
+      ['p', 'A Turrifex használatával elfogadod ezeket a feltételeket. Ha nem fogadod el őket, kérjük, ne használd.'],
+      ['h', 'Játssz tisztességesen'],
+      ['ul', [
+        'Ne csalj, például úgy, hogy egy ember elleni játszmában egy számítógépes program választja ki a lépéseidet.',
+        'Ne sértegesd, zaklasd vagy fenyegesd a többi játékost.',
+        'Ne próbáld megzavarni vagy túlterhelni az oldalt, és ne próbáld megkerülni a korlátait.',
+        'Ne használd a Turrifexet semmilyen jogellenes célra.',
+      ]],
+      ['h', 'Nevek'],
+      ['p', 'Olyan nevet válassz, amely nem sértő, nem adja ki magát másnak, és nem tartalmaz személyes adatot, például e-mail-címet vagy telefonszámot. A nevedet látják az ellenfeleid, a nézők és mindenki, akinek megvan a játszma linkje.'],
+      ['h', 'Jelentések és eltávolítás'],
+      ['p', 'Jelentheted azt a játszmát, amelyben játszottál. A Turrifex üzemeltetője saját belátása szerint, előzetes értesítés nélkül eltávolíthat bármely játszmát vagy listabejegyzést, és felléphet a visszaélések ellen, különösen akkor, ha valaki megszegi ezeket a feltételeket.'],
+      ['h', 'Nincs garancia'],
+      ['p', 'A Turrifex ingyenes, és úgy használható, ahogy van, mindenféle garancia nélkül. Bármikor megváltozhat, szünetelhet vagy megszűnhet, és a tárolt játszmák elveszhetnek. A jogszabályok által megengedett mértékig a Turrifex üzemeltetője nem felel a használatából eredő károkért.'],
+      ['h', 'A játszmáid'],
+      ['p', 'Online játékkal hozzájárulsz, hogy a Turrifex az Adatvédelmi tájékoztatóban leírtak szerint tárolja és megjelenítse a nevedet, a lépéseidet és a játszmáidat.'],
+      ['h', 'Köszönetnyilvánítás'],
+      ['p', 'A Turrifex Dorsonczky József Six MaKING című játékán alapul. A Six MaKING-gel kapcsolatos minden jog a jogosultaknál marad.'],
+      ['h', 'Kapcsolat'],
+      ['p', '{email}'],
+    ],
+    de: [
+      ['p', 'Zuletzt aktualisiert: {date}.'],
+      ['h', 'Über Turrifex'],
+      ['p', 'Turrifex ist ein kostenloses Browserspiel, betrieben von {name}. Es basiert auf Six MaKING von József Dorsonczky. Turrifex ist ein unabhängiges Projekt: Es stammt nicht von József Dorsonczky und wird nicht von ihm empfohlen.'],
+      ['p', 'Mit der Nutzung von Turrifex stimmst du diesen Bedingungen zu. Wenn du nicht zustimmst, nutze Turrifex bitte nicht.'],
+      ['h', 'Spiel fair'],
+      ['ul', [
+        'Betrüge nicht, zum Beispiel indem du in einer Partie gegen einen Menschen ein Computerprogramm deine Züge wählen lässt.',
+        'Beleidige, belästige oder bedrohe keine anderen Spieler.',
+        'Versuche nicht, die Website zu stören, zu überlasten oder ihre Grenzen zu umgehen.',
+        'Nutze Turrifex für nichts Rechtswidriges.',
+      ]],
+      ['h', 'Namen'],
+      ['p', 'Wähle einen Namen, der nicht beleidigend ist, sich nicht als jemand anderes ausgibt und keine persönlichen Angaben wie eine E-Mail-Adresse oder Telefonnummer enthält. Dein Name ist für deine Gegner, für Zuschauer und für alle mit dem Link der Partie sichtbar.'],
+      ['h', 'Meldungen und Entfernung'],
+      ['p', 'Du kannst eine Partie melden, die du gespielt hast. Die Person, die Turrifex betreibt, kann nach eigenem Ermessen und ohne Vorankündigung jede Partie und jeden Listeneintrag entfernen und Missbrauch unterbinden, besonders wenn gegen diese Bedingungen verstoßen wird.'],
+      ['h', 'Keine Gewährleistung'],
+      ['p', 'Turrifex wird kostenlos und so, wie es ist, ohne jede Gewährleistung bereitgestellt. Es kann sich jederzeit ändern, unterbrochen oder eingestellt werden, und gespeicherte Partien können verloren gehen. Soweit gesetzlich zulässig, haftet die Person, die Turrifex betreibt, nicht für Schäden aus seiner Nutzung.'],
+      ['h', 'Deine Partien'],
+      ['p', 'Wenn du online spielst, erlaubst du Turrifex, deinen Namen, deine Züge und deine Partien wie in der Datenschutzerklärung beschrieben zu speichern und anzuzeigen.'],
+      ['h', 'Danksagung'],
+      ['p', 'Turrifex basiert auf Six MaKING von József Dorsonczky. Alle Rechte an Six MaKING verbleiben bei ihren Inhabern.'],
+      ['h', 'Kontakt'],
+      ['p', '{email}'],
+    ],
+    fr: [
+      ['p', 'Dernière mise à jour : {date}.'],
+      ['h', 'À propos de Turrifex'],
+      ['p', 'Turrifex est un jeu gratuit dans le navigateur, géré par {name}. Il est basé sur Six MaKING de József Dorsonczky. Turrifex est un projet indépendant : il n’est ni créé ni approuvé par József Dorsonczky.'],
+      ['p', 'En utilisant Turrifex, vous acceptez ces conditions. Si vous ne les acceptez pas, merci de ne pas l’utiliser.'],
+      ['h', 'Jouez loyalement'],
+      ['ul', [
+        'Ne trichez pas, par exemple en laissant un programme choisir vos coups dans une partie contre une personne.',
+        'N’insultez, ne harcelez et ne menacez pas les autres joueurs.',
+        'N’essayez pas de perturber ou de surcharger le site, ni de contourner ses limites.',
+        'N’utilisez pas Turrifex à des fins illégales.',
+      ]],
+      ['h', 'Noms'],
+      ['p', 'Choisissez un nom qui n’est pas offensant, qui ne se fait pas passer pour quelqu’un d’autre et qui ne contient aucune information personnelle, comme une adresse e-mail ou un numéro de téléphone. Votre nom est visible par vos adversaires, par les spectateurs et par toute personne qui a le lien de la partie.'],
+      ['h', 'Signalements et retrait'],
+      ['p', 'Vous pouvez signaler une partie que vous avez jouée. La personne qui gère Turrifex peut retirer toute partie ou annonce et bloquer les abus, à sa discrétion et sans préavis, notamment en cas de non-respect de ces conditions.'],
+      ['h', 'Aucune garantie'],
+      ['p', 'Turrifex est fourni gratuitement et en l’état, sans aucune garantie. Il peut changer, être interrompu ou arrêté à tout moment, et les parties enregistrées peuvent être perdues. Dans la mesure permise par la loi, la personne qui gère Turrifex n’est pas responsable des pertes liées à son utilisation.'],
+      ['h', 'Vos parties'],
+      ['p', 'En jouant en ligne, vous autorisez Turrifex à enregistrer et à afficher votre nom, vos coups et vos parties comme décrit dans la Politique de confidentialité.'],
+      ['h', 'Crédits'],
+      ['p', 'Turrifex est basé sur Six MaKING de József Dorsonczky. Tous les droits sur Six MaKING restent à leurs titulaires.'],
+      ['h', 'Contact'],
+      ['p', '{email}'],
+    ],
+    ru: [
+      ['p', 'Последнее обновление: {date}.'],
+      ['h', 'О Turrifex'],
+      ['p', 'Turrifex — бесплатная браузерная игра, которую ведёт {name}. Она основана на игре Six MaKING (József Dorsonczky). Turrifex — независимый проект: его не создавал и не одобрял József Dorsonczky.'],
+      ['p', 'Пользуясь Turrifex, вы соглашаетесь с этими условиями. Если вы не согласны, пожалуйста, не пользуйтесь им.'],
+      ['h', 'Играйте честно'],
+      ['ul', [
+        'Не жульничайте: например, не позволяйте компьютерной программе выбирать ваши ходы в партии против человека.',
+        'Не оскорбляйте, не преследуйте других игроков и не угрожайте им.',
+        'Не пытайтесь нарушить работу сайта, перегрузить его или обойти его ограничения.',
+        'Не используйте Turrifex для чего-либо незаконного.',
+      ]],
+      ['h', 'Имена'],
+      ['p', 'Выбирайте имя, которое не оскорбительно, не выдаёт вас за другого человека и не содержит личных данных, например адреса электронной почты или номера телефона. Ваше имя видят соперники, зрители и все, у кого есть ссылка на партию.'],
+      ['h', 'Жалобы и удаление'],
+      ['p', 'Вы можете пожаловаться на партию, в которой играли. Человек, который ведёт Turrifex, может по своему усмотрению и без предупреждения удалить любую партию или запись в списке и пресекать злоупотребления, особенно при нарушении этих условий.'],
+      ['h', 'Без гарантий'],
+      ['p', 'Turrifex предоставляется бесплатно и «как есть», без каких-либо гарантий. Он может измениться, прерваться или прекратить работу в любой момент, а сохранённые партии могут быть потеряны. В пределах, допускаемых законом, человек, который ведёт Turrifex, не несёт ответственности за убытки, связанные с его использованием.'],
+      ['h', 'Ваши партии'],
+      ['p', 'Играя онлайн, вы разрешаете Turrifex хранить и показывать ваше имя, ваши ходы и ваши партии, как описано в Политике конфиденциальности.'],
+      ['h', 'Благодарности'],
+      ['p', 'Turrifex основан на игре Six MaKING (József Dorsonczky). Все права на Six MaKING принадлежат их владельцам.'],
+      ['h', 'Контакты'],
+      ['p', '{email}'],
+    ],
+    es: [
+      ['p', 'Última actualización: {date}.'],
+      ['h', 'Sobre Turrifex'],
+      ['p', 'Turrifex es un juego gratuito para el navegador que gestiona {name}. Se basa en Six MaKING de József Dorsonczky. Turrifex es un proyecto independiente: no lo ha creado ni respaldado József Dorsonczky.'],
+      ['p', 'Al usar Turrifex aceptas estas condiciones. Si no las aceptas, por favor no lo uses.'],
+      ['h', 'Juega limpio'],
+      ['ul', [
+        'No hagas trampas, por ejemplo dejando que un programa elija tus jugadas en una partida contra una persona.',
+        'No insultes, acoses ni amenaces a otros jugadores.',
+        'No intentes alterar o sobrecargar el sitio ni saltarte sus límites.',
+        'No uses Turrifex para nada ilegal.',
+      ]],
+      ['h', 'Nombres'],
+      ['p', 'Elige un nombre que no sea ofensivo, que no se haga pasar por otra persona y que no contenga datos personales como una dirección de correo o un número de teléfono. Tu nombre lo ven tus rivales, los espectadores y cualquiera que tenga el enlace de la partida.'],
+      ['h', 'Denuncias y retirada'],
+      ['p', 'Puedes denunciar una partida que hayas jugado. La persona que gestiona Turrifex puede retirar cualquier partida o anuncio y bloquear abusos, a su criterio y sin aviso previo, sobre todo cuando se incumplen estas condiciones.'],
+      ['h', 'Sin garantía'],
+      ['p', 'Turrifex se ofrece gratis y tal cual, sin ninguna garantía. Puede cambiar, interrumpirse o cerrarse en cualquier momento, y las partidas guardadas pueden perderse. En la medida en que la ley lo permita, la persona que gestiona Turrifex no responde de las pérdidas derivadas de su uso.'],
+      ['h', 'Tus partidas'],
+      ['p', 'Al jugar en línea permites que Turrifex guarde y muestre tu nombre, tus jugadas y tus partidas como se describe en la Política de privacidad.'],
+      ['h', 'Créditos'],
+      ['p', 'Turrifex se basa en Six MaKING de József Dorsonczky. Todos los derechos sobre Six MaKING pertenecen a sus titulares.'],
+      ['h', 'Contacto'],
+      ['p', '{email}'],
+    ],
+  },
+
+  credits: {
+    en: [
+      ['p', 'Turrifex is based on Six MaKING by József Dorsonczky.'],
+      ['h', 'Fonts'],
+      ['ul', [
+        'Saira Extra Condensed: Copyright 2016 The Saira Project Authors. Used in a renamed subset, “Turrifex Title”.',
+        'IBM Plex Sans and IBM Plex Mono: Copyright 2017 IBM Corp.',
+      ]],
+      ['p', 'All three fonts are used under the SIL Open Font License 1.1.'],
+      ['licence'],
+      ['h', 'Software'],
+      ['p', 'The page contains only Turrifex’s own code. It is served by Cloudflare.'],
+    ],
+    hu: [
+      ['p', 'A Turrifex Dorsonczky József Six MaKING című játékán alapul.'],
+      ['h', 'Betűtípusok'],
+      ['ul', [
+        'Saira Extra Condensed: Copyright 2016 The Saira Project Authors. Átnevezett, szűkített változatban („Turrifex Title”) használjuk.',
+        'IBM Plex Sans és IBM Plex Mono: Copyright 2017 IBM Corp.',
+      ]],
+      ['p', 'Mindhárom betűtípust a SIL Open Font License 1.1 licenc alapján használjuk.'],
+      ['licence'],
+      ['h', 'Szoftver'],
+      ['p', 'Az oldal csak a Turrifex saját kódját tartalmazza. A Cloudflare szolgálja ki.'],
+    ],
+    de: [
+      ['p', 'Turrifex basiert auf Six MaKING von József Dorsonczky.'],
+      ['h', 'Schriften'],
+      ['ul', [
+        'Saira Extra Condensed: Copyright 2016 The Saira Project Authors. Verwendet als umbenannte Teilmenge „Turrifex Title“.',
+        'IBM Plex Sans und IBM Plex Mono: Copyright 2017 IBM Corp.',
+      ]],
+      ['p', 'Alle drei Schriften werden unter der SIL Open Font License 1.1 verwendet.'],
+      ['licence'],
+      ['h', 'Software'],
+      ['p', 'Die Seite enthält nur den eigenen Code von Turrifex. Sie wird von Cloudflare ausgeliefert.'],
+    ],
+    fr: [
+      ['p', 'Turrifex est basé sur Six MaKING de József Dorsonczky.'],
+      ['h', 'Polices'],
+      ['ul', [
+        'Saira Extra Condensed : Copyright 2016 The Saira Project Authors. Utilisée dans un sous-ensemble renommé, « Turrifex Title ».',
+        'IBM Plex Sans et IBM Plex Mono : Copyright 2017 IBM Corp.',
+      ]],
+      ['p', 'Les trois polices sont utilisées sous la licence SIL Open Font License 1.1.'],
+      ['licence'],
+      ['h', 'Logiciel'],
+      ['p', 'La page ne contient que le code propre à Turrifex. Elle est servie par Cloudflare.'],
+    ],
+    ru: [
+      ['p', 'Turrifex основан на игре Six MaKING (József Dorsonczky).'],
+      ['h', 'Шрифты'],
+      ['ul', [
+        'Saira Extra Condensed: Copyright 2016 The Saira Project Authors. Используется в виде переименованного подмножества «Turrifex Title».',
+        'IBM Plex Sans и IBM Plex Mono: Copyright 2017 IBM Corp.',
+      ]],
+      ['p', 'Все три шрифта используются по лицензии SIL Open Font License 1.1.'],
+      ['licence'],
+      ['h', 'Программы'],
+      ['p', 'Страница содержит только собственный код Turrifex. Её доставляет Cloudflare.'],
+    ],
+    es: [
+      ['p', 'Turrifex se basa en Six MaKING de József Dorsonczky.'],
+      ['h', 'Fuentes tipográficas'],
+      ['ul', [
+        'Saira Extra Condensed: Copyright 2016 The Saira Project Authors. Se usa en un subconjunto renombrado, «Turrifex Title».',
+        'IBM Plex Sans e IBM Plex Mono: Copyright 2017 IBM Corp.',
+      ]],
+      ['p', 'Las tres fuentes se usan bajo la licencia SIL Open Font License 1.1.'],
+      ['licence'],
+      ['h', 'Software'],
+      ['p', 'La página solo contiene el código propio de Turrifex. La sirve Cloudflare.'],
+    ],
+  },
+};
+
+const LEGAL_HOUR = 60 * 60 * 1000;
+const LEGAL_DAY = 24 * LEGAL_HOUR;
+
+/** A retention period as words: "365 days", "24 hours", "1 hour" (whole days from two days up, else hours). */
+function legalDuration(ms, lang) {
+  if (ms % LEGAL_DAY === 0 && ms >= 2 * LEGAL_DAY) return t('dur.days', { n: ms / LEGAL_DAY }, lang);
+  return t('dur.hours', { n: Math.round(ms / LEGAL_HOUR) }, lang);
+}
+
+/** The values for the placeholders, in language `lang`. */
+function legalValues(lang, site = SITE_CONFIG) {
+  return {
+    name: site.operatorName,
+    address: site.operatorAddress,
+    email: site.contactEmail,
+    date: site.legalUpdated,
+    finished: legalDuration(RETENTION.finishedGameMs, lang),
+    unfinished: legalDuration(RETENTION.unfinishedGameMs, lang),
+    aborted: legalDuration(RETENTION.abortedGameMs, lang),
+    lobby: legalDuration(RETENTION.lobbyListingMs, lang),
+    report: legalDuration(RETENTION.reportMs, lang),
+    addr: legalDuration(Math.max(RETENTION.addressCountMs, RETENTION.reportAddressMs), lang),
+  };
+}
+
+/** The blocks of page `page` in `lang` (English if missing), placeholders filled in. Plain text: show with textContent. */
+function legalBlocks(page, lang, site = SITE_CONFIG) {
+  const texts = LEGAL_TEXTS[page];
+  if (!texts) return [];
+  const values = legalValues(lang, site);
+  const fill = (s) => s.replace(/\{(\w+)\}/g, (m, k) => (k in values ? String(values[k]) : m));
+  return (texts[lang] || texts.en).map(([type, content]) =>
+    type === 'ul' ? [type, content.map(fill)] : content === undefined ? [type] : [type, fill(content)]);
+}
+
+/** True while the page should carry the DRAFT marker (the Privacy Policy and the Terms of Use, until reviewed). */
+const legalIsDraft = (page, site = SITE_CONFIG) => page !== 'credits' && site.legalDraft !== false;
+
 // Milestone 9: the admin page at /admin (not linked from anywhere; the Worker serves it only when the ADMIN_TOKEN secret
 // is set, with X-Robots-Tag: noindex). The person who runs Turrifex reads reports newest first, opens the reported
 // game, marks a report handled and takes a game down.
@@ -6700,7 +7349,7 @@ const DISK = {
 // firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
 // name: the player's name for online games (null until the first online game, which makes a guest name such as Guest4821).
 const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null, opponent: 'person', botLevel: 'easy', botColor: 'random' };
-const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame'];
+const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal'];
 const LIFT = 26; // how far selected disks rise above the tower
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -6959,11 +7608,63 @@ function renderRules() {
     `<p class="credit">${t('rules.credit')}</p>`;
 }
 
+// ------------------------------------------------------------------------------------------------
+// Privacy Policy, Terms of Use and Credits (milestone 9): our own texts, shown as plain text
+// ------------------------------------------------------------------------------------------------
+
+let legalShown = null;
+
+function renderLegal() {
+  if (!legalShown) return;
+  byId('legal-title').textContent = t('legal.' + legalShown + '.title');
+  const draft = byId('legal-draft');
+  draft.hidden = !legalIsDraft(legalShown);
+  draft.textContent = t('legal.draft');
+  const nodes = [];
+  for (const [type, content] of legalBlocks(legalShown, getLanguage())) {
+    if (type === 'licence') {
+      if (!onlineAvailable()) continue; // the licence file is on the site, not next to the offline page
+      const p = document.createElement('p');
+      const a = document.createElement('a');
+      a.href = '/fonts/OFL.txt';
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = t('legal.licence');
+      p.append(a);
+      nodes.push(p);
+      continue;
+    }
+    const el = document.createElement(type === 'h' ? 'h3' : type);
+    if (type === 'ul') {
+      for (const item of content) {
+        const li = document.createElement('li');
+        li.textContent = item;
+        el.append(li);
+      }
+    } else {
+      el.textContent = content;
+    }
+    nodes.push(el);
+  }
+  byId('legal-body').replaceChildren(...nodes);
+}
+
+let legalReturn = null; // the window the text was opened from (the lobby), shown again on Close
+
+function openLegal(page) {
+  legalReturn = OVERLAYS.find((o) => o !== 'legal' && !byId(o).hidden) || null;
+  legalShown = page;
+  renderLegal();
+  showOverlay('legal');
+  byId('legal-body').scrollTop = 0;
+}
+
 function changeLanguage(code) {
   settings.language = setLanguage(code);
   saveSettings();
   applyStaticText();
   adminRefreshText();
+  renderLegal();
   if (session) render();
   renderLobby();
 }
@@ -8623,6 +9324,11 @@ function bindEvents() {
   byId('playerName').addEventListener('change', commitName);
   byId('rules-close').addEventListener('click', closeOverlays);
   byId('report-close').addEventListener('click', closeOverlays);
+  byId('legal-close').addEventListener('click', () => (legalReturn ? showOverlay(legalReturn) : closeOverlays()));
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-legal]');
+    if (b) openLegal(b.dataset.legal);
+  });
   byId('reportText').addEventListener('input', updateReportCount);
   byId('btn-sendreport').addEventListener('click', sendReport);
   byId('delgame-close').addEventListener('click', closeOverlays);

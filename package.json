@@ -12,7 +12,8 @@
     "deploy": "node build.mjs && wrangler deploy",
     "test:e2e": "node scripts/e2e-online.cjs",
     "bot:ladder": "node scripts/bot-ladder.mjs",
-    "bot:check": "node scripts/bot-check.mjs"
+    "bot:check": "node scripts/bot-check.mjs",
+    "check:launch": "node scripts/check-launch.mjs"
   },
   "engines": {
     "node": ">=18"

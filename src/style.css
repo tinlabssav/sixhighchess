@@ -326,3 +326,15 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .atext { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .arow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .arow .ask { margin-right: 6px; }
+
+/* Milestone 9: footer links, and the Privacy, Terms and Credits texts */
+.foot { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin-top: auto; padding-top: 6px; }
+.foot .linkbtn.quiet { align-self: center; font-size: 13px; }
+.lobbyfoot { margin-top: 14px; }
+.draftmark { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: var(--r); color: var(--accent); font-weight: 600; }
+.legalbody { max-height: min(65vh, 640px); overflow-y: auto; padding-right: 6px; }
+.legalbody h3 { margin: 16px 0 6px; font-size: 15px; }
+.legalbody p, .legalbody li { color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; }
+.legalbody ul { padding-left: 20px; }
+.legalbody a { color: var(--accent); }
+#legal-close { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }
