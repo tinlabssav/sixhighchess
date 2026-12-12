@@ -5,7 +5,7 @@
 - `src/clock.js`: chess clocks, time is always passed in. First moves are free, clocks start after both players moved, base 0 starts with the increment.
 - `src/session.js`: `LocalSession` wraps engine and clock, history navigation, take-back, resign, tick. This is the interface the UI uses.
 - `src/i18n.js`: six languages, tests check all keys and placeholders. The product name is the key `app.name` ("Turrifex").
-- `src/storage.js`: saved settings under `turrifex.settings.v1`, one JSON object (language, board size, first move, repetition draw, the New game choices and, since milestone 5, `name`: the player's name for online games). Settings saved before the rename (`sixmaking.settings.v1`) are read once, copied to the new key and the old key is removed.
+- `src/storage.js`: saved settings under `turrifex.settings.v1`, one JSON object (language, board size, first move, repetition draw, the New game choices and, since milestone 5, `name`: the player's name for online games; since milestone 8 `opponent`, `botLevel` and `botColor`). Settings saved before the rename (`sixmaking.settings.v1`) are read once, copied to the new key and the old key is removed.
 - `src/ui.js`, `src/style.css`, `src/index.template.html`: the browser UI. `build.mjs` inlines everything into `dist/index.html`.
 
 ## Hosting (milestone 1: hello world on Cloudflare)
@@ -197,6 +197,71 @@ Pure modules, no Cloudflare or Node imports, no timers: everything is tested und
   unknown ids, `GAME_FINISHED`, old stored records, wake-up), `test/game-record.test.js` (every way a saved game can
   end replays to the server's final state and result; Classic and Marathon round trips; take-backs; malformed and
   hostile imports; no tokens in records or exports), and the browser test.
+
+## Computer opponent (milestone 8)
+Local games only: the bot runs in the browser (also in the offline single file). The server knows nothing about it:
+no bot games online, no bots in the lobby, no ratings.
+
+- `src/engine.js`, search interface: `searchRoot` / `searchMoves` / `searchApply` give the same moves and results as
+  `legalMoves` / `applyMove` (the rules stay in the engine) but about 20 times faster (measured: `applyMove` about
+  63,000 calls a second; generating and playing every child with the search interface about 1.3 million a second;
+  on average 38.5 legal moves a position, at most 94). Moves are small integers, nothing is validated or written in
+  notation, Ko is checked against the position two plies back (only the two squares a move changes can recreate it),
+  and the repetition history is a chain of parent links instead of a copied `seen` object. `reachTargets` lists the
+  towers a tower can land on. `test/engine-search.test.js` plays 240 random games (both modes, both sizes, with and
+  without the repetition draw, steered towards Ko and repeated positions) and compares every move list and every
+  resulting state (board, turn, reserves, score, Ko key, repetition count, result) with the rules engine.
+- `src/bot.js` (pure: the time comes from a `now` function passed in, randomness from a seed): `chooseMove(state,
+  {level, clock, seed, now, table})`.
+  1. If a move wins at once (a King of its own colour in Classic, the last point in Marathon), it is played.
+  2. Iterative deepening negamax with alpha-beta (principal variation search), a transposition table (kept between
+     moves of one game, cleared at 400,000 entries; Marathon keys include the score), move ordering (table move,
+     King-building moves of the mover first and of the opponent last, two killer moves per ply, history counts).
+     The first two plies are always searched completely with a full window and are never cut short: every King the
+     opponent could build in reply is seen, so an immediate loss is avoided whenever a move can avoid it.
+  3. Root randomness: each root move gets a fixed random amount (seeded, at most the level's `noise`), so near-equal
+     moves are chosen at random but forced wins and losses are not touched. Beginner also plays, with the chance
+     `blunder`, a random move that the two-ply search did not see losing.
+- Evaluation (from the side to move), designed from the rules (see `evaluate` in `src/bot.js`):
+  - King moves: a tower whose top disk is colour c that can land on a tower with (its height + target height) >= 6
+    builds a King for c (the moved disks' top disk decides). For the side to move this is a win in one (Classic) or a
+    point (Marathon, a win when it is the last one). For the other side it is a threat: one costs 160, two or more 450
+    (Classic); in Marathon a share of a point, weighted more when that player needs only one more point.
+  - Near threats: c-topped towers that can land on a tower one disk short of a King (22 each).
+  - Towers: for the colour on top, a value by height (4, 10, 18, 26, 34 for heights 1-5: taller towers are closer to
+    a King and move differently) plus 3 for every tower it can land on (mobility).
+  - Reserves: 6 per disk in hand (placing a disk blocks a line or starts a tower).
+  - Marathon: 1000 per point of score difference, plus 200 for being one point from `winPoints`.
+  - Repetition and Ko come from the engine's search interface: a threefold repetition is a draw (0) inside the
+    search, and Ko-refused moves are never generated.
+- Levels (`BOT_LEVELS`): Beginner (two plies, large noise, 35 % random safe moves), Easy (two plies, noise 50),
+  Medium (up to 4 plies, 1 s), Hard (as deep as 2.8 s allows, usually 5-7 plies; tiny noise). Hard gets its strength
+  from depth only: it sees nothing the player cannot see.
+- Time budget (`moveBudget`): untimed games use the level's time. In timed games the bot plans
+  `remaining / 25 + 0.6 * increment`, never more than the level's time and never more than 20 % of its remaining
+  clock (at least 20 ms). A new iteration starts only while less than 45 % of the budget is used, and the search
+  stops at the budget (it reads the clock every 1024 positions). The page adds a pause so that a move appears at the
+  earliest 400 ms after the request (none when the computer has less than 10 s), counted on the computer's clock.
+- `src/bot-worker.js`: the Web Worker's message handler (`think` -> `move`). In `dist/index.html` the worker runs the
+  page's own script, started from a Blob URL of its text (`BOT_WORKER_SOURCE`, set by `build.mjs` from
+  `document.currentScript`): no second copy of the engine, and it works from `file://`. Without a document the script
+  only answers worker messages. If workers are unavailable the page thinks itself with at most 300 ms.
+- `src/bot-session.js`: `BotSession` extends `LocalSession`: `localPlayer` is the person's colour, only they can
+  move (`submit` refuses the computer's turn with `NOT_YOUR_TURN`), the computer's move goes in with `submitBot`,
+  moves are played only from the newest position, and take-back (`undo`) removes the person's last move together
+  with the computer's reply (clocks put back as before the person's move); no redo.
+- `src/ui.js`: New game: Opponent (another person on this screen / Computer), Level, Your colour (random, red,
+  white; who moves first follows the Settings, as for every local game). `botSync()` after every render starts the
+  worker when the computer is to move and drops the job when the position changes (new game, take-back,
+  resignation); a worker still searching is terminated so the next search starts at once. The status line shows
+  "Computer is thinking…". Names show as "Computer (Medium)" (translated) and exported games record them (FORMAT.md).
+  An empty lobby has a "Play against the computer" button that opens New game with the computer chosen. Saved
+  settings: `opponent`, `botLevel`, `botColor` (`opponentSettings` in `src/storage.js`).
+- Tests: `test/bot.test.js` (immediate win, avoiding an immediate loss on random positions, legal moves, repeatable
+  with a seed, time budget, level settings, `BotSession` and take-back, saved opponent choice, computer names in game
+  records, and the built page running as the worker). Slow checks, not in CI: `npm run bot:ladder` (matches between
+  levels, colours alternating, both modes) and `npm run bot:check` (legal moves inside the budget on several hundred
+  random positions).
 
 ## Retention
 Every period is in `src/retention.js` (`RETENTION`), the one place the privacy policy should quote:

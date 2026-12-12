@@ -147,6 +147,10 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
 .seg label { flex: 1; min-width: 110px; }
 .seg span { display: block; text-align: center; border: 1px solid var(--line); border-radius: var(--r); padding: 7px 10px; }
 .seg input:checked + span { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+#levelSet .seg label { min-width: 84px; }
+/* milestone 8: "Computer is thinking…" in the status line */
+.thinking { animation: thinking 1.4s ease-in-out infinite; }
+@keyframes thinking { 50% { opacity: 0.45; } }
 .field { display: flex; align-items: center; gap: 10px; }
 .field input[type='number'] { width: 70px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: inherit; }
 .check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
@@ -274,7 +278,8 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .seeks td.act { text-align: right; white-space: nowrap; }
 .seeks tr.mine td { background: rgba(255, 255, 255, 0.04); }
 .seeks .minetag { display: block; color: var(--muted); font-size: 12px; }
-.seeks .none { color: var(--muted); font-size: 14px; margin: 4px 0; }
+.seeks .none { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin: 4px 0; }
+.seeks .none p { color: var(--muted); font-size: 14px; margin: 0; flex: 1 1 220px; }
 .seeks bdi { overflow-wrap: anywhere; }
 @media (max-width: 520px) {
   .quick .qrow { grid-template-columns: repeat(4, 1fr); }
@@ -345,6 +350,20 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
       <label class="opt"><input type="radio" name="where" value="local" checked><span><b data-i18n="ng.local">Local game</b><small data-i18n="ng.local.desc"></small></span></label>
       <label class="opt"><input type="radio" name="where" value="online"><span><b data-i18n="ng.online">Online game</b><small data-i18n="ng.online.desc"></small></span></label>
     </fieldset>
+    <fieldset id="oppSet">
+      <legend data-i18n="ng.opponent">Opponent</legend>
+      <label class="opt"><input type="radio" name="opponent" value="person" checked><span><b data-i18n="ng.opp.person">Another person on this screen</b></span></label>
+      <label class="opt"><input type="radio" name="opponent" value="computer"><span><b data-i18n="ng.opp.computer">Computer</b><small data-i18n="ng.opp.computer.desc"></small></span></label>
+    </fieldset>
+    <fieldset id="levelSet" hidden>
+      <legend data-i18n="ng.level">Level</legend>
+      <div class="seg">
+        <label><input type="radio" name="botLevel" value="beginner"><span data-i18n="bot.level.beginner">Beginner</span></label>
+        <label><input type="radio" name="botLevel" value="easy" checked><span data-i18n="bot.level.easy">Easy</span></label>
+        <label><input type="radio" name="botLevel" value="medium"><span data-i18n="bot.level.medium">Medium</span></label>
+        <label><input type="radio" name="botLevel" value="hard"><span data-i18n="bot.level.hard">Hard</span></label>
+      </div>
+    </fieldset>
     <fieldset>
       <legend data-i18n="ng.mode">Mode</legend>
       <label class="opt"><input type="radio" name="mode" value="basic" checked><span><b data-i18n="mode.classic">Classic</b><small data-i18n="mode.classic.desc"></small></span></label>
@@ -368,7 +387,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
         <label><input type="radio" name="color" value="r"><span data-i18n="color.r">Red</span></label>
         <label><input type="radio" name="color" value="w"><span data-i18n="color.w">White</span></label>
       </div>
-      <p class="muted small" data-i18n="ng.color.note"></p>
+      <p class="muted small" id="colorNote" data-i18n="ng.color.note"></p>
     </fieldset>
     <fieldset id="whoSet" hidden>
       <legend data-i18n="ng.who">Who can join</legend>
@@ -471,6 +490,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 <script>
 (function () {
 'use strict';
+const BOT_WORKER_SOURCE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.textContent : null;
 /**
  * Turrifex rules engine: the rules of Six MaKING, József Dorsonczky's game, as agreed.
  *
@@ -880,6 +900,236 @@ function perft(state, depth) {
   let n = 0;
   for (const m of legalMoves(state)) n += perft(applyMove(state, m), depth - 1);
   return n;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Search interface (for the computer opponent, src/bot.js)
+//   The same rules as legalMoves / applyMove, written for speed: moves are small integers, nothing is validated,
+//   no notation is built, and the repetition history is a chain of parent links instead of a copied `seen` object.
+//   test/engine-search.test.js plays many random games and checks that both give the same moves and results.
+//   Move code: k = code & 7 (0 = place a disk, else the number of disks moved), to = (code >> 3) & 63, from = code >> 9.
+// ---------------------------------------------------------------------------------------------
+
+const TABLES = new Map();
+
+/** Per board size: for each square and tower height 1..5, the jumps (knight) or rays (other pieces) it can use. */
+function tablesFor(size) {
+  let t = TABLES.get(size);
+  if (t) return t;
+  t = [];
+  for (let i = 0; i < size * size; i++) {
+    const f0 = i % size;
+    const r0 = (i - f0) / size;
+    const byHeight = [null];
+    for (let h = 1; h <= 5; h++) {
+      const mv = MOVEMENT[h];
+      const rays = [];
+      if (mv.jumps) {
+        for (const [df, dr] of mv.jumps) {
+          const f = f0 + df;
+          const r = r0 + dr;
+          if (f >= 0 && f < size && r >= 0 && r < size) rays.push([r * size + f]);
+        }
+      } else {
+        for (const [df, dr] of mv.dirs) {
+          const ray = [];
+          let f = f0 + df;
+          let r = r0 + dr;
+          let steps = 1;
+          while (f >= 0 && f < size && r >= 0 && r < size && steps <= mv.maxSteps) {
+            ray.push(r * size + f);
+            f += df;
+            r += dr;
+            steps++;
+          }
+          if (ray.length) rays.push(ray);
+        }
+      }
+      byHeight.push(rays);
+    }
+    t.push(byHeight);
+  }
+  TABLES.set(size, t);
+  return t;
+}
+
+/** Same as targetsFrom: the towers the tower on `idx` (height = its current height) can land on. */
+function reachTargets(cells, size, idx) {
+  const h = cells[idx].length;
+  const out = [];
+  if (h < 1 || h > 5) return out;
+  for (const ray of tablesFor(size)[idx][h]) {
+    for (let n = 0; n < ray.length; n++) {
+      if (cells[ray[n]] !== '') {
+        out.push(ray[n]);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/** Starts a search from a game state. The node keeps the state's repetition history and Ko information. */
+function searchRoot(state) {
+  let prevCells = null;
+  let prevTurn = null;
+  if (state.prevKey !== null && state.prevKey !== undefined) {
+    prevTurn = state.prevKey[0];
+    prevCells = state.prevKey.slice(2).split('|');
+  }
+  return {
+    config: state.config,
+    cells: state.cells,
+    turn: state.turn,
+    reserve: { r: state.reserve.r, w: state.reserve.w },
+    score: { r: state.score.r, w: state.score.w },
+    key: keyOf(state.cells, state.turn),
+    prevCells,
+    prevTurn,
+    parent: null,
+    reset: false,
+    rootSeen: state.seen || {},
+    plies: state.plies,
+    result: state.result,
+  };
+}
+
+/** Legal moves of a search node as move codes, in the same order as legalMoves. */
+function searchMoves(node) {
+  if (node.result) return [];
+  const { cells, turn } = node;
+  const size = node.config.size;
+  const n = cells.length;
+  const moves = [];
+  if (node.reserve[turn] > 0) {
+    for (let i = 0; i < n; i++) if (cells[i] === '') moves.push(i << 3);
+  }
+  // Ko: a move is refused when it recreates prevCells (with the other side to move). Only cells that differ from
+  // prevCells can make that happen, and a move changes just its two squares.
+  let diff = null;
+  if (node.prevCells !== null && node.prevTurn === other(turn)) {
+    diff = [];
+    const pc = node.prevCells;
+    for (let j = 0; j < n; j++) if (cells[j] !== pc[j]) diff.push(j);
+  }
+  const tables = tablesFor(size);
+  for (let i = 0; i < n; i++) {
+    const src = cells[i];
+    const h = src.length;
+    if (h === 0 || h > 5) continue;
+    const rays = tables[i][h];
+    for (let a = 0; a < rays.length; a++) {
+      const ray = rays[a];
+      let t = -1;
+      for (let b = 0; b < ray.length; b++) {
+        if (cells[ray[b]] !== '') {
+          t = ray[b];
+          break;
+        }
+      }
+      if (t < 0) continue;
+      const base = (i << 9) | (t << 3);
+      const th = cells[t].length;
+      let koPossible = false;
+      if (diff !== null) {
+        koPossible = true;
+        for (let d = 0; d < diff.length; d++) {
+          if (diff[d] !== i && diff[d] !== t) {
+            koPossible = false;
+            break;
+          }
+        }
+      }
+      for (let k = 1; k <= h; k++) {
+        if (koPossible && th + k < KING_HEIGHT) {
+          const pc = node.prevCells;
+          if (src.slice(0, h - k) === pc[i] && cells[t] + src.slice(h - k) === pc[t]) continue; // Ko
+        }
+        moves.push(base | k);
+      }
+    }
+  }
+  return moves;
+}
+
+/** Applies a move code (one returned by searchMoves for this node) and returns the child node. */
+function searchApply(node, code) {
+  const { config } = node;
+  const me = node.turn;
+  const opp = other(me);
+  const k = code & 7;
+  const to = (code >> 3) & 63;
+  const cells = node.cells.slice();
+  const reserve = { r: node.reserve.r, w: node.reserve.w };
+  const score = { r: node.score.r, w: node.score.w };
+  let result = null;
+  let removed = false;
+  if (k === 0) {
+    cells[to] = me;
+    reserve[me]--;
+  } else {
+    const from = code >> 9;
+    const src = cells[from];
+    cells[from] = src.slice(0, src.length - k);
+    const stack = cells[to] + src.slice(src.length - k);
+    cells[to] = stack;
+    if (stack.length >= KING_HEIGHT) {
+      const top = stack[stack.length - 1];
+      if (config.mode === 'basic') {
+        result = { winner: top, reason: 'king' };
+      } else {
+        removed = true;
+        cells[to] = '';
+        for (let j = 0; j < stack.length; j++) reserve[stack[j]]++;
+        score[top]++;
+        if (score[top] >= config.winPoints) result = { winner: top, reason: 'points' };
+      }
+    }
+  }
+  const key = keyOf(cells, opp);
+  const child = {
+    config,
+    cells,
+    turn: opp,
+    reserve,
+    score,
+    key,
+    prevCells: removed ? null : node.cells,
+    prevTurn: removed ? null : me,
+    parent: node,
+    reset: removed,
+    rootSeen: null,
+    plies: node.plies + 1,
+    result,
+  };
+  if (!removed && !result && config.drawOnThreefold && searchSeenCount(child) >= 3) {
+    child.result = { winner: null, reason: 'repetition' };
+  }
+  return child;
+}
+
+/** How often the node's position has occurred in its game so far (the same count as state.seen[key]). */
+function searchSeenCount(node) {
+  const { key } = node;
+  let c = 0;
+  for (let n = node; n; n = n.parent) {
+    if (n.rootSeen) {
+      c += n.rootSeen[key] || 0;
+      break;
+    }
+    if (n.key === key) c++;
+    if (n.reset) break;
+  }
+  return c;
+}
+
+/** The move object ({type:'place',to} / {type:'move',from,to,count}) of a move code. */
+function searchMoveObject(node, code) {
+  const { size } = node.config;
+  const k = code & 7;
+  const to = squareName((code >> 3) & 63, size);
+  if (k === 0) return { type: 'place', to };
+  return { type: 'move', from: squareName(code >> 9, size), to, count: k };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1363,12 +1613,26 @@ const STRINGS = {
     // online play (milestone 3)
     'ng.where': 'Players',
     'ng.local': 'Local game',
-    'ng.local.desc': 'Both players at this screen.',
+    'ng.local.desc': 'On this device: against another person or the computer.',
     'ng.online': 'Online game',
     'ng.online.desc': 'Play someone else through a link.',
     'ng.color': 'Your colour',
     'ng.color.random': 'Random',
     'ng.color.note': 'Red moves first.',
+    'ng.opponent': 'Opponent',
+    'ng.opp.person': 'Another person on this screen',
+    'ng.opp.computer': 'Computer',
+    'ng.opp.computer.desc': 'Play alone against the computer. It thinks in your browser, offline too.',
+    'ng.level': 'Level',
+    'bot.level.beginner': 'Beginner',
+    'bot.level.easy': 'Easy',
+    'bot.level.medium': 'Medium',
+    'bot.level.hard': 'Hard',
+    'bot.name': 'Computer ({level})',
+    'bot.thinking': 'Computer is thinking…',
+    'bot.error': 'The computer could not choose a move. Start a new game.',
+    'ng.color.botNote': '{first} moves first (change it in Settings).',
+    'lobby.playComputer': 'Play against the computer',
     'btn.createOnline': 'Create and copy link',
     'online.creating': 'Creating the game…',
     'online.createFailed': 'The game could not be created. Check your connection and try again.',
@@ -1683,12 +1947,26 @@ const STRINGS = {
     // online play (milestone 3)
     'ng.where': 'Játékosok',
     'ng.local': 'Helyi játék',
-    'ng.local.desc': 'Mindkét játékos ennél a képernyőnél.',
+    'ng.local.desc': 'Ezen az eszközön: egy másik ember vagy a számítógép ellen.',
     'ng.online': 'Online játék',
     'ng.online.desc': 'Játék valaki mással egy link segítségével.',
     'ng.color': 'Színed',
     'ng.color.random': 'Véletlen',
     'ng.color.note': 'A piros kezd.',
+    'ng.opponent': 'Ellenfél',
+    'ng.opp.person': 'Egy másik ember ennél a képernyőnél',
+    'ng.opp.computer': 'Számítógép',
+    'ng.opp.computer.desc': 'Egyedül játszol a számítógép ellen. A böngésződben gondolkodik, internet nélkül is.',
+    'ng.level': 'Szint',
+    'bot.level.beginner': 'Kezdő',
+    'bot.level.easy': 'Könnyű',
+    'bot.level.medium': 'Közepes',
+    'bot.level.hard': 'Nehéz',
+    'bot.name': 'Számítógép ({level})',
+    'bot.thinking': 'A számítógép gondolkodik…',
+    'bot.error': 'A számítógép nem tudott lépést választani. Kezdj új játékot.',
+    'ng.color.botNote': 'Kezd: {first} (a Beállításokban módosítható).',
+    'lobby.playComputer': 'Játék a számítógép ellen',
     'btn.createOnline': 'Létrehozás és link másolása',
     'online.creating': 'A játék létrehozása…',
     'online.createFailed': 'Nem sikerült létrehozni a játékot. Ellenőrizd a kapcsolatot, és próbáld újra.',
@@ -2003,12 +2281,26 @@ const STRINGS = {
     // online play (milestone 3)
     'ng.where': 'Spieler',
     'ng.local': 'Lokales Spiel',
-    'ng.local.desc': 'Beide Spieler an diesem Bildschirm.',
+    'ng.local.desc': 'Auf diesem Gerät: gegen eine andere Person oder den Computer.',
     'ng.online': 'Online-Spiel',
     'ng.online.desc': 'Spiele mit jemand anderem über einen Link.',
     'ng.color': 'Deine Farbe',
     'ng.color.random': 'Zufällig',
     'ng.color.note': 'Rot beginnt.',
+    'ng.opponent': 'Gegner',
+    'ng.opp.person': 'Eine andere Person an diesem Bildschirm',
+    'ng.opp.computer': 'Computer',
+    'ng.opp.computer.desc': 'Spiele allein gegen den Computer. Er rechnet in deinem Browser, auch offline.',
+    'ng.level': 'Stufe',
+    'bot.level.beginner': 'Anfänger',
+    'bot.level.easy': 'Leicht',
+    'bot.level.medium': 'Mittel',
+    'bot.level.hard': 'Schwer',
+    'bot.name': 'Computer ({level})',
+    'bot.thinking': 'Der Computer denkt nach…',
+    'bot.error': 'Der Computer konnte keinen Zug wählen. Starte ein neues Spiel.',
+    'ng.color.botNote': 'Es beginnt: {first} (änderbar in den Einstellungen).',
+    'lobby.playComputer': 'Gegen den Computer spielen',
     'btn.createOnline': 'Erstellen und Link kopieren',
     'online.creating': 'Spiel wird erstellt…',
     'online.createFailed': 'Das Spiel konnte nicht erstellt werden. Prüfe deine Verbindung und versuche es erneut.',
@@ -2323,12 +2615,26 @@ const STRINGS = {
     // online play (milestone 3)
     'ng.where': 'Joueurs',
     'ng.local': 'Partie locale',
-    'ng.local.desc': 'Les deux joueurs devant cet écran.',
+    'ng.local.desc': 'Sur cet appareil : contre une autre personne ou l’ordinateur.',
     'ng.online': 'Partie en ligne',
     'ng.online.desc': 'Jouez avec quelqu’un d’autre grâce à un lien.',
     'ng.color': 'Votre couleur',
     'ng.color.random': 'Au hasard',
     'ng.color.note': 'Les rouges commencent.',
+    'ng.opponent': 'Adversaire',
+    'ng.opp.person': 'Une autre personne devant cet écran',
+    'ng.opp.computer': 'Ordinateur',
+    'ng.opp.computer.desc': 'Jouez seul contre l’ordinateur. Il réfléchit dans votre navigateur, même hors ligne.',
+    'ng.level': 'Niveau',
+    'bot.level.beginner': 'Débutant',
+    'bot.level.easy': 'Facile',
+    'bot.level.medium': 'Moyen',
+    'bot.level.hard': 'Difficile',
+    'bot.name': 'Ordinateur ({level})',
+    'bot.thinking': 'L’ordinateur réfléchit…',
+    'bot.error': 'L’ordinateur n’a pas pu choisir de coup. Commencez une nouvelle partie.',
+    'ng.color.botNote': 'Premier coup : {first} (modifiable dans les Paramètres).',
+    'lobby.playComputer': 'Jouer contre l’ordinateur',
     'btn.createOnline': 'Créer et copier le lien',
     'online.creating': 'Création de la partie…',
     'online.createFailed': 'La partie n’a pas pu être créée. Vérifiez votre connexion et réessayez.',
@@ -2643,12 +2949,26 @@ const STRINGS = {
     // online play (milestone 3)
     'ng.where': 'Игроки',
     'ng.local': 'Игра на одном экране',
-    'ng.local.desc': 'Оба игрока за этим экраном.',
+    'ng.local.desc': 'На этом устройстве: с другим человеком или с компьютером.',
     'ng.online': 'Игра по сети',
     'ng.online.desc': 'Играйте с другим человеком по ссылке.',
     'ng.color': 'Ваш цвет',
     'ng.color.random': 'Случайно',
     'ng.color.note': 'Красные ходят первыми.',
+    'ng.opponent': 'Соперник',
+    'ng.opp.person': 'Другой человек за этим экраном',
+    'ng.opp.computer': 'Компьютер',
+    'ng.opp.computer.desc': 'Играйте в одиночку против компьютера. Он думает в вашем браузере, даже без интернета.',
+    'ng.level': 'Уровень',
+    'bot.level.beginner': 'Новичок',
+    'bot.level.easy': 'Лёгкий',
+    'bot.level.medium': 'Средний',
+    'bot.level.hard': 'Сложный',
+    'bot.name': 'Компьютер ({level})',
+    'bot.thinking': 'Компьютер думает…',
+    'bot.error': 'Компьютер не смог выбрать ход. Начните новую игру.',
+    'ng.color.botNote': 'Первый ход: {first} (меняется в настройках).',
+    'lobby.playComputer': 'Играть с компьютером',
     'btn.createOnline': 'Создать и скопировать ссылку',
     'online.creating': 'Создание игры…',
     'online.createFailed': 'Не удалось создать игру. Проверьте соединение и попробуйте ещё раз.',
@@ -2963,12 +3283,26 @@ const STRINGS = {
     // online play (milestone 3)
     'ng.where': 'Jugadores',
     'ng.local': 'Partida local',
-    'ng.local.desc': 'Los dos jugadores en esta pantalla.',
+    'ng.local.desc': 'En este dispositivo: contra otra persona o contra el ordenador.',
     'ng.online': 'Partida en línea',
     'ng.online.desc': 'Juega con otra persona mediante un enlace.',
     'ng.color': 'Tu color',
     'ng.color.random': 'Al azar',
     'ng.color.note': 'Empiezan las rojas.',
+    'ng.opponent': 'Rival',
+    'ng.opp.person': 'Otra persona en esta pantalla',
+    'ng.opp.computer': 'Ordenador',
+    'ng.opp.computer.desc': 'Juega solo contra el ordenador. Piensa en tu navegador, también sin conexión.',
+    'ng.level': 'Nivel',
+    'bot.level.beginner': 'Principiante',
+    'bot.level.easy': 'Fácil',
+    'bot.level.medium': 'Medio',
+    'bot.level.hard': 'Difícil',
+    'bot.name': 'Ordenador ({level})',
+    'bot.thinking': 'El ordenador está pensando…',
+    'bot.error': 'El ordenador no pudo elegir una jugada. Empieza una partida nueva.',
+    'ng.color.botNote': 'Primera jugada: {first} (se cambia en Ajustes).',
+    'lobby.playComputer': 'Jugar contra el ordenador',
     'btn.createOnline': 'Crear y copiar enlace',
     'online.creating': 'Creando la partida…',
     'online.createFailed': 'No se pudo crear la partida. Comprueba tu conexión e inténtalo de nuevo.',
@@ -3316,6 +3650,22 @@ function writeStoredSettings(storage, settings) {
   } catch (e) {
     return false;
   }
+}
+
+/** Level ids of the computer opponent (the same list as BOT_LEVEL_IDS in src/bot.js, which test/bot.test.js checks). */
+const OPPONENT_LEVELS = ['beginner', 'easy', 'medium', 'hard'];
+
+/**
+ * The New game window's opponent choice (milestone 8), cleaned from saved settings: opponent 'person' | 'computer',
+ * botLevel (default 'easy'), botColor 'random' | 'r' | 'w' (the person's colour against the computer).
+ */
+function opponentSettings(stored) {
+  const s = stored && typeof stored === 'object' ? stored : {};
+  return {
+    opponent: s.opponent === 'computer' ? 'computer' : 'person',
+    botLevel: OPPONENT_LEVELS.includes(s.botLevel) ? s.botLevel : 'easy',
+    botColor: ['random', 'r', 'w'].includes(s.botColor) ? s.botColor : 'random',
+  };
 }
 
 /**
@@ -4353,8 +4703,24 @@ function gameRecordReplay(record) {
  * Builds a record from the data the server sends for a finished game (GET /api/games/<id>) or from a session.
  * Only the listed fields are taken.
  */
+/**
+ * A player name in a record: a name allowed by the name rule (src/names.js), or (milestone 8) the computer's name as
+ * the page writes it, "<name> (<level>)", where both parts follow the name rule, e.g. "Computer (Medium)".
+ * Returns the cleaned name, or null when it is not allowed.
+ */
+function recordName(text) {
+  if (typeof text !== 'string') return null;
+  const plain = checkName(text);
+  if (plain.ok) return plain.name;
+  const m = /^(.+?) ?\((.+)\)$/.exec(text.trim());
+  if (!m) return null;
+  const a = checkName(m[1]);
+  const b = checkName(m[2]);
+  return a.ok && b.ok ? `${a.name} (${b.name})` : null;
+}
+
 function gameRecordFrom({ config, timeControl = null, names = null, moves, result = null, endedAt = null, date = null }) {
-  const name = (n) => (typeof n === 'string' && checkName(n).ok ? checkName(n).name : null);
+  const name = (n) => recordName(n);
   return {
     config: gameRecordConfig(config),
     timeControl: timeControl ? { baseMs: timeControl.baseMs, incMs: timeControl.incMs } : null,
@@ -4367,7 +4733,8 @@ function gameRecordFrom({ config, timeControl = null, names = null, moves, resul
 
 /**
  * The record of what a session shows (LocalSession, RemoteSession or ReplaySession): its whole move list (after any
- * take-backs: the moves as they stand, not the history) and the game's result. `names` only for online games.
+ * take-backs: the moves as they stand, not the history) and the game's result. `names` for online games and games
+ * against the computer.
  */
 function gameRecordOfSession(session, { names = null, date = null } = {}) {
   const final = session.finalState;
@@ -4465,8 +4832,8 @@ function gameTextValue(key, v) {
     case 'red':
     case 'white': {
       if (v === '-') return null;
-      const n = checkName(v);
-      return n.ok ? n.name : undefined;
+      const n = recordName(v);
+      return n === null ? undefined : n;
     }
     case 'result':
       return GAME_TEXT_RESULTS[v.toLowerCase()];
@@ -4686,6 +5053,506 @@ class ReplaySession {
 
   _emit() {
     for (const fn of this._subs) fn(this);
+  }
+}
+
+
+/**
+ * Computer opponent (milestone 8): chooses a move for the side to move. Pure: no DOM, no timers, no global randomness.
+ * The time is read through the `now` function passed in, and randomness comes from a seed, so tests are repeatable.
+ * The rules come only from the engine's search interface (searchMoves / searchApply), never from code of its own.
+ *
+ * Search: iterative deepening negamax with alpha-beta (principal variation search), a transposition table, and move
+ * ordering (table move, King-building moves, killer moves, history). At the leaves, the evaluation below.
+ * See ARCHITECTURE.md, "Computer opponent", for the evaluation features and the time-budget rules.
+ */
+
+const BOT_LEVEL_IDS = Object.freeze(['beginner', 'easy', 'medium', 'hard']);
+
+/**
+ * maxDepth: deepest iteration; timeMs: thinking time per move in an untimed game (the most it may use);
+ * noise: random spread between moves at the root (evaluation units; a disk-sized idea is about 30, a point 1000);
+ * blunder: chance that Beginner plays a random move that does not lose at once instead of its best one.
+ */
+const BOT_LEVELS = Object.freeze({
+  beginner: Object.freeze({ maxDepth: 1, timeMs: 150, noise: 160, blunder: 0.35 }),
+  easy: Object.freeze({ maxDepth: 2, timeMs: 300, noise: 50, blunder: 0 }),
+  medium: Object.freeze({ maxDepth: 4, timeMs: 1000, noise: 15, blunder: 0 }),
+  hard: Object.freeze({ maxDepth: 64, timeMs: 2800, noise: 4, blunder: 0 }),
+});
+
+/** Time-budget rules for timed games (see moveBudget). */
+const BUDGET = Object.freeze({
+  movesToGo: 25, // plan as if this many more moves have to be played with the clock that is left
+  incShare: 0.6, // and use this share of the increment
+  maxShare: 0.2, // never more than this share of the time left
+  minMs: 20, // never plan less than this (the two-ply safety search below may take a few milliseconds more)
+});
+
+const MATE = 1000000;
+const MATE_NEAR = MATE - 10000;
+const POINT = 1000; // Marathon: one point
+
+/** Seedable random numbers in [0, 1) (mulberry32). */
+function createRng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Level settings by id; an unknown id gives Medium. */
+function botLevel(id) {
+  return BOT_LEVELS[id] || BOT_LEVELS.medium;
+}
+
+/**
+ * Milliseconds the bot may think for this move.
+ * @param level  level settings (BOT_LEVELS[...])
+ * @param clock  null (untimed) or {remainingMs, incMs}: the bot's own clock
+ */
+function moveBudget(level, clock = null) {
+  if (!clock) return level.timeMs;
+  const remaining = Math.max(0, clock.remainingMs);
+  const inc = Math.max(0, clock.incMs || 0);
+  const planned = remaining / BUDGET.movesToGo + inc * BUDGET.incShare;
+  return Math.max(BUDGET.minMs, Math.min(level.timeMs, planned, remaining * BUDGET.maxShare));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Evaluation (from the side to move; positive is good for it)
+// ---------------------------------------------------------------------------------------------
+
+/** Value of a tower of each height for the colour on top: taller towers are closer to a King. */
+const HEIGHT_VALUE = [0, 4, 10, 18, 26, 34];
+
+/**
+ * Features:
+ *  - kings[c]: moves that build a King with colour c on top (the moved disks' top disk is c, and target height +
+ *    moved disks >= 6). For the side to move these are wins (Classic) or points (Marathon); for the other side,
+ *    threats the side to move must answer, and two of them are hard to stop.
+ *  - near[c]: moves of a c-topped tower onto a tower one disk too short for a King: the next threats.
+ *  - reach[c]: how many towers c-topped towers can land on (mobility), and HEIGHT_VALUE of c-topped towers.
+ *  - reserves: disks in hand (placing a disk blocks a line or starts a new tower).
+ *  - Marathon: the score, and more weight as a player gets close to winPoints.
+ */
+function evaluate(node, ply = 0) {
+  const { cells, turn } = node;
+  const { size, mode, winPoints } = node.config;
+  const me = turn;
+  const opp = me === 'r' ? 'w' : 'r';
+  let kingsMe = 0;
+  let kingsOpp = 0;
+  let nearMe = 0;
+  let nearOpp = 0;
+  let posMe = 0;
+  let posOpp = 0;
+  for (let i = 0; i < cells.length; i++) {
+    const src = cells[i];
+    const h = src.length;
+    if (h === 0) continue;
+    const top = src[h - 1];
+    const targets = reachTargets(cells, size, i);
+    let kings = 0;
+    let near = 0;
+    for (let n = 0; n < targets.length; n++) {
+      const sum = h + cells[targets[n]].length;
+      if (sum >= KING_HEIGHT) kings++;
+      else if (sum === KING_HEIGHT - 1) near++;
+    }
+    const pos = HEIGHT_VALUE[h] + 3 * targets.length;
+    if (top === me) {
+      kingsMe += kings;
+      nearMe += near;
+      posMe += pos;
+    } else {
+      kingsOpp += kings;
+      nearOpp += near;
+      posOpp += pos;
+    }
+  }
+  let s = posMe - posOpp + 22 * (nearMe - nearOpp) + 6 * (node.reserve[me] - node.reserve[opp]);
+  if (mode === 'basic') {
+    if (kingsMe > 0) return MATE - (ply + 1); // the side to move builds a King now
+    if (kingsOpp >= 2) s -= 450;
+    else if (kingsOpp === 1) s -= 160;
+    return s;
+  }
+  // Marathon
+  const sMe = node.score[me];
+  const sOpp = node.score[opp];
+  if (kingsMe > 0 && sMe + 1 >= winPoints) return MATE - (ply + 1);
+  const urgency = (pts) => (pts >= winPoints - 1 ? 2 : 1);
+  s += POINT * (sMe - sOpp);
+  s += 200 * (urgency(sMe) - urgency(sOpp));
+  if (kingsMe > 0) s += Math.round(POINT * 0.85); // a point is there for the taking
+  if (kingsOpp >= 2) s -= Math.round(POINT * 0.6 * urgency(sOpp));
+  else if (kingsOpp === 1) s -= Math.round(POINT * 0.2 * urgency(sOpp));
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Search
+// ---------------------------------------------------------------------------------------------
+
+const EXACT = 0;
+const LOWER = 1;
+const UPPER = 2;
+const ABORT = { abort: true };
+const TT_MAX = 400000;
+
+/** A transposition table that can be kept between moves of one game (it is cleared when it grows too large). */
+function createTable() {
+  return new Map();
+}
+
+function ttKey(node) {
+  return node.config.mode === 'sixth' ? `${node.key}#${node.score.r},${node.score.w}` : node.key;
+}
+
+const toTT = (v, ply) => (v > MATE_NEAR ? v + ply : v < -MATE_NEAR ? v - ply : v);
+const fromTT = (v, ply) => (v > MATE_NEAR ? v - ply : v < -MATE_NEAR ? v + ply : v);
+
+function terminalScore(node, ply) {
+  const { winner } = node.result;
+  if (winner === null || winner === undefined) return 0;
+  return winner === node.turn ? MATE - ply : -(MATE - ply);
+}
+
+/** Does this move build a King? Then which colour is on top: +1 the mover's, -1 the other's, 0 no King. */
+function kingSign(node, code) {
+  const k = code & 7;
+  if (k === 0) return 0;
+  const to = (code >> 3) & 63;
+  if (node.cells[to].length + k < KING_HEIGHT) return 0;
+  const src = node.cells[code >> 9];
+  return src[src.length - 1] === node.turn ? 1 : -1;
+}
+
+class Searcher {
+  constructor(table, now, deadline) {
+    this.tt = table;
+    this.now = now;
+    this.deadline = deadline;
+    this.nodes = 0;
+    this.killers = [];
+    this.history = new Map();
+  }
+
+  order(node, moves, ttMove, ply) {
+    const k1 = this.killers[ply * 2];
+    const k2 = this.killers[ply * 2 + 1];
+    const keyed = moves.map((m) => {
+      let s;
+      if (m === ttMove) s = 1e9;
+      else {
+        const ks = kingSign(node, m);
+        if (ks > 0) s = 1e8;
+        else if (ks < 0) s = -1e8;
+        else if (m === k1) s = 1e7;
+        else if (m === k2) s = 1e7 - 1;
+        else s = this.history.get(m) || 0;
+      }
+      return { m, s };
+    });
+    keyed.sort((a, b) => b.s - a.s);
+    return keyed.map((x) => x.m);
+  }
+
+  search(node, depth, alpha, beta, ply) {
+    if (node.result) return terminalScore(node, ply);
+    if ((++this.nodes & 1023) === 0 && this.now() >= this.deadline) throw ABORT;
+    if (depth <= 0) return evaluate(node, ply);
+    const key = ttKey(node);
+    const entry = this.tt.get(key);
+    let ttMove = -1;
+    if (entry) {
+      ttMove = entry.move;
+      if (entry.depth >= depth) {
+        const v = fromTT(entry.score, ply);
+        if (entry.flag === EXACT) return v;
+        if (entry.flag === LOWER && v >= beta) return v;
+        if (entry.flag === UPPER && v <= alpha) return v;
+      }
+    }
+    const moves = searchMoves(node);
+    if (moves.length === 0) return 0; // cannot happen under the rules (see README), kept as a draw for safety
+    const ordered = this.order(node, moves, ttMove, ply);
+    const alpha0 = alpha;
+    let best = -Infinity;
+    let bestMove = ordered[0];
+    for (let i = 0; i < ordered.length; i++) {
+      const m = ordered[i];
+      const child = searchApply(node, m);
+      let v;
+      if (i === 0) v = -this.search(child, depth - 1, -beta, -alpha, ply + 1);
+      else {
+        v = -this.search(child, depth - 1, -alpha - 1, -alpha, ply + 1);
+        if (v > alpha && v < beta) v = -this.search(child, depth - 1, -beta, -alpha, ply + 1);
+      }
+      if (v > best) {
+        best = v;
+        bestMove = m;
+      }
+      if (v > alpha) alpha = v;
+      if (alpha >= beta) {
+        if (kingSign(node, m) === 0) {
+          if (this.killers[ply * 2] !== m) {
+            this.killers[ply * 2 + 1] = this.killers[ply * 2];
+            this.killers[ply * 2] = m;
+          }
+          this.history.set(m, (this.history.get(m) || 0) + depth * depth);
+        }
+        break;
+      }
+    }
+    if (this.tt.size >= TT_MAX) this.tt.clear();
+    const flag = best <= alpha0 ? UPPER : best >= beta ? LOWER : EXACT;
+    this.tt.set(key, { depth, score: toTT(best, ply), flag, move: bestMove });
+    return best;
+  }
+}
+
+/**
+ * Chooses a move for the side to move of `state` (an engine state; the game must not be over).
+ * options:
+ *   level     'beginner' | 'easy' | 'medium' | 'hard' (or level settings)
+ *   clock     null, or {remainingMs, incMs} of the bot's clock (see moveBudget)
+ *   budgetMs  overrides the time budget (tests)
+ *   seed      for the random choice between near-equal moves
+ *   now       () => milliseconds (required: the bot reads no clock of its own)
+ *   table     a transposition table from createTable(), kept between moves (optional)
+ *   shouldStop  () => true to give up early (optional; the best move found so far is returned)
+ * Returns {move, code, score, depth, nodes, ms, reason}; reason 'only' | 'win' | 'search' | 'blunder'.
+ */
+function chooseMove(state, options) {
+  const level = typeof options.level === 'object' && options.level ? options.level : botLevel(options.level);
+  const { now } = options;
+  if (typeof now !== 'function') throw new TypeError('chooseMove needs options.now');
+  const start = now();
+  const budget = options.budgetMs !== undefined ? options.budgetMs : moveBudget(level, options.clock || null);
+  const rand = createRng(options.seed === undefined ? 1 : options.seed);
+  const table = options.table || createTable();
+  const root = searchRoot(state);
+  const moves = searchMoves(root);
+  if (moves.length === 0) throw new Error('No legal move (is the game over?)');
+  const done = (code, extra) => ({
+    move: searchMoveObject(root, code),
+    code,
+    ms: now() - start,
+    ...extra,
+  });
+  if (moves.length === 1) return done(moves[0], { score: 0, depth: 0, nodes: 0, reason: 'only' });
+
+  // 1. An immediate win is always played.
+  const children = moves.map((m) => searchApply(root, m));
+  const wins = moves.filter((m, i) => children[i].result && children[i].result.winner === root.turn);
+  if (wins.length) return done(wins[Math.floor(rand() * wins.length)], { score: MATE - 1, depth: 1, nodes: moves.length, reason: 'win' });
+
+  // Root noise: a fixed random amount per move, so near-equal moves are picked at random (seeded).
+  const noise = new Map();
+  for (const m of moves) noise.set(m, Math.round((rand() * 2 - 1) * level.noise));
+
+  // 2. A full two-ply search first (never interrupted): it sees every King the opponent could build in reply,
+  //    so an immediate loss is avoided whenever it can be. Then deeper iterations while time allows.
+  const searcher = new Searcher(table, now, Infinity);
+  let best = moves[0];
+  let bestScore = -Infinity;
+  let depthDone = 0;
+  const rootScores = new Map();
+  const stop = options.shouldStop || (() => false);
+  const maxDepth = Math.max(2, level.maxDepth);
+  for (let depth = 1; depth <= maxDepth; depth++) {
+    if (depth > 2) {
+      const elapsed = now() - start;
+      if (elapsed >= budget * 0.45 || stop()) break; // the next iteration would not finish in time
+      searcher.deadline = start + budget;
+    }
+    let alpha = -Infinity;
+    let iterBest = -1;
+    let iterScore = -Infinity;
+    const ordered = searcher.order(root, moves, best, 0);
+    try {
+      for (let i = 0; i < ordered.length; i++) {
+        const m = ordered[i];
+        const child = searchApply(root, m);
+        const nz = noise.get(m);
+        let v;
+        // the first two plies are searched with a full window: exact scores for every move (used by Beginner)
+        if (i === 0 || depth <= 2) v = -searcher.search(child, depth - 1, -Infinity, Infinity, 1);
+        else {
+          // null window around the best so far (noise included), then a full re-search if it might be better
+          const a = alpha - nz;
+          v = -searcher.search(child, depth - 1, -a - 1, -a, 1);
+          if (v > a) v = -searcher.search(child, depth - 1, -Infinity, -a, 1);
+        }
+        const mated = Math.abs(v) > MATE_NEAR;
+        const total = mated ? v : v + nz;
+        rootScores.set(m, v);
+        if (total > iterScore) {
+          iterScore = total;
+          iterBest = m;
+        }
+        if (total > alpha) alpha = total;
+      }
+      best = iterBest;
+      bestScore = iterScore;
+      depthDone = depth;
+      if (bestScore > MATE_NEAR) break; // a forced win was found: no need to look deeper
+    } catch (e) {
+      if (e !== ABORT) throw e;
+      // keep a move from the unfinished iteration only if it beat the previous best at this depth
+      if (iterBest >= 0 && iterBest !== best && iterScore > -MATE_NEAR) {
+        best = iterBest;
+        bestScore = iterScore;
+      }
+      break;
+    }
+  }
+
+  // 3. Beginner sometimes plays a random move instead, but never one the two-ply search saw losing at once.
+  if (level.blunder > 0 && rand() < level.blunder && bestScore > -MATE_NEAR) {
+    const safe = moves.filter((m) => {
+      const v = rootScores.get(m);
+      return v !== undefined && v > -MATE_NEAR && v > bestScore - 2 * POINT;
+    });
+    if (safe.length) {
+      return done(safe[Math.floor(rand() * safe.length)], { score: rootScores.get(best), depth: depthDone, nodes: searcher.nodes, reason: 'blunder' });
+    }
+  }
+  return done(best, { score: bestScore, depth: depthDone, nodes: searcher.nodes, reason: 'search' });
+}
+
+
+/**
+ * The computer opponent's Web Worker (milestone 8): it runs the search off the page's main thread, so the page never
+ * freezes. In dist/index.html this file, bot.js and engine.js are inlined as one script and started from a Blob URL
+ * (build.mjs), so it also works when the page is opened from disk.
+ *
+ * Messages in:  {type: 'think', id, state, level, clock: null | {remainingMs, incMs}, seed, newGame}
+ * Messages out: {type: 'move', id, move, depth, nodes, ms, score, reason}  |  {type: 'error', id, message}
+ * The page ignores answers whose id is not the one it waits for (the game was taken back or replaced meanwhile).
+ */
+let table = createTable();
+
+function handle(msg) {
+  if (!msg || msg.type !== 'think') return null;
+  if (msg.newGame) table = createTable();
+  try {
+    const r = chooseMove(msg.state, {
+      level: msg.level,
+      clock: msg.clock || null,
+      seed: msg.seed,
+      table,
+      now: () => performance.now(),
+    });
+    return { type: 'move', id: msg.id, move: r.move, depth: r.depth, nodes: r.nodes, ms: r.ms, score: r.score, reason: r.reason };
+  } catch (e) {
+    return { type: 'error', id: msg.id, message: String((e && e.message) || e) };
+  }
+}
+
+if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof window === 'undefined') {
+  self.onmessage = (ev) => {
+    const out = handle(ev.data);
+    if (out) self.postMessage(out);
+  };
+}
+
+
+/**
+ * A local game against the computer (milestone 8). Pure like LocalSession: no DOM, no worker, no timers. The page asks
+ * the bot (in a Web Worker) for a move when `botToMove` is true and plays it with submitBot.
+ *
+ * Differences from a hot-seat LocalSession:
+ *  - localPlayer is the human's colour: canMove is true only for it, and submit refuses moves for the computer;
+ *  - moves are played only from the newest position (looking back at an earlier one does not cut the history);
+ *  - undo is a take-back, like online: it removes the human's last move together with the computer's reply
+ *    (and puts the clocks back as they were before the human's move); there is no redo.
+ */
+class BotSession extends LocalSession {
+  /**
+   * @param config   engine config
+   * @param options  { clock, now, human: 'r' | 'w', level: one of BOT_LEVEL_IDS }
+   */
+  constructor(config = {}, options = {}) {
+    super(config, options);
+    this.human = options.human === 'w' ? 'w' : 'r';
+    this.bot = this.human === 'r' ? 'w' : 'r';
+    this.level = BOT_LEVEL_IDS.includes(options.level) ? options.level : 'medium';
+    this.vsBot = true;
+  }
+
+  get localPlayer() {
+    return this.human;
+  }
+
+  /** The live game waits for the computer's move. */
+  get botToMove() {
+    const live = this._ended || this.states[this.states.length - 1];
+    return !live.result && live.turn === this.bot;
+  }
+
+  /** The newest position (the one the computer thinks about, whichever position is shown). */
+  get liveState() {
+    return this.states[this.states.length - 1];
+  }
+
+  canMove(color) {
+    if (this.viewing) return false;
+    return super.canMove(color);
+  }
+
+  submit(move) {
+    if (this.viewing) return { ok: false, code: 'VIEWING', error: 'Return to the latest position to play.' };
+    if (this.state.turn !== this.human) return { ok: false, code: 'NOT_YOUR_TURN', error: 'The computer is to move.' };
+    return super.submit(move);
+  }
+
+  /** Plays the computer's move in the newest position. */
+  submitBot(move) {
+    if (this._ended || this.liveState.turn !== this.bot) return { ok: false, code: 'NOT_YOUR_TURN', error: 'Not the computer\'s turn.' };
+    this.index = this.states.length - 1;
+    return super.submit(move);
+  }
+
+  /** Index of the state just before the human's last move, or -1 if the human has not moved. */
+  _takeBackTarget() {
+    for (let i = this.states.length - 1; i >= 1; i--) {
+      if (this.states[i].last.player === this.human) return i - 1;
+    }
+    return -1;
+  }
+
+  get canUndo() {
+    return this._takeBackTarget() >= 0;
+  }
+
+  get canRedo() {
+    return false;
+  }
+
+  redo() {
+    return false;
+  }
+
+  undo() {
+    const target = this._takeBackTarget();
+    if (target < 0) return false;
+    this._ended = null;
+    this.states.length = target + 1;
+    this.index = target;
+    if (this.clock) {
+      this._snaps.length = target + 1;
+      this.clock.restore(this._snaps[target], this._now());
+      if (this.states[target].result) this.clock.stop(this._now());
+    }
+    this._emit();
+    return true;
   }
 }
 
@@ -5128,6 +5995,8 @@ class LobbyConnection {
 // Player names (milestone 5) come from other people: they are only ever put into the page with textContent, never
 // as HTML. Markup that shows a name has an empty <bdi class="pname" data-c="r|w"> that fillNames() fills as text.
 // The lobby (milestone 6) builds its list of open games with createElement and textContent only (renderSeeks).
+// Computer opponent (milestone 8): a BotSession (bot-session.js); the move is chosen by src/bot.js in a Web Worker
+// (bot-worker.js, started from inline code in dist/index.html), see "Computer opponent" below.
 // Replays (milestone 7): a finished online game at /g/<id> is shown from its record (GET /api/games/<id>) in a
 // ReplaySession, read-only, to everyone who did not play in it; its players get it over the socket as before (with
 // the rematch). "Load game" opens an exported text the same way; `replayView` is set while a ReplaySession is shown.
@@ -5137,10 +6006,10 @@ const DISK = {
   r: { top: '#dc4a55', side: '#a52c37', edge: '#6f1b25' },
   w: { top: '#f8f5ee', side: '#c9c2af', edge: '#8c8571' },
 };
-// mode, winPoints, where, onlineColor: chosen in "New game". size, firstPlayer, drawOnThreefold, language, name: chosen in "Settings".
+// mode, winPoints, where, onlineColor, opponent, botLevel, botColor: chosen in "New game". size, firstPlayer, drawOnThreefold, language, name: chosen in "Settings".
 // firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
 // name: the player's name for online games (null until the first online game, which makes a guest name such as Guest4821).
-const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null };
+const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null, opponent: 'person', botLevel: 'easy', botColor: 'random' };
 const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame'];
 const LIFT = 26; // how far selected disks rise above the tower
 
@@ -5209,6 +6078,7 @@ function loadSettings() {
   if (s.baseMin === 0 && s.incSec === 0) s.incSec = 1;
   if (s.where !== 'online') s.where = 'local';
   if (!['random', 'r', 'w'].includes(s.onlineColor)) s.onlineColor = 'random';
+  Object.assign(s, opponentSettings(s)); // opponent, botLevel, botColor (milestone 8)
   const name = checkName(s.name);
   s.name = name.ok ? name.name : null; // a stored name that is no longer valid is replaced by a new guest name when needed
   return s;
@@ -5250,10 +6120,17 @@ function commitName() {
   msg.textContent = t('set.nameSaved');
 }
 
-/** Online games and replays show the players' names; local games show the colours. */
-const showsNames = () => Boolean(online || replayView);
+/** Online games, replays and games against the computer show the players' names; local games show the colours. */
+const showsNames = () => Boolean(online || replayView || vsBot());
+/** A game against the computer is on screen (milestone 8). */
+const vsBot = () => Boolean(session && session.vsBot && !online && !replayView);
+/** "Computer (Medium)", in the page's language. */
+const botName = (level) => t('bot.name', { level: t('bot.level.' + level) });
 /** A player's name as the server sent it, or the colour when there is none (local games, older online games). */
-const playerName = (c) => (showsNames() && session && session.names && session.names[c]) || colourName(c);
+const playerName = (c) => {
+  if (vsBot()) return c === session.bot ? botName(session.level) : colourName(c);
+  return (showsNames() && session && session.names && session.names[c]) || colourName(c);
+};
 /** Placeholder for a player's name in HTML that is built as a string; fillNames() puts the name in as text. */
 const nameSlot = (c) => `<bdi class="pname" data-c="${c === 'w' ? 'w' : 'r'}"></bdi>`;
 /** Fills every name placeholder under `root` with the name, as text (never HTML). */
@@ -5281,7 +6158,10 @@ function writeForms() {
   set('mode', settings.mode);
   set('arrows', settings.arrowUpMore ? 'more' : 'fewer');
   set('where', settings.where);
-  set('color', settings.onlineColor);
+  set('opponent', settings.opponent);
+  set('botLevel', settings.botLevel);
+  colorContext = settings.where === 'online' ? 'online' : 'computer';
+  set('color', settings.where === 'online' ? settings.onlineColor : settings.botColor);
   byId('threefold').checked = settings.drawOnThreefold;
   byId('playerName').value = settings.name || '';
   byId('nameMsg').textContent = '';
@@ -5292,13 +6172,29 @@ function writeForms() {
   updateNewGameForm();
 }
 
-/** New game window: the Local / Online choice (only when served by our server), the colour choice, the button text. */
+let colorContext = 'online'; // which saved colour the colour buttons show: 'online' (onlineColor) or 'computer' (botColor)
+
+/**
+ * New game window: the Local / Online choice (only when served by our server), the opponent of a local game (another
+ * person or the computer, with its level), the colour choice (online and against the computer), the button text.
+ */
 function updateNewGameForm() {
   const can = onlineAvailable();
   byId('whereSet').hidden = !can;
   byId('btn-lobby').hidden = !can;
   const isOnline = can && checkedValue('where') === 'online';
-  byId('colorSet').hidden = !isOnline;
+  const isBot = !isOnline && checkedValue('opponent') === 'computer';
+  byId('oppSet').hidden = isOnline;
+  byId('levelSet').hidden = !isBot;
+  byId('colorSet').hidden = !isOnline && !isBot;
+  const context = isOnline ? 'online' : 'computer';
+  if (context !== colorContext) {
+    // the two colour choices are remembered separately
+    colorContext = context;
+    const el = document.querySelector(`input[name="color"][value="${isOnline ? settings.onlineColor : settings.botColor}"]`);
+    if (el) el.checked = true;
+  }
+  byId('colorNote').textContent = isOnline ? t('ng.color.note') : t('ng.color.botNote', { first: colourName(settings.firstPlayer) });
   byId('whoSet').hidden = !isOnline;
   const isPublic = isOnline && checkedValue('who') === 'public';
   const btn = byId('btn-start');
@@ -5385,10 +6281,13 @@ function changeLanguage(code) {
 // Game lifecycle
 // ------------------------------------------------------------------------------------------------
 
-/** A local game; `clock` (default: the chosen time control) is null for "Play on from here", which is untimed. */
-function startGame(config, restore, clock = clockOption()) {
+/**
+ * A local game; `clock` (default: the chosen time control) is null for "Play on from here", which is untimed.
+ * `bot` ({human, level}) makes it a game against the computer (milestone 8).
+ */
+function startGame(config, restore, clock = clockOption(), bot = null) {
   leaveOnline();
-  session = new LocalSession(config, { clock });
+  session = bot ? new BotSession(config, { clock, human: bot.human, level: bot.level }) : new LocalSession(config, { clock });
   if (restore && Array.isArray(restore.moves)) {
     for (const m of restore.moves) session.submit(m);
     if (Number.isInteger(restore.index)) session.index = Math.max(0, Math.min(session.states.length - 1, restore.index));
@@ -5545,6 +6444,7 @@ const today = () => gameRecordDate(Date.now());
 function currentRecord() {
   if (replayView) return session.record;
   if (online) return gameRecordOfSession(session, { names: session.names, date: gameRecordDate(session.endedAt) || today() });
+  if (vsBot()) return gameRecordOfSession(session, { names: { [session.bot]: botName(session.level), [session.human]: null }, date: today() });
   return gameRecordOfSession(session, { date: today() });
 }
 
@@ -5897,10 +6797,18 @@ function renderSeeks() {
   const games = Array.isArray(lobby.list.games) ? lobby.list.games : [];
   const mine = new Set(Array.isArray(lobby.list.mine) ? lobby.list.mine : []);
   if (!games.length) {
+    // milestone 8: nobody to play? Then the computer is one click away
+    const box = document.createElement('div');
+    box.className = 'none';
     const p = document.createElement('p');
-    p.className = 'none';
     p.textContent = t('lobby.none');
-    el.append(p);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'lobby-bot';
+    b.dataset.bot = '1';
+    b.textContent = t('lobby.playComputer');
+    box.append(p, b);
+    el.append(box);
     return;
   }
   const table = document.createElement('table');
@@ -5967,6 +6875,130 @@ function copyLink() {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Computer opponent (milestone 8)
+//   When a BotSession waits for the computer (botToMove), botSync() sends the newest position to the bot's Web Worker.
+//   Its answer is played after at least BOT_MIN_DELAY_MS from the request (botDeliver), never while a window is open.
+//   A new game, a take-back or a resignation changes the position: the job is dropped, and a worker that is still
+//   searching is stopped (terminated) so the next search starts at once. Without Web Workers the bot runs on the
+//   page itself with a short time budget (BOT_FALLBACK_MS).
+// ------------------------------------------------------------------------------------------------
+
+const BOT_MIN_DELAY_MS = 400;
+const BOT_FALLBACK_MS = 300;
+let botWorker = null; // the Web Worker, made on first use
+let botWorkerUrl = null; // Blob URL of its code (kept: a stopped worker is made again from it)
+let botNoWorker = false; // workers are unavailable (or failed): think on the page
+let botJob = null; // { id, session, plies, startedAt, minDelay, move, failed }
+let botSeq = 0;
+let botTableFor = null; // the session the worker's transposition table belongs to
+
+function botWorkerOrNull() {
+  if (botWorker || botNoWorker) return botWorker;
+  try {
+    if (typeof Worker === 'undefined' || typeof BOT_WORKER_SOURCE !== 'string') throw new Error('no worker');
+    if (!botWorkerUrl) botWorkerUrl = URL.createObjectURL(new Blob([BOT_WORKER_SOURCE], { type: 'text/javascript' }));
+    botWorker = new Worker(botWorkerUrl);
+    botWorker.onmessage = (ev) => onBotAnswer(ev.data);
+    botWorker.onerror = (ev) => {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      // the worker could not run: from now on the page thinks itself, starting with this position again
+      stopBotWorker();
+      botNoWorker = true;
+      botJob = null;
+      if (session) render();
+    };
+  } catch (e) {
+    botNoWorker = true;
+    botWorker = null;
+  }
+  return botWorker;
+}
+
+function stopBotWorker() {
+  if (botWorker) botWorker.terminate();
+  botWorker = null;
+  botTableFor = null;
+}
+
+/** Starts or drops the computer's search so that it matches the session on screen. Called after every render. */
+function botSync() {
+  const s = session;
+  const want = Boolean(s && s.vsBot && !online && !replayView && s.botToMove);
+  if (botJob && (!want || botJob.session !== s || botJob.plies !== s.liveState.plies)) cancelBot();
+  if (want && !botJob) startBotThinking(s);
+}
+
+function cancelBot() {
+  if (botJob && !botJob.move && !botJob.failed) stopBotWorker(); // still searching: stop it
+  botJob = null;
+}
+
+function startBotThinking(s) {
+  const id = ++botSeq;
+  const state = s.liveState;
+  const clock = s.timed ? { remainingMs: s.timeLeft(s.bot), incMs: s.clock.config.incMs } : null;
+  // the short pause before a move is skipped when the computer's own clock is low
+  const minDelay = clock && clock.remainingMs < 10000 ? 0 : BOT_MIN_DELAY_MS;
+  botJob = { id, session: s, plies: state.plies, startedAt: performance.now(), minDelay, move: null, failed: false };
+  const seed = Math.floor(randomUnit() * 2 ** 31);
+  const worker = botWorkerOrNull();
+  if (worker) {
+    const newGame = botTableFor !== s;
+    botTableFor = s;
+    worker.postMessage({ type: 'think', id, state, level: s.level, clock, seed, newGame });
+    return;
+  }
+  setTimeout(() => {
+    if (!botJob || botJob.id !== id) return;
+    try {
+      const budgetMs = Math.min(BOT_FALLBACK_MS, moveBudget(botLevel(s.level), clock));
+      const r = chooseMove(state, { level: s.level, clock, seed, budgetMs, now: () => performance.now() });
+      onBotAnswer({ type: 'move', id, move: r.move });
+    } catch (e) {
+      onBotAnswer({ type: 'error', id });
+    }
+  }, 0);
+}
+
+function onBotAnswer(msg) {
+  if (!msg || !botJob || msg.id !== botJob.id) return; // an answer for a position that is gone
+  if (msg.type !== 'move') {
+    botJob.failed = true; // kept (not retried) until the position changes
+    setNotice(t('bot.error'));
+    return;
+  }
+  botJob.move = msg.move;
+  botDeliver();
+}
+
+/** Plays the computer's answer once the minimum delay has passed and no window is open. */
+function botDeliver() {
+  const job = botJob;
+  if (!job || !job.move || job.session !== session) return;
+  const wait = job.startedAt + job.minDelay - performance.now();
+  if (wait > 0) {
+    setTimeout(botDeliver, wait);
+    return;
+  }
+  if (anyOverlayOpen()) return; // the 100 ms timer tries again
+  botJob = null;
+  const res = job.session.submitBot(job.move);
+  if (!res.ok) setNotice(t('bot.error'));
+}
+
+/** "Play against the computer" in an empty lobby: the New game window with the computer chosen. */
+function openComputerChoice() {
+  const set = (name, value) => {
+    const el = document.querySelector(`input[name="${name}"][value="${value}"]`);
+    if (el) el.checked = true;
+  };
+  set('where', 'local');
+  set('opponent', 'computer');
+  showOverlay('newgame');
+  updateNewGameForm();
+}
+
+// ------------------------------------------------------------------------------------------------
 // Rendering
 // ------------------------------------------------------------------------------------------------
 
@@ -5986,6 +7018,7 @@ function render() {
   renderBanner();
   renderHint();
   fillNames();
+  botSync();
 }
 
 /** Online status line: your seat, the connection, the opponent's presence. */
@@ -6226,6 +7259,7 @@ function sideHtml(c, top) {
   const reserve = `<div class="rrow"><span class="dots" aria-hidden="true">${dots}</span><span class="rnum">${t('players.reserveHtml', { n: st.reserve[c] })}</span>${pts}</div>`;
   const clock = session.timed ? `<div class="clock" data-c="${c}"><span class="cd"></span><small class="ct"></small></div>` : '';
   let tags = '';
+  if (vsBot() && session.human === c) tags += `<small class="stag you">${t('players.you')}</small>`;
   if (online) {
     if (session.localPlayer === c) tags += `<small class="stag you">${t('players.you')}</small>`;
     if (session.seats[c] === 'away') tags += `<small class="stag">${t('players.away')}</small>`;
@@ -6245,7 +7279,7 @@ function renderPlayers() {
     el.innerHTML = sideHtml(c, top);
   };
   // you are at the bottom, whichever colour you play (the board itself is never turned: a1 stays bottom-left)
-  const me = online && (session.localPlayer === 'r' || session.localPlayer === 'w') ? session.localPlayer : 'r';
+  const me = (online || vsBot()) && (session.localPlayer === 'r' || session.localPlayer === 'w') ? session.localPlayer : 'r';
   set('side-top', otherColor(me), true);
   set('side-bottom', me, false);
   updateClocks();
@@ -6296,6 +7330,9 @@ function renderStatus() {
   if (st.result) {
     const r = resultText(st);
     html = `<span class="chip ${st.result.winner || 'none'}"></span><strong>${r.title}</strong><span class="evt">${r.sub}</span>`;
+  } else if (vsBot() && session.botToMove) {
+    // milestone 8: shown while the computer thinks (and until its move appears)
+    html = `<span class="chip ${session.bot}"></span><strong class="thinking" id="bot-thinking">${t('bot.thinking')}</strong>`;
   } else {
     html = `<span class="chip ${st.turn}"></span><strong>${t('status.toMove.' + st.turn)}</strong>`;
     const k = st.last && st.last.king;
@@ -6351,6 +7388,12 @@ function renderActions() {
     return;
   }
   if (online) return renderOnlineActions(el, over);
+  if (resignOpen && !over && vsBot()) {
+    el.innerHTML =
+      `<span class="ask">${t('resign.confirm')}</span><button type="button" data-resign="${session.human}">${t('btn.resign')}</button>` +
+      `<button type="button" data-resign="no" aria-label="${t('btn.cancel')}" title="${t('btn.cancel')}">\u2715</button>`;
+    return;
+  }
   if (resignOpen && !over) {
     el.innerHTML =
       `<span class="ask">${t('resign.who')}</span>` +
@@ -6477,10 +7520,13 @@ function renderBanner() {
       exportRow + `</div>`;
     return;
   }
+  // against the computer: its name under the result when it won
+  const bw = st.result.winner;
+  const botWon = vsBot() && bw === session.bot ? `<p class="winner"><span class="disc ${bw}"></span>${nameSlot(bw)}</p>` : '';
   el.innerHTML =
-    `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` +
+    `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + botWon +
     `<div class="brow"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>` +
-    `<button type="button" id="bn-undo">${t('btn.takeBack')}</button>` +
+    `<button type="button" id="bn-undo"${session.canUndo ? '' : ' disabled'}>${t('btn.takeBack')}</button>` +
     `<button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
 }
 
@@ -6488,7 +7534,8 @@ function defaultHint() {
   const st = session.state;
   if (replayView) return t('hint.replay');
   if (st.result) return t('hint.over');
-  if ((session.timed || online) && session.viewing) return t('hint.viewing');
+  if ((session.timed || online || vsBot()) && session.viewing) return t('hint.viewing');
+  if (vsBot() && session.botToMove) return t('hint.opponentTurn');
   if (online && session.localPlayer === 'spectator') return t('hint.spectator');
   if (waitingForOpponent()) return t('online.waitTitle');
   if (online && st.turn !== session.localPlayer) return t('hint.opponentTurn');
@@ -6545,11 +7592,12 @@ function onBoardClick(e) {
   if (!cellEl || !session) return;
   const st = session.state;
   if (st.result) return;
-  if ((session.timed || online) && session.viewing) {
+  if ((session.timed || online || vsBot()) && session.viewing) {
     setNotice(t('err.VIEWING'));
     return;
   }
   if (!session.canMove(st.turn)) {
+    if (vsBot()) setNotice(errText('NOT_YOUR_TURN'));
     const me = online && session.localPlayer;
     if (me === 'r' || me === 'w') setNotice(errText(waitingForOpponent() ? 'WAITING_FOR_OPPONENT' : !session.connected ? 'OFFLINE' : session.pending ? 'PENDING' : st.turn !== me ? 'NOT_YOUR_TURN' : 'NOT_READY'));
     return;
@@ -6715,7 +7763,8 @@ function bindEvents() {
   byId('seeks').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || !lobby) return;
-    if (b.dataset.join) lobbyClaim(b.dataset.join);
+    if (b.dataset.bot) openComputerChoice();
+    else if (b.dataset.join) lobbyClaim(b.dataset.join);
     else if (b.dataset.cancel) lobbySend({ type: 'cancel', seek: b.dataset.cancel });
   });
   byId('btn-settings').addEventListener('click', () => showOverlay('settings'));
@@ -6817,7 +7866,7 @@ function bindEvents() {
       showOverlay('newgame');
     }
   });
-  document.querySelectorAll('input[name="where"], input[name="color"], input[name="who"]').forEach((el) => el.addEventListener('change', updateNewGameForm));
+  document.querySelectorAll('input[name="where"], input[name="color"], input[name="who"], input[name="opponent"]').forEach((el) => el.addEventListener('change', updateNewGameForm));
   window.addEventListener('popstate', () => {
     const m = GAME_PATH.exec(location.pathname);
     if (m && onlineAvailable()) {
@@ -6875,13 +7924,22 @@ function bindEvents() {
     settings.mode = checkedValue('mode') || 'basic';
     settings.winPoints = Math.max(1, Math.min(12, parseInt(byId('winPoints').value, 10) || 6));
     settings.where = onlineAvailable() && checkedValue('where') === 'online' ? 'online' : 'local';
-    settings.onlineColor = checkedValue('color') || 'random';
+    if (settings.where === 'online') settings.onlineColor = checkedValue('color') || 'random';
+    else {
+      settings.opponent = checkedValue('opponent') === 'computer' ? 'computer' : 'person';
+      settings.botLevel = checkedValue('botLevel') || settings.botLevel;
+      if (settings.opponent === 'computer') settings.botColor = checkedValue('color') || 'random';
+    }
+    Object.assign(settings, opponentSettings(settings));
     saveSettings();
     if (settings.where === 'online') {
       createAndOpen();
       return;
     }
-    startGame(gameConfig());
+    if (settings.opponent === 'computer') {
+      const human = settings.botColor === 'random' ? (randomUnit() < 0.5 ? 'r' : 'w') : settings.botColor;
+      startGame(gameConfig(), null, clockOption(), { human, level: settings.botLevel });
+    } else startGame(gameConfig());
     closeOverlays();
   });
 
@@ -6904,6 +7962,7 @@ function boot(data) {
   setInterval(() => {
     if (!session) return;
     if (online) updateClaim();
+    botDeliver();
     if (!session.timed) return;
     if (!session.tick()) updateClocks();
   }, 100);
@@ -6923,11 +7982,14 @@ function boot(data) {
 const hot = typeof window !== 'undefined' && window.claude && window.claude.hot;
 if (hot && hot.snapshot) {
   hot.snapshot(() =>
-    session && !online && !replayView ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
+    session && !online && !replayView && !session.vsBot ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
   );
 }
-if (hot && hot.ready) hot.ready(boot);
-else boot((hot && hot.data) || {});
+// In the computer opponent's Web Worker (milestone 8: it runs this same script) there is no page to start.
+if (typeof document !== 'undefined') {
+  if (hot && hot.ready) hot.ready(boot);
+  else boot((hot && hot.data) || {});
+}
 
 })();
 </script>

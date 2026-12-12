@@ -410,6 +410,236 @@ export function perft(state, depth) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Search interface (for the computer opponent, src/bot.js)
+//   The same rules as legalMoves / applyMove, written for speed: moves are small integers, nothing is validated,
+//   no notation is built, and the repetition history is a chain of parent links instead of a copied `seen` object.
+//   test/engine-search.test.js plays many random games and checks that both give the same moves and results.
+//   Move code: k = code & 7 (0 = place a disk, else the number of disks moved), to = (code >> 3) & 63, from = code >> 9.
+// ---------------------------------------------------------------------------------------------
+
+const TABLES = new Map();
+
+/** Per board size: for each square and tower height 1..5, the jumps (knight) or rays (other pieces) it can use. */
+function tablesFor(size) {
+  let t = TABLES.get(size);
+  if (t) return t;
+  t = [];
+  for (let i = 0; i < size * size; i++) {
+    const f0 = i % size;
+    const r0 = (i - f0) / size;
+    const byHeight = [null];
+    for (let h = 1; h <= 5; h++) {
+      const mv = MOVEMENT[h];
+      const rays = [];
+      if (mv.jumps) {
+        for (const [df, dr] of mv.jumps) {
+          const f = f0 + df;
+          const r = r0 + dr;
+          if (f >= 0 && f < size && r >= 0 && r < size) rays.push([r * size + f]);
+        }
+      } else {
+        for (const [df, dr] of mv.dirs) {
+          const ray = [];
+          let f = f0 + df;
+          let r = r0 + dr;
+          let steps = 1;
+          while (f >= 0 && f < size && r >= 0 && r < size && steps <= mv.maxSteps) {
+            ray.push(r * size + f);
+            f += df;
+            r += dr;
+            steps++;
+          }
+          if (ray.length) rays.push(ray);
+        }
+      }
+      byHeight.push(rays);
+    }
+    t.push(byHeight);
+  }
+  TABLES.set(size, t);
+  return t;
+}
+
+/** Same as targetsFrom: the towers the tower on `idx` (height = its current height) can land on. */
+export function reachTargets(cells, size, idx) {
+  const h = cells[idx].length;
+  const out = [];
+  if (h < 1 || h > 5) return out;
+  for (const ray of tablesFor(size)[idx][h]) {
+    for (let n = 0; n < ray.length; n++) {
+      if (cells[ray[n]] !== '') {
+        out.push(ray[n]);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/** Starts a search from a game state. The node keeps the state's repetition history and Ko information. */
+export function searchRoot(state) {
+  let prevCells = null;
+  let prevTurn = null;
+  if (state.prevKey !== null && state.prevKey !== undefined) {
+    prevTurn = state.prevKey[0];
+    prevCells = state.prevKey.slice(2).split('|');
+  }
+  return {
+    config: state.config,
+    cells: state.cells,
+    turn: state.turn,
+    reserve: { r: state.reserve.r, w: state.reserve.w },
+    score: { r: state.score.r, w: state.score.w },
+    key: keyOf(state.cells, state.turn),
+    prevCells,
+    prevTurn,
+    parent: null,
+    reset: false,
+    rootSeen: state.seen || {},
+    plies: state.plies,
+    result: state.result,
+  };
+}
+
+/** Legal moves of a search node as move codes, in the same order as legalMoves. */
+export function searchMoves(node) {
+  if (node.result) return [];
+  const { cells, turn } = node;
+  const size = node.config.size;
+  const n = cells.length;
+  const moves = [];
+  if (node.reserve[turn] > 0) {
+    for (let i = 0; i < n; i++) if (cells[i] === '') moves.push(i << 3);
+  }
+  // Ko: a move is refused when it recreates prevCells (with the other side to move). Only cells that differ from
+  // prevCells can make that happen, and a move changes just its two squares.
+  let diff = null;
+  if (node.prevCells !== null && node.prevTurn === other(turn)) {
+    diff = [];
+    const pc = node.prevCells;
+    for (let j = 0; j < n; j++) if (cells[j] !== pc[j]) diff.push(j);
+  }
+  const tables = tablesFor(size);
+  for (let i = 0; i < n; i++) {
+    const src = cells[i];
+    const h = src.length;
+    if (h === 0 || h > 5) continue;
+    const rays = tables[i][h];
+    for (let a = 0; a < rays.length; a++) {
+      const ray = rays[a];
+      let t = -1;
+      for (let b = 0; b < ray.length; b++) {
+        if (cells[ray[b]] !== '') {
+          t = ray[b];
+          break;
+        }
+      }
+      if (t < 0) continue;
+      const base = (i << 9) | (t << 3);
+      const th = cells[t].length;
+      let koPossible = false;
+      if (diff !== null) {
+        koPossible = true;
+        for (let d = 0; d < diff.length; d++) {
+          if (diff[d] !== i && diff[d] !== t) {
+            koPossible = false;
+            break;
+          }
+        }
+      }
+      for (let k = 1; k <= h; k++) {
+        if (koPossible && th + k < KING_HEIGHT) {
+          const pc = node.prevCells;
+          if (src.slice(0, h - k) === pc[i] && cells[t] + src.slice(h - k) === pc[t]) continue; // Ko
+        }
+        moves.push(base | k);
+      }
+    }
+  }
+  return moves;
+}
+
+/** Applies a move code (one returned by searchMoves for this node) and returns the child node. */
+export function searchApply(node, code) {
+  const { config } = node;
+  const me = node.turn;
+  const opp = other(me);
+  const k = code & 7;
+  const to = (code >> 3) & 63;
+  const cells = node.cells.slice();
+  const reserve = { r: node.reserve.r, w: node.reserve.w };
+  const score = { r: node.score.r, w: node.score.w };
+  let result = null;
+  let removed = false;
+  if (k === 0) {
+    cells[to] = me;
+    reserve[me]--;
+  } else {
+    const from = code >> 9;
+    const src = cells[from];
+    cells[from] = src.slice(0, src.length - k);
+    const stack = cells[to] + src.slice(src.length - k);
+    cells[to] = stack;
+    if (stack.length >= KING_HEIGHT) {
+      const top = stack[stack.length - 1];
+      if (config.mode === 'basic') {
+        result = { winner: top, reason: 'king' };
+      } else {
+        removed = true;
+        cells[to] = '';
+        for (let j = 0; j < stack.length; j++) reserve[stack[j]]++;
+        score[top]++;
+        if (score[top] >= config.winPoints) result = { winner: top, reason: 'points' };
+      }
+    }
+  }
+  const key = keyOf(cells, opp);
+  const child = {
+    config,
+    cells,
+    turn: opp,
+    reserve,
+    score,
+    key,
+    prevCells: removed ? null : node.cells,
+    prevTurn: removed ? null : me,
+    parent: node,
+    reset: removed,
+    rootSeen: null,
+    plies: node.plies + 1,
+    result,
+  };
+  if (!removed && !result && config.drawOnThreefold && searchSeenCount(child) >= 3) {
+    child.result = { winner: null, reason: 'repetition' };
+  }
+  return child;
+}
+
+/** How often the node's position has occurred in its game so far (the same count as state.seen[key]). */
+export function searchSeenCount(node) {
+  const { key } = node;
+  let c = 0;
+  for (let n = node; n; n = n.parent) {
+    if (n.rootSeen) {
+      c += n.rootSeen[key] || 0;
+      break;
+    }
+    if (n.key === key) c++;
+    if (n.reset) break;
+  }
+  return c;
+}
+
+/** The move object ({type:'place',to} / {type:'move',from,to,count}) of a move code. */
+export function searchMoveObject(node, code) {
+  const { size } = node.config;
+  const k = code & 7;
+  const to = squareName((code >> 3) & 63, size);
+  if (k === 0) return { type: 'place', to };
+  return { type: 'move', from: squareName(code >> 9, size), to, count: k };
+}
+
+// ---------------------------------------------------------------------------------------------
 // Position strings (for tests, bug reports and saved games)
 //   "<rank5>/<rank4>/.../<rank1> <turn> <reserveR>,<reserveW> <scoreR>,<scoreW>"
 //   cells separated by ',', '-' = empty, otherwise the stack bottom->top, e.g. "-,-,rw,-,-/..."

@@ -14,7 +14,13 @@ const stripModule = (src) =>
 // protocol.js, clock-sync.js, remote-session.js and online.js are the client side of online play (milestones 3 and 4);
 // names.js (milestone 5) is the name rule shared with the server, and must come before protocol.js, which uses it.
 // lobby-protocol.js (milestone 6, the presets and message lists) needs protocol.js; lobby-client.js needs online.js.
-const js = ['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/storage.js', './src/names.js', './src/protocol.js', './src/retention.js', './src/lobby-protocol.js', './src/clock-sync.js', './src/remote-session.js', './src/game-record.js', './src/replay-session.js', './src/online.js', './src/lobby-client.js', './src/ui.js'].map((f) => stripModule(read(f))).join('\n');
+// Milestone 8: the computer opponent's Web Worker runs this same script (engine.js, bot.js and bot-worker.js are in it):
+// ui.js starts it from a Blob URL of the script's own text, BOT_WORKER_SOURCE, so it works from disk too and the page
+// carries no second copy of the engine. In the worker there is no document: bot-worker.js answers messages and ui.js
+// does not start the page.
+const workerPrelude = "const BOT_WORKER_SOURCE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.textContent : null;";
+
+const js = [workerPrelude].concat(['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/storage.js', './src/names.js', './src/protocol.js', './src/retention.js', './src/lobby-protocol.js', './src/clock-sync.js', './src/remote-session.js', './src/game-record.js', './src/replay-session.js', './src/bot.js', './src/bot-worker.js', './src/bot-session.js', './src/online.js', './src/lobby-client.js', './src/ui.js'].map((f) => stripModule(read(f)))).join('\n');
 const script = `(function () {\n'use strict';\n${js}\n})();`;
 if (script.includes('</script>')) throw new Error('script contains </script>');
 

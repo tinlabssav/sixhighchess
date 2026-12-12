@@ -40,3 +40,19 @@ export function writeStoredSettings(storage, settings) {
     return false;
   }
 }
+
+/** Level ids of the computer opponent (the same list as BOT_LEVEL_IDS in src/bot.js, which test/bot.test.js checks). */
+const OPPONENT_LEVELS = ['beginner', 'easy', 'medium', 'hard'];
+
+/**
+ * The New game window's opponent choice (milestone 8), cleaned from saved settings: opponent 'person' | 'computer',
+ * botLevel (default 'easy'), botColor 'random' | 'r' | 'w' (the person's colour against the computer).
+ */
+export function opponentSettings(stored) {
+  const s = stored && typeof stored === 'object' ? stored : {};
+  return {
+    opponent: s.opponent === 'computer' ? 'computer' : 'person',
+    botLevel: OPPONENT_LEVELS.includes(s.botLevel) ? s.botLevel : 'easy',
+    botColor: ['random', 'r', 'w'].includes(s.botColor) ? s.botColor : 'random',
+  };
+}

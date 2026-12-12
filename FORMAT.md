@@ -51,7 +51,7 @@ Date: 2026-12-11
 | `First move:` | `Red`, `White` | Who moved first (online games: always Red). |
 | `Repetition draw:` | `yes`, `no` | Whether the same position three times is a draw. |
 | `Time control:` | `none`, or `<minutes>+<seconds>` | As chosen when the game was made, e.g. `5+3`, `¼+2` (a quarter of a minute), `0+10`. Only the values the page offers. A loaded game never runs a clock. |
-| `Red:` / `White:` | a name, or `-` | The players' names (online games), checked with the same rule as names typed into the page (`src/names.js`). `-`: no name (local games); the page shows the colour. |
+| `Red:` / `White:` | a name, or `-` | The players' names (online games), checked with the same rule as names typed into the page (`src/names.js`). In a game against the computer (milestone 8), the computer's side is `<name> (<level>)` in the page's language, e.g. `Computer (Medium)` or `Számítógép (Közepes)`: two parts that each follow the name rule. `-`: no name (local games and the person playing the computer); the page shows the colour. |
 | `Result:` | `Red wins`, `White wins`, `Draw`, `No result`, `Unfinished` | `Draw` is a draw by repetition. `No result`: abandoned or aborted. `Unfinished`: the game had not ended when it was exported. |
 | `Reason:` | `king`, `points`, `repetition`, `timeout`, `resignation`, `left`, `abandoned`, `aborted`, `notStarted`, or `-` | How the game ended, as the engine and server report it (see PROTOCOL.md): a King, enough points, repetition, a clock ran out, resignation, the opponent left, both players left an untimed game, aborted by a player, not started in time. `-` for an unfinished game. |
 | `Date:` | `YYYY-MM-DD`, or `-` | The day the game ended (online games, UTC), or the day a local game was exported. |

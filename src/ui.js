@@ -1,5 +1,7 @@
 import { KING_HEIGHT, squareIndex, squareName, pieceName } from './engine.js';
 import { LocalSession } from './session.js';
+import { BotSession } from './bot-session.js';
+import { chooseMove, moveBudget, botLevel } from './bot.js';
 import { RemoteSession } from './remote-session.js';
 import { GAME_PATH, OnlineConnection, onlineAvailable, newToken, tokenFor, rememberToken, createOnlineGame, gameUrl, hasToken, fetchGame } from './online.js';
 import { ReplaySession } from './replay-session.js';
@@ -7,7 +9,7 @@ import { exportGameText, parseGameText, gameRecordFrom, gameRecordOfSession, gam
 import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl, nearestIndex, parseNumber } from './clock.js';
 import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage, errorKey } from './i18n.js';
 import { isAborted } from './protocol.js';
-import { readStoredSettings, writeStoredSettings } from './storage.js';
+import { readStoredSettings, writeStoredSettings, opponentSettings } from './storage.js';
 import { checkName, guestName } from './names.js';
 import { LOBBY_PRESETS, lobbyPreset } from './lobby-protocol.js';
 import { LobbyConnection, lobbyToken } from './lobby-client.js';
@@ -17,6 +19,8 @@ import { LobbyConnection, lobbyToken } from './lobby-client.js';
 // Player names (milestone 5) come from other people: they are only ever put into the page with textContent, never
 // as HTML. Markup that shows a name has an empty <bdi class="pname" data-c="r|w"> that fillNames() fills as text.
 // The lobby (milestone 6) builds its list of open games with createElement and textContent only (renderSeeks).
+// Computer opponent (milestone 8): a BotSession (bot-session.js); the move is chosen by src/bot.js in a Web Worker
+// (bot-worker.js, started from inline code in dist/index.html), see "Computer opponent" below.
 // Replays (milestone 7): a finished online game at /g/<id> is shown from its record (GET /api/games/<id>) in a
 // ReplaySession, read-only, to everyone who did not play in it; its players get it over the socket as before (with
 // the rematch). "Load game" opens an exported text the same way; `replayView` is set while a ReplaySession is shown.
@@ -26,10 +30,10 @@ const DISK = {
   r: { top: '#dc4a55', side: '#a52c37', edge: '#6f1b25' },
   w: { top: '#f8f5ee', side: '#c9c2af', edge: '#8c8571' },
 };
-// mode, winPoints, where, onlineColor: chosen in "New game". size, firstPlayer, drawOnThreefold, language, name: chosen in "Settings".
+// mode, winPoints, where, onlineColor, opponent, botLevel, botColor: chosen in "New game". size, firstPlayer, drawOnThreefold, language, name: chosen in "Settings".
 // firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
 // name: the player's name for online games (null until the first online game, which makes a guest name such as Guest4821).
-const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null };
+const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null, opponent: 'person', botLevel: 'easy', botColor: 'random' };
 const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame'];
 const LIFT = 26; // how far selected disks rise above the tower
 
@@ -98,6 +102,7 @@ function loadSettings() {
   if (s.baseMin === 0 && s.incSec === 0) s.incSec = 1;
   if (s.where !== 'online') s.where = 'local';
   if (!['random', 'r', 'w'].includes(s.onlineColor)) s.onlineColor = 'random';
+  Object.assign(s, opponentSettings(s)); // opponent, botLevel, botColor (milestone 8)
   const name = checkName(s.name);
   s.name = name.ok ? name.name : null; // a stored name that is no longer valid is replaced by a new guest name when needed
   return s;
@@ -139,10 +144,17 @@ function commitName() {
   msg.textContent = t('set.nameSaved');
 }
 
-/** Online games and replays show the players' names; local games show the colours. */
-const showsNames = () => Boolean(online || replayView);
+/** Online games, replays and games against the computer show the players' names; local games show the colours. */
+const showsNames = () => Boolean(online || replayView || vsBot());
+/** A game against the computer is on screen (milestone 8). */
+const vsBot = () => Boolean(session && session.vsBot && !online && !replayView);
+/** "Computer (Medium)", in the page's language. */
+const botName = (level) => t('bot.name', { level: t('bot.level.' + level) });
 /** A player's name as the server sent it, or the colour when there is none (local games, older online games). */
-const playerName = (c) => (showsNames() && session && session.names && session.names[c]) || colourName(c);
+const playerName = (c) => {
+  if (vsBot()) return c === session.bot ? botName(session.level) : colourName(c);
+  return (showsNames() && session && session.names && session.names[c]) || colourName(c);
+};
 /** Placeholder for a player's name in HTML that is built as a string; fillNames() puts the name in as text. */
 const nameSlot = (c) => `<bdi class="pname" data-c="${c === 'w' ? 'w' : 'r'}"></bdi>`;
 /** Fills every name placeholder under `root` with the name, as text (never HTML). */
@@ -170,7 +182,10 @@ function writeForms() {
   set('mode', settings.mode);
   set('arrows', settings.arrowUpMore ? 'more' : 'fewer');
   set('where', settings.where);
-  set('color', settings.onlineColor);
+  set('opponent', settings.opponent);
+  set('botLevel', settings.botLevel);
+  colorContext = settings.where === 'online' ? 'online' : 'computer';
+  set('color', settings.where === 'online' ? settings.onlineColor : settings.botColor);
   byId('threefold').checked = settings.drawOnThreefold;
   byId('playerName').value = settings.name || '';
   byId('nameMsg').textContent = '';
@@ -181,13 +196,29 @@ function writeForms() {
   updateNewGameForm();
 }
 
-/** New game window: the Local / Online choice (only when served by our server), the colour choice, the button text. */
+let colorContext = 'online'; // which saved colour the colour buttons show: 'online' (onlineColor) or 'computer' (botColor)
+
+/**
+ * New game window: the Local / Online choice (only when served by our server), the opponent of a local game (another
+ * person or the computer, with its level), the colour choice (online and against the computer), the button text.
+ */
 function updateNewGameForm() {
   const can = onlineAvailable();
   byId('whereSet').hidden = !can;
   byId('btn-lobby').hidden = !can;
   const isOnline = can && checkedValue('where') === 'online';
-  byId('colorSet').hidden = !isOnline;
+  const isBot = !isOnline && checkedValue('opponent') === 'computer';
+  byId('oppSet').hidden = isOnline;
+  byId('levelSet').hidden = !isBot;
+  byId('colorSet').hidden = !isOnline && !isBot;
+  const context = isOnline ? 'online' : 'computer';
+  if (context !== colorContext) {
+    // the two colour choices are remembered separately
+    colorContext = context;
+    const el = document.querySelector(`input[name="color"][value="${isOnline ? settings.onlineColor : settings.botColor}"]`);
+    if (el) el.checked = true;
+  }
+  byId('colorNote').textContent = isOnline ? t('ng.color.note') : t('ng.color.botNote', { first: colourName(settings.firstPlayer) });
   byId('whoSet').hidden = !isOnline;
   const isPublic = isOnline && checkedValue('who') === 'public';
   const btn = byId('btn-start');
@@ -274,10 +305,13 @@ function changeLanguage(code) {
 // Game lifecycle
 // ------------------------------------------------------------------------------------------------
 
-/** A local game; `clock` (default: the chosen time control) is null for "Play on from here", which is untimed. */
-function startGame(config, restore, clock = clockOption()) {
+/**
+ * A local game; `clock` (default: the chosen time control) is null for "Play on from here", which is untimed.
+ * `bot` ({human, level}) makes it a game against the computer (milestone 8).
+ */
+function startGame(config, restore, clock = clockOption(), bot = null) {
   leaveOnline();
-  session = new LocalSession(config, { clock });
+  session = bot ? new BotSession(config, { clock, human: bot.human, level: bot.level }) : new LocalSession(config, { clock });
   if (restore && Array.isArray(restore.moves)) {
     for (const m of restore.moves) session.submit(m);
     if (Number.isInteger(restore.index)) session.index = Math.max(0, Math.min(session.states.length - 1, restore.index));
@@ -434,6 +468,7 @@ const today = () => gameRecordDate(Date.now());
 function currentRecord() {
   if (replayView) return session.record;
   if (online) return gameRecordOfSession(session, { names: session.names, date: gameRecordDate(session.endedAt) || today() });
+  if (vsBot()) return gameRecordOfSession(session, { names: { [session.bot]: botName(session.level), [session.human]: null }, date: today() });
   return gameRecordOfSession(session, { date: today() });
 }
 
@@ -786,10 +821,18 @@ function renderSeeks() {
   const games = Array.isArray(lobby.list.games) ? lobby.list.games : [];
   const mine = new Set(Array.isArray(lobby.list.mine) ? lobby.list.mine : []);
   if (!games.length) {
+    // milestone 8: nobody to play? Then the computer is one click away
+    const box = document.createElement('div');
+    box.className = 'none';
     const p = document.createElement('p');
-    p.className = 'none';
     p.textContent = t('lobby.none');
-    el.append(p);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'lobby-bot';
+    b.dataset.bot = '1';
+    b.textContent = t('lobby.playComputer');
+    box.append(p, b);
+    el.append(box);
     return;
   }
   const table = document.createElement('table');
@@ -856,6 +899,130 @@ function copyLink() {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Computer opponent (milestone 8)
+//   When a BotSession waits for the computer (botToMove), botSync() sends the newest position to the bot's Web Worker.
+//   Its answer is played after at least BOT_MIN_DELAY_MS from the request (botDeliver), never while a window is open.
+//   A new game, a take-back or a resignation changes the position: the job is dropped, and a worker that is still
+//   searching is stopped (terminated) so the next search starts at once. Without Web Workers the bot runs on the
+//   page itself with a short time budget (BOT_FALLBACK_MS).
+// ------------------------------------------------------------------------------------------------
+
+const BOT_MIN_DELAY_MS = 400;
+const BOT_FALLBACK_MS = 300;
+let botWorker = null; // the Web Worker, made on first use
+let botWorkerUrl = null; // Blob URL of its code (kept: a stopped worker is made again from it)
+let botNoWorker = false; // workers are unavailable (or failed): think on the page
+let botJob = null; // { id, session, plies, startedAt, minDelay, move, failed }
+let botSeq = 0;
+let botTableFor = null; // the session the worker's transposition table belongs to
+
+function botWorkerOrNull() {
+  if (botWorker || botNoWorker) return botWorker;
+  try {
+    if (typeof Worker === 'undefined' || typeof BOT_WORKER_SOURCE !== 'string') throw new Error('no worker');
+    if (!botWorkerUrl) botWorkerUrl = URL.createObjectURL(new Blob([BOT_WORKER_SOURCE], { type: 'text/javascript' }));
+    botWorker = new Worker(botWorkerUrl);
+    botWorker.onmessage = (ev) => onBotAnswer(ev.data);
+    botWorker.onerror = (ev) => {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      // the worker could not run: from now on the page thinks itself, starting with this position again
+      stopBotWorker();
+      botNoWorker = true;
+      botJob = null;
+      if (session) render();
+    };
+  } catch (e) {
+    botNoWorker = true;
+    botWorker = null;
+  }
+  return botWorker;
+}
+
+function stopBotWorker() {
+  if (botWorker) botWorker.terminate();
+  botWorker = null;
+  botTableFor = null;
+}
+
+/** Starts or drops the computer's search so that it matches the session on screen. Called after every render. */
+function botSync() {
+  const s = session;
+  const want = Boolean(s && s.vsBot && !online && !replayView && s.botToMove);
+  if (botJob && (!want || botJob.session !== s || botJob.plies !== s.liveState.plies)) cancelBot();
+  if (want && !botJob) startBotThinking(s);
+}
+
+function cancelBot() {
+  if (botJob && !botJob.move && !botJob.failed) stopBotWorker(); // still searching: stop it
+  botJob = null;
+}
+
+function startBotThinking(s) {
+  const id = ++botSeq;
+  const state = s.liveState;
+  const clock = s.timed ? { remainingMs: s.timeLeft(s.bot), incMs: s.clock.config.incMs } : null;
+  // the short pause before a move is skipped when the computer's own clock is low
+  const minDelay = clock && clock.remainingMs < 10000 ? 0 : BOT_MIN_DELAY_MS;
+  botJob = { id, session: s, plies: state.plies, startedAt: performance.now(), minDelay, move: null, failed: false };
+  const seed = Math.floor(randomUnit() * 2 ** 31);
+  const worker = botWorkerOrNull();
+  if (worker) {
+    const newGame = botTableFor !== s;
+    botTableFor = s;
+    worker.postMessage({ type: 'think', id, state, level: s.level, clock, seed, newGame });
+    return;
+  }
+  setTimeout(() => {
+    if (!botJob || botJob.id !== id) return;
+    try {
+      const budgetMs = Math.min(BOT_FALLBACK_MS, moveBudget(botLevel(s.level), clock));
+      const r = chooseMove(state, { level: s.level, clock, seed, budgetMs, now: () => performance.now() });
+      onBotAnswer({ type: 'move', id, move: r.move });
+    } catch (e) {
+      onBotAnswer({ type: 'error', id });
+    }
+  }, 0);
+}
+
+function onBotAnswer(msg) {
+  if (!msg || !botJob || msg.id !== botJob.id) return; // an answer for a position that is gone
+  if (msg.type !== 'move') {
+    botJob.failed = true; // kept (not retried) until the position changes
+    setNotice(t('bot.error'));
+    return;
+  }
+  botJob.move = msg.move;
+  botDeliver();
+}
+
+/** Plays the computer's answer once the minimum delay has passed and no window is open. */
+function botDeliver() {
+  const job = botJob;
+  if (!job || !job.move || job.session !== session) return;
+  const wait = job.startedAt + job.minDelay - performance.now();
+  if (wait > 0) {
+    setTimeout(botDeliver, wait);
+    return;
+  }
+  if (anyOverlayOpen()) return; // the 100 ms timer tries again
+  botJob = null;
+  const res = job.session.submitBot(job.move);
+  if (!res.ok) setNotice(t('bot.error'));
+}
+
+/** "Play against the computer" in an empty lobby: the New game window with the computer chosen. */
+function openComputerChoice() {
+  const set = (name, value) => {
+    const el = document.querySelector(`input[name="${name}"][value="${value}"]`);
+    if (el) el.checked = true;
+  };
+  set('where', 'local');
+  set('opponent', 'computer');
+  showOverlay('newgame');
+  updateNewGameForm();
+}
+
+// ------------------------------------------------------------------------------------------------
 // Rendering
 // ------------------------------------------------------------------------------------------------
 
@@ -875,6 +1042,7 @@ function render() {
   renderBanner();
   renderHint();
   fillNames();
+  botSync();
 }
 
 /** Online status line: your seat, the connection, the opponent's presence. */
@@ -1115,6 +1283,7 @@ function sideHtml(c, top) {
   const reserve = `<div class="rrow"><span class="dots" aria-hidden="true">${dots}</span><span class="rnum">${t('players.reserveHtml', { n: st.reserve[c] })}</span>${pts}</div>`;
   const clock = session.timed ? `<div class="clock" data-c="${c}"><span class="cd"></span><small class="ct"></small></div>` : '';
   let tags = '';
+  if (vsBot() && session.human === c) tags += `<small class="stag you">${t('players.you')}</small>`;
   if (online) {
     if (session.localPlayer === c) tags += `<small class="stag you">${t('players.you')}</small>`;
     if (session.seats[c] === 'away') tags += `<small class="stag">${t('players.away')}</small>`;
@@ -1134,7 +1303,7 @@ function renderPlayers() {
     el.innerHTML = sideHtml(c, top);
   };
   // you are at the bottom, whichever colour you play (the board itself is never turned: a1 stays bottom-left)
-  const me = online && (session.localPlayer === 'r' || session.localPlayer === 'w') ? session.localPlayer : 'r';
+  const me = (online || vsBot()) && (session.localPlayer === 'r' || session.localPlayer === 'w') ? session.localPlayer : 'r';
   set('side-top', otherColor(me), true);
   set('side-bottom', me, false);
   updateClocks();
@@ -1185,6 +1354,9 @@ function renderStatus() {
   if (st.result) {
     const r = resultText(st);
     html = `<span class="chip ${st.result.winner || 'none'}"></span><strong>${r.title}</strong><span class="evt">${r.sub}</span>`;
+  } else if (vsBot() && session.botToMove) {
+    // milestone 8: shown while the computer thinks (and until its move appears)
+    html = `<span class="chip ${session.bot}"></span><strong class="thinking" id="bot-thinking">${t('bot.thinking')}</strong>`;
   } else {
     html = `<span class="chip ${st.turn}"></span><strong>${t('status.toMove.' + st.turn)}</strong>`;
     const k = st.last && st.last.king;
@@ -1240,6 +1412,12 @@ function renderActions() {
     return;
   }
   if (online) return renderOnlineActions(el, over);
+  if (resignOpen && !over && vsBot()) {
+    el.innerHTML =
+      `<span class="ask">${t('resign.confirm')}</span><button type="button" data-resign="${session.human}">${t('btn.resign')}</button>` +
+      `<button type="button" data-resign="no" aria-label="${t('btn.cancel')}" title="${t('btn.cancel')}">\u2715</button>`;
+    return;
+  }
   if (resignOpen && !over) {
     el.innerHTML =
       `<span class="ask">${t('resign.who')}</span>` +
@@ -1366,10 +1544,13 @@ function renderBanner() {
       exportRow + `</div>`;
     return;
   }
+  // against the computer: its name under the result when it won
+  const bw = st.result.winner;
+  const botWon = vsBot() && bw === session.bot ? `<p class="winner"><span class="disc ${bw}"></span>${nameSlot(bw)}</p>` : '';
   el.innerHTML =
-    `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` +
+    `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + botWon +
     `<div class="brow"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>` +
-    `<button type="button" id="bn-undo">${t('btn.takeBack')}</button>` +
+    `<button type="button" id="bn-undo"${session.canUndo ? '' : ' disabled'}>${t('btn.takeBack')}</button>` +
     `<button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
 }
 
@@ -1377,7 +1558,8 @@ function defaultHint() {
   const st = session.state;
   if (replayView) return t('hint.replay');
   if (st.result) return t('hint.over');
-  if ((session.timed || online) && session.viewing) return t('hint.viewing');
+  if ((session.timed || online || vsBot()) && session.viewing) return t('hint.viewing');
+  if (vsBot() && session.botToMove) return t('hint.opponentTurn');
   if (online && session.localPlayer === 'spectator') return t('hint.spectator');
   if (waitingForOpponent()) return t('online.waitTitle');
   if (online && st.turn !== session.localPlayer) return t('hint.opponentTurn');
@@ -1434,11 +1616,12 @@ function onBoardClick(e) {
   if (!cellEl || !session) return;
   const st = session.state;
   if (st.result) return;
-  if ((session.timed || online) && session.viewing) {
+  if ((session.timed || online || vsBot()) && session.viewing) {
     setNotice(t('err.VIEWING'));
     return;
   }
   if (!session.canMove(st.turn)) {
+    if (vsBot()) setNotice(errText('NOT_YOUR_TURN'));
     const me = online && session.localPlayer;
     if (me === 'r' || me === 'w') setNotice(errText(waitingForOpponent() ? 'WAITING_FOR_OPPONENT' : !session.connected ? 'OFFLINE' : session.pending ? 'PENDING' : st.turn !== me ? 'NOT_YOUR_TURN' : 'NOT_READY'));
     return;
@@ -1604,7 +1787,8 @@ function bindEvents() {
   byId('seeks').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || !lobby) return;
-    if (b.dataset.join) lobbyClaim(b.dataset.join);
+    if (b.dataset.bot) openComputerChoice();
+    else if (b.dataset.join) lobbyClaim(b.dataset.join);
     else if (b.dataset.cancel) lobbySend({ type: 'cancel', seek: b.dataset.cancel });
   });
   byId('btn-settings').addEventListener('click', () => showOverlay('settings'));
@@ -1706,7 +1890,7 @@ function bindEvents() {
       showOverlay('newgame');
     }
   });
-  document.querySelectorAll('input[name="where"], input[name="color"], input[name="who"]').forEach((el) => el.addEventListener('change', updateNewGameForm));
+  document.querySelectorAll('input[name="where"], input[name="color"], input[name="who"], input[name="opponent"]').forEach((el) => el.addEventListener('change', updateNewGameForm));
   window.addEventListener('popstate', () => {
     const m = GAME_PATH.exec(location.pathname);
     if (m && onlineAvailable()) {
@@ -1764,13 +1948,22 @@ function bindEvents() {
     settings.mode = checkedValue('mode') || 'basic';
     settings.winPoints = Math.max(1, Math.min(12, parseInt(byId('winPoints').value, 10) || 6));
     settings.where = onlineAvailable() && checkedValue('where') === 'online' ? 'online' : 'local';
-    settings.onlineColor = checkedValue('color') || 'random';
+    if (settings.where === 'online') settings.onlineColor = checkedValue('color') || 'random';
+    else {
+      settings.opponent = checkedValue('opponent') === 'computer' ? 'computer' : 'person';
+      settings.botLevel = checkedValue('botLevel') || settings.botLevel;
+      if (settings.opponent === 'computer') settings.botColor = checkedValue('color') || 'random';
+    }
+    Object.assign(settings, opponentSettings(settings));
     saveSettings();
     if (settings.where === 'online') {
       createAndOpen();
       return;
     }
-    startGame(gameConfig());
+    if (settings.opponent === 'computer') {
+      const human = settings.botColor === 'random' ? (randomUnit() < 0.5 ? 'r' : 'w') : settings.botColor;
+      startGame(gameConfig(), null, clockOption(), { human, level: settings.botLevel });
+    } else startGame(gameConfig());
     closeOverlays();
   });
 
@@ -1793,6 +1986,7 @@ function boot(data) {
   setInterval(() => {
     if (!session) return;
     if (online) updateClaim();
+    botDeliver();
     if (!session.timed) return;
     if (!session.tick()) updateClocks();
   }, 100);
@@ -1812,8 +2006,11 @@ function boot(data) {
 const hot = typeof window !== 'undefined' && window.claude && window.claude.hot;
 if (hot && hot.snapshot) {
   hot.snapshot(() =>
-    session && !online && !replayView ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
+    session && !online && !replayView && !session.vsBot ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
   );
 }
-if (hot && hot.ready) hot.ready(boot);
-else boot((hot && hot.data) || {});
+// In the computer opponent's Web Worker (milestone 8: it runs this same script) there is no page to start.
+if (typeof document !== 'undefined') {
+  if (hot && hot.ready) hot.ready(boot);
+  else boot((hot && hot.data) || {});
+}

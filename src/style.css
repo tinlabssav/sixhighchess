@@ -136,6 +136,10 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
 .seg label { flex: 1; min-width: 110px; }
 .seg span { display: block; text-align: center; border: 1px solid var(--line); border-radius: var(--r); padding: 7px 10px; }
 .seg input:checked + span { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+#levelSet .seg label { min-width: 84px; }
+/* milestone 8: "Computer is thinking…" in the status line */
+.thinking { animation: thinking 1.4s ease-in-out infinite; }
+@keyframes thinking { 50% { opacity: 0.45; } }
 .field { display: flex; align-items: center; gap: 10px; }
 .field input[type='number'] { width: 70px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: inherit; }
 .check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
@@ -263,7 +267,8 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .seeks td.act { text-align: right; white-space: nowrap; }
 .seeks tr.mine td { background: rgba(255, 255, 255, 0.04); }
 .seeks .minetag { display: block; color: var(--muted); font-size: 12px; }
-.seeks .none { color: var(--muted); font-size: 14px; margin: 4px 0; }
+.seeks .none { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin: 4px 0; }
+.seeks .none p { color: var(--muted); font-size: 14px; margin: 0; flex: 1 1 220px; }
 .seeks bdi { overflow-wrap: anywhere; }
 @media (max-width: 520px) {
   .quick .qrow { grid-template-columns: repeat(4, 1fr); }

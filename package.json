@@ -10,7 +10,9 @@
     "dev": "node build.mjs && wrangler dev",
     "dev:e2e": "node build.mjs && wrangler dev --var TEST_SERVER:1",
     "deploy": "node build.mjs && wrangler deploy",
-    "test:e2e": "node scripts/e2e-online.cjs"
+    "test:e2e": "node scripts/e2e-online.cjs",
+    "bot:ladder": "node scripts/bot-ladder.mjs",
+    "bot:check": "node scripts/bot-check.mjs"
   },
   "engines": {
     "node": ">=18"

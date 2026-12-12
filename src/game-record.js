@@ -105,8 +105,24 @@ export function gameRecordReplay(record) {
  * Builds a record from the data the server sends for a finished game (GET /api/games/<id>) or from a session.
  * Only the listed fields are taken.
  */
+/**
+ * A player name in a record: a name allowed by the name rule (src/names.js), or (milestone 8) the computer's name as
+ * the page writes it, "<name> (<level>)", where both parts follow the name rule, e.g. "Computer (Medium)".
+ * Returns the cleaned name, or null when it is not allowed.
+ */
+export function recordName(text) {
+  if (typeof text !== 'string') return null;
+  const plain = checkName(text);
+  if (plain.ok) return plain.name;
+  const m = /^(.+?) ?\((.+)\)$/.exec(text.trim());
+  if (!m) return null;
+  const a = checkName(m[1]);
+  const b = checkName(m[2]);
+  return a.ok && b.ok ? `${a.name} (${b.name})` : null;
+}
+
 export function gameRecordFrom({ config, timeControl = null, names = null, moves, result = null, endedAt = null, date = null }) {
-  const name = (n) => (typeof n === 'string' && checkName(n).ok ? checkName(n).name : null);
+  const name = (n) => recordName(n);
   return {
     config: gameRecordConfig(config),
     timeControl: timeControl ? { baseMs: timeControl.baseMs, incMs: timeControl.incMs } : null,
@@ -119,7 +135,8 @@ export function gameRecordFrom({ config, timeControl = null, names = null, moves
 
 /**
  * The record of what a session shows (LocalSession, RemoteSession or ReplaySession): its whole move list (after any
- * take-backs: the moves as they stand, not the history) and the game's result. `names` only for online games.
+ * take-backs: the moves as they stand, not the history) and the game's result. `names` for online games and games
+ * against the computer.
  */
 export function gameRecordOfSession(session, { names = null, date = null } = {}) {
   const final = session.finalState;
@@ -217,8 +234,8 @@ function gameTextValue(key, v) {
     case 'red':
     case 'white': {
       if (v === '-') return null;
-      const n = checkName(v);
-      return n.ok ? n.name : undefined;
+      const n = recordName(v);
+      return n === null ? undefined : n;
     }
     case 'result':
       return GAME_TEXT_RESULTS[v.toLowerCase()];

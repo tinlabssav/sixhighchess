@@ -64,6 +64,20 @@
       <label class="opt"><input type="radio" name="where" value="local" checked><span><b data-i18n="ng.local">Local game</b><small data-i18n="ng.local.desc"></small></span></label>
       <label class="opt"><input type="radio" name="where" value="online"><span><b data-i18n="ng.online">Online game</b><small data-i18n="ng.online.desc"></small></span></label>
     </fieldset>
+    <fieldset id="oppSet">
+      <legend data-i18n="ng.opponent">Opponent</legend>
+      <label class="opt"><input type="radio" name="opponent" value="person" checked><span><b data-i18n="ng.opp.person">Another person on this screen</b></span></label>
+      <label class="opt"><input type="radio" name="opponent" value="computer"><span><b data-i18n="ng.opp.computer">Computer</b><small data-i18n="ng.opp.computer.desc"></small></span></label>
+    </fieldset>
+    <fieldset id="levelSet" hidden>
+      <legend data-i18n="ng.level">Level</legend>
+      <div class="seg">
+        <label><input type="radio" name="botLevel" value="beginner"><span data-i18n="bot.level.beginner">Beginner</span></label>
+        <label><input type="radio" name="botLevel" value="easy" checked><span data-i18n="bot.level.easy">Easy</span></label>
+        <label><input type="radio" name="botLevel" value="medium"><span data-i18n="bot.level.medium">Medium</span></label>
+        <label><input type="radio" name="botLevel" value="hard"><span data-i18n="bot.level.hard">Hard</span></label>
+      </div>
+    </fieldset>
     <fieldset>
       <legend data-i18n="ng.mode">Mode</legend>
       <label class="opt"><input type="radio" name="mode" value="basic" checked><span><b data-i18n="mode.classic">Classic</b><small data-i18n="mode.classic.desc"></small></span></label>
@@ -87,7 +101,7 @@
         <label><input type="radio" name="color" value="r"><span data-i18n="color.r">Red</span></label>
         <label><input type="radio" name="color" value="w"><span data-i18n="color.w">White</span></label>
       </div>
-      <p class="muted small" data-i18n="ng.color.note"></p>
+      <p class="muted small" id="colorNote" data-i18n="ng.color.note"></p>
     </fieldset>
     <fieldset id="whoSet" hidden>
       <legend data-i18n="ng.who">Who can join</legend>

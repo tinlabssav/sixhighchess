@@ -13,8 +13,9 @@ no chat at launch; server is authoritative for rules and clocks.
 | 5 | Identity: guest id and display name, accounts later (OAuth) | History tied to a player | Guest names built; confirm on the live site (accounts later) |
 | 6 | Lobby and matchmaking: open games list, quick pairing by time control (ratings moved after accounts) | Strangers find each other | Built; confirm on the live site |
 | 7 | Persistence and replay: stored finished games with links, export and import | Permanent game pages | Built; confirm on the live site |
-| 8 | Launch prep: domain, privacy policy (EU), report button, monitoring, spend alerts, mobile UI, name and font rights | Safe to announce | |
-| 9 | Later: AI opponent, tournaments, puzzles | | |
+| 8 | Computer opponent: a local game against the computer in the browser, four levels, works offline | One person can play alone | Built; confirm on the live site |
+| 9 | Launch prep: domain, privacy policy (EU), report button, monitoring, spend alerts, mobile UI, name and font rights | Safe to announce | |
+| 10 | Later: tournaments, puzzles | | |
 
 Notes on milestone 1:
 - Deployed on the `turrifex` Worker (workers.dev address); the game is at `/` and the WebSocket echo test at `/echo`.
@@ -46,7 +47,7 @@ Notes on milestone 5:
 - Also decided here (to confirm): invisible "letters" (Hangul fillers, variation selectors) and other white space
   (tabs, no-break spaces) are refused; at most 3 combining marks per visible character; `administrator`, `official`
   and `root` are reserved too; a seat in a game saved before names gets its name when its player next joins.
-- Known gaps: no profanity list yet (`BLOCKED_WORDS` is empty, to be decided); no Report button (milestone 8); look-alike
+- Known gaps: no profanity list yet (`BLOCKED_WORDS` is empty, to be decided); no Report button (milestone 9); look-alike
   letters from other scripts (a Cyrillic "а" in "аdmin") are not caught; the zero-width non-joiner some Persian and
   Indic names use is refused; a name is not unique, and nothing stops someone choosing another player's name.
 
@@ -87,5 +88,33 @@ Notes on milestone 7:
   shows no clock times (the record has none); local games have no names in the file (`-`); there is no list of your
   own past games (needs accounts and a database index, see ARCHITECTURE.md); stored finished games keep their seat
   tokens for the year (server-side only, needed for the rematch while it lasts).
+
+Notes on milestone 8:
+- Decided: local games only, in the browser (also the offline file); no bot games online, no bots in the lobby, no
+  ratings. The search runs in a Web Worker (the page's own script, started from a Blob URL). Four levels: Beginner,
+  Easy, Medium, Hard (Hard thinks up to about 3 s a move). Take-back removes your last move and the computer's reply.
+  An empty lobby has a "Play against the computer" button that opens New game with the computer chosen. Details:
+  ARCHITECTURE.md, "Computer opponent".
+- Ladder (`npm run bot:ladder`, 40 games per pairing and mode, 240 games in all, colours alternating, Marathon to 6
+  points; stronger level first):
+
+  | Pairing | Mode | Wins | Losses | Draws | Score |
+  |---|---|---|---|---|---|
+  | Easy - Beginner | Classic | 36 | 4 | 0 | 90% |
+  | Easy - Beginner | Marathon | 40 | 0 | 0 | 100% |
+  | Medium - Easy | Classic | 37 | 3 | 0 | 93% |
+  | Medium - Easy | Marathon | 40 | 0 | 0 | 100% |
+  | Hard - Medium | Classic | 37 | 3 | 0 | 93% |
+  | Hard - Medium | Marathon | 40 | 0 | 0 | 100% |
+
+  The stronger level won about equally often as red and as white; no game reached the 300-ply limit. Caveat: the
+  ladder ran four games at once on four CPUs, and there Hard's longest move took 3.09 s against its budget of 2.8 s
+  (2.95 s in Classic). `npm run bot:check` on an idle machine (300 positions per level, 50 for Hard, untimed and
+  timed): every move legal, at most 6 ms over budget.
+- The single-file page grew from 331.6 KB to 363.9 KB (+32 KB: the engine's search interface, the bot, its session,
+  the page code and six languages of text).
+- Known gaps: the evaluation weights are reasoned from the rules, not tuned by self-play (to be reviewed separately);
+  the computer's strength is not calibrated against people; a game against the computer is not restored after a page
+  reload (like hot-seat games); Hard can run a little over its budget on a busy machine.
 
 Open before public launch: rights to the name Six MaKING; Abolition font licence; privacy policy.
