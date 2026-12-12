@@ -17,4 +17,8 @@ export const RETENTION = Object.freeze({
   addressCountMs: RETENTION_HOUR,
   /** A public game's listing in the lobby (creator's name, settings, address hash) is dropped after this long at most. */
   lobbyListingMs: RETENTION_HOUR,
+  /** Milestone 9: a report (game id, reason, text, time, a hash for "once per game") is deleted this long after it was made. */
+  reportMs: 90 * RETENTION_DAY,
+  /** Milestone 9: report and admin sign-in counts per client (keyed hash of the address and the times), kept this long. */
+  reportAddressMs: RETENTION_HOUR,
 });

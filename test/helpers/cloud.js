@@ -20,8 +20,18 @@ export class FakeStorage {
     this.puts++;
     this.data.set(k, structuredClone(v));
   }
+  async delete(k) {
+    return this.data.delete(k);
+  }
+  async list({ prefix = '' } = {}) {
+    const keys = [...this.data.keys()].filter((k) => k.startsWith(prefix)).sort();
+    return new Map(keys.map((k) => [k, structuredClone(this.data.get(k))]));
+  }
   async deleteAll() {
     this.data.clear();
+  }
+  async getAlarm() {
+    return this.alarm;
   }
   async setAlarm(t) {
     this.alarm = t;
@@ -65,6 +75,13 @@ export class FakeSocket {
 }
 
 const pad = (n) => String(n).padStart(8, '0');
+/** A valid game id (GAME_ID_PATTERN: 12 characters of a-z without l and o, and 2-9) made from a counter. */
+const ID_ABC = 'abcdefghijkmnpqrstuvwxyz23456789';
+const gameIdFor = (n) => {
+  let s = '';
+  for (let i = 0; i < 8; i++, n = Math.floor(n / 32)) s = ID_ABC[n % 32] + s;
+  return 'game' + s;
+};
 
 export function makeCloud({ limit = 20 } = {}) {
   const cloud = { now: 1000, games: new Map(), created: [], limiterCounts: new Map(), limit, allSockets: [] };
@@ -127,7 +144,7 @@ export function makeCloud({ limit = 20 } = {}) {
 
   /** What createWithFreshId does in the Worker. */
   cloud.createGame = async (options) => {
-    const id = `game${pad(++gameN)}`;
+    const id = gameIdFor(++gameN);
     const obj = makeGameObject(id);
     cloud.games.set(id, obj);
     const res = await obj.current.create({ ...options, id }, cloud.now);

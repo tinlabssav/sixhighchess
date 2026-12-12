@@ -4,10 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Turrifex</title>
-<meta name="claude:search" content="Turrifex is a two-player abstract strategy game based on Six MaKING by József Dorsonczky. Red and white wooden disks are stacked into towers that move like chess pieces on a wooden 5x5 board, and the goal is to build a six-disk King with your colour on top. This page plays it on one screen in a classic mode and a marathon mode where each King scores. Dark minimalist look, undo and move list.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@600&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<meta name="description" content="Turrifex is a two-player strategy game based on Six MaKING by József Dorsonczky: stack red and white disks into towers that move like chess pieces, and be first to build a six-disk King. Play on one screen, against the computer, or online.">
+<script>
+// The IBM Plex fonts are our own files (/fonts/); the offline copy of this page uses system fonts instead.
+if (location.protocol === 'https:' || location.protocol === 'http:') {
+  var fontCss = document.createElement('link');
+  fontCss.rel = 'stylesheet';
+  fontCss.href = '/fonts/fonts.css';
+  document.head.appendChild(fontCss);
+}
+</script>
 <style>
 /* Design plan: near-black neutral grey chrome (no blue), a walnut-and-maple wooden board, sharp 2px corners.
    One loud thing: the condensed all-caps title. Layout: board left, controls right. Single dark theme by choice. */
@@ -16,6 +22,17 @@
   src:  local('Abolition'), local('Abolition Regular'), local('Abolition-Regular');
   font-weight: 400;
   font-display: swap;
+}
+/* Milestone 9: "Turrifex Title" is Saira Extra Condensed SemiBold (SIL Open Font License 1.1, see THIRD-PARTY.md),
+   subset to Latin and Latin Extended-A (all letters of en, hu, de, fr, es) and renamed, as the licence asks of a
+   changed copy. build.mjs embeds it so the offline file looks the same. An installed original Saira is preferred.
+   Saira has no Cyrillic: Russian headings use the next font in --title. */
+@font-face {
+  font-family: 'Turrifex Title';
+  src: local('Saira Extra Condensed SemiBold'), local('SairaExtraCondensed-SemiBold'), url(data:font/woff2;base64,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) format('woff2');
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A0-017F, U+2010-2027, U+2030-203A, U+20AC, U+2122, U+2212;
 }
 :root {
   --bg: #111111;
@@ -31,7 +48,7 @@
   --good: #46c79a;
   --bad: #f07a72;
   --r: 2px;
-  --title: 'Abolition', 'Saira Extra Condensed', 'Arial Narrow', Impact, sans-serif;
+  --title: 'Abolition', 'Turrifex Title', 'Arial Narrow', 'Roboto Condensed', 'Liberation Sans Narrow', Impact, sans-serif;
   --body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
   color-scheme: dark;
@@ -296,6 +313,51 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .netbar .info { color: var(--muted); }
 .mactions .playon { color: var(--ink); border: 1px solid var(--line); padding: 4px 10px; }
 
+/* Milestone 9: Report and Delete this game */
+button.danger { background: var(--bad); color: #1a0705; border: 1px solid var(--bad); border-radius: var(--r); padding: 6px 14px; font-weight: 600; cursor: pointer; }
+#report-close, #delgame-close { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }
+label.stacked { display: block; margin: 12px 0 6px; }
+.loadtext.short { min-height: 90px; font: 14px/1.45 var(--body); }
+.count { margin: 2px 0 0; text-align: right; }
+.brow.mod { margin-top: 10px; gap: 18px; }
+.brow.mod .linkbtn.quiet { align-self: center; }
+.brow.mod .linkbtn { border: 0; background: none; padding: 0; }
+
+/* Milestone 9: the admin page (/admin) */
+.adminpage { max-width: 900px; margin: 0 auto; padding: 14px 20px 40px; display: flex; flex-direction: column; gap: 16px; }
+.adminlogin { max-width: 420px; }
+.admintoken { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: 14px var(--mono); }
+.adminbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.adminbar h2 { margin: 0; font: 600 26px/1 var(--title); text-transform: uppercase; letter-spacing: 0.03em; }
+.adminbar .check { margin-left: auto; }
+.adminbar button, .arow button:not(.danger) { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 5px 11px; cursor: pointer; }
+.adminmsg { margin: 0; min-height: 1.2em; color: var(--bad); }
+.adminmsg.ok { color: var(--good); }
+.adminlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.areport { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); padding: 10px 12px; }
+.areport.handled { opacity: 0.6; }
+.ahead { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; font-size: 14px; }
+.ahead time { color: var(--muted); font-family: var(--mono); }
+.ahead a { color: var(--accent); }
+.achip { border: 1px solid var(--good); color: var(--good); border-radius: var(--r); padding: 0 6px; font-size: 12px; }
+.atext { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.arow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.arow .ask { margin-right: 6px; }
+
+/* Milestone 9: footer links, and the Privacy, Terms and Credits texts */
+.foot { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin-top: auto; padding-top: 6px; }
+.foot .linkbtn.quiet { align-self: center; font-size: 13px; }
+.lobbyfoot { margin-top: 14px; }
+.draftmark { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: var(--r); color: var(--accent); font-weight: 600; }
+.legalbody { max-height: min(65vh, 640px); overflow-y: auto; padding-right: 6px; }
+.legalbody h3 { margin: 16px 0 6px; font-size: 15px; }
+.legalbody p, .legalbody li { color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; }
+.legalbody p { margin: 0 0 9px; }
+.legalbody ul { margin: 0 0 9px; }
+.legalbody ul { padding-left: 20px; }
+.legalbody a { color: var(--accent); }
+#legal-close { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }
+
 </style>
 </head>
 <body>
@@ -340,7 +402,34 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
       <div id="side-bottom" class="pside"></div>
     </aside>
   </main>
+  <nav class="foot" aria-label="Legal">
+    <button type="button" class="linkbtn quiet" data-legal="privacy" data-i18n="footer.privacy">Privacy</button>
+    <button type="button" class="linkbtn quiet" data-legal="terms" data-i18n="footer.terms">Terms</button>
+    <button type="button" class="linkbtn quiet" data-legal="credits" data-i18n="footer.credits">Credits</button>
+  </nav>
 </div>
+
+<section id="admin" class="adminpage" hidden>
+  <header class="top"><div class="brand"><h1 class="wordmark" data-i18n="app.name">Turrifex</h1><span class="tag" data-i18n="admin.title">Admin</span></div></header>
+  <form id="admin-login" class="card adminlogin" autocomplete="off" hidden>
+    <label class="stacked" for="adminToken" data-i18n="admin.tokenLabel">Admin token</label>
+    <input type="password" id="adminToken" class="admintoken" autocomplete="off" spellcheck="false">
+    <p class="muted small" data-i18n="admin.tokenNote"></p>
+    <p id="admin-login-msg" class="ngerror" role="alert"></p>
+    <div class="row"><button type="submit" class="primary" data-i18n="admin.signIn">Sign in</button></div>
+  </form>
+  <div id="admin-main" hidden>
+    <div class="adminbar">
+      <h2 data-i18n="admin.reports">Reports</h2><span id="admin-count" class="muted"></span>
+      <label class="check"><input type="checkbox" id="admin-showHandled"> <span data-i18n="admin.showHandled"></span></label>
+      <button type="button" id="admin-refresh" data-i18n="admin.refresh">Refresh</button>
+      <button type="button" id="admin-signout" data-i18n="admin.signOut">Sign out</button>
+    </div>
+    <p id="admin-msg" class="adminmsg" role="status"></p>
+    <ol id="admin-reports" class="adminlist"></ol>
+    <p id="admin-empty" class="muted"></p>
+  </div>
+</section>
 
 <div id="newgame" class="overlay" hidden>
   <div class="card" role="dialog" aria-labelledby="newgame-title">
@@ -423,6 +512,47 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
       <div id="seeks" class="seeks"></div>
       <p id="lobby-waiting" class="muted small"></p>
     </section>
+    <nav class="foot lobbyfoot" aria-label="Legal">
+      <button type="button" class="linkbtn quiet" data-legal="privacy" data-i18n="footer.privacy">Privacy</button>
+      <button type="button" class="linkbtn quiet" data-legal="terms" data-i18n="footer.terms">Terms</button>
+      <button type="button" class="linkbtn quiet" data-legal="credits" data-i18n="footer.credits">Credits</button>
+    </nav>
+  </div>
+</div>
+
+<div id="report" class="overlay" hidden>
+  <div class="card" role="dialog" aria-labelledby="report-title">
+    <div class="cardhead"><h2 id="report-title" data-i18n="report.title">Report this game</h2><button type="button" id="report-close" data-i18n="btn.close">Close</button></div>
+    <p class="muted small" data-i18n="report.intro"></p>
+    <fieldset>
+      <legend data-i18n="report.reason">Reason</legend>
+      <label class="opt"><input type="radio" name="reportReason" value="offensiveName"><span><b data-i18n="report.reason.offensiveName">Offensive name</b></span></label>
+      <label class="opt"><input type="radio" name="reportReason" value="abuse"><span><b data-i18n="report.reason.abuse">Abusive behaviour</b></span></label>
+      <label class="opt"><input type="radio" name="reportReason" value="cheating"><span><b data-i18n="report.reason.cheating">Cheating</b></span></label>
+      <label class="opt"><input type="radio" name="reportReason" value="other"><span><b data-i18n="report.reason.other">Other</b></span></label>
+    </fieldset>
+    <label class="stacked" for="reportText" data-i18n="report.text">Details (optional)</label>
+    <textarea id="reportText" class="loadtext short" rows="4" maxlength="500" dir="auto" spellcheck="true" autocomplete="off"></textarea>
+    <p id="reportCount" class="muted small count"></p>
+    <p id="report-error" class="ngerror" role="alert"></p>
+    <div class="row"><button type="button" class="primary" id="btn-sendreport" data-i18n="report.send">Send report</button></div>
+  </div>
+</div>
+
+<div id="delgame" class="overlay" hidden>
+  <div class="card" role="alertdialog" aria-labelledby="delgame-title" aria-describedby="delgame-text">
+    <div class="cardhead"><h2 id="delgame-title" data-i18n="btn.deleteGame">Delete this game</h2><button type="button" id="delgame-close" data-i18n="btn.cancel">Cancel</button></div>
+    <p id="delgame-text" data-i18n="delete.text"></p>
+    <p id="delgame-error" class="ngerror" role="alert"></p>
+    <div class="row"><button type="button" class="danger" id="btn-delgame" data-i18n="delete.yes">Delete for everyone</button></div>
+  </div>
+</div>
+
+<div id="legal" class="overlay" hidden>
+  <div class="card wide" role="dialog" aria-labelledby="legal-title">
+    <div class="cardhead"><h2 id="legal-title"></h2><button type="button" id="legal-close" data-i18n="btn.close">Close</button></div>
+    <p id="legal-draft" class="draftmark" hidden></p>
+    <div id="legal-body" class="legalbody"></div>
   </div>
 </div>
 
@@ -1886,6 +2016,63 @@ const STRINGS = {
     'rules.controls':
       'Click an empty square to place. Click a tower to pick it up, or one of its disks to take that disk and those above it. Click a highlighted tower to move. <code>Esc</code> cancels. Keys: <code>1</code>–<code>9</code> disks to move, <code>U</code> undo, <code>R</code> redo, <code>N</code> new game, arrows step through the game. <code>↑</code>/<code>↓</code> change the number of disks; going below one puts the tower down.',
     'rules.credit': 'Turrifex is based on Six MaKING, a game by József Dorsonczky.',
+    'btn.report': 'Report',
+    'btn.deleteGame': 'Delete this game',
+    'report.title': 'Report this game',
+    'report.intro': 'Tell us what went wrong in this game. The person who runs Turrifex reads reports; they are kept for 90 days and then deleted.',
+    'report.reason': 'Reason',
+    'report.reason.offensiveName': 'Offensive name',
+    'report.reason.abuse': 'Abusive behaviour',
+    'report.reason.cheating': 'Cheating',
+    'report.reason.other': 'Other',
+    'report.text': 'Details (optional)',
+    'report.count': '{n} / {max}',
+    'report.send': 'Send report',
+    'report.pickReason': 'Choose a reason.',
+    'report.sent': 'Thank you. Your report has been sent.',
+    'delete.text': 'This deletes the game for everyone: its moves, names and result. The link will then say that the game no longer exists. This cannot be undone.',
+    'delete.yes': 'Delete for everyone',
+    'delete.done': 'The game has been deleted.',
+    'mod.err.NOT_A_PLAYER': 'Only the players of this game can do this.',
+    'mod.err.ALREADY_REPORTED': 'You have already reported this game.',
+    'mod.err.TOO_MANY_REPORTS': 'Too many reports right now. Please try again later.',
+    'mod.err.TEXT_TOO_LONG': 'The text is too long: at most 500 characters.',
+    'mod.err.GAME_NOT_FINISHED': 'A game can only be deleted after it has ended.',
+    'mod.err.NO_SUCH_GAME': 'This game no longer exists.',
+    'mod.err.NETWORK': 'No answer from the server. Check your connection and try again.',
+    'admin.title': 'Admin',
+    'admin.tokenLabel': 'Admin token',
+    'admin.tokenNote': 'The token is kept only in this browser tab and is forgotten when you close it.',
+    'admin.signIn': 'Sign in',
+    'admin.signOut': 'Sign out',
+    'admin.wrongToken': 'Wrong token.',
+    'admin.locked': { one: 'Too many failed attempts. Try again in {n} minute.', other: 'Too many failed attempts. Try again in {n} minutes.' },
+    'admin.reports': 'Reports',
+    'admin.count': '{n} open',
+    'admin.showHandled': 'Show handled reports',
+    'admin.refresh': 'Refresh',
+    'admin.none': 'No reports.',
+    'admin.noneOpen': 'No open reports.',
+    'admin.openGame': 'Open game',
+    'admin.handled': 'Handled',
+    'admin.markHandled': 'Mark handled',
+    'admin.markOpen': 'Mark not handled',
+    'admin.takedown': 'Take game down',
+    'admin.takedownConfirm': 'Take this game down for everyone? Its record is deleted, it leaves the lobby, and its link stops working.',
+    'admin.takenDown': 'The game has been taken down.',
+    'admin.alreadyGone': 'The game no longer existed.',
+    'admin.failed': 'The request failed. Check your connection and try again.',
+    'admin.noText': '(no text)',
+    'footer.privacy': 'Privacy',
+    'footer.terms': 'Terms',
+    'footer.credits': 'Credits',
+    'legal.privacy.title': 'Privacy Policy',
+    'legal.terms.title': 'Terms of Use',
+    'legal.credits.title': 'Credits',
+    'legal.draft': 'DRAFT: this text has not been reviewed yet and may change.',
+    'legal.licence': 'Read the font licence (SIL Open Font License 1.1)',
+    'dur.days': { one: '{n} day', other: '{n} days' },
+    'dur.hours': { one: '{n} hour', other: '{n} hours' },
   },
 
   hu: {
@@ -2220,6 +2407,63 @@ const STRINGS = {
     'rules.controls':
       'Kattints egy üres mezőre a lerakáshoz. Kattints egy toronyra a felvételhez, vagy egyik korongjára, hogy az és a fölötte lévők legyenek kijelölve. Kattints egy kiemelt toronyra a lépéshez. <code>Esc</code>: mégse. Billentyűk: <code>1</code>–<code>9</code> a mozgatott korongok száma, <code>U</code> visszavonás, <code>R</code> újra, <code>N</code> új játék, nyilak: lépkedés a játszmában. <code>↑</code>/<code>↓</code>: a kijelölt korongok számának változtatása; eggyel alá lépve leteszed a tornyot.',
     'rules.credit': 'A Turrifex Dorsonczky József Six MaKING című játékán alapul.',
+    'btn.report': 'Jelentés',
+    'btn.deleteGame': 'Játszma törlése',
+    'report.title': 'Játszma jelentése',
+    'report.intro': 'Írd meg, mi történt ebben a játszmában. A jelentéseket a Turrifex üzemeltetője olvassa el; 90 napig őrizzük meg, utána töröljük őket.',
+    'report.reason': 'Ok',
+    'report.reason.offensiveName': 'Sértő név',
+    'report.reason.abuse': 'Bántó viselkedés',
+    'report.reason.cheating': 'Csalás',
+    'report.reason.other': 'Egyéb',
+    'report.text': 'Részletek (nem kötelező)',
+    'report.count': '{n} / {max}',
+    'report.send': 'Jelentés küldése',
+    'report.pickReason': 'Válassz egy okot.',
+    'report.sent': 'Köszönjük. A jelentést elküldtük.',
+    'delete.text': 'Ezzel mindenki számára törlöd a játszmát: a lépéseit, a neveket és az eredményt. A link ezután azt mutatja, hogy a játszma már nem létezik. Ez nem vonható vissza.',
+    'delete.yes': 'Törlés mindenkinek',
+    'delete.done': 'A játszmát töröltük.',
+    'mod.err.NOT_A_PLAYER': 'Ezt csak a játszma játékosai tehetik meg.',
+    'mod.err.ALREADY_REPORTED': 'Ezt a játszmát már jelentetted.',
+    'mod.err.TOO_MANY_REPORTS': 'Most túl sok a jelentés. Próbáld újra később.',
+    'mod.err.TEXT_TOO_LONG': 'Túl hosszú a szöveg: legfeljebb 500 karakter lehet.',
+    'mod.err.GAME_NOT_FINISHED': 'Egy játszmát csak a vége után lehet törölni.',
+    'mod.err.NO_SUCH_GAME': 'Ez a játszma már nem létezik.',
+    'mod.err.NETWORK': 'Nem válaszol a szerver. Ellenőrizd a kapcsolatot, és próbáld újra.',
+    'admin.title': 'Adminisztráció',
+    'admin.tokenLabel': 'Admin token',
+    'admin.tokenNote': 'A tokent csak ez a böngészőlap őrzi meg, és bezáráskor elfelejti.',
+    'admin.signIn': 'Belépés',
+    'admin.signOut': 'Kilépés',
+    'admin.wrongToken': 'Hibás token.',
+    'admin.locked': 'Túl sok sikertelen próbálkozás. Próbáld újra {n} perc múlva.',
+    'admin.reports': 'Jelentések',
+    'admin.count': '{n} nyitott',
+    'admin.showHandled': 'Kezelt jelentések mutatása',
+    'admin.refresh': 'Frissítés',
+    'admin.none': 'Nincs jelentés.',
+    'admin.noneOpen': 'Nincs nyitott jelentés.',
+    'admin.openGame': 'Játszma megnyitása',
+    'admin.handled': 'Kezelve',
+    'admin.markHandled': 'Kezeltnek jelöl',
+    'admin.markOpen': 'Kezeletlennek jelöl',
+    'admin.takedown': 'Játszma eltávolítása',
+    'admin.takedownConfirm': 'Eltávolítod mindenki számára ezt a játszmát? A rekordja törlődik, eltűnik a lobbyból, és a linkje nem működik többé.',
+    'admin.takenDown': 'A játszmát eltávolítottuk.',
+    'admin.alreadyGone': 'A játszma már nem létezett.',
+    'admin.failed': 'A kérés nem sikerült. Ellenőrizd a kapcsolatot, és próbáld újra.',
+    'admin.noText': '(nincs szöveg)',
+    'footer.privacy': 'Adatvédelem',
+    'footer.terms': 'Feltételek',
+    'footer.credits': 'Köszönet',
+    'legal.privacy.title': 'Adatvédelmi tájékoztató',
+    'legal.terms.title': 'Felhasználási feltételek',
+    'legal.credits.title': 'Köszönetnyilvánítás',
+    'legal.draft': 'TERVEZET: ezt a szöveget még nem ellenőrizték, és változhat.',
+    'legal.licence': 'A betűtípusok licence (SIL Open Font License 1.1)',
+    'dur.days': '{n} nap',
+    'dur.hours': '{n} óra',
   },
 
   de: {
@@ -2554,6 +2798,63 @@ const STRINGS = {
     'rules.controls':
       'Klicke auf ein leeres Feld, um zu setzen. Klicke auf einen Stapel, um ihn aufzunehmen, oder auf eine seiner Scheiben, um diese und alle darüber zu nehmen. Klicke auf einen markierten Stapel, um zu ziehen. <code>Esc</code> bricht ab. Tasten: <code>1</code>–<code>9</code> Anzahl der Scheiben, <code>U</code> zurück, <code>R</code> wiederholen, <code>N</code> neues Spiel, Pfeile blättern durch die Partie. <code>↑</code>/<code>↓</code> ändern die Anzahl der Scheiben; unter eins wird der Stapel abgelegt.',
     'rules.credit': 'Turrifex basiert auf Six MaKING, einem Spiel von József Dorsonczky.',
+    'btn.report': 'Melden',
+    'btn.deleteGame': 'Diese Partie löschen',
+    'report.title': 'Diese Partie melden',
+    'report.intro': 'Sag uns, was in dieser Partie schiefging. Meldungen liest die Person, die Turrifex betreibt; sie werden 90 Tage aufbewahrt und dann gelöscht.',
+    'report.reason': 'Grund',
+    'report.reason.offensiveName': 'Beleidigender Name',
+    'report.reason.abuse': 'Beleidigendes Verhalten',
+    'report.reason.cheating': 'Betrug',
+    'report.reason.other': 'Sonstiges',
+    'report.text': 'Einzelheiten (freiwillig)',
+    'report.count': '{n} / {max}',
+    'report.send': 'Meldung senden',
+    'report.pickReason': 'Wähle einen Grund.',
+    'report.sent': 'Danke. Deine Meldung wurde gesendet.',
+    'delete.text': 'Damit wird die Partie für alle gelöscht: Züge, Namen und Ergebnis. Der Link zeigt danach, dass es die Partie nicht mehr gibt. Das lässt sich nicht rückgängig machen.',
+    'delete.yes': 'Für alle löschen',
+    'delete.done': 'Die Partie wurde gelöscht.',
+    'mod.err.NOT_A_PLAYER': 'Das können nur die Spieler dieser Partie.',
+    'mod.err.ALREADY_REPORTED': 'Du hast diese Partie bereits gemeldet.',
+    'mod.err.TOO_MANY_REPORTS': 'Gerade gibt es zu viele Meldungen. Bitte versuche es später noch einmal.',
+    'mod.err.TEXT_TOO_LONG': 'Der Text ist zu lang: höchstens 500 Zeichen.',
+    'mod.err.GAME_NOT_FINISHED': 'Eine Partie kann erst nach ihrem Ende gelöscht werden.',
+    'mod.err.NO_SUCH_GAME': 'Diese Partie gibt es nicht mehr.',
+    'mod.err.NETWORK': 'Keine Antwort vom Server. Prüfe deine Verbindung und versuche es noch einmal.',
+    'admin.title': 'Verwaltung',
+    'admin.tokenLabel': 'Admin-Token',
+    'admin.tokenNote': 'Das Token bleibt nur in diesem Browser-Tab und wird beim Schließen vergessen.',
+    'admin.signIn': 'Anmelden',
+    'admin.signOut': 'Abmelden',
+    'admin.wrongToken': 'Falsches Token.',
+    'admin.locked': { one: 'Zu viele Fehlversuche. Versuche es in {n} Minute noch einmal.', other: 'Zu viele Fehlversuche. Versuche es in {n} Minuten noch einmal.' },
+    'admin.reports': 'Meldungen',
+    'admin.count': '{n} offen',
+    'admin.showHandled': 'Erledigte Meldungen zeigen',
+    'admin.refresh': 'Aktualisieren',
+    'admin.none': 'Keine Meldungen.',
+    'admin.noneOpen': 'Keine offenen Meldungen.',
+    'admin.openGame': 'Partie öffnen',
+    'admin.handled': 'Erledigt',
+    'admin.markHandled': 'Als erledigt markieren',
+    'admin.markOpen': 'Als offen markieren',
+    'admin.takedown': 'Partie entfernen',
+    'admin.takedownConfirm': 'Diese Partie für alle entfernen? Ihr Datensatz wird gelöscht, sie verschwindet aus der Lobby und ihr Link funktioniert nicht mehr.',
+    'admin.takenDown': 'Die Partie wurde entfernt.',
+    'admin.alreadyGone': 'Die Partie gab es schon nicht mehr.',
+    'admin.failed': 'Die Anfrage ist fehlgeschlagen. Prüfe deine Verbindung und versuche es noch einmal.',
+    'admin.noText': '(kein Text)',
+    'footer.privacy': 'Datenschutz',
+    'footer.terms': 'Nutzungsbedingungen',
+    'footer.credits': 'Danksagung',
+    'legal.privacy.title': 'Datenschutzerklärung',
+    'legal.terms.title': 'Nutzungsbedingungen',
+    'legal.credits.title': 'Danksagung',
+    'legal.draft': 'ENTWURF: Dieser Text wurde noch nicht geprüft und kann sich ändern.',
+    'legal.licence': 'Die Schriftlizenz lesen (SIL Open Font License 1.1)',
+    'dur.days': { one: '{n} Tag', other: '{n} Tage' },
+    'dur.hours': { one: '{n} Stunde', other: '{n} Stunden' },
   },
 
   fr: {
@@ -2888,6 +3189,63 @@ const STRINGS = {
     'rules.controls':
       'Cliquez sur une case vide pour poser un disque. Cliquez sur une pile pour la prendre, ou sur l\'un de ses disques pour prendre ce disque et ceux du dessus. Cliquez sur une pile en surbrillance pour jouer. <code>Échap</code> annule. Touches : <code>1</code>–<code>9</code> nombre de disques, <code>U</code> annuler, <code>R</code> rétablir, <code>N</code> nouvelle partie, flèches pour parcourir la partie. <code>↑</code>/<code>↓</code> changent le nombre de disques ; en dessous de un, la pile est reposée.',
     'rules.credit': 'Turrifex est inspiré de Six MaKING, un jeu de József Dorsonczky.',
+    'btn.report': 'Signaler',
+    'btn.deleteGame': 'Supprimer cette partie',
+    'report.title': 'Signaler cette partie',
+    'report.intro': 'Dites-nous ce qui s’est mal passé dans cette partie. Les signalements sont lus par la personne qui gère Turrifex ; ils sont conservés 90 jours, puis supprimés.',
+    'report.reason': 'Motif',
+    'report.reason.offensiveName': 'Nom offensant',
+    'report.reason.abuse': 'Comportement abusif',
+    'report.reason.cheating': 'Triche',
+    'report.reason.other': 'Autre',
+    'report.text': 'Détails (facultatif)',
+    'report.count': '{n} / {max}',
+    'report.send': 'Envoyer le signalement',
+    'report.pickReason': 'Choisissez un motif.',
+    'report.sent': 'Merci. Votre signalement a été envoyé.',
+    'delete.text': 'La partie sera supprimée pour tout le monde : ses coups, les noms et le résultat. Le lien indiquera ensuite que la partie n’existe plus. Cette action est définitive.',
+    'delete.yes': 'Supprimer pour tous',
+    'delete.done': 'La partie a été supprimée.',
+    'mod.err.NOT_A_PLAYER': 'Seuls les joueurs de cette partie peuvent le faire.',
+    'mod.err.ALREADY_REPORTED': 'Vous avez déjà signalé cette partie.',
+    'mod.err.TOO_MANY_REPORTS': 'Trop de signalements en ce moment. Réessayez plus tard.',
+    'mod.err.TEXT_TOO_LONG': 'Le texte est trop long : 500 caractères au maximum.',
+    'mod.err.GAME_NOT_FINISHED': 'Une partie ne peut être supprimée qu’une fois terminée.',
+    'mod.err.NO_SUCH_GAME': 'Cette partie n’existe plus.',
+    'mod.err.NETWORK': 'Pas de réponse du serveur. Vérifiez votre connexion et réessayez.',
+    'admin.title': 'Administration',
+    'admin.tokenLabel': 'Jeton d’administration',
+    'admin.tokenNote': 'Le jeton est gardé seulement dans cet onglet et oublié à sa fermeture.',
+    'admin.signIn': 'Se connecter',
+    'admin.signOut': 'Se déconnecter',
+    'admin.wrongToken': 'Jeton incorrect.',
+    'admin.locked': { one: 'Trop d’échecs. Réessayez dans {n} minute.', other: 'Trop d’échecs. Réessayez dans {n} minutes.' },
+    'admin.reports': 'Signalements',
+    'admin.count': { one: '{n} ouvert', other: '{n} ouverts' },
+    'admin.showHandled': 'Afficher les signalements traités',
+    'admin.refresh': 'Actualiser',
+    'admin.none': 'Aucun signalement.',
+    'admin.noneOpen': 'Aucun signalement ouvert.',
+    'admin.openGame': 'Ouvrir la partie',
+    'admin.handled': 'Traité',
+    'admin.markHandled': 'Marquer comme traité',
+    'admin.markOpen': 'Marquer comme non traité',
+    'admin.takedown': 'Retirer la partie',
+    'admin.takedownConfirm': 'Retirer cette partie pour tout le monde ? Son enregistrement est supprimé, elle quitte le salon et son lien ne fonctionne plus.',
+    'admin.takenDown': 'La partie a été retirée.',
+    'admin.alreadyGone': 'La partie n’existait déjà plus.',
+    'admin.failed': 'La requête a échoué. Vérifiez votre connexion et réessayez.',
+    'admin.noText': '(pas de texte)',
+    'footer.privacy': 'Confidentialité',
+    'footer.terms': 'Conditions',
+    'footer.credits': 'Crédits',
+    'legal.privacy.title': 'Politique de confidentialité',
+    'legal.terms.title': 'Conditions d’utilisation',
+    'legal.credits.title': 'Crédits',
+    'legal.draft': 'BROUILLON : ce texte n’a pas encore été vérifié et peut changer.',
+    'legal.licence': 'Lire la licence des polices (SIL Open Font License 1.1)',
+    'dur.days': { one: '{n} jour', other: '{n} jours' },
+    'dur.hours': { one: '{n} heure', other: '{n} heures' },
   },
 
   ru: {
@@ -3222,6 +3580,63 @@ const STRINGS = {
     'rules.controls':
       'Нажмите на пустую клетку, чтобы поставить диск. Нажмите на башню, чтобы взять её, или на один из дисков, чтобы взять этот диск и все выше. Нажмите на подсвеченную башню, чтобы сходить. <code>Esc</code> — отмена. Клавиши: <code>1</code>–<code>9</code> — число дисков, <code>U</code> — отмена хода, <code>R</code> — вернуть, <code>N</code> — новая игра, стрелки — просмотр партии. <code>↑</code>/<code>↓</code> меняют число дисков; ниже одного башня опускается.',
     'rules.credit': 'Turrifex создан по мотивам игры Six MaKING (József Dorsonczky).',
+    'btn.report': 'Пожаловаться',
+    'btn.deleteGame': 'Удалить эту партию',
+    'report.title': 'Пожаловаться на партию',
+    'report.intro': 'Расскажите, что пошло не так в этой партии. Жалобы читает человек, который ведёт Turrifex; они хранятся 90 дней, затем удаляются.',
+    'report.reason': 'Причина',
+    'report.reason.offensiveName': 'Оскорбительное имя',
+    'report.reason.abuse': 'Оскорбительное поведение',
+    'report.reason.cheating': 'Нечестная игра',
+    'report.reason.other': 'Другое',
+    'report.text': 'Подробности (необязательно)',
+    'report.count': '{n} / {max}',
+    'report.send': 'Отправить жалобу',
+    'report.pickReason': 'Выберите причину.',
+    'report.sent': 'Спасибо. Жалоба отправлена.',
+    'delete.text': 'Партия будет удалена для всех: ходы, имена и результат. По ссылке будет написано, что этой игры больше нет. Отменить это нельзя.',
+    'delete.yes': 'Удалить для всех',
+    'delete.done': 'Партия удалена.',
+    'mod.err.NOT_A_PLAYER': 'Это могут сделать только игроки этой партии.',
+    'mod.err.ALREADY_REPORTED': 'Вы уже пожаловались на эту партию.',
+    'mod.err.TOO_MANY_REPORTS': 'Сейчас слишком много жалоб. Попробуйте позже.',
+    'mod.err.TEXT_TOO_LONG': 'Текст слишком длинный: не более 500 символов.',
+    'mod.err.GAME_NOT_FINISHED': 'Партию можно удалить только после её окончания.',
+    'mod.err.NO_SUCH_GAME': 'Этой партии больше нет.',
+    'mod.err.NETWORK': 'Сервер не отвечает. Проверьте соединение и попробуйте ещё раз.',
+    'admin.title': 'Администрирование',
+    'admin.tokenLabel': 'Токен администратора',
+    'admin.tokenNote': 'Токен хранится только в этой вкладке и забывается при её закрытии.',
+    'admin.signIn': 'Войти',
+    'admin.signOut': 'Выйти',
+    'admin.wrongToken': 'Неверный токен.',
+    'admin.locked': { one: 'Слишком много неудачных попыток. Повторите через {n} минуту.', few: 'Слишком много неудачных попыток. Повторите через {n} минуты.', many: 'Слишком много неудачных попыток. Повторите через {n} минут.', other: 'Слишком много неудачных попыток. Повторите через {n} минуты.' },
+    'admin.reports': 'Жалобы',
+    'admin.count': 'открытых: {n}',
+    'admin.showHandled': 'Показывать обработанные',
+    'admin.refresh': 'Обновить',
+    'admin.none': 'Жалоб нет.',
+    'admin.noneOpen': 'Открытых жалоб нет.',
+    'admin.openGame': 'Открыть партию',
+    'admin.handled': 'Обработана',
+    'admin.markHandled': 'Отметить как обработанную',
+    'admin.markOpen': 'Отметить как необработанную',
+    'admin.takedown': 'Удалить партию',
+    'admin.takedownConfirm': 'Удалить эту партию для всех? Её запись будет стёрта, она исчезнет из лобби, а ссылка перестанет работать.',
+    'admin.takenDown': 'Партия удалена.',
+    'admin.alreadyGone': 'Этой партии уже не было.',
+    'admin.failed': 'Запрос не удался. Проверьте соединение и попробуйте ещё раз.',
+    'admin.noText': '(без текста)',
+    'footer.privacy': 'Конфиденциальность',
+    'footer.terms': 'Условия',
+    'footer.credits': 'Благодарности',
+    'legal.privacy.title': 'Политика конфиденциальности',
+    'legal.terms.title': 'Условия использования',
+    'legal.credits.title': 'Благодарности',
+    'legal.draft': 'ЧЕРНОВИК: этот текст ещё не проверен и может измениться.',
+    'legal.licence': 'Лицензия шрифтов (SIL Open Font License 1.1)',
+    'dur.days': { one: '{n} день', few: '{n} дня', many: '{n} дней', other: '{n} дня' },
+    'dur.hours': { one: '{n} час', few: '{n} часа', many: '{n} часов', other: '{n} часа' },
   },
 
   es: {
@@ -3556,6 +3971,63 @@ const STRINGS = {
     'rules.controls':
       'Haz clic en una casilla vacía para colocar. Haz clic en una pila para cogerla, o en uno de sus discos para coger ese disco y los de arriba. Haz clic en una pila resaltada para mover. <code>Esc</code> cancela. Teclas: <code>1</code>–<code>9</code> discos a mover, <code>U</code> deshacer, <code>R</code> rehacer, <code>N</code> nueva partida, flechas para recorrer la partida. <code>↑</code>/<code>↓</code> cambian el número de discos; por debajo de uno se suelta la pila.',
     'rules.credit': 'Turrifex se basa en Six MaKING, un juego de József Dorsonczky.',
+    'btn.report': 'Denunciar',
+    'btn.deleteGame': 'Eliminar esta partida',
+    'report.title': 'Denunciar esta partida',
+    'report.intro': 'Cuéntanos qué salió mal en esta partida. Las denuncias las lee la persona que gestiona Turrifex; se guardan 90 días y después se eliminan.',
+    'report.reason': 'Motivo',
+    'report.reason.offensiveName': 'Nombre ofensivo',
+    'report.reason.abuse': 'Comportamiento abusivo',
+    'report.reason.cheating': 'Trampas',
+    'report.reason.other': 'Otro',
+    'report.text': 'Detalles (opcional)',
+    'report.count': '{n} / {max}',
+    'report.send': 'Enviar denuncia',
+    'report.pickReason': 'Elige un motivo.',
+    'report.sent': 'Gracias. Tu denuncia se ha enviado.',
+    'delete.text': 'Esto elimina la partida para todos: sus jugadas, los nombres y el resultado. Después, el enlace dirá que la partida ya no existe. No se puede deshacer.',
+    'delete.yes': 'Eliminar para todos',
+    'delete.done': 'La partida se ha eliminado.',
+    'mod.err.NOT_A_PLAYER': 'Solo los jugadores de esta partida pueden hacerlo.',
+    'mod.err.ALREADY_REPORTED': 'Ya has denunciado esta partida.',
+    'mod.err.TOO_MANY_REPORTS': 'Hay demasiadas denuncias ahora mismo. Inténtalo más tarde.',
+    'mod.err.TEXT_TOO_LONG': 'El texto es demasiado largo: 500 caracteres como máximo.',
+    'mod.err.GAME_NOT_FINISHED': 'Una partida solo se puede eliminar cuando ha terminado.',
+    'mod.err.NO_SUCH_GAME': 'Esta partida ya no existe.',
+    'mod.err.NETWORK': 'El servidor no responde. Comprueba tu conexión e inténtalo de nuevo.',
+    'admin.title': 'Administración',
+    'admin.tokenLabel': 'Token de administración',
+    'admin.tokenNote': 'El token se guarda solo en esta pestaña y se olvida al cerrarla.',
+    'admin.signIn': 'Entrar',
+    'admin.signOut': 'Salir',
+    'admin.wrongToken': 'Token incorrecto.',
+    'admin.locked': { one: 'Demasiados intentos fallidos. Inténtalo de nuevo en {n} minuto.', other: 'Demasiados intentos fallidos. Inténtalo de nuevo en {n} minutos.' },
+    'admin.reports': 'Denuncias',
+    'admin.count': { one: '{n} abierta', other: '{n} abiertas' },
+    'admin.showHandled': 'Mostrar denuncias atendidas',
+    'admin.refresh': 'Actualizar',
+    'admin.none': 'No hay denuncias.',
+    'admin.noneOpen': 'No hay denuncias abiertas.',
+    'admin.openGame': 'Abrir partida',
+    'admin.handled': 'Atendida',
+    'admin.markHandled': 'Marcar como atendida',
+    'admin.markOpen': 'Marcar como no atendida',
+    'admin.takedown': 'Retirar la partida',
+    'admin.takedownConfirm': '¿Retirar esta partida para todos? Su registro se elimina, sale de la sala y su enlace deja de funcionar.',
+    'admin.takenDown': 'La partida se ha retirado.',
+    'admin.alreadyGone': 'La partida ya no existía.',
+    'admin.failed': 'La solicitud ha fallado. Comprueba tu conexión e inténtalo de nuevo.',
+    'admin.noText': '(sin texto)',
+    'footer.privacy': 'Privacidad',
+    'footer.terms': 'Condiciones',
+    'footer.credits': 'Créditos',
+    'legal.privacy.title': 'Política de privacidad',
+    'legal.terms.title': 'Condiciones de uso',
+    'legal.credits.title': 'Créditos',
+    'legal.draft': 'BORRADOR: este texto aún no se ha revisado y puede cambiar.',
+    'legal.licence': 'Leer la licencia de las fuentes (SIL Open Font License 1.1)',
+    'dur.days': { one: '{n} día', other: '{n} días' },
+    'dur.hours': { one: '{n} hora', other: '{n} horas' },
   },
 };
 
@@ -3829,6 +4301,9 @@ const MAX_SPECTATORS = 50;
 const ABORT_REASONS = Object.freeze(['aborted', 'notStarted']);
 const isAborted = (result) => !!result && ABORT_REASONS.includes(result.reason);
 
+/** Milestone 9: the reason codes of a report (POST /api/games/<id>/report); the page translates them. */
+const REPORT_REASONS = Object.freeze(['offensiveName', 'abuse', 'cheating', 'other']);
+
 /**
  * Error codes the server sends in `{type:'error', code, about}` (besides the engine's own move codes).
  * The engine's IllegalMoveError codes are passed through unchanged:
@@ -3977,6 +4452,10 @@ const RETENTION = Object.freeze({
   addressCountMs: RETENTION_HOUR,
   /** A public game's listing in the lobby (creator's name, settings, address hash) is dropped after this long at most. */
   lobbyListingMs: RETENTION_HOUR,
+  /** Milestone 9: a report (game id, reason, text, time, a hash for "once per game") is deleted this long after it was made. */
+  reportMs: 90 * RETENTION_DAY,
+  /** Milestone 9: report and admin sign-in counts per client (keyed hash of the address and the times), kept this long. */
+  reportAddressMs: RETENTION_HOUR,
 });
 
 /**
@@ -5670,6 +6149,46 @@ async function createOnlineGame(body) {
 
 const gameUrl = (id) => `${location.origin}/g/${id}`;
 
+/** Milestone 9: POSTs JSON to one of the game's routes; resolves to {ok: true} or {ok: false, code}. Never throws. */
+async function postGameAction(id, action, body) {
+  try {
+    const res = await fetch(`/api/games/${encodeURIComponent(id)}/${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+    });
+    if (res.status === 200) return { ok: true };
+    let code = 'NETWORK';
+    try {
+      const data = await res.json();
+      if (data && typeof data.error === 'string' && /^[A-Z_]{3,40}$/.test(data.error)) code = data.error;
+    } catch (e) {
+      /* keep the generic code */
+    }
+    return { ok: false, code };
+  } catch (e) {
+    return { ok: false, code: 'NETWORK' };
+  }
+}
+
+/**
+ * Milestone 9: reports game `id` (reason: offensiveName | abuse | cheating | other; text optional, at most 500
+ * characters). Only a player of the game can, once: the seat token proves it and is sent in the body, never in a URL.
+ */
+function reportGame(id, reason, text) {
+  if (!hasToken(id)) return Promise.resolve({ ok: false, code: 'NOT_A_PLAYER' });
+  const body = { token: tokenFor(id), reason };
+  if (text) body.text = text;
+  return postGameAction(id, 'report', body);
+}
+
+/** Milestone 9: a player deletes finished game `id` for everyone. */
+function deleteGame(id) {
+  if (!hasToken(id)) return Promise.resolve({ ok: false, code: 'NOT_A_PLAYER' });
+  return postGameAction(id, 'delete', { token: tokenFor(id) });
+}
+
 /**
  * Keeps one WebSocket to the game open and feeds RemoteSession.
  * status: 'connecting' | 'open' | 'reconnecting' | 'replaced' (another tab took the seat) | 'notfound' |
@@ -5989,6 +6508,828 @@ class LobbyConnection {
   }
 }
 
+/**
+ * Milestone 9: who runs Turrifex, in ONE place. The Privacy Policy, the Terms of Use and the Credits show these.
+ * Replace every value in square brackets before launch; `npm run check:launch` lists what is left.
+ * Names start with SITE because the page puts every source file into one scope.
+ */
+const SITE_CONFIG = Object.freeze({
+  /** Your full name, as the person responsible for the site and its data. */
+  operatorName: '[YOUR NAME]',
+  /** Where you can be reached by post, or at least your city and country (ask your reviewer what is required). */
+  operatorAddress: '[YOUR POSTAL ADDRESS]',
+  /** The address people write to about privacy, deletion requests, reports and the terms. */
+  contactEmail: '[CONTACT EMAIL]',
+  /** The date the reviewed texts take effect, for example 2027-01-15. */
+  legalUpdated: '[DATE]',
+  /**
+   * While true, the Privacy Policy and the Terms of Use carry a DRAFT marker at the top. Set it to false only after the
+   * texts have been reviewed.
+   */
+  legalDraft: true,
+});
+
+/**
+ * Milestone 9: the Privacy Policy, the Terms of Use and the Credits, in the six languages. DRAFTS for review: the person
+ * who runs Turrifex must have them checked before launch (see README, "Before launch").
+ *
+ * Each text is a list of blocks: ['h', heading], ['p', paragraph], ['ul', [items]], or ['licence'] (a link to the font
+ * licence, only on the served page). Placeholders are filled in by legalBlocks():
+ *   {name} {address} {email} {date}     from src/site-config.js
+ *   {finished} {unfinished} {aborted} {lobby} {report} {addr}   from src/retention.js, as "365 days", "1 hour", ...
+ * The privacy text must describe exactly what the code does; test/legal.test.js checks that every language has the same
+ * blocks and placeholders, and that the retention periods come from src/retention.js.
+ * The page shows these texts with textContent only.
+ */
+
+const LEGAL_PAGES = ['privacy', 'terms', 'credits'];
+
+const LEGAL_TEXTS = {
+  privacy: {
+    en: [
+      ['p', 'Last updated: {date}.'],
+      ['h', 'Who runs Turrifex'],
+      ['p', 'Turrifex is run by {name}, {address}. If you have a question about this policy or about your data, write to {email}.'],
+      ['h', 'In short'],
+      ['ul', [
+        'There are no accounts, no cookies, no analytics and no advertising.',
+        'Online games are stored so that they can be replayed, and are deleted automatically after a set time.',
+        'Games on one screen and against the computer stay in your browser.',
+      ]],
+      ['h', 'What is kept in your browser'],
+      ['p', 'Turrifex saves the following in your browser’s local storage, on your device:'],
+      ['ul', [
+        'your settings, including the language and the name you chose (or a guest name such as Guest4821);',
+        'a random seat code for each online game you join. It lets you return to your seat, and shows that you played the game when you report or delete it;',
+        'a random code that lets the list of open games (“Play online”) recognise your own game.',
+      ]],
+      ['p', 'The page sends your name and these codes to the server only when you play online or use “Play online”. You can remove all of it by clearing this site’s data in your browser.'],
+      ['h', 'What the server stores'],
+      ['ul', [
+        'Online games: the settings, the players’ names, the moves, the result and the times, and each player’s seat code. Finished games are deleted {finished} after they end, unfinished games {unfinished} after the last activity, and aborted games {aborted} after they were aborted.',
+        'Public games listed under “Play online”: the creator’s name and the game settings, while the game waits for an opponent, at most {lobby}.',
+        'Reports: the game, the reason, the text written by the reporter and the time, and a salted hash of the reporter’s seat code, used only so that each player can report a game once. Reports are deleted {report} after they are made.',
+        'Limits against abuse: to limit how many games, listings, reports and admin sign-in attempts come from one connection, the server keeps a scrambled code made from your internet address (a keyed hash, not the address itself) together with the times of your requests, for {addr}.',
+      ]],
+      ['h', 'What is not stored'],
+      ['p', 'Turrifex does not store your internet address. The page loads nothing from other websites. Turrifex’s own error logs contain no names, codes, game contents or addresses.'],
+      ['h', 'Who can see what'],
+      ['p', 'Your opponent and spectators see your name and your moves during a game. Anyone who has a finished game’s link can see it as a replay: the names, the moves and the result, never the seat codes. The person who runs Turrifex can read reports and remove games.'],
+      ['h', 'Hosting'],
+      ['p', 'Turrifex runs on Cloudflare (Cloudflare, Inc.). As the hosting provider, Cloudflare receives every connection to the site, including your internet address, in order to deliver the page and protect the site against attacks, and processes it under its own privacy policy.'],
+      ['h', 'Deleting your data'],
+      ['ul', [
+        'A finished online game you played: open it and choose “Delete this game”. It is deleted for everyone at once.',
+        'The data in your browser: clear this site’s data in your browser’s settings.',
+        'Anything else, or if you can no longer use the button (for example, on another device): write to {email} and include the game’s link.',
+      ]],
+      ['h', 'Your rights'],
+      ['p', 'Turrifex uses this data to provide the game you asked for and to protect it from abuse. Depending on where you live, you may have the right to see, correct or delete your personal data, to object to its use, and to complain to a data protection authority. To use these rights, write to {email}.'],
+      ['h', 'Changes'],
+      ['p', 'If this policy changes, the new version will be published here with a new date.'],
+    ],
+    hu: [
+      ['p', 'Utolsó módosítás: {date}.'],
+      ['h', 'Ki üzemelteti a Turrifexet'],
+      ['p', 'A Turrifexet {name} üzemelteti, címe: {address}. Ha kérdésed van erről a tájékoztatóról vagy az adataidról, írj erre a címre: {email}.'],
+      ['h', 'Röviden'],
+      ['ul', [
+        'Nincs felhasználói fiók, nincs süti (cookie), nincs látogatottságmérés és nincs reklám.',
+        'Az online játszmákat tároljuk, hogy vissza lehessen nézni őket, és meghatározott idő után automatikusan töröljük.',
+        'Az egy képernyőn és a gép ellen játszott játszmák a böngésződben maradnak.',
+      ]],
+      ['h', 'Mit tárol a böngésződ'],
+      ['p', 'A Turrifex a következőket menti a böngésző helyi tárhelyére (local storage), a saját eszközödön:'],
+      ['ul', [
+        'a beállításaidat, köztük a nyelvet és a választott nevedet (vagy egy vendégnevet, például Guest4821);',
+        'minden online játszmához, amelybe beléptél, egy véletlen helykódot. Ezzel tudsz visszatérni a helyedre, és ez igazolja, hogy te játszottad a játszmát, amikor jelented vagy törlöd;',
+        'egy véletlen kódot, amelyből a nyitott játszmák listája („Játék online”) felismeri a saját játszmádat.',
+      ]],
+      ['p', 'Az oldal a nevedet és ezeket a kódokat csak akkor küldi el a szervernek, ha online játszol vagy a „Játék online” részt használod. Mindent törölhetsz, ha a böngésződben törlöd ennek az oldalnak az adatait.'],
+      ['h', 'Mit tárol a szerver'],
+      ['ul', [
+        'Online játszmák: a beállítások, a játékosok neve, a lépések, az eredmény és az időpontok, valamint mindkét játékos helykódja. A befejezett játszmákat a végük után {finished} elteltével, a befejezetleneket az utolsó aktivitás után {unfinished} elteltével, a megszakítottakat a megszakítás után {aborted} elteltével töröljük.',
+        'A „Játék online” listáján szereplő nyilvános játszmák: a létrehozó neve és a játszma beállításai, amíg a játszma ellenfélre vár, legfeljebb {lobby} időtartamig.',
+        'Jelentések: a játszma, az ok, a bejelentő által írt szöveg és az időpont, valamint a bejelentő helykódjának sózott hash-e (kivonata), amely csak arra szolgál, hogy minden játékos egyszer jelenthessen egy játszmát. A jelentéseket a beküldésük után {report} elteltével töröljük.',
+        'Visszaélések elleni korlátok: hogy korlátozni lehessen, hány játszma, listabejegyzés, jelentés és adminbelépési kísérlet érkezik egy kapcsolatról, a szerver {addr} időtartamig megőriz egy, az internetcímedből képzett kódolt azonosítót (kulcsos hash-t, nem magát a címet) a kéréseid időpontjaival együtt.',
+      ]],
+      ['h', 'Mit nem tárolunk'],
+      ['p', 'A Turrifex nem tárolja az internetcímedet. Az oldal semmit nem tölt be más webhelyekről. A Turrifex saját hibanaplói nem tartalmaznak neveket, kódokat, játszmatartalmat vagy címeket.'],
+      ['h', 'Ki mit lát'],
+      ['p', 'Játszma közben az ellenfeled és a nézők látják a nevedet és a lépéseidet. Egy befejezett játszmát visszajátszásként bárki megnézhet, akinek megvan a linkje: a neveket, a lépéseket és az eredményt, a helykódokat soha. A Turrifex üzemeltetője elolvashatja a jelentéseket, és eltávolíthat játszmákat.'],
+      ['h', 'Tárhelyszolgáltató'],
+      ['p', 'A Turrifex a Cloudflare (Cloudflare, Inc.) szolgáltatásán fut. Tárhelyszolgáltatóként a Cloudflare megkap minden, az oldalra irányuló kapcsolatot, az internetcímedet is, hogy kiszolgálja az oldalt és megvédje a támadásoktól, és ezeket a saját adatvédelmi szabályai szerint kezeli.'],
+      ['h', 'Az adataid törlése'],
+      ['ul', [
+        'Egy általad játszott befejezett online játszma: nyisd meg, és válaszd a „Játszma törlése” gombot. Azonnal mindenki számára törlődik.',
+        'A böngésződben tárolt adatok: töröld ennek az oldalnak az adatait a böngésző beállításaiban.',
+        'Minden más esetben, vagy ha már nem tudod használni a gombot (például másik eszközön): írj erre a címre: {email}, és küldd el a játszma linkjét.',
+      ]],
+      ['h', 'A jogaid'],
+      ['p', 'A Turrifex ezeket az adatokat arra használja, hogy biztosítsa a kért játékot, és megvédje a visszaélésektől. Attól függően, hol élsz, jogod lehet a személyes adataidhoz hozzáférni, kijavíttatni vagy töröltetni őket, tiltakozni a kezelésük ellen, és panaszt tenni egy adatvédelmi hatóságnál. Ha élni szeretnél ezekkel a jogokkal, írj erre a címre: {email}.'],
+      ['h', 'Változások'],
+      ['p', 'Ha ez a tájékoztató megváltozik, az új változatot itt tesszük közzé, új dátummal.'],
+    ],
+    de: [
+      ['p', 'Zuletzt aktualisiert: {date}.'],
+      ['h', 'Wer Turrifex betreibt'],
+      ['p', 'Turrifex wird von {name} betrieben, {address}. Fragen zu dieser Erklärung oder zu deinen Daten schickst du an {email}.'],
+      ['h', 'Kurz gesagt'],
+      ['ul', [
+        'Es gibt keine Konten, keine Cookies, keine Analyse und keine Werbung.',
+        'Online-Partien werden gespeichert, damit man sie nachspielen kann, und nach einer festen Zeit automatisch gelöscht.',
+        'Partien an einem Bildschirm und gegen den Computer bleiben in deinem Browser.',
+      ]],
+      ['h', 'Was in deinem Browser gespeichert wird'],
+      ['p', 'Turrifex speichert Folgendes im lokalen Speicher (local storage) deines Browsers, auf deinem Gerät:'],
+      ['ul', [
+        'deine Einstellungen, darunter die Sprache und den gewählten Namen (oder einen Gastnamen wie Guest4821);',
+        'für jede Online-Partie, der du beitrittst, einen zufälligen Platzcode. Damit kommst du an deinen Platz zurück, und er zeigt, dass du die Partie gespielt hast, wenn du sie meldest oder löschst;',
+        'einen zufälligen Code, an dem die Liste offener Partien („Online spielen“) deine eigene Partie erkennt.',
+      ]],
+      ['p', 'Die Seite schickt deinen Namen und diese Codes nur an den Server, wenn du online spielst oder „Online spielen“ benutzt. Du kannst alles entfernen, indem du die Daten dieser Website in deinem Browser löschst.'],
+      ['h', 'Was der Server speichert'],
+      ['ul', [
+        'Online-Partien: die Einstellungen, die Namen der Spieler, die Züge, das Ergebnis und die Zeiten sowie den Platzcode jedes Spielers. Beendete Partien werden {finished} nach ihrem Ende gelöscht, unbeendete {unfinished} nach der letzten Aktivität und abgebrochene {aborted} nach dem Abbruch.',
+        'Öffentliche Partien in der Liste unter „Online spielen“: der Name des Erstellers und die Einstellungen, solange die Partie auf einen Gegner wartet, höchstens {lobby}.',
+        'Meldungen: die Partie, der Grund, der vom Meldenden geschriebene Text und die Zeit sowie ein gesalzener Hash des Platzcodes des Meldenden, der nur dazu dient, dass jeder Spieler eine Partie einmal melden kann. Meldungen werden {report} nach ihrem Eingang gelöscht.',
+        'Schutz vor Missbrauch: Um zu begrenzen, wie viele Partien, Listeneinträge, Meldungen und Admin-Anmeldeversuche von einer Verbindung kommen, speichert der Server {addr} lang einen aus deiner Internetadresse gebildeten verschlüsselten Code (einen Hash mit geheimem Schlüssel, nicht die Adresse selbst) zusammen mit den Zeiten deiner Anfragen.',
+      ]],
+      ['h', 'Was nicht gespeichert wird'],
+      ['p', 'Turrifex speichert deine Internetadresse nicht. Die Seite lädt nichts von anderen Websites. Die eigenen Fehlerprotokolle von Turrifex enthalten keine Namen, Codes, Spielinhalte oder Adressen.'],
+      ['h', 'Wer was sieht'],
+      ['p', 'Dein Gegner und Zuschauer sehen während einer Partie deinen Namen und deine Züge. Wer den Link einer beendeten Partie hat, kann sie nachspielen: die Namen, die Züge und das Ergebnis, nie die Platzcodes. Die Person, die Turrifex betreibt, kann Meldungen lesen und Partien entfernen.'],
+      ['h', 'Hosting'],
+      ['p', 'Turrifex läuft bei Cloudflare (Cloudflare, Inc.). Als Hosting-Anbieter erhält Cloudflare jede Verbindung zur Website, einschließlich deiner Internetadresse, um die Seite auszuliefern und die Website vor Angriffen zu schützen, und verarbeitet sie nach seiner eigenen Datenschutzerklärung.'],
+      ['h', 'Deine Daten löschen'],
+      ['ul', [
+        'Eine beendete Online-Partie, die du gespielt hast: Öffne sie und wähle „Diese Partie löschen“. Sie wird sofort für alle gelöscht.',
+        'Die Daten in deinem Browser: Lösche die Daten dieser Website in den Einstellungen deines Browsers.',
+        'Alles andere, oder wenn du die Schaltfläche nicht mehr benutzen kannst (zum Beispiel auf einem anderen Gerät): Schreib an {email} und füge den Link der Partie bei.',
+      ]],
+      ['h', 'Deine Rechte'],
+      ['p', 'Turrifex nutzt diese Daten, um das gewünschte Spiel bereitzustellen und vor Missbrauch zu schützen. Je nachdem, wo du lebst, hast du möglicherweise das Recht, deine personenbezogenen Daten einzusehen, berichtigen oder löschen zu lassen, der Verarbeitung zu widersprechen und dich bei einer Datenschutzbehörde zu beschweren. Schreib dafür an {email}.'],
+      ['h', 'Änderungen'],
+      ['p', 'Wenn sich diese Erklärung ändert, wird die neue Fassung hier mit neuem Datum veröffentlicht.'],
+    ],
+    fr: [
+      ['p', 'Dernière mise à jour : {date}.'],
+      ['h', 'Qui gère Turrifex'],
+      ['p', 'Turrifex est géré par {name}, {address}. Pour toute question sur cette politique ou sur vos données, écrivez à {email}.'],
+      ['h', 'En bref'],
+      ['ul', [
+        'Pas de compte, pas de cookies, pas de mesure d’audience et pas de publicité.',
+        'Les parties en ligne sont enregistrées pour pouvoir être revues, puis supprimées automatiquement après un délai fixé.',
+        'Les parties sur un seul écran et contre l’ordinateur restent dans votre navigateur.',
+      ]],
+      ['h', 'Ce qui est gardé dans votre navigateur'],
+      ['p', 'Turrifex enregistre les éléments suivants dans le stockage local (local storage) de votre navigateur, sur votre appareil :'],
+      ['ul', [
+        'vos réglages, dont la langue et le nom choisi (ou un nom d’invité comme Guest4821) ;',
+        'un code de place aléatoire pour chaque partie en ligne que vous rejoignez. Il vous permet de retrouver votre place et montre que vous avez joué la partie quand vous la signalez ou la supprimez ;',
+        'un code aléatoire qui permet à la liste des parties ouvertes (« Jouer en ligne ») de reconnaître votre propre partie.',
+      ]],
+      ['p', 'La page n’envoie votre nom et ces codes au serveur que lorsque vous jouez en ligne ou utilisez « Jouer en ligne ». Vous pouvez tout effacer en supprimant les données de ce site dans votre navigateur.'],
+      ['h', 'Ce que le serveur enregistre'],
+      ['ul', [
+        'Parties en ligne : les réglages, les noms des joueurs, les coups, le résultat et les horaires, ainsi que le code de place de chaque joueur. Les parties terminées sont supprimées {finished} après leur fin, les parties inachevées {unfinished} après la dernière activité, et les parties annulées {aborted} après leur annulation.',
+        'Parties publiques dans la liste de « Jouer en ligne » : le nom du créateur et les réglages de la partie, tant que la partie attend un adversaire, au plus {lobby}.',
+        'Signalements : la partie, le motif, le texte écrit par l’auteur du signalement et l’heure, ainsi qu’une empreinte salée (hash) du code de place de l’auteur, qui sert uniquement à n’accepter qu’un signalement par joueur et par partie. Les signalements sont supprimés {report} après leur envoi.',
+        'Limites contre les abus : pour limiter le nombre de parties, d’annonces, de signalements et de tentatives de connexion à l’administration venant d’une même connexion, le serveur garde pendant {addr} un code brouillé calculé à partir de votre adresse internet (une empreinte avec clé secrète, pas l’adresse elle-même), avec les heures de vos requêtes.',
+      ]],
+      ['h', 'Ce qui n’est pas enregistré'],
+      ['p', 'Turrifex n’enregistre pas votre adresse internet. La page ne charge rien depuis d’autres sites. Les journaux d’erreurs de Turrifex ne contiennent ni noms, ni codes, ni contenu de partie, ni adresses.'],
+      ['h', 'Qui voit quoi'],
+      ['p', 'Pendant une partie, votre adversaire et les spectateurs voient votre nom et vos coups. Toute personne qui a le lien d’une partie terminée peut la revoir : les noms, les coups et le résultat, jamais les codes de place. La personne qui gère Turrifex peut lire les signalements et retirer des parties.'],
+      ['h', 'Hébergement'],
+      ['p', 'Turrifex fonctionne chez Cloudflare (Cloudflare, Inc.). En tant qu’hébergeur, Cloudflare reçoit chaque connexion au site, y compris votre adresse internet, afin de livrer la page et de protéger le site contre les attaques, et la traite selon sa propre politique de confidentialité.'],
+      ['h', 'Supprimer vos données'],
+      ['ul', [
+        'Une partie en ligne terminée que vous avez jouée : ouvrez-la et choisissez « Supprimer cette partie ». Elle est supprimée immédiatement pour tout le monde.',
+        'Les données de votre navigateur : effacez les données de ce site dans les réglages du navigateur.',
+        'Pour tout le reste, ou si vous ne pouvez plus utiliser le bouton (par exemple sur un autre appareil) : écrivez à {email} en indiquant le lien de la partie.',
+      ]],
+      ['h', 'Vos droits'],
+      ['p', 'Turrifex utilise ces données pour fournir le jeu que vous avez demandé et le protéger contre les abus. Selon l’endroit où vous vivez, vous pouvez avoir le droit d’accéder à vos données personnelles, de les faire rectifier ou effacer, de vous opposer à leur utilisation et de porter plainte auprès d’une autorité de protection des données. Pour exercer ces droits, écrivez à {email}.'],
+      ['h', 'Modifications'],
+      ['p', 'Si cette politique change, la nouvelle version sera publiée ici avec une nouvelle date.'],
+    ],
+    ru: [
+      ['p', 'Последнее обновление: {date}.'],
+      ['h', 'Кто ведёт Turrifex'],
+      ['p', 'Turrifex ведёт {name}, {address}. С вопросами об этой политике или о ваших данных пишите на {email}.'],
+      ['h', 'Коротко'],
+      ['ul', [
+        'Нет учётных записей, файлов cookie, аналитики и рекламы.',
+        'Онлайн-партии сохраняются, чтобы их можно было пересмотреть, и автоматически удаляются через установленный срок.',
+        'Партии на одном экране и против компьютера остаются в вашем браузере.',
+      ]],
+      ['h', 'Что хранится в вашем браузере'],
+      ['p', 'Turrifex сохраняет в локальном хранилище (local storage) браузера на вашем устройстве:'],
+      ['ul', [
+        'ваши настройки, в том числе язык и выбранное имя (или гостевое имя, например Guest4821);',
+        'случайный код места для каждой онлайн-партии, к которой вы присоединились. Он позволяет вернуться на своё место и подтверждает, что вы играли в партии, когда вы жалуетесь на неё или удаляете её;',
+        'случайный код, по которому список открытых партий («Играть онлайн») узнаёт вашу собственную партию.',
+      ]],
+      ['p', 'Страница отправляет ваше имя и эти коды на сервер, только когда вы играете онлайн или пользуетесь разделом «Играть онлайн». Всё это можно удалить, очистив данные этого сайта в браузере.'],
+      ['h', 'Что хранит сервер'],
+      ['ul', [
+        'Онлайн-партии: настройки, имена игроков, ходы, результат и время, а также код места каждого игрока. Законченные партии удаляются через {finished} после окончания, незаконченные — через {unfinished} после последнего действия, прерванные — через {aborted} после прерывания.',
+        'Открытые партии в списке «Играть онлайн»: имя создателя и настройки партии, пока партия ждёт соперника, максимум {lobby}.',
+        'Жалобы: партия, причина, текст автора жалобы и время, а также «солёный» хеш кода места автора, который нужен только для того, чтобы каждый игрок мог пожаловаться на партию один раз. Жалобы удаляются через {report} после отправки.',
+        'Защита от злоупотреблений: чтобы ограничить число партий, записей в списке, жалоб и попыток входа в администрирование с одного подключения, сервер хранит зашифрованный код, полученный из вашего интернет-адреса (хеш с секретным ключом, а не сам адрес), вместе со временем ваших запросов. Срок хранения — {addr}.',
+      ]],
+      ['h', 'Что не хранится'],
+      ['p', 'Turrifex не хранит ваш интернет-адрес. Страница ничего не загружает с других сайтов. Собственные журналы ошибок Turrifex не содержат имён, кодов, содержания партий или адресов.'],
+      ['h', 'Кто что видит'],
+      ['p', 'Во время партии соперник и зрители видят ваше имя и ваши ходы. Любой, у кого есть ссылка на законченную партию, может пересмотреть её: имена, ходы и результат, но никогда не коды мест. Человек, который ведёт Turrifex, может читать жалобы и удалять партии.'],
+      ['h', 'Хостинг'],
+      ['p', 'Turrifex работает на Cloudflare (Cloudflare, Inc.). Как хостинг-провайдер Cloudflare получает каждое подключение к сайту, включая ваш интернет-адрес, чтобы доставлять страницу и защищать сайт от атак, и обрабатывает эти данные по своей политике конфиденциальности.'],
+      ['h', 'Удаление ваших данных'],
+      ['ul', [
+        'Законченная онлайн-партия, в которой вы играли: откройте её и выберите «Удалить эту партию». Она сразу удаляется для всех.',
+        'Данные в браузере: очистите данные этого сайта в настройках браузера.',
+        'Во всех остальных случаях или если вы больше не можете воспользоваться кнопкой (например, на другом устройстве): напишите на {email} и приложите ссылку на партию.',
+      ]],
+      ['h', 'Ваши права'],
+      ['p', 'Turrifex использует эти данные, чтобы предоставить игру, которую вы выбрали, и защитить её от злоупотреблений. В зависимости от того, где вы живёте, у вас может быть право получить доступ к своим персональным данным, исправить или удалить их, возразить против их использования и подать жалобу в орган по защите данных. Чтобы воспользоваться этими правами, напишите на {email}.'],
+      ['h', 'Изменения'],
+      ['p', 'Если эта политика изменится, новая версия будет опубликована здесь с новой датой.'],
+    ],
+    es: [
+      ['p', 'Última actualización: {date}.'],
+      ['h', 'Quién gestiona Turrifex'],
+      ['p', 'Turrifex lo gestiona {name}, {address}. Si tienes preguntas sobre esta política o sobre tus datos, escribe a {email}.'],
+      ['h', 'En resumen'],
+      ['ul', [
+        'No hay cuentas, ni cookies, ni analítica, ni publicidad.',
+        'Las partidas en línea se guardan para poder verlas de nuevo y se eliminan automáticamente tras un plazo fijo.',
+        'Las partidas en una sola pantalla y contra el ordenador se quedan en tu navegador.',
+      ]],
+      ['h', 'Qué se guarda en tu navegador'],
+      ['p', 'Turrifex guarda lo siguiente en el almacenamiento local (local storage) de tu navegador, en tu dispositivo:'],
+      ['ul', [
+        'tus ajustes, incluidos el idioma y el nombre que elegiste (o un nombre de invitado como Guest4821);',
+        'un código de asiento aleatorio por cada partida en línea en la que entras. Te permite volver a tu sitio y demuestra que jugaste la partida cuando la denuncias o la eliminas;',
+        'un código aleatorio con el que la lista de partidas abiertas («Jugar en línea») reconoce tu propia partida.',
+      ]],
+      ['p', 'La página envía tu nombre y estos códigos al servidor solo cuando juegas en línea o usas «Jugar en línea». Puedes borrarlo todo eliminando los datos de este sitio en tu navegador.'],
+      ['h', 'Qué guarda el servidor'],
+      ['ul', [
+        'Partidas en línea: los ajustes, los nombres de los jugadores, las jugadas, el resultado y las horas, además del código de asiento de cada jugador. Las partidas terminadas se eliminan {finished} después de terminar, las no terminadas {unfinished} después de la última actividad y las anuladas {aborted} después de anularse.',
+        'Partidas públicas en la lista de «Jugar en línea»: el nombre de quien la crea y los ajustes de la partida, mientras la partida espera rival, como máximo {lobby}.',
+        'Denuncias: la partida, el motivo, el texto escrito por quien denuncia y la hora, además de un hash con sal del código de asiento de quien denuncia, que solo sirve para que cada jugador pueda denunciar una partida una vez. Las denuncias se eliminan {report} después de enviarse.',
+        'Límites contra el abuso: para limitar cuántas partidas, anuncios, denuncias e intentos de acceso a la administración llegan desde una misma conexión, el servidor guarda durante {addr} un código cifrado obtenido de tu dirección de internet (un hash con clave secreta, no la dirección en sí) junto con las horas de tus solicitudes.',
+      ]],
+      ['h', 'Qué no se guarda'],
+      ['p', 'Turrifex no guarda tu dirección de internet. La página no carga nada de otros sitios web. Los registros de errores propios de Turrifex no contienen nombres, códigos, contenido de partidas ni direcciones.'],
+      ['h', 'Quién ve qué'],
+      ['p', 'Durante una partida, tu rival y los espectadores ven tu nombre y tus jugadas. Cualquiera que tenga el enlace de una partida terminada puede verla de nuevo: los nombres, las jugadas y el resultado, nunca los códigos de asiento. La persona que gestiona Turrifex puede leer las denuncias y retirar partidas.'],
+      ['h', 'Alojamiento'],
+      ['p', 'Turrifex funciona en Cloudflare (Cloudflare, Inc.). Como proveedor de alojamiento, Cloudflare recibe cada conexión al sitio, incluida tu dirección de internet, para entregar la página y proteger el sitio contra ataques, y la trata según su propia política de privacidad.'],
+      ['h', 'Eliminar tus datos'],
+      ['ul', [
+        'Una partida en línea terminada que jugaste: ábrela y elige «Eliminar esta partida». Se elimina al momento para todos.',
+        'Los datos de tu navegador: borra los datos de este sitio en los ajustes del navegador.',
+        'Para todo lo demás, o si ya no puedes usar el botón (por ejemplo, en otro dispositivo): escribe a {email} e incluye el enlace de la partida.',
+      ]],
+      ['h', 'Tus derechos'],
+      ['p', 'Turrifex usa estos datos para ofrecerte el juego que pediste y protegerlo del abuso. Según dónde vivas, puedes tener derecho a acceder a tus datos personales, rectificarlos o suprimirlos, oponerte a su uso y presentar una reclamación ante una autoridad de protección de datos. Para ejercer estos derechos, escribe a {email}.'],
+      ['h', 'Cambios'],
+      ['p', 'Si esta política cambia, la nueva versión se publicará aquí con una nueva fecha.'],
+    ],
+  },
+
+  terms: {
+    en: [
+      ['p', 'Last updated: {date}.'],
+      ['h', 'About Turrifex'],
+      ['p', 'Turrifex is a free browser game run by {name}. It is based on Six MaKING by József Dorsonczky. Turrifex is an independent project: it is not made or endorsed by József Dorsonczky.'],
+      ['p', 'By using Turrifex you agree to these terms. If you do not agree, please do not use it.'],
+      ['h', 'Play fair'],
+      ['ul', [
+        'Do not cheat, for example by letting a computer program choose your moves in a game against a person.',
+        'Do not insult, harass or threaten other players.',
+        'Do not try to disrupt or overload the site, or to get around its limits.',
+        'Do not use Turrifex for anything illegal.',
+      ]],
+      ['h', 'Names'],
+      ['p', 'Choose a name that is not offensive, does not pretend to be someone else, and contains no personal details such as an email address or a phone number. Your name is visible to your opponents, to spectators and to anyone with the game’s link.'],
+      ['h', 'Reports and removal'],
+      ['p', 'You can report a game you played. The person who runs Turrifex may remove any game or listing and block abuse, at their discretion and without notice, especially when these terms are broken.'],
+      ['h', 'No warranty'],
+      ['p', 'Turrifex is provided free of charge and as it is, without any warranty. It may change, be interrupted or shut down at any time, and stored games may be lost. As far as the law allows, the person who runs Turrifex is not liable for any loss arising from its use.'],
+      ['h', 'Your games'],
+      ['p', 'By playing online you allow Turrifex to store and show your name, your moves and your games as described in the Privacy Policy.'],
+      ['h', 'Credits'],
+      ['p', 'Turrifex is based on Six MaKING by József Dorsonczky. All rights in Six MaKING remain with their owners.'],
+      ['h', 'Contact'],
+      ['p', '{email}'],
+    ],
+    hu: [
+      ['p', 'Utolsó módosítás: {date}.'],
+      ['h', 'A Turrifexről'],
+      ['p', 'A Turrifex ingyenes böngészős játék, amelyet {name} üzemeltet. Dorsonczky József Six MaKING című játékán alapul. A Turrifex független projekt: nem Dorsonczky József készítette, és nem is ő ajánlja.'],
+      ['p', 'A Turrifex használatával elfogadod ezeket a feltételeket. Ha nem fogadod el őket, kérjük, ne használd.'],
+      ['h', 'Játssz tisztességesen'],
+      ['ul', [
+        'Ne csalj, például úgy, hogy egy ember elleni játszmában egy számítógépes program választja ki a lépéseidet.',
+        'Ne sértegesd, zaklasd vagy fenyegesd a többi játékost.',
+        'Ne próbáld megzavarni vagy túlterhelni az oldalt, és ne próbáld megkerülni a korlátait.',
+        'Ne használd a Turrifexet semmilyen jogellenes célra.',
+      ]],
+      ['h', 'Nevek'],
+      ['p', 'Olyan nevet válassz, amely nem sértő, nem adja ki magát másnak, és nem tartalmaz személyes adatot, például e-mail-címet vagy telefonszámot. A nevedet látják az ellenfeleid, a nézők és mindenki, akinek megvan a játszma linkje.'],
+      ['h', 'Jelentések és eltávolítás'],
+      ['p', 'Jelentheted azt a játszmát, amelyben játszottál. A Turrifex üzemeltetője saját belátása szerint, előzetes értesítés nélkül eltávolíthat bármely játszmát vagy listabejegyzést, és felléphet a visszaélések ellen, különösen akkor, ha valaki megszegi ezeket a feltételeket.'],
+      ['h', 'Nincs garancia'],
+      ['p', 'A Turrifex ingyenes, és úgy használható, ahogy van, mindenféle garancia nélkül. Bármikor megváltozhat, szünetelhet vagy megszűnhet, és a tárolt játszmák elveszhetnek. A jogszabályok által megengedett mértékig a Turrifex üzemeltetője nem felel a használatából eredő károkért.'],
+      ['h', 'A játszmáid'],
+      ['p', 'Online játékkal hozzájárulsz, hogy a Turrifex az Adatvédelmi tájékoztatóban leírtak szerint tárolja és megjelenítse a nevedet, a lépéseidet és a játszmáidat.'],
+      ['h', 'Köszönetnyilvánítás'],
+      ['p', 'A Turrifex Dorsonczky József Six MaKING című játékán alapul. A Six MaKING-gel kapcsolatos minden jog a jogosultaknál marad.'],
+      ['h', 'Kapcsolat'],
+      ['p', '{email}'],
+    ],
+    de: [
+      ['p', 'Zuletzt aktualisiert: {date}.'],
+      ['h', 'Über Turrifex'],
+      ['p', 'Turrifex ist ein kostenloses Browserspiel, betrieben von {name}. Es basiert auf Six MaKING von József Dorsonczky. Turrifex ist ein unabhängiges Projekt: Es stammt nicht von József Dorsonczky und wird nicht von ihm empfohlen.'],
+      ['p', 'Mit der Nutzung von Turrifex stimmst du diesen Bedingungen zu. Wenn du nicht zustimmst, nutze Turrifex bitte nicht.'],
+      ['h', 'Spiel fair'],
+      ['ul', [
+        'Betrüge nicht, zum Beispiel indem du in einer Partie gegen einen Menschen ein Computerprogramm deine Züge wählen lässt.',
+        'Beleidige, belästige oder bedrohe keine anderen Spieler.',
+        'Versuche nicht, die Website zu stören, zu überlasten oder ihre Grenzen zu umgehen.',
+        'Nutze Turrifex für nichts Rechtswidriges.',
+      ]],
+      ['h', 'Namen'],
+      ['p', 'Wähle einen Namen, der nicht beleidigend ist, sich nicht als jemand anderes ausgibt und keine persönlichen Angaben wie eine E-Mail-Adresse oder Telefonnummer enthält. Dein Name ist für deine Gegner, für Zuschauer und für alle mit dem Link der Partie sichtbar.'],
+      ['h', 'Meldungen und Entfernung'],
+      ['p', 'Du kannst eine Partie melden, die du gespielt hast. Die Person, die Turrifex betreibt, kann nach eigenem Ermessen und ohne Vorankündigung jede Partie und jeden Listeneintrag entfernen und Missbrauch unterbinden, besonders wenn gegen diese Bedingungen verstoßen wird.'],
+      ['h', 'Keine Gewährleistung'],
+      ['p', 'Turrifex wird kostenlos und so, wie es ist, ohne jede Gewährleistung bereitgestellt. Es kann sich jederzeit ändern, unterbrochen oder eingestellt werden, und gespeicherte Partien können verloren gehen. Soweit gesetzlich zulässig, haftet die Person, die Turrifex betreibt, nicht für Schäden aus seiner Nutzung.'],
+      ['h', 'Deine Partien'],
+      ['p', 'Wenn du online spielst, erlaubst du Turrifex, deinen Namen, deine Züge und deine Partien wie in der Datenschutzerklärung beschrieben zu speichern und anzuzeigen.'],
+      ['h', 'Danksagung'],
+      ['p', 'Turrifex basiert auf Six MaKING von József Dorsonczky. Alle Rechte an Six MaKING verbleiben bei ihren Inhabern.'],
+      ['h', 'Kontakt'],
+      ['p', '{email}'],
+    ],
+    fr: [
+      ['p', 'Dernière mise à jour : {date}.'],
+      ['h', 'À propos de Turrifex'],
+      ['p', 'Turrifex est un jeu gratuit dans le navigateur, géré par {name}. Il est basé sur Six MaKING de József Dorsonczky. Turrifex est un projet indépendant : il n’est ni créé ni approuvé par József Dorsonczky.'],
+      ['p', 'En utilisant Turrifex, vous acceptez ces conditions. Si vous ne les acceptez pas, merci de ne pas l’utiliser.'],
+      ['h', 'Jouez loyalement'],
+      ['ul', [
+        'Ne trichez pas, par exemple en laissant un programme choisir vos coups dans une partie contre une personne.',
+        'N’insultez, ne harcelez et ne menacez pas les autres joueurs.',
+        'N’essayez pas de perturber ou de surcharger le site, ni de contourner ses limites.',
+        'N’utilisez pas Turrifex à des fins illégales.',
+      ]],
+      ['h', 'Noms'],
+      ['p', 'Choisissez un nom qui n’est pas offensant, qui ne se fait pas passer pour quelqu’un d’autre et qui ne contient aucune information personnelle, comme une adresse e-mail ou un numéro de téléphone. Votre nom est visible par vos adversaires, par les spectateurs et par toute personne qui a le lien de la partie.'],
+      ['h', 'Signalements et retrait'],
+      ['p', 'Vous pouvez signaler une partie que vous avez jouée. La personne qui gère Turrifex peut retirer toute partie ou annonce et bloquer les abus, à sa discrétion et sans préavis, notamment en cas de non-respect de ces conditions.'],
+      ['h', 'Aucune garantie'],
+      ['p', 'Turrifex est fourni gratuitement et en l’état, sans aucune garantie. Il peut changer, être interrompu ou arrêté à tout moment, et les parties enregistrées peuvent être perdues. Dans la mesure permise par la loi, la personne qui gère Turrifex n’est pas responsable des pertes liées à son utilisation.'],
+      ['h', 'Vos parties'],
+      ['p', 'En jouant en ligne, vous autorisez Turrifex à enregistrer et à afficher votre nom, vos coups et vos parties comme décrit dans la Politique de confidentialité.'],
+      ['h', 'Crédits'],
+      ['p', 'Turrifex est basé sur Six MaKING de József Dorsonczky. Tous les droits sur Six MaKING restent à leurs titulaires.'],
+      ['h', 'Contact'],
+      ['p', '{email}'],
+    ],
+    ru: [
+      ['p', 'Последнее обновление: {date}.'],
+      ['h', 'О Turrifex'],
+      ['p', 'Turrifex — бесплатная браузерная игра, которую ведёт {name}. Она основана на игре Six MaKING (József Dorsonczky). Turrifex — независимый проект: его не создавал и не одобрял József Dorsonczky.'],
+      ['p', 'Пользуясь Turrifex, вы соглашаетесь с этими условиями. Если вы не согласны, пожалуйста, не пользуйтесь им.'],
+      ['h', 'Играйте честно'],
+      ['ul', [
+        'Не жульничайте: например, не позволяйте компьютерной программе выбирать ваши ходы в партии против человека.',
+        'Не оскорбляйте, не преследуйте других игроков и не угрожайте им.',
+        'Не пытайтесь нарушить работу сайта, перегрузить его или обойти его ограничения.',
+        'Не используйте Turrifex для чего-либо незаконного.',
+      ]],
+      ['h', 'Имена'],
+      ['p', 'Выбирайте имя, которое не оскорбительно, не выдаёт вас за другого человека и не содержит личных данных, например адреса электронной почты или номера телефона. Ваше имя видят соперники, зрители и все, у кого есть ссылка на партию.'],
+      ['h', 'Жалобы и удаление'],
+      ['p', 'Вы можете пожаловаться на партию, в которой играли. Человек, который ведёт Turrifex, может по своему усмотрению и без предупреждения удалить любую партию или запись в списке и пресекать злоупотребления, особенно при нарушении этих условий.'],
+      ['h', 'Без гарантий'],
+      ['p', 'Turrifex предоставляется бесплатно и «как есть», без каких-либо гарантий. Он может измениться, прерваться или прекратить работу в любой момент, а сохранённые партии могут быть потеряны. В пределах, допускаемых законом, человек, который ведёт Turrifex, не несёт ответственности за убытки, связанные с его использованием.'],
+      ['h', 'Ваши партии'],
+      ['p', 'Играя онлайн, вы разрешаете Turrifex хранить и показывать ваше имя, ваши ходы и ваши партии, как описано в Политике конфиденциальности.'],
+      ['h', 'Благодарности'],
+      ['p', 'Turrifex основан на игре Six MaKING (József Dorsonczky). Все права на Six MaKING принадлежат их владельцам.'],
+      ['h', 'Контакты'],
+      ['p', '{email}'],
+    ],
+    es: [
+      ['p', 'Última actualización: {date}.'],
+      ['h', 'Sobre Turrifex'],
+      ['p', 'Turrifex es un juego gratuito para el navegador que gestiona {name}. Se basa en Six MaKING de József Dorsonczky. Turrifex es un proyecto independiente: no lo ha creado ni respaldado József Dorsonczky.'],
+      ['p', 'Al usar Turrifex aceptas estas condiciones. Si no las aceptas, por favor no lo uses.'],
+      ['h', 'Juega limpio'],
+      ['ul', [
+        'No hagas trampas, por ejemplo dejando que un programa elija tus jugadas en una partida contra una persona.',
+        'No insultes, acoses ni amenaces a otros jugadores.',
+        'No intentes alterar o sobrecargar el sitio ni saltarte sus límites.',
+        'No uses Turrifex para nada ilegal.',
+      ]],
+      ['h', 'Nombres'],
+      ['p', 'Elige un nombre que no sea ofensivo, que no se haga pasar por otra persona y que no contenga datos personales como una dirección de correo o un número de teléfono. Tu nombre lo ven tus rivales, los espectadores y cualquiera que tenga el enlace de la partida.'],
+      ['h', 'Denuncias y retirada'],
+      ['p', 'Puedes denunciar una partida que hayas jugado. La persona que gestiona Turrifex puede retirar cualquier partida o anuncio y bloquear abusos, a su criterio y sin aviso previo, sobre todo cuando se incumplen estas condiciones.'],
+      ['h', 'Sin garantía'],
+      ['p', 'Turrifex se ofrece gratis y tal cual, sin ninguna garantía. Puede cambiar, interrumpirse o cerrarse en cualquier momento, y las partidas guardadas pueden perderse. En la medida en que la ley lo permita, la persona que gestiona Turrifex no responde de las pérdidas derivadas de su uso.'],
+      ['h', 'Tus partidas'],
+      ['p', 'Al jugar en línea permites que Turrifex guarde y muestre tu nombre, tus jugadas y tus partidas como se describe en la Política de privacidad.'],
+      ['h', 'Créditos'],
+      ['p', 'Turrifex se basa en Six MaKING de József Dorsonczky. Todos los derechos sobre Six MaKING pertenecen a sus titulares.'],
+      ['h', 'Contacto'],
+      ['p', '{email}'],
+    ],
+  },
+
+  credits: {
+    en: [
+      ['p', 'Turrifex is based on Six MaKING by József Dorsonczky.'],
+      ['h', 'Fonts'],
+      ['ul', [
+        'Saira Extra Condensed: Copyright 2016 The Saira Project Authors. Used in a renamed subset, “Turrifex Title”.',
+        'IBM Plex Sans and IBM Plex Mono: Copyright 2017 IBM Corp.',
+      ]],
+      ['p', 'All three fonts are used under the SIL Open Font License 1.1.'],
+      ['licence'],
+      ['h', 'Software'],
+      ['p', 'The page contains only Turrifex’s own code. It is served by Cloudflare.'],
+    ],
+    hu: [
+      ['p', 'A Turrifex Dorsonczky József Six MaKING című játékán alapul.'],
+      ['h', 'Betűtípusok'],
+      ['ul', [
+        'Saira Extra Condensed: Copyright 2016 The Saira Project Authors. Átnevezett, szűkített változatban („Turrifex Title”) használjuk.',
+        'IBM Plex Sans és IBM Plex Mono: Copyright 2017 IBM Corp.',
+      ]],
+      ['p', 'Mindhárom betűtípust a SIL Open Font License 1.1 licenc alapján használjuk.'],
+      ['licence'],
+      ['h', 'Szoftver'],
+      ['p', 'Az oldal csak a Turrifex saját kódját tartalmazza. A Cloudflare szolgálja ki.'],
+    ],
+    de: [
+      ['p', 'Turrifex basiert auf Six MaKING von József Dorsonczky.'],
+      ['h', 'Schriften'],
+      ['ul', [
+        'Saira Extra Condensed: Copyright 2016 The Saira Project Authors. Verwendet als umbenannte Teilmenge „Turrifex Title“.',
+        'IBM Plex Sans und IBM Plex Mono: Copyright 2017 IBM Corp.',
+      ]],
+      ['p', 'Alle drei Schriften werden unter der SIL Open Font License 1.1 verwendet.'],
+      ['licence'],
+      ['h', 'Software'],
+      ['p', 'Die Seite enthält nur den eigenen Code von Turrifex. Sie wird von Cloudflare ausgeliefert.'],
+    ],
+    fr: [
+      ['p', 'Turrifex est basé sur Six MaKING de József Dorsonczky.'],
+      ['h', 'Polices'],
+      ['ul', [
+        'Saira Extra Condensed : Copyright 2016 The Saira Project Authors. Utilisée dans un sous-ensemble renommé, « Turrifex Title ».',
+        'IBM Plex Sans et IBM Plex Mono : Copyright 2017 IBM Corp.',
+      ]],
+      ['p', 'Les trois polices sont utilisées sous la licence SIL Open Font License 1.1.'],
+      ['licence'],
+      ['h', 'Logiciel'],
+      ['p', 'La page ne contient que le code propre à Turrifex. Elle est servie par Cloudflare.'],
+    ],
+    ru: [
+      ['p', 'Turrifex основан на игре Six MaKING (József Dorsonczky).'],
+      ['h', 'Шрифты'],
+      ['ul', [
+        'Saira Extra Condensed: Copyright 2016 The Saira Project Authors. Используется в виде переименованного подмножества «Turrifex Title».',
+        'IBM Plex Sans и IBM Plex Mono: Copyright 2017 IBM Corp.',
+      ]],
+      ['p', 'Все три шрифта используются по лицензии SIL Open Font License 1.1.'],
+      ['licence'],
+      ['h', 'Программы'],
+      ['p', 'Страница содержит только собственный код Turrifex. Её доставляет Cloudflare.'],
+    ],
+    es: [
+      ['p', 'Turrifex se basa en Six MaKING de József Dorsonczky.'],
+      ['h', 'Fuentes tipográficas'],
+      ['ul', [
+        'Saira Extra Condensed: Copyright 2016 The Saira Project Authors. Se usa en un subconjunto renombrado, «Turrifex Title».',
+        'IBM Plex Sans e IBM Plex Mono: Copyright 2017 IBM Corp.',
+      ]],
+      ['p', 'Las tres fuentes se usan bajo la licencia SIL Open Font License 1.1.'],
+      ['licence'],
+      ['h', 'Software'],
+      ['p', 'La página solo contiene el código propio de Turrifex. La sirve Cloudflare.'],
+    ],
+  },
+};
+
+const LEGAL_HOUR = 60 * 60 * 1000;
+const LEGAL_DAY = 24 * LEGAL_HOUR;
+
+/** A retention period as words: "365 days", "24 hours", "1 hour" (whole days from two days up, else hours). */
+function legalDuration(ms, lang) {
+  if (ms % LEGAL_DAY === 0 && ms >= 2 * LEGAL_DAY) return t('dur.days', { n: ms / LEGAL_DAY }, lang);
+  return t('dur.hours', { n: Math.round(ms / LEGAL_HOUR) }, lang);
+}
+
+/** The values for the placeholders, in language `lang`. */
+function legalValues(lang, site = SITE_CONFIG) {
+  return {
+    name: site.operatorName,
+    address: site.operatorAddress,
+    email: site.contactEmail,
+    date: site.legalUpdated,
+    finished: legalDuration(RETENTION.finishedGameMs, lang),
+    unfinished: legalDuration(RETENTION.unfinishedGameMs, lang),
+    aborted: legalDuration(RETENTION.abortedGameMs, lang),
+    lobby: legalDuration(RETENTION.lobbyListingMs, lang),
+    report: legalDuration(RETENTION.reportMs, lang),
+    addr: legalDuration(Math.max(RETENTION.addressCountMs, RETENTION.reportAddressMs), lang),
+  };
+}
+
+/** The blocks of page `page` in `lang` (English if missing), placeholders filled in. Plain text: show with textContent. */
+function legalBlocks(page, lang, site = SITE_CONFIG) {
+  const texts = LEGAL_TEXTS[page];
+  if (!texts) return [];
+  const values = legalValues(lang, site);
+  const fill = (s) => s.replace(/\{(\w+)\}/g, (m, k) => (k in values ? String(values[k]) : m));
+  return (texts[lang] || texts.en).map(([type, content]) =>
+    type === 'ul' ? [type, content.map(fill)] : content === undefined ? [type] : [type, fill(content)]);
+}
+
+/** True while the page should carry the DRAFT marker (the Privacy Policy and the Terms of Use, until reviewed). */
+const legalIsDraft = (page, site = SITE_CONFIG) => page !== 'credits' && site.legalDraft !== false;
+
+// Milestone 9: the admin page at /admin (not linked from anywhere; the Worker serves it only when the ADMIN_TOKEN secret
+// is set, with X-Robots-Tag: noindex). The person who runs Turrifex reads reports newest first, opens the reported
+// game, marks a report handled and takes a game down.
+// The token is typed into the form, kept in sessionStorage only (forgotten when the tab closes), sent in the
+// Authorization header and never put in a URL. Report texts are untrusted: they are shown with textContent only.
+
+const ADMIN_TOKEN_KEY = 'turrifex.admin';
+const ADMIN_PATH = /^\/admin\/?$/;
+const admin = { token: null, reports: [], showHandled: false, confirming: null, busy: false };
+
+const isAdminPath = (path) => ADMIN_PATH.test(path);
+
+function adminSession() {
+  try {
+    return window.sessionStorage;
+  } catch (e) {
+    return null;
+  }
+}
+
+function adminRemember(token) {
+  admin.token = token;
+  try {
+    const st = adminSession();
+    if (st) token ? st.setItem(ADMIN_TOKEN_KEY, token) : st.removeItem(ADMIN_TOKEN_KEY);
+  } catch (e) {
+    /* storage blocked: the token lasts as long as this page */
+  }
+}
+
+/** A request to the admin API: resolves to {status, data}; status 0 when the server could not be reached. */
+async function adminFetch(path, body) {
+  const init = { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${admin.token}`, Accept: 'application/json' }, cache: 'no-store' };
+  if (body) {
+    init.headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
+  try {
+    const res = await fetch(path, init);
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (e) {
+      data = null;
+    }
+    return { status: res.status, data };
+  } catch (e) {
+    return { status: 0, data: null };
+  }
+}
+
+const adminEl = (id) => document.getElementById(id);
+
+function adminMessage(text, ok = false) {
+  const el = adminEl('admin-msg');
+  el.textContent = text;
+  el.classList.toggle('ok', ok);
+}
+
+/** Handles the answers every admin request can get. Returns true if the caller should go on. */
+function adminCheckAnswer(res) {
+  if (res.status === 401) {
+    adminRemember(null);
+    adminShowLogin(t('admin.wrongToken'));
+    return false;
+  }
+  if (res.status === 429) {
+    const n = Math.max(1, Math.ceil(((res.data && res.data.retryAfterMs) || 60000) / 60000));
+    adminRemember(null);
+    adminShowLogin(t('admin.locked', { n }));
+    return false;
+  }
+  if (res.status !== 200) {
+    adminMessage(t('admin.failed'));
+    return false;
+  }
+  return true;
+}
+
+function adminShowLogin(message = '') {
+  adminEl('admin-login').hidden = false;
+  adminEl('admin-main').hidden = true;
+  adminEl('admin-login-msg').textContent = message;
+  adminEl('adminToken').value = '';
+  adminEl('adminToken').focus();
+}
+
+async function adminSignIn(token) {
+  if (admin.busy) return;
+  adminRemember(token);
+  admin.busy = true;
+  const res = await adminFetch('/api/admin/check');
+  admin.busy = false;
+  if (res.status === 0) {
+    adminShowLogin(t('admin.failed'));
+    return;
+  }
+  if (res.status !== 200 && res.status !== 401 && res.status !== 429) {
+    adminRemember(null);
+    adminShowLogin(t('admin.failed'));
+    return;
+  }
+  if (!adminCheckAnswer(res)) return;
+  adminEl('admin-login').hidden = true;
+  adminEl('admin-main').hidden = false;
+  adminEl('admin-login-msg').textContent = '';
+  await adminLoad();
+}
+
+async function adminLoad() {
+  adminMessage('');
+  const res = await adminFetch('/api/admin/reports');
+  if (!adminCheckAnswer(res)) return;
+  admin.reports = Array.isArray(res.data && res.data.reports) ? res.data.reports : [];
+  admin.confirming = null;
+  adminRender();
+}
+
+/** One report as DOM nodes; every value from the server goes in as text. */
+function adminReportItem(r) {
+  const li = document.createElement('li');
+  li.className = 'areport' + (r.handled ? ' handled' : '');
+  const head = document.createElement('div');
+  head.className = 'ahead';
+  const when = document.createElement('time');
+  const at = Number(r.at);
+  when.textContent = Number.isFinite(at) ? new Date(at).toLocaleString() : '';
+  if (Number.isFinite(at)) when.dateTime = new Date(at).toISOString();
+  const reason = document.createElement('b');
+  reason.textContent = REPORT_REASONS.includes(r.reason) ? t('report.reason.' + r.reason) : String(r.reason);
+  head.append(when, reason);
+  const gameId = String(r.gameId || '');
+  if (GAME_PATH.test('/g/' + gameId)) {
+    const link = document.createElement('a');
+    link.href = '/g/' + gameId;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = `${t('admin.openGame')} (${gameId})`;
+    head.append(link);
+  } else {
+    const code = document.createElement('code');
+    code.textContent = gameId;
+    head.append(code);
+  }
+  if (r.handled) {
+    const chip = document.createElement('span');
+    chip.className = 'achip';
+    chip.textContent = t('admin.handled');
+    head.append(chip);
+  }
+  const text = document.createElement('p');
+  text.className = 'atext';
+  text.dir = 'auto';
+  text.textContent = r.text ? String(r.text) : t('admin.noText');
+  if (!r.text) text.classList.add('muted');
+  const row = document.createElement('div');
+  row.className = 'arow';
+  const button = (label, action, cls) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.dataset.action = action;
+    b.dataset.id = String(r.id);
+    if (cls) b.className = cls;
+    return b;
+  };
+  if (admin.confirming === r.id) {
+    const ask = document.createElement('span');
+    ask.className = 'ask';
+    ask.textContent = t('admin.takedownConfirm');
+    row.append(ask, button(t('admin.takedown'), 'takedown-yes', 'danger'), button(t('btn.cancel'), 'takedown-no'));
+  } else {
+    row.append(button(t(r.handled ? 'admin.markOpen' : 'admin.markHandled'), r.handled ? 'reopen' : 'handled'));
+    if (GAME_PATH.test('/g/' + gameId)) row.append(button(t('admin.takedown'), 'takedown'));
+  }
+  li.append(head, text, row);
+  return li;
+}
+
+function adminRender() {
+  const list = adminEl('admin-reports');
+  const shown = admin.reports.filter((r) => admin.showHandled || !r.handled);
+  list.replaceChildren(...shown.map(adminReportItem));
+  const open = admin.reports.filter((r) => !r.handled).length;
+  adminEl('admin-count').textContent = t('admin.count', { n: open });
+  adminEl('admin-empty').textContent = shown.length ? '' : t(admin.reports.length ? 'admin.noneOpen' : 'admin.none');
+}
+
+async function adminAction(action, id) {
+  const r = admin.reports.find((x) => String(x.id) === id);
+  if (!r || admin.busy) return;
+  if (action === 'takedown' || action === 'takedown-no') {
+    admin.confirming = action === 'takedown' ? r.id : null;
+    adminRender();
+    return;
+  }
+  admin.busy = true;
+  if (action === 'handled' || action === 'reopen') {
+    const res = await adminFetch(`/api/admin/reports/${encodeURIComponent(r.id)}/handled`, { handled: action === 'handled' });
+    admin.busy = false;
+    if (!adminCheckAnswer(res)) return;
+    r.handled = action === 'handled';
+    adminRender();
+    return;
+  }
+  if (action === 'takedown-yes') {
+    const res = await adminFetch(`/api/admin/games/${encodeURIComponent(r.gameId)}/takedown`, {});
+    admin.busy = false;
+    admin.confirming = null;
+    if (!adminCheckAnswer(res)) return;
+    adminRender();
+    adminMessage(t(res.data && res.data.existed ? 'admin.takenDown' : 'admin.alreadyGone'), true);
+    return;
+  }
+  admin.busy = false;
+}
+
+/** Shows the admin view instead of the game. Called by ui.js at /admin. */
+function startAdmin() {
+  document.querySelector('.app').hidden = true;
+  adminEl('admin').hidden = false;
+  const robots = document.createElement('meta');
+  robots.name = 'robots';
+  robots.content = 'noindex, nofollow';
+  document.head.append(robots);
+  document.title = `${t('admin.title')} · ${t('app.name')}`;
+  adminEl('admin-login').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const token = adminEl('adminToken').value.trim();
+    adminEl('adminToken').value = '';
+    if (token) adminSignIn(token);
+  });
+  adminEl('admin-refresh').addEventListener('click', adminLoad);
+  adminEl('admin-signout').addEventListener('click', () => {
+    adminRemember(null);
+    admin.reports = [];
+    adminRender();
+    adminShowLogin('');
+  });
+  adminEl('admin-showHandled').addEventListener('change', (e) => {
+    admin.showHandled = e.target.checked;
+    adminRender();
+  });
+  adminEl('admin-reports').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-action]');
+    if (b) adminAction(b.dataset.action, b.dataset.id);
+  });
+  let saved = null;
+  try {
+    const st = adminSession();
+    saved = st && st.getItem(ADMIN_TOKEN_KEY);
+  } catch (e) {
+    saved = null;
+  }
+  if (saved) adminSignIn(saved);
+  else adminShowLogin('');
+}
+
+/** The admin view's texts again after a language change. */
+function adminRefreshText() {
+  if (!adminEl('admin').hidden && !adminEl('admin-main').hidden) adminRender();
+}
+
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -6010,7 +7351,7 @@ const DISK = {
 // firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
 // name: the player's name for online games (null until the first online game, which makes a guest name such as Guest4821).
 const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null, opponent: 'person', botLevel: 'easy', botColor: 'random' };
-const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame'];
+const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal'];
 const LIFT = 26; // how far selected disks rise above the tower
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -6269,10 +7610,63 @@ function renderRules() {
     `<p class="credit">${t('rules.credit')}</p>`;
 }
 
+// ------------------------------------------------------------------------------------------------
+// Privacy Policy, Terms of Use and Credits (milestone 9): our own texts, shown as plain text
+// ------------------------------------------------------------------------------------------------
+
+let legalShown = null;
+
+function renderLegal() {
+  if (!legalShown) return;
+  byId('legal-title').textContent = t('legal.' + legalShown + '.title');
+  const draft = byId('legal-draft');
+  draft.hidden = !legalIsDraft(legalShown);
+  draft.textContent = t('legal.draft');
+  const nodes = [];
+  for (const [type, content] of legalBlocks(legalShown, getLanguage())) {
+    if (type === 'licence') {
+      if (!onlineAvailable()) continue; // the licence file is on the site, not next to the offline page
+      const p = document.createElement('p');
+      const a = document.createElement('a');
+      a.href = '/fonts/OFL.txt';
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = t('legal.licence');
+      p.append(a);
+      nodes.push(p);
+      continue;
+    }
+    const el = document.createElement(type === 'h' ? 'h3' : type);
+    if (type === 'ul') {
+      for (const item of content) {
+        const li = document.createElement('li');
+        li.textContent = item;
+        el.append(li);
+      }
+    } else {
+      el.textContent = content;
+    }
+    nodes.push(el);
+  }
+  byId('legal-body').replaceChildren(...nodes);
+}
+
+let legalReturn = null; // the window the text was opened from (the lobby), shown again on Close
+
+function openLegal(page) {
+  legalReturn = OVERLAYS.find((o) => o !== 'legal' && !byId(o).hidden) || null;
+  legalShown = page;
+  renderLegal();
+  showOverlay('legal');
+  byId('legal-body').scrollTop = 0;
+}
+
 function changeLanguage(code) {
   settings.language = setLanguage(code);
   saveSettings();
   applyStaticText();
+  adminRefreshText();
+  renderLegal();
   if (session) render();
   renderLobby();
 }
@@ -7369,6 +8763,113 @@ const ICON_FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"
 const ICON_ABORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m9 9 6 6M15 9l-6 6"/></svg>';
 const ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>';
 const ICON_DOWNLOAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
+const ICON_REPORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17v.5"/></svg>';
+const ICON_DELETE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+
+// ------------------------------------------------------------------------------------------------
+// Reports and deleting a finished game (milestone 9)
+// ------------------------------------------------------------------------------------------------
+
+const reportedGames = new Set(); // games reported from this page (the server also refuses a second report)
+let moderationGame = null; // the game the Report or Delete window is about
+
+/** The id of the shown server game if this browser played in it (only players may report it or delete it). */
+function myGameId() {
+  if (online && online.conn && online.conn.start && (session.localPlayer === 'r' || session.localPlayer === 'w')) return online.id;
+  if (replayView && replayView.id && hasToken(replayView.id)) return replayView.id;
+  return null;
+}
+const gameIsOver = () => Boolean(session && (replayView ? session.record : session.finalState && session.finalState.result));
+const canReport = () => Boolean(myGameId()) && !reportedGames.has(myGameId());
+const canDeleteGame = () => Boolean(myGameId()) && gameIsOver();
+
+/** Report and Delete as icons in the move panel. */
+function moderationIcons() {
+  return (
+    (canReport() ? `<button type="button" id="btn-report" title="${t('btn.report')}" aria-label="${t('btn.report')}">${ICON_REPORT}</button>` : '') +
+    (canDeleteGame() ? `<button type="button" id="btn-delgame-open" title="${t('btn.deleteGame')}" aria-label="${t('btn.deleteGame')}">${ICON_DELETE}</button>` : '')
+  );
+}
+
+/** Report and Delete as quiet text buttons on the result card. */
+function moderationRow() {
+  const parts = [];
+  if (canReport()) parts.push(`<button type="button" class="linkbtn quiet" id="bn-report">${t('btn.report')}</button>`);
+  if (canDeleteGame()) parts.push(`<button type="button" class="linkbtn quiet" id="bn-delgame">${t('btn.deleteGame')}</button>`);
+  return parts.length ? `<div class="brow mod">${parts.join('')}</div>` : '';
+}
+
+/** A refusal code from the report or delete route, as text. */
+function moderationErrText(code) {
+  const key = 'mod.err.' + code;
+  if (t(key) !== key) return t(key);
+  return /^BAD_/.test(code) ? t('err.reload') : errText(code); // BAD_REQUEST, BAD_TOKEN, BAD_REASON: an outdated page
+}
+
+function updateReportCount() {
+  const n = [...byId('reportText').value].length;
+  byId('reportCount').textContent = t('report.count', { n, max: 500 });
+}
+
+function openReport() {
+  moderationGame = myGameId();
+  if (!moderationGame) return;
+  document.querySelectorAll('input[name="reportReason"]').forEach((el) => (el.checked = false));
+  byId('reportText').value = '';
+  byId('report-error').textContent = '';
+  byId('btn-sendreport').disabled = false;
+  updateReportCount();
+  showOverlay('report');
+}
+
+async function sendReport() {
+  const id = moderationGame;
+  const reason = checkedValue('reportReason');
+  if (!id) return;
+  if (!reason) {
+    byId('report-error').textContent = t('report.pickReason');
+    return;
+  }
+  const btn = byId('btn-sendreport');
+  btn.disabled = true;
+  byId('report-error').textContent = '';
+  const res = await reportGame(id, reason, byId('reportText').value.trim());
+  btn.disabled = false;
+  if (!res.ok && res.code !== 'ALREADY_REPORTED') {
+    byId('report-error').textContent = moderationErrText(res.code);
+    return;
+  }
+  reportedGames.add(id);
+  closeOverlays();
+  setNotice(t(res.ok ? 'report.sent' : 'mod.err.ALREADY_REPORTED'), res.ok);
+  if (session) render();
+}
+
+function openDeleteGame() {
+  moderationGame = myGameId();
+  if (!moderationGame || !canDeleteGame()) return;
+  byId('delgame-error').textContent = '';
+  byId('btn-delgame').disabled = false;
+  showOverlay('delgame');
+}
+
+async function confirmDeleteGame() {
+  const id = moderationGame;
+  if (!id) return;
+  const btn = byId('btn-delgame');
+  btn.disabled = true;
+  byId('delgame-error').textContent = '';
+  const res = await deleteGame(id);
+  btn.disabled = false;
+  if (!res.ok && res.code !== 'NO_SUCH_GAME') {
+    byId('delgame-error').textContent = moderationErrText(res.code);
+    return;
+  }
+  closeOverlays();
+  // the link now says the game no longer exists, as it does for everyone else
+  if ((online && online.id === id) || (replayView && replayView.id === id)) showGameMessage(id, 'notfound');
+  setNotice(t('delete.done'), true);
+}
 
 /** Copy game and Download game (milestone 7), as icons in the move panel. */
 function exportButtons() {
@@ -7384,7 +8885,7 @@ function renderActions() {
   const over = Boolean(session.state.result);
   if (replayView) {
     // read-only: export, and for a loaded game "Play on from here" (untimed, on this screen)
-    el.innerHTML = exportButtons() + (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '');
+    el.innerHTML = exportButtons() + moderationIcons() + (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '');
     return;
   }
   if (online) return renderOnlineActions(el, over);
@@ -7415,7 +8916,7 @@ function renderOnlineActions(el, over) {
   }
   if (session.finalState.result) {
     // with the result banner closed ("View board"), the rematch controls are here
-    el.innerHTML = (dismissedBannerPly === session.finalState.plies ? rematchHtml() : '') + exportButtons();
+    el.innerHTML = (dismissedBannerPly === session.finalState.plies ? rematchHtml() : '') + exportButtons() + moderationIcons();
     return;
   }
   const tb = session.takeback;
@@ -7442,11 +8943,11 @@ function renderOnlineActions(el, over) {
   const takeback = `<button type="button" id="btn-takeback" title="${t('btn.requestTakeBack')} (U)" aria-label="${t('btn.requestTakeBack')}"${session.canUndo ? '' : ' disabled'}>${ICON_TAKEBACK}</button>`;
   if (session.plies < 2) {
     // before both players have moved, the game can be aborted (it does not count) instead of resigned
-    el.innerHTML = takeback + `<button type="button" id="btn-abort" title="${t('btn.abort')}" aria-label="${t('btn.abort')}"${session.canAbort ? '' : ' disabled'}>${ICON_ABORT}</button>`;
+    el.innerHTML = takeback + `<button type="button" id="btn-abort" title="${t('btn.abort')}" aria-label="${t('btn.abort')}"${session.canAbort ? '' : ' disabled'}>${ICON_ABORT}</button>` + moderationIcons();
     return;
   }
   const canResign = session.connected && !waitingForOpponent();
-  el.innerHTML = takeback + `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${canResign ? '' : ' disabled'}>${ICON_FLAG}</button>`;
+  el.innerHTML = takeback + `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${canResign ? '' : ' disabled'}>${ICON_FLAG}</button>` + moderationIcons();
 }
 
 /** Rematch controls for a player after the game (empty for spectators and after an aborted game). */
@@ -7502,7 +9003,7 @@ function renderBanner() {
     const winner = w && session.names[w] ? `<p class="winner"><span class="disc ${w}"></span>${nameSlot(w)}</p>` : '';
     el.innerHTML =
       `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + winner +
-      `<div class="brow rm"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>${lobbyBtn}</div>` + exportRow + `</div>`;
+      `<div class="brow rm"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>${lobbyBtn}</div>` + exportRow + moderationRow() + `</div>`;
     return;
   }
   if (online) {
@@ -7517,7 +9018,7 @@ function renderBanner() {
       `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + winner + watch +
       (rematch ? `<div class="brow rm">${rematch}</div>` : '') +
       `<div class="brow rm"><button type="button"${rematch || watch ? '' : ' class="primary"'} id="bn-new">${t('btn.new')}</button>${lobbyBtn}</div>` +
-      exportRow + `</div>`;
+      exportRow + moderationRow() + `</div>`;
     return;
   }
   // against the computer: its name under the result when it won
@@ -7782,6 +9283,8 @@ function bindEvents() {
     else if (b.id === 'btn-copygame') copyGame();
     else if (b.id === 'btn-download') downloadGame();
     else if (b.id === 'btn-playon') playOn();
+    else if (b.id === 'btn-report') openReport();
+    else if (b.id === 'btn-delgame-open') openDeleteGame();
     else if (b.id === 'btn-abort') {
       abortOpen = true;
       renderActions();
@@ -7822,6 +9325,16 @@ function bindEvents() {
   });
   byId('playerName').addEventListener('change', commitName);
   byId('rules-close').addEventListener('click', closeOverlays);
+  byId('report-close').addEventListener('click', closeOverlays);
+  byId('legal-close').addEventListener('click', () => (legalReturn ? showOverlay(legalReturn) : closeOverlays()));
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-legal]');
+    if (b) openLegal(b.dataset.legal);
+  });
+  byId('reportText').addEventListener('input', updateReportCount);
+  byId('btn-sendreport').addEventListener('click', sendReport);
+  byId('delgame-close').addEventListener('click', closeOverlays);
+  byId('btn-delgame').addEventListener('click', confirmDeleteGame);
   byId('btn-gamesettings').addEventListener('click', () => showOverlay('gamesettings'));
   byId('gamesettings-back').addEventListener('click', () => showOverlay('settings'));
   document.querySelectorAll('input[name="arrows"]').forEach((el) =>
@@ -7847,6 +9360,8 @@ function bindEvents() {
     else if (b.id === 'bn-copygame') copyGame();
     else if (b.id === 'bn-download') downloadGame();
     else if (b.id === 'bn-undo') session.undo();
+    else if (b.id === 'bn-report') openReport();
+    else if (b.id === 'bn-delgame') openDeleteGame();
     else if (b.id === 'bn-view') {
       dismissedBannerPly = session.state.plies;
       renderBanner();
@@ -7969,7 +9484,9 @@ function boot(data) {
   writeForms();
   applyStaticText();
   const m = GAME_PATH.exec(location.pathname);
-  if (m && onlineAvailable()) {
+  if (isAdminPath(location.pathname) && onlineAvailable()) {
+    startAdmin(); // milestone 9: the admin page (the Worker serves /admin only when ADMIN_TOKEN is set)
+  } else if (m && onlineAvailable()) {
     openGame(m[1]);
   } else if (data && data.config && Array.isArray(data.moves)) {
     startGame(data.config, data);

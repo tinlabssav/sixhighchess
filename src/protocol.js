@@ -46,6 +46,9 @@ export const MAX_SPECTATORS = 50;
 export const ABORT_REASONS = Object.freeze(['aborted', 'notStarted']);
 export const isAborted = (result) => !!result && ABORT_REASONS.includes(result.reason);
 
+/** Milestone 9: the reason codes of a report (POST /api/games/<id>/report); the page translates them. */
+export const REPORT_REASONS = Object.freeze(['offensiveName', 'abuse', 'cheating', 'other']);
+
 /**
  * Error codes the server sends in `{type:'error', code, about}` (besides the engine's own move codes).
  * The engine's IllegalMoveError codes are passed through unchanged:

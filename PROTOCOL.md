@@ -1,8 +1,9 @@
 # Turrifex online protocol
 
 Version 1 (milestones 2 and 3), extended in milestone 4 (abort, claim victory, abandonment, rematch, limits),
-milestone 5 (player names), milestone 6 (public games, the lobby and Play now: see the section Lobby) and milestone 7
-(finished games kept as replays: see the section Finished games and replays). Implemented by `server/room.js` (`GameRoom`, the server), `worker/game-host.js` and
+milestone 5 (player names), milestone 6 (public games, the lobby and Play now: see the section Lobby), milestone 7
+(finished games kept as replays: see the section Finished games and replays) and milestone 9 (reports, deleting a
+finished game, the admin routes: see the section Reports, deletion and admin). Implemented by `server/room.js` (`GameRoom`, the server), `worker/game-host.js` and
 `worker/index.js` (the Cloudflare host), `src/remote-session.js` (`RemoteSession`, the client) and `src/online.js` (the
 browser's socket). Shared definitions and checks are in `src/protocol.js`, the name rule in `src/names.js`. `test/room.test.js` checks that every
 message type and error code below is mentioned here, so keep this file in sync with the code.
@@ -267,6 +268,42 @@ for an aborted one, see Addresses). Still guests only. Implemented by `GameRoom.
   plus the rematch controls. Spectators who were connected when the game ended keep their connection as before.
 - The exported text form of a game (players and visitors can copy or download it; local games too) is described in
   FORMAT.md. It holds only what the page shows: settings, names, result, date and moves.
+
+## Reports, deletion and admin (milestone 9)
+HTTP only (no socket messages). Bodies are JSON (`Content-Type: application/json`); answers are JSON with
+`Cache-Control: no-store`. Implemented by `worker/moderation.js` (the rules), `server/reports.js`,
+`server/admin-auth.js`, `worker/reports-host.js` (the `ReportsDO` object) and `worker/game-host.js`.
+
+- `POST /api/games/<id>/report` with `{token, reason, text?}`: a player reports the game. `token` is the browser's seat
+  token for that game; only a token holding one of the two seats may report (spectators may not), once per game per
+  token. `reason` is one of `offensiveName`, `abuse`, `cheating`, `other`. `text` is optional, at most 500 characters
+  (Unicode code points) after cleaning: control characters and text-direction controls are removed, line ends become
+  `\n`, spaces at both ends are trimmed. The body may be at most 4096 bytes. Running and finished games can be reported.
+  Answers: `200 {ok: true}`; `400 {error}` with `BAD_REQUEST`, `BAD_TOKEN`, `BAD_REASON` or `TEXT_TOO_LONG`;
+  `403 {error: 'NOT_A_PLAYER'}`; `404 {error: 'NO_SUCH_GAME'}`; `409 {error: 'ALREADY_REPORTED'}`;
+  `429 {error: 'TOO_MANY_REPORTS'}` (at most 10 reports an hour per client address, 300 an hour from everyone, and
+  5000 kept in all). What is stored: the game id, the reason, the text, the time and a salted SHA-256 hash of
+  (game id, token) for "once per game"; deleted 90 days later. Never the token, an address or a name. The address is
+  used only as a keyed hash (made by `CreateLimiter`) for the per-client count, kept an hour.
+- `POST /api/games/<id>/delete` with `{token}`: a player of a finished game deletes it for everyone (for example after
+  a privacy request). The stored game is removed at once; open sockets get `NO_SUCH_GAME` and close `4004`; afterwards
+  `GET /api/games/<id>` answers `404` and the link says the game no longer exists. Answers: `200 {ok: true}`;
+  `400 {error}` with `BAD_REQUEST` or `BAD_TOKEN`; `403 {error: 'NOT_A_PLAYER'}`; `404 {error: 'NO_SUCH_GAME'}`;
+  `409 {error: 'GAME_NOT_FINISHED'}` (a running game cannot be deleted; it can be resigned or aborted). Reports about the
+  game are kept.
+- Admin routes, each with the header `Authorization: Bearer <ADMIN_TOKEN>` (a Worker secret set in the Cloudflare
+  dashboard, at least 24 characters; see ADMIN.md). Without a configured `ADMIN_TOKEN` every admin route, and the page
+  `/admin`, answers `404` as if it did not exist. A wrong or missing token: `401 {error: 'UNAUTHORIZED'}`. After 5
+  failures within 15 minutes from one client address, every attempt from it is refused for the rest of those 15 minutes
+  with `429 {error: 'TOO_MANY_ATTEMPTS'}` and a `Retry-After` header, even with the right token. The token is compared
+  in constant time and never logged.
+  - `GET /api/admin/check`: `200 {ok: true}` (the admin page uses it to test the token).
+  - `GET /api/admin/reports`: `200 {reports: [{id, gameId, reason, text, at, handled}]}`, newest first.
+  - `POST /api/admin/reports/<rid>/handled` with `{handled: true | false}`: `200 {ok: true}`, or
+    `404 {error: 'NO_SUCH_REPORT'}`.
+  - `POST /api/admin/games/<id>/takedown`: deletes the game whatever its state (as a player's delete does, plus it is
+    removed from the lobby list): `200 {ok: true, existed}`.
+  - Anything else under `/api/admin/`: `404 {error: 'NOT_FOUND'}`; a wrong method `405 {error: 'METHOD_NOT_ALLOWED'}`.
 
 ## Rules the server enforces
 - A move is checked in this order: sender is a player (`NOT_A_PLAYER`), game not over (`GAME_OVER`), `ply` follows the

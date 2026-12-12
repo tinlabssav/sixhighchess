@@ -6,6 +6,17 @@
   font-weight: 400;
   font-display: swap;
 }
+/* Milestone 9: "Turrifex Title" is Saira Extra Condensed SemiBold (SIL Open Font License 1.1, see THIRD-PARTY.md),
+   subset to Latin and Latin Extended-A (all letters of en, hu, de, fr, es) and renamed, as the licence asks of a
+   changed copy. build.mjs embeds it so the offline file looks the same. An installed original Saira is preferred.
+   Saira has no Cyrillic: Russian headings use the next font in --title. */
+@font-face {
+  font-family: 'Turrifex Title';
+  src: local('Saira Extra Condensed SemiBold'), local('SairaExtraCondensed-SemiBold'), /*__SAIRA_SRC__*/;
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A0-017F, U+2010-2027, U+2030-203A, U+20AC, U+2122, U+2212;
+}
 :root {
   --bg: #111111;
   --panel: #1a1a1a;
@@ -20,7 +31,7 @@
   --good: #46c79a;
   --bad: #f07a72;
   --r: 2px;
-  --title: 'Abolition', 'Saira Extra Condensed', 'Arial Narrow', Impact, sans-serif;
+  --title: 'Abolition', 'Turrifex Title', 'Arial Narrow', 'Roboto Condensed', 'Liberation Sans Narrow', Impact, sans-serif;
   --body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
   color-scheme: dark;
@@ -284,3 +295,48 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .filebtn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .netbar .info { color: var(--muted); }
 .mactions .playon { color: var(--ink); border: 1px solid var(--line); padding: 4px 10px; }
+
+/* Milestone 9: Report and Delete this game */
+button.danger { background: var(--bad); color: #1a0705; border: 1px solid var(--bad); border-radius: var(--r); padding: 6px 14px; font-weight: 600; cursor: pointer; }
+#report-close, #delgame-close { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }
+label.stacked { display: block; margin: 12px 0 6px; }
+.loadtext.short { min-height: 90px; font: 14px/1.45 var(--body); }
+.count { margin: 2px 0 0; text-align: right; }
+.brow.mod { margin-top: 10px; gap: 18px; }
+.brow.mod .linkbtn.quiet { align-self: center; }
+.brow.mod .linkbtn { border: 0; background: none; padding: 0; }
+
+/* Milestone 9: the admin page (/admin) */
+.adminpage { max-width: 900px; margin: 0 auto; padding: 14px 20px 40px; display: flex; flex-direction: column; gap: 16px; }
+.adminlogin { max-width: 420px; }
+.admintoken { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: 14px var(--mono); }
+.adminbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.adminbar h2 { margin: 0; font: 600 26px/1 var(--title); text-transform: uppercase; letter-spacing: 0.03em; }
+.adminbar .check { margin-left: auto; }
+.adminbar button, .arow button:not(.danger) { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 5px 11px; cursor: pointer; }
+.adminmsg { margin: 0; min-height: 1.2em; color: var(--bad); }
+.adminmsg.ok { color: var(--good); }
+.adminlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.areport { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); padding: 10px 12px; }
+.areport.handled { opacity: 0.6; }
+.ahead { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; font-size: 14px; }
+.ahead time { color: var(--muted); font-family: var(--mono); }
+.ahead a { color: var(--accent); }
+.achip { border: 1px solid var(--good); color: var(--good); border-radius: var(--r); padding: 0 6px; font-size: 12px; }
+.atext { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.arow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.arow .ask { margin-right: 6px; }
+
+/* Milestone 9: footer links, and the Privacy, Terms and Credits texts */
+.foot { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin-top: auto; padding-top: 6px; }
+.foot .linkbtn.quiet { align-self: center; font-size: 13px; }
+.lobbyfoot { margin-top: 14px; }
+.draftmark { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: var(--r); color: var(--accent); font-weight: 600; }
+.legalbody { max-height: min(65vh, 640px); overflow-y: auto; padding-right: 6px; }
+.legalbody h3 { margin: 16px 0 6px; font-size: 15px; }
+.legalbody p, .legalbody li { color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; }
+.legalbody p { margin: 0 0 9px; }
+.legalbody ul { margin: 0 0 9px; }
+.legalbody ul { padding-left: 20px; }
+.legalbody a { color: var(--accent); }
+#legal-close { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }

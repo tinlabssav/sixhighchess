@@ -13,9 +13,11 @@ no chat at launch; server is authoritative for rules and clocks.
 | 5 | Identity: guest id and display name, accounts later (OAuth) | History tied to a player | Guest names built; confirm on the live site (accounts later) |
 | 6 | Lobby and matchmaking: open games list, quick pairing by time control (ratings moved after accounts) | Strangers find each other | Built; confirm on the live site |
 | 7 | Persistence and replay: stored finished games with links, export and import | Permanent game pages | Built; confirm on the live site |
-| 8 | Computer opponent: a local game against the computer in the browser, four levels, works offline | One person can play alone | Built; confirm on the live site |
-| 9 | Launch prep: domain, privacy policy (EU), report button, monitoring, spend alerts, mobile UI, name and font rights | Safe to announce | |
-| 10 | Later: tournaments, puzzles | | |
+| 8 | Computer opponent: a local game against the computer in the browser, four levels, works offline | One person can play alone | Done |
+| 9 | Launch prep, part 1: reports and admin page, game deletion, draft legal pages, self-hosted font, security headers, logs | Problems can be reported and removed; no third-party requests | Built; confirm on the live site |
+| 10 | Mobile layout | Comfortable on a phone | |
+| 11 | Launch prep, part 2: domain, legal review, spend alerts, name and font rights, profanity list | Safe to announce | |
+| 12 | Later: tournaments, puzzles | | |
 
 Notes on milestone 1:
 - Deployed on the `turrifex` Worker (workers.dev address); the game is at `/` and the WebSocket echo test at `/echo`.
@@ -117,4 +119,16 @@ Notes on milestone 8:
   the computer's strength is not calibrated against people; a game against the computer is not restored after a page
   reload (like hot-seat games); Hard can run a little over its budget on a busy machine.
 
-Open before public launch: rights to the name Six MaKING; Abolition font licence; privacy policy.
+Notes on milestone 9:
+- Decided: reports only from a player of the game (seat token), once per game, reason code plus up to 500 characters,
+  10 per client per hour and 300 per hour in all, at most 5000 stored, kept 90 days; the admin token must be at least
+  24 characters, 5 wrong tokens per client in 15 minutes lock sign-in for the rest of that window (the right token
+  too); a player can delete only a finished game; takedown works on any game and keeps its reports; Workers Logs
+  without invocation logs; the title font is a renamed Latin subset of Saira Extra Condensed embedded in the page,
+  IBM Plex is self-hosted and not embedded in the offline file (it uses system fonts there).
+- Known gaps: Saira has no Cyrillic, so Russian headings use a system condensed font (as before); the legal texts are
+  unreviewed drafts with placeholders; no word list for names yet; the admin sees one global list (no search); "Open
+  game" on a running game joins it as a spectator.
+
+Open before public launch: rights to the name Six MaKING; Abolition font licence; review of the Privacy Policy and Terms
+of Use (drafts in src/legal.js) and the details in src/site-config.js.

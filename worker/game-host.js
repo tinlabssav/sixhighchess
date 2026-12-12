@@ -23,6 +23,7 @@
  * out, or the deletion (src/retention.js: 7 days after the last activity of an unfinished game, 365 days after a
  * finished game ended, 24 hours after an aborted one), whichever comes first.
  * Milestone 7: record(now) gives the replay of a finished game for GET /api/games/<id>.
+ * Milestone 9: playerStatus(token) for reports, deleteByPlayer(token) and takedown() remove the stored game.
  *
  * Connection limit: at most MAX_SOCKETS open sockets per game. When a new one would exceed it, sockets that have not
  * joined within JOIN_WITHIN_MS are closed first; if there is still no room, the new socket is closed with 4029.
@@ -159,6 +160,57 @@ export class GameHost {
     if (!room || room.isExpired(now)) return { status: 'none' };
     if (!room.result) return { status: 'live' };
     return { status: 'finished', game: room.publicRecord() };
+  }
+
+  /**
+   * Milestone 9: is `token` a player of this game? {status: 'none'} (no game, or past its retention period),
+   * {status: 'player', finished} or {status: 'other', finished}. Changes and stores nothing.
+   */
+  async playerStatus(token, now) {
+    const room = await this._load(now);
+    if (!room || room.isExpired(now)) return { status: 'none' };
+    const player = typeof token === 'string' && (room.seats.r === token || room.seats.w === token);
+    return { status: player ? 'player' : 'other', finished: Boolean(room.result) };
+  }
+
+  /**
+   * Milestone 9: a player deletes the finished game (a privacy request). The stored game is removed for everyone.
+   * @returns {{ok: true} | {ok: false, code: 'NO_SUCH_GAME' | 'NOT_A_PLAYER' | 'GAME_NOT_FINISHED'}}
+   */
+  async deleteByPlayer(token, now) {
+    const st = await this.playerStatus(token, now);
+    if (st.status === 'none') return { ok: false, code: 'NO_SUCH_GAME' };
+    if (st.status !== 'player') return { ok: false, code: 'NOT_A_PLAYER' };
+    if (!st.finished) return { ok: false, code: 'GAME_NOT_FINISHED' };
+    await this.wipe(now);
+    return { ok: true };
+  }
+
+  /** Milestone 9: the admin takes the game down (any state). @returns {boolean} false if there was no game */
+  async takedown(now) {
+    const room = await this._load(now);
+    await this.wipe(now);
+    return Boolean(room);
+  }
+
+  /**
+   * Removes the game for good: open sockets get NO_SUCH_GAME (close 4004), storage and alarm are cleared, and a listed
+   * game is reported closed to the lobby. Afterwards the game's link says it no longer exists.
+   */
+  async wipe(now) {
+    const room = await this._load(now);
+    for (const ws of this.sockets()) this._refuse(ws);
+    if (room && room.listed && room.id) {
+      try {
+        await this.notifyLobby(room.id, { open: false, hostConnected: false });
+      } catch (e) {
+        /* the lobby also drops a seek whose creator is away */
+      }
+    }
+    await this.storage.deleteAlarm();
+    await this.storage.deleteAll();
+    this.room = null;
+    this.lobbyReported = null;
   }
 
   async close(ws, now) {

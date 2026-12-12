@@ -1,0 +1,69 @@
+# The admin page
+
+Turrifex has a hidden page at **/admin** (for example `https://<your site>/admin`). It is not linked from anywhere, and
+search engines are told not to index it. On it you can:
+
+- read the reports players have sent, newest first;
+- open the reported game in a new tab;
+- mark a report as handled (or not handled again);
+- take a game down: its record is deleted for everyone, it leaves the lobby, and its link then says
+  "This game no longer exists".
+
+The page is locked with a secret word, the **admin token**, that only you know. Until you set it, the page and
+everything behind it answer "Not found", as if they did not exist.
+
+## 1. Make a token
+
+Make a long random password, **at least 24 characters**, with no spaces. The easiest way is your password manager's
+"generate password" button (choose 32 characters or more). Save it in the password manager: you will type or paste it
+into the admin page later.
+
+Never put the token in the code, in a file in the repository, in a chat or in an email.
+
+## 2. Put the token into Cloudflare (once)
+
+The token is stored by Cloudflare as a **secret** of the Worker. It is not a build setting and it is not in the
+repository.
+
+1. Sign in at <https://dash.cloudflare.com>.
+2. In the left menu, open **Compute (Workers)** → **Workers & Pages** (the name may be just "Workers & Pages").
+3. Click the Worker named **turrifex**.
+4. Open the **Settings** tab.
+5. Find the section **Variables and Secrets** and click **+ Add**.
+6. For **Type**, choose **Secret** (not "Text").
+7. For **Variable name**, type exactly: `ADMIN_TOKEN`
+8. For **Value**, paste your token.
+9. Click **Deploy** (or **Save and deploy**).
+
+The secret takes effect within a minute. It stays in place when new versions of the game are deployed from GitHub.
+
+Do not put it under **Settings → Build → Variables and secrets**: those are build variables, which the running game
+cannot see.
+
+## 3. Sign in
+
+1. Open `https://<your site>/admin`.
+2. Paste the token into the **Admin token** field and click **Sign in**.
+
+The page keeps the token only in that browser tab (sessionStorage) and forgets it when you close the tab. It is sent
+to the server in a request header, never in the address bar.
+
+After **5 wrong tokens within 15 minutes** from the same connection, sign-in is locked for that connection for a
+while (the page says how long). This also applies if you mistype it yourself; just wait.
+
+## Changing or removing the token
+
+- **Change it:** repeat step 2 with the same name `ADMIN_TOKEN` and a new value (Cloudflare offers to edit or replace
+  the existing secret). Old tabs are signed out at their next action.
+- **Turn the admin page off:** delete the `ADMIN_TOKEN` secret in the same place. The page and its API then answer
+  "Not found" again.
+
+## Good to know
+
+- **Opening a reported game** opens its normal page. A finished game is shown as a replay. A game that is still
+  running is shown to you as a spectator.
+- **Reports are deleted automatically 90 days** after they were made, handled or not. Taking a game down does not
+  delete its reports.
+- **Players can delete their own finished games** themselves ("Delete this game" on the result card). If someone asks
+  you to delete a game for privacy reasons and cannot do it themselves, ask for the game's link and take it down here.
+- The report texts are written by players and may be rude. The page always shows them as plain text.

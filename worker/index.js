@@ -5,6 +5,10 @@
 //   /ws/g/<id>        WebSocket to the game's Durable Object (GameRoomDO)
 //   /ws/lobby         WebSocket to the lobby (LobbyDO, milestone 6): open public games and Play now
 //   /ws/echo/<room>   WebSocket echo test (milestone 1)
+//   POST /api/games/<id>/report, POST /api/games/<id>/delete   milestone 9: reports and deleting a finished game
+//   /api/admin/*, /admin   milestone 9: the admin page and its API (404 unless the ADMIN_TOKEN secret is set)
+// Every response the Worker makes carries the security headers (worker/headers.js); static files get the same from
+// dist/_headers. Errors are logged without tokens, names, game contents or addresses (worker/log.js).
 import { DurableObject } from 'cloudflare:workers';
 import { parseEchoPath, echoReply } from './echo.js';
 import { GameHost } from './game-host.js';
@@ -13,6 +17,12 @@ import { LobbyHost } from './lobby-host.js';
 import { readLimited } from './read-body.js';
 import { createGameFlow } from './create-flow.js';
 import { gameRecordResponse } from './game-record-route.js';
+import { ReportsHost } from './reports-host.js';
+import { reportResponse, deleteResponse, adminResponse } from './moderation.js';
+import { withSecurityHeaders } from './headers.js';
+import { logEvent } from './log.js';
+import { adminConfigured } from '../server/admin-auth.js';
+import { REPORT_LIMITS } from '../server/reports.js';
 import { CREATE_LIMIT } from '../server/limits.js';
 import { GAME_ID_PATTERN, MAX_CREATE_LENGTH, makeGameId, parseCreateRequest } from '../server/create.js';
 
@@ -35,6 +45,57 @@ const TEST_LOBBY_LIMITS = Object.freeze({ claimHoldMs: 10000, hostAwayMs: 20000,
 /** The one lobby (milestone 6). One object is enough for now; it can be split (by preset, by region) later. */
 const lobbyOf = (env) => env.LOBBY.getByName('global');
 const limiterOf = (env) => env.CREATE_LIMITER.getByName('global');
+/** Milestone 9: the one reports object. */
+const reportsOf = (env) => env.REPORTS.getByName('global');
+const clientHash = (request, env) => limiterOf(env).hash(request.headers.get('CF-Connecting-IP'));
+
+/** A body of at most `max` bytes as text, or null. */
+async function smallBody(request, max) {
+  const read = await readLimited(request, max);
+  return read.ok ? read.text : null;
+}
+
+/** Milestone 9: reports, player delete and the admin API. */
+async function moderation(request, env, path) {
+  const now = Date.now();
+  const contentType = request.headers.get('Content-Type');
+  let r = /^\/api\/games\/([^/]+)\/report$/.exec(path);
+  if (r) {
+    const text = request.method === 'POST' ? await smallBody(request, REPORT_LIMITS.bodyMax) : '';
+    const res = await reportResponse(
+      { method: request.method, gameId: r[1], contentType, text, addr: await clientHash(request, env) },
+      { playerStatus: (id, token) => env.GAME_ROOM.getByName(id).playerStatus(token), reports: reportsOf(env), now },
+    );
+    return json(res.body, res.status);
+  }
+  r = /^\/api\/games\/([^/]+)\/delete$/.exec(path);
+  if (r) {
+    const text = request.method === 'POST' ? await smallBody(request, 1024) : '';
+    const res = await deleteResponse(
+      { method: request.method, gameId: r[1], contentType, text },
+      { deleteByPlayer: (id, token) => env.GAME_ROOM.getByName(id).deleteByPlayer(token) },
+    );
+    return json(res.body, res.status);
+  }
+  if (path.startsWith('/api/admin/')) {
+    if (!adminConfigured(env.ADMIN_TOKEN)) return json({ error: 'NOT_FOUND' }, 404);
+    const text = request.method === 'POST' ? await smallBody(request, 1024) : '';
+    const res = await adminResponse(
+      { method: request.method, path, authorization: request.headers.get('Authorization'), contentType, text, addr: await clientHash(request, env) },
+      {
+        secret: env.ADMIN_TOKEN,
+        reports: reportsOf(env),
+        takedown: (id) => env.GAME_ROOM.getByName(id).takedown(),
+        removeFromLobby: (id) => lobbyOf(env).roomUpdate(id, { open: false, hostConnected: false }),
+        now,
+      },
+    );
+    const answer = json(res.body, res.status);
+    if (res.retryAfterMs) answer.headers.set('Retry-After', String(Math.ceil(res.retryAfterMs / 1000)));
+    return answer;
+  }
+  return null;
+}
 
 /** Creates a game with GameRoom `options` under a fresh random id; the id, or null after 3 taken ids. */
 async function createWithFreshId(env, options) {
@@ -90,8 +151,42 @@ const LOBBY_ADDR_HEADER = 'X-Turrifex-Addr';
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    let res;
+    try {
+      res = await route(request, env, url);
+    } catch (e) {
+      logEvent('error', { where: 'worker.fetch', route: routeName(url.pathname), code: 'UNHANDLED' });
+      res = json({ error: 'SERVER_ERROR' }, 500);
+    }
+    if (res.status >= 500) logEvent('error', { where: 'worker.fetch', route: routeName(url.pathname), status: res.status });
+    return withSecurityHeaders(res, url.pathname);
+  },
+};
+
+/** A fixed name for a path (never the game id or anything else from the address) for the logs. */
+function routeName(path) {
+  if (path === '/api/games') return 'create';
+  if (/^\/api\/games\/[^/]+\/report$/.test(path)) return 'report';
+  if (/^\/api\/games\/[^/]+\/delete$/.test(path)) return 'delete';
+  if (/^\/api\/games\/[^/]+$/.test(path)) return 'record';
+  if (path.startsWith('/api/admin/')) return 'admin-api';
+  if (path === '/admin') return 'admin-page';
+  if (path.startsWith('/ws/g/')) return 'game-socket';
+  if (path === '/ws/lobby') return 'lobby-socket';
+  if (path.startsWith('/g/')) return 'game-page';
+  return 'other';
+}
+
+async function route(request, env, url) {
     const path = url.pathname;
 
+    if (path === '/admin' || path === '/admin/') {
+      // milestone 9: the admin page is the normal page (it shows the admin view at /admin), only when a token is set
+      if (!adminConfigured(env.ADMIN_TOKEN)) return new Response('Not found', { status: 404 });
+      return env.ASSETS.fetch(new Request(new URL('/', url), { method: request.method, headers: request.headers }));
+    }
+    const mod = await moderation(request, env, path);
+    if (mod) return mod;
     if (path === '/api/games') return createGame(request, env);
     let r = /^\/api\/games\/([^/]+)$/.exec(path);
     if (r) {
@@ -121,8 +216,7 @@ export default {
 
     // anything else the Worker sees (e.g. /g/<bad id>): let the static files answer, usually with 404
     return env.ASSETS.fetch(request);
-  },
-};
+}
 
 /**
  * One online game. A thin wrapper: GameHost (worker/game-host.js) does the work, GameRoom (server/room.js) holds the
@@ -153,6 +247,21 @@ export class GameRoomDO extends DurableObject {
   /** Called (RPC) by the Worker for GET /api/games/<id> (milestone 7): the replay of a finished game. */
   async record() {
     return this.host.record(Date.now());
+  }
+
+  /** Milestone 9 (RPC from the Worker): is `token` a player of this game? */
+  async playerStatus(token) {
+    return this.host.playerStatus(token, Date.now());
+  }
+
+  /** Milestone 9 (RPC from the Worker): a player deletes the finished game. */
+  async deleteByPlayer(token) {
+    return this.host.deleteByPlayer(token, Date.now());
+  }
+
+  /** Milestone 9 (RPC from the Worker, admin): take the game down. */
+  async takedown() {
+    return this.host.takedown(Date.now());
   }
 
   /** Called (RPC) by the lobby: hold the empty seat for a claimant's token until `until`. */
@@ -309,5 +418,40 @@ export class EchoRoom extends DurableObject {
 
   async webSocketError(ws) {
     try { ws.close(1011, 'error'); } catch {}
+  }
+}
+
+/**
+ * Milestone 9: reports (worker/reports-host.js). One global instance: reports are rare. Stores the reports for
+ * 90 days, a salted hash per report for "once per game", and per-address-hash counts for an hour; never an address.
+ */
+export class ReportsDO extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.host = new ReportsHost({ storage: ctx.storage });
+  }
+
+  async add(report, now) {
+    return this.host.add(report, now ?? Date.now());
+  }
+
+  async list() {
+    return this.host.list();
+  }
+
+  async setHandled(id, handled) {
+    return this.host.setHandled(id, handled);
+  }
+
+  async adminAllowed(addr, now) {
+    return this.host.adminAllowed(addr, now ?? Date.now());
+  }
+
+  async adminFailed(addr, now) {
+    return this.host.adminFailed(addr, now ?? Date.now());
+  }
+
+  async alarm() {
+    await this.host.cleanup(Date.now());
   }
 }

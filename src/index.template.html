@@ -4,10 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Turrifex</title>
-<meta name="claude:search" content="Turrifex is a two-player abstract strategy game based on Six MaKING by József Dorsonczky. Red and white wooden disks are stacked into towers that move like chess pieces on a wooden 5x5 board, and the goal is to build a six-disk King with your colour on top. This page plays it on one screen in a classic mode and a marathon mode where each King scores. Dark minimalist look, undo and move list.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@600&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<meta name="description" content="Turrifex is a two-player strategy game based on Six MaKING by József Dorsonczky: stack red and white disks into towers that move like chess pieces, and be first to build a six-disk King. Play on one screen, against the computer, or online.">
+<script>
+// The IBM Plex fonts are our own files (/fonts/); the offline copy of this page uses system fonts instead.
+if (location.protocol === 'https:' || location.protocol === 'http:') {
+  var fontCss = document.createElement('link');
+  fontCss.rel = 'stylesheet';
+  fontCss.href = '/fonts/fonts.css';
+  document.head.appendChild(fontCss);
+}
+</script>
 <style>
 /*__CSS__*/
 </style>
@@ -54,7 +60,34 @@
       <div id="side-bottom" class="pside"></div>
     </aside>
   </main>
+  <nav class="foot" aria-label="Legal">
+    <button type="button" class="linkbtn quiet" data-legal="privacy" data-i18n="footer.privacy">Privacy</button>
+    <button type="button" class="linkbtn quiet" data-legal="terms" data-i18n="footer.terms">Terms</button>
+    <button type="button" class="linkbtn quiet" data-legal="credits" data-i18n="footer.credits">Credits</button>
+  </nav>
 </div>
+
+<section id="admin" class="adminpage" hidden>
+  <header class="top"><div class="brand"><h1 class="wordmark" data-i18n="app.name">Turrifex</h1><span class="tag" data-i18n="admin.title">Admin</span></div></header>
+  <form id="admin-login" class="card adminlogin" autocomplete="off" hidden>
+    <label class="stacked" for="adminToken" data-i18n="admin.tokenLabel">Admin token</label>
+    <input type="password" id="adminToken" class="admintoken" autocomplete="off" spellcheck="false">
+    <p class="muted small" data-i18n="admin.tokenNote"></p>
+    <p id="admin-login-msg" class="ngerror" role="alert"></p>
+    <div class="row"><button type="submit" class="primary" data-i18n="admin.signIn">Sign in</button></div>
+  </form>
+  <div id="admin-main" hidden>
+    <div class="adminbar">
+      <h2 data-i18n="admin.reports">Reports</h2><span id="admin-count" class="muted"></span>
+      <label class="check"><input type="checkbox" id="admin-showHandled"> <span data-i18n="admin.showHandled"></span></label>
+      <button type="button" id="admin-refresh" data-i18n="admin.refresh">Refresh</button>
+      <button type="button" id="admin-signout" data-i18n="admin.signOut">Sign out</button>
+    </div>
+    <p id="admin-msg" class="adminmsg" role="status"></p>
+    <ol id="admin-reports" class="adminlist"></ol>
+    <p id="admin-empty" class="muted"></p>
+  </div>
+</section>
 
 <div id="newgame" class="overlay" hidden>
   <div class="card" role="dialog" aria-labelledby="newgame-title">
@@ -137,6 +170,47 @@
       <div id="seeks" class="seeks"></div>
       <p id="lobby-waiting" class="muted small"></p>
     </section>
+    <nav class="foot lobbyfoot" aria-label="Legal">
+      <button type="button" class="linkbtn quiet" data-legal="privacy" data-i18n="footer.privacy">Privacy</button>
+      <button type="button" class="linkbtn quiet" data-legal="terms" data-i18n="footer.terms">Terms</button>
+      <button type="button" class="linkbtn quiet" data-legal="credits" data-i18n="footer.credits">Credits</button>
+    </nav>
+  </div>
+</div>
+
+<div id="report" class="overlay" hidden>
+  <div class="card" role="dialog" aria-labelledby="report-title">
+    <div class="cardhead"><h2 id="report-title" data-i18n="report.title">Report this game</h2><button type="button" id="report-close" data-i18n="btn.close">Close</button></div>
+    <p class="muted small" data-i18n="report.intro"></p>
+    <fieldset>
+      <legend data-i18n="report.reason">Reason</legend>
+      <label class="opt"><input type="radio" name="reportReason" value="offensiveName"><span><b data-i18n="report.reason.offensiveName">Offensive name</b></span></label>
+      <label class="opt"><input type="radio" name="reportReason" value="abuse"><span><b data-i18n="report.reason.abuse">Abusive behaviour</b></span></label>
+      <label class="opt"><input type="radio" name="reportReason" value="cheating"><span><b data-i18n="report.reason.cheating">Cheating</b></span></label>
+      <label class="opt"><input type="radio" name="reportReason" value="other"><span><b data-i18n="report.reason.other">Other</b></span></label>
+    </fieldset>
+    <label class="stacked" for="reportText" data-i18n="report.text">Details (optional)</label>
+    <textarea id="reportText" class="loadtext short" rows="4" maxlength="500" dir="auto" spellcheck="true" autocomplete="off"></textarea>
+    <p id="reportCount" class="muted small count"></p>
+    <p id="report-error" class="ngerror" role="alert"></p>
+    <div class="row"><button type="button" class="primary" id="btn-sendreport" data-i18n="report.send">Send report</button></div>
+  </div>
+</div>
+
+<div id="delgame" class="overlay" hidden>
+  <div class="card" role="alertdialog" aria-labelledby="delgame-title" aria-describedby="delgame-text">
+    <div class="cardhead"><h2 id="delgame-title" data-i18n="btn.deleteGame">Delete this game</h2><button type="button" id="delgame-close" data-i18n="btn.cancel">Cancel</button></div>
+    <p id="delgame-text" data-i18n="delete.text"></p>
+    <p id="delgame-error" class="ngerror" role="alert"></p>
+    <div class="row"><button type="button" class="danger" id="btn-delgame" data-i18n="delete.yes">Delete for everyone</button></div>
+  </div>
+</div>
+
+<div id="legal" class="overlay" hidden>
+  <div class="card wide" role="dialog" aria-labelledby="legal-title">
+    <div class="cardhead"><h2 id="legal-title"></h2><button type="button" id="legal-close" data-i18n="btn.close">Close</button></div>
+    <p id="legal-draft" class="draftmark" hidden></p>
+    <div id="legal-body" class="legalbody"></div>
   </div>
 </div>
 

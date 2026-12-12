@@ -8,11 +8,12 @@
     "test": "node --test test/*.test.js",
     "build": "node build.mjs",
     "dev": "node build.mjs && wrangler dev",
-    "dev:e2e": "node build.mjs && wrangler dev --var TEST_SERVER:1",
+    "dev:e2e": "node build.mjs && wrangler dev --var TEST_SERVER:1 --var ADMIN_TOKEN:e2e-local-admin-token-not-a-secret-0123",
     "deploy": "node build.mjs && wrangler deploy",
     "test:e2e": "node scripts/e2e-online.cjs",
     "bot:ladder": "node scripts/bot-ladder.mjs",
-    "bot:check": "node scripts/bot-check.mjs"
+    "bot:check": "node scripts/bot-check.mjs",
+    "check:launch": "node scripts/check-launch.mjs"
   },
   "engines": {
     "node": ">=18"
