@@ -296,6 +296,16 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .netbar .info { color: var(--muted); }
 .mactions .playon { color: var(--ink); border: 1px solid var(--line); padding: 4px 10px; }
 
+/* Milestone 9: Report and Delete this game */
+button.danger { background: var(--bad); color: #1a0705; border: 1px solid var(--bad); border-radius: var(--r); padding: 6px 14px; font-weight: 600; cursor: pointer; }
+#report-close, #delgame-close { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }
+label.stacked { display: block; margin: 12px 0 6px; }
+.loadtext.short { min-height: 90px; font: 14px/1.45 var(--body); }
+.count { margin: 2px 0 0; text-align: right; }
+.brow.mod { margin-top: 10px; gap: 18px; }
+.brow.mod .linkbtn.quiet { align-self: center; }
+.brow.mod .linkbtn { border: 0; background: none; padding: 0; }
+
 </style>
 </head>
 <body>
@@ -423,6 +433,34 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
       <div id="seeks" class="seeks"></div>
       <p id="lobby-waiting" class="muted small"></p>
     </section>
+  </div>
+</div>
+
+<div id="report" class="overlay" hidden>
+  <div class="card" role="dialog" aria-labelledby="report-title">
+    <div class="cardhead"><h2 id="report-title" data-i18n="report.title">Report this game</h2><button type="button" id="report-close" data-i18n="btn.close">Close</button></div>
+    <p class="muted small" data-i18n="report.intro"></p>
+    <fieldset>
+      <legend data-i18n="report.reason">Reason</legend>
+      <label class="opt"><input type="radio" name="reportReason" value="offensiveName"><span><b data-i18n="report.reason.offensiveName">Offensive name</b></span></label>
+      <label class="opt"><input type="radio" name="reportReason" value="abuse"><span><b data-i18n="report.reason.abuse">Abusive behaviour</b></span></label>
+      <label class="opt"><input type="radio" name="reportReason" value="cheating"><span><b data-i18n="report.reason.cheating">Cheating</b></span></label>
+      <label class="opt"><input type="radio" name="reportReason" value="other"><span><b data-i18n="report.reason.other">Other</b></span></label>
+    </fieldset>
+    <label class="stacked" for="reportText" data-i18n="report.text">Details (optional)</label>
+    <textarea id="reportText" class="loadtext short" rows="4" maxlength="500" dir="auto" spellcheck="true" autocomplete="off"></textarea>
+    <p id="reportCount" class="muted small count"></p>
+    <p id="report-error" class="ngerror" role="alert"></p>
+    <div class="row"><button type="button" class="primary" id="btn-sendreport" data-i18n="report.send">Send report</button></div>
+  </div>
+</div>
+
+<div id="delgame" class="overlay" hidden>
+  <div class="card" role="alertdialog" aria-labelledby="delgame-title" aria-describedby="delgame-text">
+    <div class="cardhead"><h2 id="delgame-title" data-i18n="btn.deleteGame">Delete this game</h2><button type="button" id="delgame-close" data-i18n="btn.cancel">Cancel</button></div>
+    <p id="delgame-text" data-i18n="delete.text"></p>
+    <p id="delgame-error" class="ngerror" role="alert"></p>
+    <div class="row"><button type="button" class="danger" id="btn-delgame" data-i18n="delete.yes">Delete for everyone</button></div>
   </div>
 </div>
 
@@ -1886,6 +1924,30 @@ const STRINGS = {
     'rules.controls':
       'Click an empty square to place. Click a tower to pick it up, or one of its disks to take that disk and those above it. Click a highlighted tower to move. <code>Esc</code> cancels. Keys: <code>1</code>–<code>9</code> disks to move, <code>U</code> undo, <code>R</code> redo, <code>N</code> new game, arrows step through the game. <code>↑</code>/<code>↓</code> change the number of disks; going below one puts the tower down.',
     'rules.credit': 'Turrifex is based on Six MaKING, a game by József Dorsonczky.',
+    'btn.report': 'Report',
+    'btn.deleteGame': 'Delete this game',
+    'report.title': 'Report this game',
+    'report.intro': 'Tell us what went wrong in this game. The person who runs Turrifex reads reports; they are kept for 90 days and then deleted.',
+    'report.reason': 'Reason',
+    'report.reason.offensiveName': 'Offensive name',
+    'report.reason.abuse': 'Abusive behaviour',
+    'report.reason.cheating': 'Cheating',
+    'report.reason.other': 'Other',
+    'report.text': 'Details (optional)',
+    'report.count': '{n} / {max}',
+    'report.send': 'Send report',
+    'report.pickReason': 'Choose a reason.',
+    'report.sent': 'Thank you. Your report has been sent.',
+    'delete.text': 'This deletes the game for everyone: its moves, names and result. The link will then say that the game no longer exists. This cannot be undone.',
+    'delete.yes': 'Delete for everyone',
+    'delete.done': 'The game has been deleted.',
+    'mod.err.NOT_A_PLAYER': 'Only the players of this game can do this.',
+    'mod.err.ALREADY_REPORTED': 'You have already reported this game.',
+    'mod.err.TOO_MANY_REPORTS': 'Too many reports right now. Please try again later.',
+    'mod.err.TEXT_TOO_LONG': 'The text is too long: at most 500 characters.',
+    'mod.err.GAME_NOT_FINISHED': 'A game can only be deleted after it has ended.',
+    'mod.err.NO_SUCH_GAME': 'This game no longer exists.',
+    'mod.err.NETWORK': 'No answer from the server. Check your connection and try again.',
   },
 
   hu: {
@@ -2220,6 +2282,30 @@ const STRINGS = {
     'rules.controls':
       'Kattints egy üres mezőre a lerakáshoz. Kattints egy toronyra a felvételhez, vagy egyik korongjára, hogy az és a fölötte lévők legyenek kijelölve. Kattints egy kiemelt toronyra a lépéshez. <code>Esc</code>: mégse. Billentyűk: <code>1</code>–<code>9</code> a mozgatott korongok száma, <code>U</code> visszavonás, <code>R</code> újra, <code>N</code> új játék, nyilak: lépkedés a játszmában. <code>↑</code>/<code>↓</code>: a kijelölt korongok számának változtatása; eggyel alá lépve leteszed a tornyot.',
     'rules.credit': 'A Turrifex Dorsonczky József Six MaKING című játékán alapul.',
+    'btn.report': 'Jelentés',
+    'btn.deleteGame': 'Játszma törlése',
+    'report.title': 'Játszma jelentése',
+    'report.intro': 'Írd meg, mi történt ebben a játszmában. A jelentéseket a Turrifex üzemeltetője olvassa el; 90 napig őrizzük meg, utána töröljük őket.',
+    'report.reason': 'Ok',
+    'report.reason.offensiveName': 'Sértő név',
+    'report.reason.abuse': 'Bántó viselkedés',
+    'report.reason.cheating': 'Csalás',
+    'report.reason.other': 'Egyéb',
+    'report.text': 'Részletek (nem kötelező)',
+    'report.count': '{n} / {max}',
+    'report.send': 'Jelentés küldése',
+    'report.pickReason': 'Válassz egy okot.',
+    'report.sent': 'Köszönjük. A jelentést elküldtük.',
+    'delete.text': 'Ezzel mindenki számára törlöd a játszmát: a lépéseit, a neveket és az eredményt. A link ezután azt mutatja, hogy a játszma már nem létezik. Ez nem vonható vissza.',
+    'delete.yes': 'Törlés mindenkinek',
+    'delete.done': 'A játszmát töröltük.',
+    'mod.err.NOT_A_PLAYER': 'Ezt csak a játszma játékosai tehetik meg.',
+    'mod.err.ALREADY_REPORTED': 'Ezt a játszmát már jelentetted.',
+    'mod.err.TOO_MANY_REPORTS': 'Most túl sok a jelentés. Próbáld újra később.',
+    'mod.err.TEXT_TOO_LONG': 'Túl hosszú a szöveg: legfeljebb 500 karakter lehet.',
+    'mod.err.GAME_NOT_FINISHED': 'Egy játszmát csak a vége után lehet törölni.',
+    'mod.err.NO_SUCH_GAME': 'Ez a játszma már nem létezik.',
+    'mod.err.NETWORK': 'Nem válaszol a szerver. Ellenőrizd a kapcsolatot, és próbáld újra.',
   },
 
   de: {
@@ -2554,6 +2640,30 @@ const STRINGS = {
     'rules.controls':
       'Klicke auf ein leeres Feld, um zu setzen. Klicke auf einen Stapel, um ihn aufzunehmen, oder auf eine seiner Scheiben, um diese und alle darüber zu nehmen. Klicke auf einen markierten Stapel, um zu ziehen. <code>Esc</code> bricht ab. Tasten: <code>1</code>–<code>9</code> Anzahl der Scheiben, <code>U</code> zurück, <code>R</code> wiederholen, <code>N</code> neues Spiel, Pfeile blättern durch die Partie. <code>↑</code>/<code>↓</code> ändern die Anzahl der Scheiben; unter eins wird der Stapel abgelegt.',
     'rules.credit': 'Turrifex basiert auf Six MaKING, einem Spiel von József Dorsonczky.',
+    'btn.report': 'Melden',
+    'btn.deleteGame': 'Diese Partie löschen',
+    'report.title': 'Diese Partie melden',
+    'report.intro': 'Sag uns, was in dieser Partie schiefging. Meldungen liest die Person, die Turrifex betreibt; sie werden 90 Tage aufbewahrt und dann gelöscht.',
+    'report.reason': 'Grund',
+    'report.reason.offensiveName': 'Beleidigender Name',
+    'report.reason.abuse': 'Beleidigendes Verhalten',
+    'report.reason.cheating': 'Betrug',
+    'report.reason.other': 'Sonstiges',
+    'report.text': 'Einzelheiten (freiwillig)',
+    'report.count': '{n} / {max}',
+    'report.send': 'Meldung senden',
+    'report.pickReason': 'Wähle einen Grund.',
+    'report.sent': 'Danke. Deine Meldung wurde gesendet.',
+    'delete.text': 'Damit wird die Partie für alle gelöscht: Züge, Namen und Ergebnis. Der Link zeigt danach, dass es die Partie nicht mehr gibt. Das lässt sich nicht rückgängig machen.',
+    'delete.yes': 'Für alle löschen',
+    'delete.done': 'Die Partie wurde gelöscht.',
+    'mod.err.NOT_A_PLAYER': 'Das können nur die Spieler dieser Partie.',
+    'mod.err.ALREADY_REPORTED': 'Du hast diese Partie bereits gemeldet.',
+    'mod.err.TOO_MANY_REPORTS': 'Gerade gibt es zu viele Meldungen. Bitte versuche es später noch einmal.',
+    'mod.err.TEXT_TOO_LONG': 'Der Text ist zu lang: höchstens 500 Zeichen.',
+    'mod.err.GAME_NOT_FINISHED': 'Eine Partie kann erst nach ihrem Ende gelöscht werden.',
+    'mod.err.NO_SUCH_GAME': 'Diese Partie gibt es nicht mehr.',
+    'mod.err.NETWORK': 'Keine Antwort vom Server. Prüfe deine Verbindung und versuche es noch einmal.',
   },
 
   fr: {
@@ -2888,6 +2998,30 @@ const STRINGS = {
     'rules.controls':
       'Cliquez sur une case vide pour poser un disque. Cliquez sur une pile pour la prendre, ou sur l\'un de ses disques pour prendre ce disque et ceux du dessus. Cliquez sur une pile en surbrillance pour jouer. <code>Échap</code> annule. Touches : <code>1</code>–<code>9</code> nombre de disques, <code>U</code> annuler, <code>R</code> rétablir, <code>N</code> nouvelle partie, flèches pour parcourir la partie. <code>↑</code>/<code>↓</code> changent le nombre de disques ; en dessous de un, la pile est reposée.',
     'rules.credit': 'Turrifex est inspiré de Six MaKING, un jeu de József Dorsonczky.',
+    'btn.report': 'Signaler',
+    'btn.deleteGame': 'Supprimer cette partie',
+    'report.title': 'Signaler cette partie',
+    'report.intro': 'Dites-nous ce qui s’est mal passé dans cette partie. Les signalements sont lus par la personne qui gère Turrifex ; ils sont conservés 90 jours, puis supprimés.',
+    'report.reason': 'Motif',
+    'report.reason.offensiveName': 'Nom offensant',
+    'report.reason.abuse': 'Comportement abusif',
+    'report.reason.cheating': 'Triche',
+    'report.reason.other': 'Autre',
+    'report.text': 'Détails (facultatif)',
+    'report.count': '{n} / {max}',
+    'report.send': 'Envoyer le signalement',
+    'report.pickReason': 'Choisissez un motif.',
+    'report.sent': 'Merci. Votre signalement a été envoyé.',
+    'delete.text': 'La partie sera supprimée pour tout le monde : ses coups, les noms et le résultat. Le lien indiquera ensuite que la partie n’existe plus. Cette action est définitive.',
+    'delete.yes': 'Supprimer pour tous',
+    'delete.done': 'La partie a été supprimée.',
+    'mod.err.NOT_A_PLAYER': 'Seuls les joueurs de cette partie peuvent le faire.',
+    'mod.err.ALREADY_REPORTED': 'Vous avez déjà signalé cette partie.',
+    'mod.err.TOO_MANY_REPORTS': 'Trop de signalements en ce moment. Réessayez plus tard.',
+    'mod.err.TEXT_TOO_LONG': 'Le texte est trop long : 500 caractères au maximum.',
+    'mod.err.GAME_NOT_FINISHED': 'Une partie ne peut être supprimée qu’une fois terminée.',
+    'mod.err.NO_SUCH_GAME': 'Cette partie n’existe plus.',
+    'mod.err.NETWORK': 'Pas de réponse du serveur. Vérifiez votre connexion et réessayez.',
   },
 
   ru: {
@@ -3222,6 +3356,30 @@ const STRINGS = {
     'rules.controls':
       'Нажмите на пустую клетку, чтобы поставить диск. Нажмите на башню, чтобы взять её, или на один из дисков, чтобы взять этот диск и все выше. Нажмите на подсвеченную башню, чтобы сходить. <code>Esc</code> — отмена. Клавиши: <code>1</code>–<code>9</code> — число дисков, <code>U</code> — отмена хода, <code>R</code> — вернуть, <code>N</code> — новая игра, стрелки — просмотр партии. <code>↑</code>/<code>↓</code> меняют число дисков; ниже одного башня опускается.',
     'rules.credit': 'Turrifex создан по мотивам игры Six MaKING (József Dorsonczky).',
+    'btn.report': 'Пожаловаться',
+    'btn.deleteGame': 'Удалить эту партию',
+    'report.title': 'Пожаловаться на партию',
+    'report.intro': 'Расскажите, что пошло не так в этой партии. Жалобы читает человек, который ведёт Turrifex; они хранятся 90 дней, затем удаляются.',
+    'report.reason': 'Причина',
+    'report.reason.offensiveName': 'Оскорбительное имя',
+    'report.reason.abuse': 'Оскорбительное поведение',
+    'report.reason.cheating': 'Нечестная игра',
+    'report.reason.other': 'Другое',
+    'report.text': 'Подробности (необязательно)',
+    'report.count': '{n} / {max}',
+    'report.send': 'Отправить жалобу',
+    'report.pickReason': 'Выберите причину.',
+    'report.sent': 'Спасибо. Жалоба отправлена.',
+    'delete.text': 'Партия будет удалена для всех: ходы, имена и результат. По ссылке будет написано, что этой игры больше нет. Отменить это нельзя.',
+    'delete.yes': 'Удалить для всех',
+    'delete.done': 'Партия удалена.',
+    'mod.err.NOT_A_PLAYER': 'Это могут сделать только игроки этой партии.',
+    'mod.err.ALREADY_REPORTED': 'Вы уже пожаловались на эту партию.',
+    'mod.err.TOO_MANY_REPORTS': 'Сейчас слишком много жалоб. Попробуйте позже.',
+    'mod.err.TEXT_TOO_LONG': 'Текст слишком длинный: не более 500 символов.',
+    'mod.err.GAME_NOT_FINISHED': 'Партию можно удалить только после её окончания.',
+    'mod.err.NO_SUCH_GAME': 'Этой партии больше нет.',
+    'mod.err.NETWORK': 'Сервер не отвечает. Проверьте соединение и попробуйте ещё раз.',
   },
 
   es: {
@@ -3556,6 +3714,30 @@ const STRINGS = {
     'rules.controls':
       'Haz clic en una casilla vacía para colocar. Haz clic en una pila para cogerla, o en uno de sus discos para coger ese disco y los de arriba. Haz clic en una pila resaltada para mover. <code>Esc</code> cancela. Teclas: <code>1</code>–<code>9</code> discos a mover, <code>U</code> deshacer, <code>R</code> rehacer, <code>N</code> nueva partida, flechas para recorrer la partida. <code>↑</code>/<code>↓</code> cambian el número de discos; por debajo de uno se suelta la pila.',
     'rules.credit': 'Turrifex se basa en Six MaKING, un juego de József Dorsonczky.',
+    'btn.report': 'Denunciar',
+    'btn.deleteGame': 'Eliminar esta partida',
+    'report.title': 'Denunciar esta partida',
+    'report.intro': 'Cuéntanos qué salió mal en esta partida. Las denuncias las lee la persona que gestiona Turrifex; se guardan 90 días y después se eliminan.',
+    'report.reason': 'Motivo',
+    'report.reason.offensiveName': 'Nombre ofensivo',
+    'report.reason.abuse': 'Comportamiento abusivo',
+    'report.reason.cheating': 'Trampas',
+    'report.reason.other': 'Otro',
+    'report.text': 'Detalles (opcional)',
+    'report.count': '{n} / {max}',
+    'report.send': 'Enviar denuncia',
+    'report.pickReason': 'Elige un motivo.',
+    'report.sent': 'Gracias. Tu denuncia se ha enviado.',
+    'delete.text': 'Esto elimina la partida para todos: sus jugadas, los nombres y el resultado. Después, el enlace dirá que la partida ya no existe. No se puede deshacer.',
+    'delete.yes': 'Eliminar para todos',
+    'delete.done': 'La partida se ha eliminado.',
+    'mod.err.NOT_A_PLAYER': 'Solo los jugadores de esta partida pueden hacerlo.',
+    'mod.err.ALREADY_REPORTED': 'Ya has denunciado esta partida.',
+    'mod.err.TOO_MANY_REPORTS': 'Hay demasiadas denuncias ahora mismo. Inténtalo más tarde.',
+    'mod.err.TEXT_TOO_LONG': 'El texto es demasiado largo: 500 caracteres como máximo.',
+    'mod.err.GAME_NOT_FINISHED': 'Una partida solo se puede eliminar cuando ha terminado.',
+    'mod.err.NO_SUCH_GAME': 'Esta partida ya no existe.',
+    'mod.err.NETWORK': 'El servidor no responde. Comprueba tu conexión e inténtalo de nuevo.',
   },
 };
 
@@ -3977,6 +4159,10 @@ const RETENTION = Object.freeze({
   addressCountMs: RETENTION_HOUR,
   /** A public game's listing in the lobby (creator's name, settings, address hash) is dropped after this long at most. */
   lobbyListingMs: RETENTION_HOUR,
+  /** Milestone 9: a report (game id, reason, text, time, a hash for "once per game") is deleted this long after it was made. */
+  reportMs: 90 * RETENTION_DAY,
+  /** Milestone 9: report and admin sign-in counts per client (keyed hash of the address and the times), kept this long. */
+  reportAddressMs: RETENTION_HOUR,
 });
 
 /**
@@ -5670,6 +5856,46 @@ async function createOnlineGame(body) {
 
 const gameUrl = (id) => `${location.origin}/g/${id}`;
 
+/** Milestone 9: POSTs JSON to one of the game's routes; resolves to {ok: true} or {ok: false, code}. Never throws. */
+async function postGameAction(id, action, body) {
+  try {
+    const res = await fetch(`/api/games/${encodeURIComponent(id)}/${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+    });
+    if (res.status === 200) return { ok: true };
+    let code = 'NETWORK';
+    try {
+      const data = await res.json();
+      if (data && typeof data.error === 'string' && /^[A-Z_]{3,40}$/.test(data.error)) code = data.error;
+    } catch (e) {
+      /* keep the generic code */
+    }
+    return { ok: false, code };
+  } catch (e) {
+    return { ok: false, code: 'NETWORK' };
+  }
+}
+
+/**
+ * Milestone 9: reports game `id` (reason: offensiveName | abuse | cheating | other; text optional, at most 500
+ * characters). Only a player of the game can, once: the seat token proves it and is sent in the body, never in a URL.
+ */
+function reportGame(id, reason, text) {
+  if (!hasToken(id)) return Promise.resolve({ ok: false, code: 'NOT_A_PLAYER' });
+  const body = { token: tokenFor(id), reason };
+  if (text) body.text = text;
+  return postGameAction(id, 'report', body);
+}
+
+/** Milestone 9: a player deletes finished game `id` for everyone. */
+function deleteGame(id) {
+  if (!hasToken(id)) return Promise.resolve({ ok: false, code: 'NOT_A_PLAYER' });
+  return postGameAction(id, 'delete', { token: tokenFor(id) });
+}
+
 /**
  * Keeps one WebSocket to the game open and feeds RemoteSession.
  * status: 'connecting' | 'open' | 'reconnecting' | 'replaced' (another tab took the seat) | 'notfound' |
@@ -6010,7 +6236,7 @@ const DISK = {
 // firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
 // name: the player's name for online games (null until the first online game, which makes a guest name such as Guest4821).
 const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null, opponent: 'person', botLevel: 'easy', botColor: 'random' };
-const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame'];
+const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame'];
 const LIFT = 26; // how far selected disks rise above the tower
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -7369,6 +7595,113 @@ const ICON_FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"
 const ICON_ABORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m9 9 6 6M15 9l-6 6"/></svg>';
 const ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>';
 const ICON_DOWNLOAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
+const ICON_REPORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17v.5"/></svg>';
+const ICON_DELETE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+
+// ------------------------------------------------------------------------------------------------
+// Reports and deleting a finished game (milestone 9)
+// ------------------------------------------------------------------------------------------------
+
+const reportedGames = new Set(); // games reported from this page (the server also refuses a second report)
+let moderationGame = null; // the game the Report or Delete window is about
+
+/** The id of the shown server game if this browser played in it (only players may report it or delete it). */
+function myGameId() {
+  if (online && online.conn && online.conn.start && (session.localPlayer === 'r' || session.localPlayer === 'w')) return online.id;
+  if (replayView && replayView.id && hasToken(replayView.id)) return replayView.id;
+  return null;
+}
+const gameIsOver = () => Boolean(session && (replayView ? session.record : session.finalState && session.finalState.result));
+const canReport = () => Boolean(myGameId()) && !reportedGames.has(myGameId());
+const canDeleteGame = () => Boolean(myGameId()) && gameIsOver();
+
+/** Report and Delete as icons in the move panel. */
+function moderationIcons() {
+  return (
+    (canReport() ? `<button type="button" id="btn-report" title="${t('btn.report')}" aria-label="${t('btn.report')}">${ICON_REPORT}</button>` : '') +
+    (canDeleteGame() ? `<button type="button" id="btn-delgame-open" title="${t('btn.deleteGame')}" aria-label="${t('btn.deleteGame')}">${ICON_DELETE}</button>` : '')
+  );
+}
+
+/** Report and Delete as quiet text buttons on the result card. */
+function moderationRow() {
+  const parts = [];
+  if (canReport()) parts.push(`<button type="button" class="linkbtn quiet" id="bn-report">${t('btn.report')}</button>`);
+  if (canDeleteGame()) parts.push(`<button type="button" class="linkbtn quiet" id="bn-delgame">${t('btn.deleteGame')}</button>`);
+  return parts.length ? `<div class="brow mod">${parts.join('')}</div>` : '';
+}
+
+/** A refusal code from the report or delete route, as text. */
+function moderationErrText(code) {
+  const key = 'mod.err.' + code;
+  if (t(key) !== key) return t(key);
+  return /^BAD_/.test(code) ? t('err.reload') : errText(code); // BAD_REQUEST, BAD_TOKEN, BAD_REASON: an outdated page
+}
+
+function updateReportCount() {
+  const n = [...byId('reportText').value].length;
+  byId('reportCount').textContent = t('report.count', { n, max: 500 });
+}
+
+function openReport() {
+  moderationGame = myGameId();
+  if (!moderationGame) return;
+  document.querySelectorAll('input[name="reportReason"]').forEach((el) => (el.checked = false));
+  byId('reportText').value = '';
+  byId('report-error').textContent = '';
+  byId('btn-sendreport').disabled = false;
+  updateReportCount();
+  showOverlay('report');
+}
+
+async function sendReport() {
+  const id = moderationGame;
+  const reason = checkedValue('reportReason');
+  if (!id) return;
+  if (!reason) {
+    byId('report-error').textContent = t('report.pickReason');
+    return;
+  }
+  const btn = byId('btn-sendreport');
+  btn.disabled = true;
+  byId('report-error').textContent = '';
+  const res = await reportGame(id, reason, byId('reportText').value.trim());
+  btn.disabled = false;
+  if (!res.ok && res.code !== 'ALREADY_REPORTED') {
+    byId('report-error').textContent = moderationErrText(res.code);
+    return;
+  }
+  reportedGames.add(id);
+  closeOverlays();
+  setNotice(t(res.ok ? 'report.sent' : 'mod.err.ALREADY_REPORTED'), res.ok);
+  if (session) render();
+}
+
+function openDeleteGame() {
+  moderationGame = myGameId();
+  if (!moderationGame || !canDeleteGame()) return;
+  byId('delgame-error').textContent = '';
+  byId('btn-delgame').disabled = false;
+  showOverlay('delgame');
+}
+
+async function confirmDeleteGame() {
+  const id = moderationGame;
+  if (!id) return;
+  const btn = byId('btn-delgame');
+  btn.disabled = true;
+  byId('delgame-error').textContent = '';
+  const res = await deleteGame(id);
+  btn.disabled = false;
+  if (!res.ok && res.code !== 'NO_SUCH_GAME') {
+    byId('delgame-error').textContent = moderationErrText(res.code);
+    return;
+  }
+  closeOverlays();
+  // the link now says the game no longer exists, as it does for everyone else
+  if ((online && online.id === id) || (replayView && replayView.id === id)) showGameMessage(id, 'notfound');
+  setNotice(t('delete.done'), true);
+}
 
 /** Copy game and Download game (milestone 7), as icons in the move panel. */
 function exportButtons() {
@@ -7384,7 +7717,7 @@ function renderActions() {
   const over = Boolean(session.state.result);
   if (replayView) {
     // read-only: export, and for a loaded game "Play on from here" (untimed, on this screen)
-    el.innerHTML = exportButtons() + (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '');
+    el.innerHTML = exportButtons() + moderationIcons() + (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '');
     return;
   }
   if (online) return renderOnlineActions(el, over);
@@ -7415,7 +7748,7 @@ function renderOnlineActions(el, over) {
   }
   if (session.finalState.result) {
     // with the result banner closed ("View board"), the rematch controls are here
-    el.innerHTML = (dismissedBannerPly === session.finalState.plies ? rematchHtml() : '') + exportButtons();
+    el.innerHTML = (dismissedBannerPly === session.finalState.plies ? rematchHtml() : '') + exportButtons() + moderationIcons();
     return;
   }
   const tb = session.takeback;
@@ -7442,11 +7775,11 @@ function renderOnlineActions(el, over) {
   const takeback = `<button type="button" id="btn-takeback" title="${t('btn.requestTakeBack')} (U)" aria-label="${t('btn.requestTakeBack')}"${session.canUndo ? '' : ' disabled'}>${ICON_TAKEBACK}</button>`;
   if (session.plies < 2) {
     // before both players have moved, the game can be aborted (it does not count) instead of resigned
-    el.innerHTML = takeback + `<button type="button" id="btn-abort" title="${t('btn.abort')}" aria-label="${t('btn.abort')}"${session.canAbort ? '' : ' disabled'}>${ICON_ABORT}</button>`;
+    el.innerHTML = takeback + `<button type="button" id="btn-abort" title="${t('btn.abort')}" aria-label="${t('btn.abort')}"${session.canAbort ? '' : ' disabled'}>${ICON_ABORT}</button>` + moderationIcons();
     return;
   }
   const canResign = session.connected && !waitingForOpponent();
-  el.innerHTML = takeback + `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${canResign ? '' : ' disabled'}>${ICON_FLAG}</button>`;
+  el.innerHTML = takeback + `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${canResign ? '' : ' disabled'}>${ICON_FLAG}</button>` + moderationIcons();
 }
 
 /** Rematch controls for a player after the game (empty for spectators and after an aborted game). */
@@ -7502,7 +7835,7 @@ function renderBanner() {
     const winner = w && session.names[w] ? `<p class="winner"><span class="disc ${w}"></span>${nameSlot(w)}</p>` : '';
     el.innerHTML =
       `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + winner +
-      `<div class="brow rm"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>${lobbyBtn}</div>` + exportRow + `</div>`;
+      `<div class="brow rm"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>${lobbyBtn}</div>` + exportRow + moderationRow() + `</div>`;
     return;
   }
   if (online) {
@@ -7517,7 +7850,7 @@ function renderBanner() {
       `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + winner + watch +
       (rematch ? `<div class="brow rm">${rematch}</div>` : '') +
       `<div class="brow rm"><button type="button"${rematch || watch ? '' : ' class="primary"'} id="bn-new">${t('btn.new')}</button>${lobbyBtn}</div>` +
-      exportRow + `</div>`;
+      exportRow + moderationRow() + `</div>`;
     return;
   }
   // against the computer: its name under the result when it won
@@ -7782,6 +8115,8 @@ function bindEvents() {
     else if (b.id === 'btn-copygame') copyGame();
     else if (b.id === 'btn-download') downloadGame();
     else if (b.id === 'btn-playon') playOn();
+    else if (b.id === 'btn-report') openReport();
+    else if (b.id === 'btn-delgame-open') openDeleteGame();
     else if (b.id === 'btn-abort') {
       abortOpen = true;
       renderActions();
@@ -7822,6 +8157,11 @@ function bindEvents() {
   });
   byId('playerName').addEventListener('change', commitName);
   byId('rules-close').addEventListener('click', closeOverlays);
+  byId('report-close').addEventListener('click', closeOverlays);
+  byId('reportText').addEventListener('input', updateReportCount);
+  byId('btn-sendreport').addEventListener('click', sendReport);
+  byId('delgame-close').addEventListener('click', closeOverlays);
+  byId('btn-delgame').addEventListener('click', confirmDeleteGame);
   byId('btn-gamesettings').addEventListener('click', () => showOverlay('gamesettings'));
   byId('gamesettings-back').addEventListener('click', () => showOverlay('settings'));
   document.querySelectorAll('input[name="arrows"]').forEach((el) =>
@@ -7847,6 +8187,8 @@ function bindEvents() {
     else if (b.id === 'bn-copygame') copyGame();
     else if (b.id === 'bn-download') downloadGame();
     else if (b.id === 'bn-undo') session.undo();
+    else if (b.id === 'bn-report') openReport();
+    else if (b.id === 'bn-delgame') openDeleteGame();
     else if (b.id === 'bn-view') {
       dismissedBannerPly = session.state.plies;
       renderBanner();

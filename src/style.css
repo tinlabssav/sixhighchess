@@ -284,3 +284,13 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .filebtn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .netbar .info { color: var(--muted); }
 .mactions .playon { color: var(--ink); border: 1px solid var(--line); padding: 4px 10px; }
+
+/* Milestone 9: Report and Delete this game */
+button.danger { background: var(--bad); color: #1a0705; border: 1px solid var(--bad); border-radius: var(--r); padding: 6px 14px; font-weight: 600; cursor: pointer; }
+#report-close, #delgame-close { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }
+label.stacked { display: block; margin: 12px 0 6px; }
+.loadtext.short { min-height: 90px; font: 14px/1.45 var(--body); }
+.count { margin: 2px 0 0; text-align: right; }
+.brow.mod { margin-top: 10px; gap: 18px; }
+.brow.mod .linkbtn.quiet { align-self: center; }
+.brow.mod .linkbtn { border: 0; background: none; padding: 0; }

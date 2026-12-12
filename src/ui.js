@@ -3,7 +3,7 @@ import { LocalSession } from './session.js';
 import { BotSession } from './bot-session.js';
 import { chooseMove, moveBudget, botLevel } from './bot.js';
 import { RemoteSession } from './remote-session.js';
-import { GAME_PATH, OnlineConnection, onlineAvailable, newToken, tokenFor, rememberToken, createOnlineGame, gameUrl, hasToken, fetchGame } from './online.js';
+import { GAME_PATH, OnlineConnection, onlineAvailable, newToken, tokenFor, rememberToken, createOnlineGame, gameUrl, hasToken, fetchGame, reportGame, deleteGame } from './online.js';
 import { ReplaySession } from './replay-session.js';
 import { exportGameText, parseGameText, gameRecordFrom, gameRecordOfSession, gameRecordDate, gameTextFileName, GAME_TEXT_MAX_LENGTH } from './game-record.js';
 import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl, nearestIndex, parseNumber } from './clock.js';
@@ -34,7 +34,7 @@ const DISK = {
 // firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
 // name: the player's name for online games (null until the first online game, which makes a guest name such as Guest4821).
 const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null, opponent: 'person', botLevel: 'easy', botColor: 'random' };
-const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame'];
+const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame'];
 const LIFT = 26; // how far selected disks rise above the tower
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -1393,6 +1393,113 @@ const ICON_FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"
 const ICON_ABORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m9 9 6 6M15 9l-6 6"/></svg>';
 const ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>';
 const ICON_DOWNLOAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
+const ICON_REPORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17v.5"/></svg>';
+const ICON_DELETE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+
+// ------------------------------------------------------------------------------------------------
+// Reports and deleting a finished game (milestone 9)
+// ------------------------------------------------------------------------------------------------
+
+const reportedGames = new Set(); // games reported from this page (the server also refuses a second report)
+let moderationGame = null; // the game the Report or Delete window is about
+
+/** The id of the shown server game if this browser played in it (only players may report it or delete it). */
+function myGameId() {
+  if (online && online.conn && online.conn.start && (session.localPlayer === 'r' || session.localPlayer === 'w')) return online.id;
+  if (replayView && replayView.id && hasToken(replayView.id)) return replayView.id;
+  return null;
+}
+const gameIsOver = () => Boolean(session && (replayView ? session.record : session.finalState && session.finalState.result));
+const canReport = () => Boolean(myGameId()) && !reportedGames.has(myGameId());
+const canDeleteGame = () => Boolean(myGameId()) && gameIsOver();
+
+/** Report and Delete as icons in the move panel. */
+function moderationIcons() {
+  return (
+    (canReport() ? `<button type="button" id="btn-report" title="${t('btn.report')}" aria-label="${t('btn.report')}">${ICON_REPORT}</button>` : '') +
+    (canDeleteGame() ? `<button type="button" id="btn-delgame-open" title="${t('btn.deleteGame')}" aria-label="${t('btn.deleteGame')}">${ICON_DELETE}</button>` : '')
+  );
+}
+
+/** Report and Delete as quiet text buttons on the result card. */
+function moderationRow() {
+  const parts = [];
+  if (canReport()) parts.push(`<button type="button" class="linkbtn quiet" id="bn-report">${t('btn.report')}</button>`);
+  if (canDeleteGame()) parts.push(`<button type="button" class="linkbtn quiet" id="bn-delgame">${t('btn.deleteGame')}</button>`);
+  return parts.length ? `<div class="brow mod">${parts.join('')}</div>` : '';
+}
+
+/** A refusal code from the report or delete route, as text. */
+function moderationErrText(code) {
+  const key = 'mod.err.' + code;
+  if (t(key) !== key) return t(key);
+  return /^BAD_/.test(code) ? t('err.reload') : errText(code); // BAD_REQUEST, BAD_TOKEN, BAD_REASON: an outdated page
+}
+
+function updateReportCount() {
+  const n = [...byId('reportText').value].length;
+  byId('reportCount').textContent = t('report.count', { n, max: 500 });
+}
+
+function openReport() {
+  moderationGame = myGameId();
+  if (!moderationGame) return;
+  document.querySelectorAll('input[name="reportReason"]').forEach((el) => (el.checked = false));
+  byId('reportText').value = '';
+  byId('report-error').textContent = '';
+  byId('btn-sendreport').disabled = false;
+  updateReportCount();
+  showOverlay('report');
+}
+
+async function sendReport() {
+  const id = moderationGame;
+  const reason = checkedValue('reportReason');
+  if (!id) return;
+  if (!reason) {
+    byId('report-error').textContent = t('report.pickReason');
+    return;
+  }
+  const btn = byId('btn-sendreport');
+  btn.disabled = true;
+  byId('report-error').textContent = '';
+  const res = await reportGame(id, reason, byId('reportText').value.trim());
+  btn.disabled = false;
+  if (!res.ok && res.code !== 'ALREADY_REPORTED') {
+    byId('report-error').textContent = moderationErrText(res.code);
+    return;
+  }
+  reportedGames.add(id);
+  closeOverlays();
+  setNotice(t(res.ok ? 'report.sent' : 'mod.err.ALREADY_REPORTED'), res.ok);
+  if (session) render();
+}
+
+function openDeleteGame() {
+  moderationGame = myGameId();
+  if (!moderationGame || !canDeleteGame()) return;
+  byId('delgame-error').textContent = '';
+  byId('btn-delgame').disabled = false;
+  showOverlay('delgame');
+}
+
+async function confirmDeleteGame() {
+  const id = moderationGame;
+  if (!id) return;
+  const btn = byId('btn-delgame');
+  btn.disabled = true;
+  byId('delgame-error').textContent = '';
+  const res = await deleteGame(id);
+  btn.disabled = false;
+  if (!res.ok && res.code !== 'NO_SUCH_GAME') {
+    byId('delgame-error').textContent = moderationErrText(res.code);
+    return;
+  }
+  closeOverlays();
+  // the link now says the game no longer exists, as it does for everyone else
+  if ((online && online.id === id) || (replayView && replayView.id === id)) showGameMessage(id, 'notfound');
+  setNotice(t('delete.done'), true);
+}
 
 /** Copy game and Download game (milestone 7), as icons in the move panel. */
 function exportButtons() {
@@ -1408,7 +1515,7 @@ function renderActions() {
   const over = Boolean(session.state.result);
   if (replayView) {
     // read-only: export, and for a loaded game "Play on from here" (untimed, on this screen)
-    el.innerHTML = exportButtons() + (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '');
+    el.innerHTML = exportButtons() + moderationIcons() + (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '');
     return;
   }
   if (online) return renderOnlineActions(el, over);
@@ -1439,7 +1546,7 @@ function renderOnlineActions(el, over) {
   }
   if (session.finalState.result) {
     // with the result banner closed ("View board"), the rematch controls are here
-    el.innerHTML = (dismissedBannerPly === session.finalState.plies ? rematchHtml() : '') + exportButtons();
+    el.innerHTML = (dismissedBannerPly === session.finalState.plies ? rematchHtml() : '') + exportButtons() + moderationIcons();
     return;
   }
   const tb = session.takeback;
@@ -1466,11 +1573,11 @@ function renderOnlineActions(el, over) {
   const takeback = `<button type="button" id="btn-takeback" title="${t('btn.requestTakeBack')} (U)" aria-label="${t('btn.requestTakeBack')}"${session.canUndo ? '' : ' disabled'}>${ICON_TAKEBACK}</button>`;
   if (session.plies < 2) {
     // before both players have moved, the game can be aborted (it does not count) instead of resigned
-    el.innerHTML = takeback + `<button type="button" id="btn-abort" title="${t('btn.abort')}" aria-label="${t('btn.abort')}"${session.canAbort ? '' : ' disabled'}>${ICON_ABORT}</button>`;
+    el.innerHTML = takeback + `<button type="button" id="btn-abort" title="${t('btn.abort')}" aria-label="${t('btn.abort')}"${session.canAbort ? '' : ' disabled'}>${ICON_ABORT}</button>` + moderationIcons();
     return;
   }
   const canResign = session.connected && !waitingForOpponent();
-  el.innerHTML = takeback + `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${canResign ? '' : ' disabled'}>${ICON_FLAG}</button>`;
+  el.innerHTML = takeback + `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${canResign ? '' : ' disabled'}>${ICON_FLAG}</button>` + moderationIcons();
 }
 
 /** Rematch controls for a player after the game (empty for spectators and after an aborted game). */
@@ -1526,7 +1633,7 @@ function renderBanner() {
     const winner = w && session.names[w] ? `<p class="winner"><span class="disc ${w}"></span>${nameSlot(w)}</p>` : '';
     el.innerHTML =
       `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + winner +
-      `<div class="brow rm"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>${lobbyBtn}</div>` + exportRow + `</div>`;
+      `<div class="brow rm"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>${lobbyBtn}</div>` + exportRow + moderationRow() + `</div>`;
     return;
   }
   if (online) {
@@ -1541,7 +1648,7 @@ function renderBanner() {
       `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + winner + watch +
       (rematch ? `<div class="brow rm">${rematch}</div>` : '') +
       `<div class="brow rm"><button type="button"${rematch || watch ? '' : ' class="primary"'} id="bn-new">${t('btn.new')}</button>${lobbyBtn}</div>` +
-      exportRow + `</div>`;
+      exportRow + moderationRow() + `</div>`;
     return;
   }
   // against the computer: its name under the result when it won
@@ -1806,6 +1913,8 @@ function bindEvents() {
     else if (b.id === 'btn-copygame') copyGame();
     else if (b.id === 'btn-download') downloadGame();
     else if (b.id === 'btn-playon') playOn();
+    else if (b.id === 'btn-report') openReport();
+    else if (b.id === 'btn-delgame-open') openDeleteGame();
     else if (b.id === 'btn-abort') {
       abortOpen = true;
       renderActions();
@@ -1846,6 +1955,11 @@ function bindEvents() {
   });
   byId('playerName').addEventListener('change', commitName);
   byId('rules-close').addEventListener('click', closeOverlays);
+  byId('report-close').addEventListener('click', closeOverlays);
+  byId('reportText').addEventListener('input', updateReportCount);
+  byId('btn-sendreport').addEventListener('click', sendReport);
+  byId('delgame-close').addEventListener('click', closeOverlays);
+  byId('btn-delgame').addEventListener('click', confirmDeleteGame);
   byId('btn-gamesettings').addEventListener('click', () => showOverlay('gamesettings'));
   byId('gamesettings-back').addEventListener('click', () => showOverlay('settings'));
   document.querySelectorAll('input[name="arrows"]').forEach((el) =>
@@ -1871,6 +1985,8 @@ function bindEvents() {
     else if (b.id === 'bn-copygame') copyGame();
     else if (b.id === 'bn-download') downloadGame();
     else if (b.id === 'bn-undo') session.undo();
+    else if (b.id === 'bn-report') openReport();
+    else if (b.id === 'bn-delgame') openDeleteGame();
     else if (b.id === 'bn-view') {
       dismissedBannerPly = session.state.plies;
       renderBanner();

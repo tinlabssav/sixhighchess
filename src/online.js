@@ -112,6 +112,46 @@ export async function createOnlineGame(body) {
 
 export const gameUrl = (id) => `${location.origin}/g/${id}`;
 
+/** Milestone 9: POSTs JSON to one of the game's routes; resolves to {ok: true} or {ok: false, code}. Never throws. */
+async function postGameAction(id, action, body) {
+  try {
+    const res = await fetch(`/api/games/${encodeURIComponent(id)}/${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+    });
+    if (res.status === 200) return { ok: true };
+    let code = 'NETWORK';
+    try {
+      const data = await res.json();
+      if (data && typeof data.error === 'string' && /^[A-Z_]{3,40}$/.test(data.error)) code = data.error;
+    } catch (e) {
+      /* keep the generic code */
+    }
+    return { ok: false, code };
+  } catch (e) {
+    return { ok: false, code: 'NETWORK' };
+  }
+}
+
+/**
+ * Milestone 9: reports game `id` (reason: offensiveName | abuse | cheating | other; text optional, at most 500
+ * characters). Only a player of the game can, once: the seat token proves it and is sent in the body, never in a URL.
+ */
+export function reportGame(id, reason, text) {
+  if (!hasToken(id)) return Promise.resolve({ ok: false, code: 'NOT_A_PLAYER' });
+  const body = { token: tokenFor(id), reason };
+  if (text) body.text = text;
+  return postGameAction(id, 'report', body);
+}
+
+/** Milestone 9: a player deletes finished game `id` for everyone. */
+export function deleteGame(id) {
+  if (!hasToken(id)) return Promise.resolve({ ok: false, code: 'NOT_A_PLAYER' });
+  return postGameAction(id, 'delete', { token: tokenFor(id) });
+}
+
 /**
  * Keeps one WebSocket to the game open and feeds RemoteSession.
  * status: 'connecting' | 'open' | 'reconnecting' | 'replaced' (another tab took the seat) | 'notfound' |

@@ -140,6 +140,34 @@
   </div>
 </div>
 
+<div id="report" class="overlay" hidden>
+  <div class="card" role="dialog" aria-labelledby="report-title">
+    <div class="cardhead"><h2 id="report-title" data-i18n="report.title">Report this game</h2><button type="button" id="report-close" data-i18n="btn.close">Close</button></div>
+    <p class="muted small" data-i18n="report.intro"></p>
+    <fieldset>
+      <legend data-i18n="report.reason">Reason</legend>
+      <label class="opt"><input type="radio" name="reportReason" value="offensiveName"><span><b data-i18n="report.reason.offensiveName">Offensive name</b></span></label>
+      <label class="opt"><input type="radio" name="reportReason" value="abuse"><span><b data-i18n="report.reason.abuse">Abusive behaviour</b></span></label>
+      <label class="opt"><input type="radio" name="reportReason" value="cheating"><span><b data-i18n="report.reason.cheating">Cheating</b></span></label>
+      <label class="opt"><input type="radio" name="reportReason" value="other"><span><b data-i18n="report.reason.other">Other</b></span></label>
+    </fieldset>
+    <label class="stacked" for="reportText" data-i18n="report.text">Details (optional)</label>
+    <textarea id="reportText" class="loadtext short" rows="4" maxlength="500" dir="auto" spellcheck="true" autocomplete="off"></textarea>
+    <p id="reportCount" class="muted small count"></p>
+    <p id="report-error" class="ngerror" role="alert"></p>
+    <div class="row"><button type="button" class="primary" id="btn-sendreport" data-i18n="report.send">Send report</button></div>
+  </div>
+</div>
+
+<div id="delgame" class="overlay" hidden>
+  <div class="card" role="alertdialog" aria-labelledby="delgame-title" aria-describedby="delgame-text">
+    <div class="cardhead"><h2 id="delgame-title" data-i18n="btn.deleteGame">Delete this game</h2><button type="button" id="delgame-close" data-i18n="btn.cancel">Cancel</button></div>
+    <p id="delgame-text" data-i18n="delete.text"></p>
+    <p id="delgame-error" class="ngerror" role="alert"></p>
+    <div class="row"><button type="button" class="danger" id="btn-delgame" data-i18n="delete.yes">Delete for everyone</button></div>
+  </div>
+</div>
+
 <div id="settings" class="overlay" hidden>
   <div class="card" role="dialog" aria-labelledby="settings-title">
     <div class="cardhead"><h2 id="settings-title" data-i18n="set.title">Settings</h2><button type="button" id="settings-close" class="primary" data-i18n="btn.close">Close</button></div>
