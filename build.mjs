@@ -2,6 +2,7 @@
 // A single file opens by double-click (browsers block ES-module imports from file://) and is easy to host anywhere.
 //   node build.mjs
 import fs from 'node:fs';
+import { headersFile, robotsFile } from './worker/headers.js';
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -36,8 +37,15 @@ for (const [ext, fmt, mime] of [['woff2', 'woff2', 'font/woff2'], ['woff', 'woff
   }
 }
 
+// Milestone 9: the title font (a renamed 17 KB subset of Saira Extra Condensed, open licence) is embedded so the page needs no
+// other site and the offline file looks the same. IBM Plex (body text) is served from /fonts/ only (see THIRD-PARTY.md).
+const sairaSrc = `url(data:font/woff2;base64,${fs.readFileSync(new URL('./static/fonts/turrifex-title-600.woff2', import.meta.url)).toString('base64')}) format('woff2')`;
+
 const html = read('./src/index.template.html')
-  .replace('/*__CSS__*/', () => read('./src/style.css').replace('/*__ABOLITION_SRC__*/', () => abolitionSrc))
+  .replace('/*__CSS__*/', () =>
+    read('./src/style.css')
+      .replace('/*__ABOLITION_SRC__*/', () => abolitionSrc)
+      .replace('/*__SAIRA_SRC__*/', () => sairaSrc))
   .replace('/*__JS__*/', () => script);
 
 fs.mkdirSync(new URL('./dist/', import.meta.url), { recursive: true });
@@ -49,3 +57,14 @@ for (const page of ['echo.html']) {
   fs.copyFileSync(new URL(`./src/${page}`, import.meta.url), new URL(`./dist/${page}`, import.meta.url));
   console.log(`dist/${page} copied`);
 }
+
+// Milestone 9: the self-hosted fonts (IBM Plex; Saira is embedded above), and the static-file headers and robots.txt,
+// written from worker/headers.js so the Worker and the static files say the same.
+fs.mkdirSync(new URL('./dist/fonts/', import.meta.url), { recursive: true });
+for (const f of fs.readdirSync(new URL('./static/fonts/', import.meta.url))) {
+  if (f.startsWith('turrifex-title')) continue; // embedded into index.html
+  fs.copyFileSync(new URL(`./static/fonts/${f}`, import.meta.url), new URL(`./dist/fonts/${f}`, import.meta.url));
+}
+fs.writeFileSync(new URL('./dist/_headers', import.meta.url), headersFile());
+fs.writeFileSync(new URL('./dist/robots.txt', import.meta.url), robotsFile());
+console.log('dist/fonts, dist/_headers and dist/robots.txt written');

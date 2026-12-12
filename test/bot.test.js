@@ -264,7 +264,8 @@ test('the exported game records the computer as "Computer (Level)" and reads bac
 
 test('the built page runs as the Web Worker: it answers a move request without a document', async () => {
   const html = fs.readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
-  const m = /<script>([\s\S]*?)<\/script>\s*<\/body>/.exec(html) || /<script>([\s\S]*)<\/script>/.exec(html);
+  // the game's script is the last inline script (milestone 9 added a small font loader in <head>)
+  const m = /<script>((?:(?!<script>)[\s\S])*?)<\/script>\s*<\/body>/.exec(html);
   assert.ok(m, 'no inline script');
   assert.ok(m[1].includes('const BOT_WORKER_SOURCE = '), 'the page passes its own code to the worker');
   const answers = [];

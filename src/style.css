@@ -6,6 +6,17 @@
   font-weight: 400;
   font-display: swap;
 }
+/* Milestone 9: "Turrifex Title" is Saira Extra Condensed SemiBold (SIL Open Font License 1.1, see THIRD-PARTY.md),
+   subset to Latin and Latin Extended-A (all letters of en, hu, de, fr, es) and renamed, as the licence asks of a
+   changed copy. build.mjs embeds it so the offline file looks the same. An installed original Saira is preferred.
+   Saira has no Cyrillic: Russian headings use the next font in --title. */
+@font-face {
+  font-family: 'Turrifex Title';
+  src: local('Saira Extra Condensed SemiBold'), local('SairaExtraCondensed-SemiBold'), /*__SAIRA_SRC__*/;
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A0-017F, U+2010-2027, U+2030-203A, U+20AC, U+2122, U+2212;
+}
 :root {
   --bg: #111111;
   --panel: #1a1a1a;
@@ -20,7 +31,7 @@
   --good: #46c79a;
   --bad: #f07a72;
   --r: 2px;
-  --title: 'Abolition', 'Saira Extra Condensed', 'Arial Narrow', Impact, sans-serif;
+  --title: 'Abolition', 'Turrifex Title', 'Arial Narrow', 'Roboto Condensed', 'Liberation Sans Narrow', Impact, sans-serif;
   --body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
   color-scheme: dark;

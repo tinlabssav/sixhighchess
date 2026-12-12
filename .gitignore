@@ -2,7 +2,7 @@
 node_modules/
 
 # Commercial Abolition font: never commit it (see CLAUDE.md). build.mjs reads it from here.
-fonts/
+/fonts/
 
 # Local secrets and Cloudflare dev files (milestone 1 onward)
 .env

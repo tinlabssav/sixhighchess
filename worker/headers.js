@@ -53,3 +53,8 @@ export function headersFile() {
   for (const p of NOINDEX_PATTERNS) lines.push(p, `  X-Robots-Tag: ${NOINDEX_VALUE}`);
   return lines.join('\n') + '\n';
 }
+
+/** The text of dist/robots.txt: the home page may be indexed; game pages, admin, sockets and the API may not. */
+export function robotsFile() {
+  return ['User-agent: *', 'Disallow: /g/', 'Disallow: /admin', 'Disallow: /ws/', 'Disallow: /api/', ''].join('\n');
+}
