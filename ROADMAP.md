@@ -13,9 +13,11 @@ no chat at launch; server is authoritative for rules and clocks.
 | 5 | Identity: guest id and display name, accounts later (OAuth) | History tied to a player | Guest names built; confirm on the live site (accounts later) |
 | 6 | Lobby and matchmaking: open games list, quick pairing by time control (ratings moved after accounts) | Strangers find each other | Built; confirm on the live site |
 | 7 | Persistence and replay: stored finished games with links, export and import | Permanent game pages | Built; confirm on the live site |
-| 8 | Computer opponent: a local game against the computer in the browser, four levels, works offline | One person can play alone | Built; confirm on the live site |
-| 9 | Launch prep: domain, privacy policy (EU), report button, monitoring, spend alerts, mobile UI, name and font rights | Safe to announce | |
-| 10 | Later: tournaments, puzzles | | |
+| 8 | Computer opponent: a local game against the computer in the browser, four levels, works offline | One person can play alone | Done |
+| 9 | Launch prep, part 1: reports and admin page, game deletion, draft legal pages, self-hosted font, security headers, logs | Problems can be reported and removed; no third-party requests | In progress |
+| 10 | Mobile layout | Comfortable on a phone | |
+| 11 | Launch prep, part 2: domain, legal review, spend alerts, name and font rights, profanity list | Safe to announce | |
+| 12 | Later: tournaments, puzzles | | |
 
 Notes on milestone 1:
 - Deployed on the `turrifex` Worker (workers.dev address); the game is at `/` and the WebSocket echo test at `/echo`.
