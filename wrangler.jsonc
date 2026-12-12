@@ -9,22 +9,24 @@
   "compatibility_date": "2026-12-01",
 
   // Everything in dist/ (built by `node build.mjs`) is served as static files: / -> dist/index.html, /echo.html, ...
-  // Only /ws/*, /api/* and /g/* run the Worker script first; every other path is answered straight from dist/.
+  // Only /ws/*, /api/*, /g/* and /admin run the Worker script first; every other path is answered straight from dist/.
   // ASSETS lets the Worker serve the game page for /g/<id>.
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/ws/*", "/api/*", "/g/*"]
+    "run_worker_first": ["/ws/*", "/api/*", "/g/*", "/admin", "/admin/*"]
   },
 
   // One Durable Object instance per name. GameRoomDO: one per online game (name = game id).
   // CreateLimiter: one instance counting game creations per client. LobbyDO: one instance ('global'), the list of open
-  // public games and the Play now queue (milestone 6). EchoRoom is the milestone 1 test room.
+  // public games and the Play now queue (milestone 6). ReportsDO: one instance ('global'), the reports (milestone 9).
+  // EchoRoom is the milestone 1 test room.
   "durable_objects": {
     "bindings": [
       { "name": "GAME_ROOM", "class_name": "GameRoomDO" },
       { "name": "CREATE_LIMITER", "class_name": "CreateLimiter" },
       { "name": "LOBBY", "class_name": "LobbyDO" },
+      { "name": "REPORTS", "class_name": "ReportsDO" },
       { "name": "ECHO_ROOM", "class_name": "EchoRoom" }
     ]
   },
@@ -35,7 +37,8 @@
     { "tag": "v1", "new_sqlite_classes": ["EchoRoom"] },
     { "tag": "v2", "new_sqlite_classes": ["GameRoomDO"] },
     { "tag": "v3", "new_sqlite_classes": ["CreateLimiter"] },
-    { "tag": "v4", "new_sqlite_classes": ["LobbyDO"] }
+    { "tag": "v4", "new_sqlite_classes": ["LobbyDO"] },
+    { "tag": "v5", "new_sqlite_classes": ["ReportsDO"] }
   ]
 
   // No "observability" block on purpose: Workers Logs would record request details. Do not log client addresses or player names.

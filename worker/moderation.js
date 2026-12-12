@@ -1,0 +1,100 @@
+/**
+ * Milestone 9: the HTTP side of reports, deleting a finished game, and the admin routes. Pure: the Durable Objects are
+ * reached through injected functions, so test/moderation.test.js runs every rule under Node.
+ *
+ *   POST /api/games/<id>/report   {token, reason, text?}  -> 200 {ok: true} | 4xx {error}
+ *   POST /api/games/<id>/delete   {token}                 -> 200 {ok: true} | 4xx {error}
+ *   GET  /api/admin/reports                              -> 200 {reports: [...]}  (newest first)
+ *   POST /api/admin/reports/<rid>/handled  {handled}     -> 200 {ok: true}
+ *   POST /api/admin/games/<id>/takedown                  -> 200 {ok: true, existed}
+ *   GET  /api/admin/check                                -> 200 {ok: true}   (the admin page's sign-in test)
+ * Admin routes need `Authorization: Bearer <ADMIN_TOKEN>` (server/admin-auth.js); without a configured ADMIN_TOKEN they
+ * answer 404. Request bodies are JSON (a cross-site form cannot send that content type without the browser asking).
+ */
+import { GAME_ID_PATTERN } from '../server/create.js';
+import { parseReportRequest, parseDeleteRequest, REPORT_LIMITS } from '../server/reports.js';
+import { adminConfigured, bearerToken, tokenMatches } from '../server/admin-auth.js';
+
+const fail = (status, error, extra = {}) => ({ status, body: { error }, ...extra });
+
+/** Parses a small JSON body; null if it is not JSON or too large. */
+function jsonBody(contentType, text, max) {
+  if (!(contentType || '').startsWith('application/json')) return null;
+  if (typeof text !== 'string' || text.length > max) return null;
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * POST /api/games/<id>/report.
+ * deps: { playerStatus(gameId, token) -> {status, finished}, reports: {add(report, now)}, now }
+ */
+export async function reportResponse({ method, gameId, contentType, text, addr }, deps) {
+  if (method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED');
+  if (!GAME_ID_PATTERN.test(gameId || '')) return fail(404, 'NO_SUCH_GAME');
+  const body = jsonBody(contentType, text, REPORT_LIMITS.bodyMax);
+  if (body === null) return fail(400, 'BAD_REQUEST');
+  const req = parseReportRequest(body);
+  if (!req.ok) return fail(400, req.code);
+  const st = await deps.playerStatus(gameId, req.token);
+  if (!st || st.status === 'none') return fail(404, 'NO_SUCH_GAME');
+  if (st.status !== 'player') return fail(403, 'NOT_A_PLAYER');
+  const res = await deps.reports.add({ gameId, token: req.token, reason: req.reason, text: req.text, addr }, deps.now);
+  if (!res.ok) return fail(res.code === 'ALREADY_REPORTED' ? 409 : 429, res.code);
+  return { status: 200, body: { ok: true } };
+}
+
+/**
+ * POST /api/games/<id>/delete: a player removes the finished game.
+ * deps: { deleteByPlayer(gameId, token) -> {ok} | {ok: false, code} }   (the game object takes itself off the lobby)
+ */
+export async function deleteResponse({ method, gameId, contentType, text }, deps) {
+  if (method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED');
+  if (!GAME_ID_PATTERN.test(gameId || '')) return fail(404, 'NO_SUCH_GAME');
+  const body = jsonBody(contentType, text, 1024);
+  if (body === null) return fail(400, 'BAD_REQUEST');
+  const req = parseDeleteRequest(body);
+  if (!req.ok) return fail(400, req.code);
+  const res = await deps.deleteByPlayer(gameId, req.token);
+  if (!res.ok) return fail({ NO_SUCH_GAME: 404, NOT_A_PLAYER: 403, GAME_NOT_FINISHED: 409 }[res.code] || 400, res.code);
+  return { status: 200, body: { ok: true } };
+}
+
+/**
+ * Every /api/admin/* request.
+ * deps: { secret (env.ADMIN_TOKEN), reports: {list, setHandled, adminAllowed, adminFailed}, takedown(gameId) -> bool,
+ *         removeFromLobby(gameId), now }
+ */
+export async function adminResponse({ method, path, authorization, contentType, text, addr }, deps) {
+  if (!adminConfigured(deps.secret)) return fail(404, 'NOT_FOUND'); // as if the admin pages did not exist
+  const gate = await deps.reports.adminAllowed(addr, deps.now);
+  if (!gate.ok) return fail(429, 'TOO_MANY_ATTEMPTS', { retryAfterMs: gate.retryAfterMs });
+  if (!(await tokenMatches(bearerToken(authorization), deps.secret))) {
+    await deps.reports.adminFailed(addr, deps.now);
+    return fail(401, 'UNAUTHORIZED');
+  }
+  if (path === '/api/admin/check') return method === 'GET' ? { status: 200, body: { ok: true } } : fail(405, 'METHOD_NOT_ALLOWED');
+  if (path === '/api/admin/reports') {
+    if (method !== 'GET') return fail(405, 'METHOD_NOT_ALLOWED');
+    return { status: 200, body: { reports: await deps.reports.list() } };
+  }
+  let m = /^\/api\/admin\/reports\/([0-9a-f-]{8,64})\/handled$/.exec(path);
+  if (m) {
+    if (method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED');
+    const body = jsonBody(contentType, text, 256);
+    const handled = body && typeof body.handled === 'boolean' ? body.handled : true;
+    return (await deps.reports.setHandled(m[1], handled)) ? { status: 200, body: { ok: true } } : fail(404, 'NO_SUCH_REPORT');
+  }
+  m = /^\/api\/admin\/games\/([^/]+)\/takedown$/.exec(path);
+  if (m) {
+    if (method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED');
+    if (!GAME_ID_PATTERN.test(m[1])) return fail(404, 'NO_SUCH_GAME');
+    const existed = await deps.takedown(m[1]);
+    await deps.removeFromLobby(m[1]);
+    return { status: 200, body: { ok: true, existed: Boolean(existed) } };
+  }
+  return fail(404, 'NOT_FOUND');
+}
