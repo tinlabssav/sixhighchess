@@ -335,6 +335,8 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .legalbody { max-height: min(65vh, 640px); overflow-y: auto; padding-right: 6px; }
 .legalbody h3 { margin: 16px 0 6px; font-size: 15px; }
 .legalbody p, .legalbody li { color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; }
+.legalbody p { margin: 0 0 9px; }
+.legalbody ul { margin: 0 0 9px; }
 .legalbody ul { padding-left: 20px; }
 .legalbody a { color: var(--accent); }
 #legal-close { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }
