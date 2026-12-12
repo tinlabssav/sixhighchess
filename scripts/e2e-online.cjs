@@ -10,6 +10,8 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const BASE = process.env.BASE || 'http://localhost:8787';
+// Milestone 9: the admin token of the local test server (package.json, dev:e2e). A test value, not a real secret.
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secret-0123';
 
 (async () => {
   const browser = await chromium.launch();
@@ -21,6 +23,18 @@ const BASE = process.env.BASE || 'http://localhost:8787';
     if (BASE.startsWith('http://localhost')) await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
+    // milestone 9: the content security policy must not block anything (a blocked script, style, font, worker or
+    // connection is reported as a console error), and the page must not contact any other host
+    p.on('console', (m) => {
+      if (m.type() === 'error' && !/^Failed to load resource: the server responded with a status of 4\d\d/.test(m.text())) errors.push(`${name} console: ${m.text()}`);
+    });
+    p.on('request', (r) => {
+      const u = new URL(r.url());
+      if ((u.protocol === 'http:' || u.protocol === 'https:' || u.protocol === 'ws:' || u.protocol === 'wss:') && u.host !== new URL(BASE).host) errors.push(`${name}: request to another host: ${u.host}`);
+    });
+    p.on('websocket', (ws) => {
+      if (new URL(ws.url()).host !== new URL(BASE).host) errors.push(`${name}: socket to another host`);
+    });
     return p;
   };
   const click = (p, sq) => p.click(`.cell[data-sq="${sq}"] rect.sq`, { force: true });
@@ -504,6 +518,137 @@ const BASE = process.env.BASE || 'http://localhost:8787';
   await openLobby(S2);
   assert.match(await rowOf(S2, 'Guest').filter({ hasText: 'Marathon, 6 points' }).first().textContent(), /Marathon, 6 points/);
   step('Play now: after the long wait, "Keep waiting" asks again later; "Create a public game instead" lists one');
+
+  // ---------- milestone 9: security headers, reports, the admin page, deleting a finished game ----------
+  const res = await fetch(BASE + '/');
+  assert.match(res.headers.get('content-security-policy') || '', /default-src 'none'.*connect-src 'self'.*worker-src blob:/);
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(res.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(res.headers.get('x-robots-tag'), null);
+  assert.equal((await fetch(url)).headers.get('x-robots-tag'), 'noindex, nofollow');
+  assert.match(await (await fetch(BASE + '/robots.txt')).text(), /Disallow: \/g\//);
+  const home = await page('home');
+  await home.goto(BASE + '/');
+  assert.ok((await home.getAttribute('meta[name="description"]', 'content')).length > 50);
+  assert.equal(await home.evaluate(() => document.fonts.check('600 20px "Turrifex Title"', 'TURRIFEX')), true);
+  await home.check('input[name="opponent"][value="computer"]');
+  await home.check('input[name="botLevel"][value="beginner"]');
+  await home.check('input[name="color"][value="r"]');
+  await home.click('#btn-start');
+  await click(home, 'c3');
+  await moveCount(home, 2); // the computer's Web Worker (from a blob: URL) answered under the security policy
+  step('security headers on the served page; the computer opponent\'s Web Worker runs under the policy; robots.txt and noindex');
+
+  // footer: Privacy, Terms and Credits (DRAFT marked), also from the Play online window, in the chosen language
+  await home.click('.app .foot [data-legal="privacy"]');
+  await home.waitForSelector('#legal:not([hidden])');
+  assert.equal(await home.textContent('#legal-title'), 'Privacy Policy');
+  assert.match(await home.textContent('#legal-draft'), /^DRAFT/);
+  assert.match(await home.textContent('#legal-body'), /Finished games are deleted 365 days after they end/);
+  await home.click('#legal-close');
+  await home.click('#btn-lobby');
+  await home.click('#lobby .foot [data-legal="credits"]');
+  assert.equal(await home.textContent('#legal-title'), 'Credits');
+  assert.ok(await home.isHidden('#legal-draft'));
+  assert.equal((await fetch(BASE + (await home.getAttribute('#legal-body a', 'href')))).status, 200); // /fonts/OFL.txt
+  await home.click('#legal-close');
+  assert.ok(await home.isVisible('#lobby')); // back to the window it was opened from
+  await home.click('#lobby-close');
+  step('footer links open the draft Privacy Policy and Terms, and the Credits with the font licence');
+
+  // a fresh game between RP (red) and RQ (white)
+  const RP = await page('RP');
+  await RP.goto(BASE + '/');
+  await RP.check('input[name="where"][value="online"]', { force: true });
+  await RP.check('input[name="color"][value="r"]', { force: true });
+  await RP.click('#btn-start');
+  await RP.waitForURL(/\/g\/[a-z2-9]{12}$/);
+  const url3 = RP.url();
+  const RQ = await page('RQ');
+  await RQ.goto(url3);
+  await RQ.waitForSelector('.board');
+  await RP.waitForSelector('#banner', { state: 'hidden' });
+  await click(RP, 'c3');
+  await moveCount(RQ, 1);
+  // Report (a player, during the game): reason required, text limited, sent once
+  await RQ.click('#mactions #btn-report');
+  await RQ.waitForSelector('#report:not([hidden])');
+  await RQ.click('#btn-sendreport');
+  assert.equal(await RQ.textContent('#report-error'), 'Choose a reason.');
+  await RQ.check('input[name="reportReason"][value="abuse"]', { force: true });
+  await RQ.fill('#reportText', '<img src=x onerror=alert(1)> rude\nsecond line');
+  assert.equal(await RQ.getAttribute('#reportText', 'maxlength'), '500');
+  await RQ.click('#btn-sendreport');
+  await RQ.waitForFunction(() => document.querySelector('#notice').textContent === 'Thank you. Your report has been sent.');
+  assert.ok(await RQ.isHidden('#report'));
+  assert.equal(await RQ.$('#mactions #btn-report'), null); // reported: no second report from this page
+  const spectator = await page('spectator');
+  await spectator.goto(url3);
+  await spectator.waitForFunction(() => document.querySelector('#netbar').textContent.includes('You are watching'));
+  assert.equal(await spectator.$('#btn-report, #bn-report'), null); // only players can report
+  const again = await RQ.evaluate(async (id) => {
+    const r = await fetch(`/api/games/${id}/report`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: localStorage.getItem('turrifex.token.' + id), reason: 'other' }) });
+    return [r.status, (await r.json()).error];
+  }, url3.split('/').pop());
+  assert.deepEqual(again, [409, 'ALREADY_REPORTED']);
+  step('Report: a player picks a reason and sends it once; spectators get no Report button; a second report is refused');
+
+  // the admin page: wrong token refused, right token shows the report as plain text; mark handled; take down
+  const ADM = await page('admin');
+  await ADM.goto(BASE + '/admin');
+  await ADM.waitForSelector('#admin-login:not([hidden])');
+  assert.ok(await ADM.isHidden('.app'));
+  assert.equal(await ADM.getAttribute('meta[name="robots"]', 'content'), 'noindex, nofollow');
+  await ADM.fill('#adminToken', 'not-the-right-token-but-long-enough');
+  await ADM.click('#admin-login button[type="submit"]');
+  await ADM.waitForFunction(() => document.querySelector('#admin-login-msg').textContent === 'Wrong token.');
+  await ADM.fill('#adminToken', ADMIN_TOKEN);
+  await ADM.click('#admin-login button[type="submit"]');
+  await ADM.waitForSelector('#admin-main:not([hidden])');
+  assert.ok(!ADM.url().includes(ADMIN_TOKEN));
+  assert.equal(await ADM.evaluate(() => sessionStorage.getItem('turrifex.admin')), ADMIN_TOKEN);
+  assert.deepEqual(await ADM.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('admin'))), []);
+  const item = ADM.locator('.areport', { hasText: url3.split('/').pop() }).first();
+  assert.equal(await item.locator('.atext').textContent(), '<img src=x onerror=alert(1)> rude\nsecond line');
+  assert.equal(await ADM.$('.atext img'), null);
+  assert.match(await item.locator('.ahead b').textContent(), /^Abusive behaviour$/);
+  assert.equal(await item.locator('a').getAttribute('href'), '/g/' + url3.split('/').pop());
+  await item.locator('button[data-action="handled"]').click();
+  await ADM.waitForFunction((id) => ![...document.querySelectorAll('.areport')].some((li) => li.textContent.includes(id)), url3.split('/').pop()); // handled reports are hidden
+  await ADM.check('#admin-showHandled');
+  const handled = ADM.locator('.areport.handled', { hasText: url3.split('/').pop() }).first();
+  await handled.locator('button[data-action="takedown"]').click();
+  await handled.locator('button[data-action="takedown-yes"]').click();
+  await ADM.waitForFunction(() => document.querySelector('#admin-msg').textContent === 'The game has been taken down.');
+  await RP.waitForFunction(() => document.querySelector('#netbar').textContent.includes('This game no longer exists.'));
+  await RQ.waitForFunction(() => document.querySelector('#netbar').textContent.includes('This game no longer exists.'));
+  const gone = await page('gone');
+  await gone.goto(url3);
+  await gone.waitForFunction(() => document.querySelector('#netbar').textContent.includes('This game no longer exists.'));
+  await ADM.reload(); // the token stays in this tab
+  await ADM.waitForSelector('#admin-main:not([hidden])');
+  await ADM.click('#admin-signout');
+  await ADM.waitForSelector('#admin-login:not([hidden])');
+  assert.equal(await ADM.evaluate(() => sessionStorage.getItem('turrifex.admin')), null);
+  step('the admin page: wrong token refused, report text shown as text, mark handled, take down (players and visitors see it is gone), sign out');
+
+  // a player deletes the first finished game (url): confirmation, then the link says it no longer exists for everyone
+  const A3 = await A.context().newPage();
+  await A3.goto(url);
+  await A3.waitForSelector('#banner #bn-delgame');
+  await A3.click('#banner #bn-delgame');
+  await A3.waitForSelector('#delgame:not([hidden])');
+  await A3.click('#delgame-close'); // Cancel changes nothing
+  assert.ok(await A3.isHidden('#delgame'));
+  assert.equal((await fetch(BASE + '/api/games/' + url.split('/').pop())).status, 200);
+  await A3.click('#banner #bn-delgame');
+  await A3.click('#btn-delgame');
+  await A3.waitForFunction(() => document.querySelector('#netbar').textContent.includes('This game no longer exists.'));
+  assert.equal((await fetch(BASE + '/api/games/' + url.split('/').pop())).status, 404);
+  await V.goto(url);
+  await V.waitForFunction(() => document.querySelector('#netbar').textContent.includes('This game no longer exists.'));
+  await A3.close();
+  step('Delete this game: a player confirms, the record is gone, and the link says it no longer exists');
 
   assert.deepEqual(errors, []);
   await browser.close();
