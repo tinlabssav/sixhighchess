@@ -6,9 +6,10 @@
  * and shown only as plain text (never as HTML) on the admin page.
  */
 import { RETENTION } from '../src/retention.js';
+import { REPORT_REASONS } from '../src/protocol.js';
 
-/** Reason codes. The page translates them; the admin page shows the code and its English text. */
-export const REPORT_REASONS = Object.freeze(['offensiveName', 'abuse', 'cheating', 'other']);
+/** Reason codes (defined in src/protocol.js, which the page shares). The page and the admin page translate them. */
+export { REPORT_REASONS };
 
 export const REPORT_LIMITS = Object.freeze({
   textMax: 500, // characters (Unicode code points) of the optional text

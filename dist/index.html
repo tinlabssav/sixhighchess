@@ -306,6 +306,27 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .brow.mod .linkbtn.quiet { align-self: center; }
 .brow.mod .linkbtn { border: 0; background: none; padding: 0; }
 
+/* Milestone 9: the admin page (/admin) */
+.adminpage { max-width: 900px; margin: 0 auto; padding: 14px 20px 40px; display: flex; flex-direction: column; gap: 16px; }
+.adminlogin { max-width: 420px; }
+.admintoken { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: 14px var(--mono); }
+.adminbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.adminbar h2 { margin: 0; font: 600 26px/1 var(--title); text-transform: uppercase; letter-spacing: 0.03em; }
+.adminbar .check { margin-left: auto; }
+.adminbar button, .arow button:not(.danger) { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 5px 11px; cursor: pointer; }
+.adminmsg { margin: 0; min-height: 1.2em; color: var(--bad); }
+.adminmsg.ok { color: var(--good); }
+.adminlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.areport { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); padding: 10px 12px; }
+.areport.handled { opacity: 0.6; }
+.ahead { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; font-size: 14px; }
+.ahead time { color: var(--muted); font-family: var(--mono); }
+.ahead a { color: var(--accent); }
+.achip { border: 1px solid var(--good); color: var(--good); border-radius: var(--r); padding: 0 6px; font-size: 12px; }
+.atext { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.arow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.arow .ask { margin-right: 6px; }
+
 </style>
 </head>
 <body>
@@ -351,6 +372,28 @@ label.stacked { display: block; margin: 12px 0 6px; }
     </aside>
   </main>
 </div>
+
+<section id="admin" class="adminpage" hidden>
+  <header class="top"><div class="brand"><h1 class="wordmark" data-i18n="app.name">Turrifex</h1><span class="tag" data-i18n="admin.title">Admin</span></div></header>
+  <form id="admin-login" class="card adminlogin" autocomplete="off" hidden>
+    <label class="stacked" for="adminToken" data-i18n="admin.tokenLabel">Admin token</label>
+    <input type="password" id="adminToken" class="admintoken" autocomplete="off" spellcheck="false">
+    <p class="muted small" data-i18n="admin.tokenNote"></p>
+    <p id="admin-login-msg" class="ngerror" role="alert"></p>
+    <div class="row"><button type="submit" class="primary" data-i18n="admin.signIn">Sign in</button></div>
+  </form>
+  <div id="admin-main" hidden>
+    <div class="adminbar">
+      <h2 data-i18n="admin.reports">Reports</h2><span id="admin-count" class="muted"></span>
+      <label class="check"><input type="checkbox" id="admin-showHandled"> <span data-i18n="admin.showHandled"></span></label>
+      <button type="button" id="admin-refresh" data-i18n="admin.refresh">Refresh</button>
+      <button type="button" id="admin-signout" data-i18n="admin.signOut">Sign out</button>
+    </div>
+    <p id="admin-msg" class="adminmsg" role="status"></p>
+    <ol id="admin-reports" class="adminlist"></ol>
+    <p id="admin-empty" class="muted"></p>
+  </div>
+</section>
 
 <div id="newgame" class="overlay" hidden>
   <div class="card" role="dialog" aria-labelledby="newgame-title">
@@ -1948,6 +1991,29 @@ const STRINGS = {
     'mod.err.GAME_NOT_FINISHED': 'A game can only be deleted after it has ended.',
     'mod.err.NO_SUCH_GAME': 'This game no longer exists.',
     'mod.err.NETWORK': 'No answer from the server. Check your connection and try again.',
+    'admin.title': 'Admin',
+    'admin.tokenLabel': 'Admin token',
+    'admin.tokenNote': 'The token is kept only in this browser tab and is forgotten when you close it.',
+    'admin.signIn': 'Sign in',
+    'admin.signOut': 'Sign out',
+    'admin.wrongToken': 'Wrong token.',
+    'admin.locked': { one: 'Too many failed attempts. Try again in {n} minute.', other: 'Too many failed attempts. Try again in {n} minutes.' },
+    'admin.reports': 'Reports',
+    'admin.count': '{n} open',
+    'admin.showHandled': 'Show handled reports',
+    'admin.refresh': 'Refresh',
+    'admin.none': 'No reports.',
+    'admin.noneOpen': 'No open reports.',
+    'admin.openGame': 'Open game',
+    'admin.handled': 'Handled',
+    'admin.markHandled': 'Mark handled',
+    'admin.markOpen': 'Mark not handled',
+    'admin.takedown': 'Take game down',
+    'admin.takedownConfirm': 'Take this game down for everyone? Its record is deleted, it leaves the lobby, and its link stops working.',
+    'admin.takenDown': 'The game has been taken down.',
+    'admin.alreadyGone': 'The game no longer existed.',
+    'admin.failed': 'The request failed. Check your connection and try again.',
+    'admin.noText': '(no text)',
   },
 
   hu: {
@@ -2306,6 +2372,29 @@ const STRINGS = {
     'mod.err.GAME_NOT_FINISHED': 'Egy játszmát csak a vége után lehet törölni.',
     'mod.err.NO_SUCH_GAME': 'Ez a játszma már nem létezik.',
     'mod.err.NETWORK': 'Nem válaszol a szerver. Ellenőrizd a kapcsolatot, és próbáld újra.',
+    'admin.title': 'Adminisztráció',
+    'admin.tokenLabel': 'Admin token',
+    'admin.tokenNote': 'A tokent csak ez a böngészőlap őrzi meg, és bezáráskor elfelejti.',
+    'admin.signIn': 'Belépés',
+    'admin.signOut': 'Kilépés',
+    'admin.wrongToken': 'Hibás token.',
+    'admin.locked': 'Túl sok sikertelen próbálkozás. Próbáld újra {n} perc múlva.',
+    'admin.reports': 'Jelentések',
+    'admin.count': '{n} nyitott',
+    'admin.showHandled': 'Kezelt jelentések mutatása',
+    'admin.refresh': 'Frissítés',
+    'admin.none': 'Nincs jelentés.',
+    'admin.noneOpen': 'Nincs nyitott jelentés.',
+    'admin.openGame': 'Játszma megnyitása',
+    'admin.handled': 'Kezelve',
+    'admin.markHandled': 'Kezeltnek jelöl',
+    'admin.markOpen': 'Kezeletlennek jelöl',
+    'admin.takedown': 'Játszma eltávolítása',
+    'admin.takedownConfirm': 'Eltávolítod mindenki számára ezt a játszmát? A rekordja törlődik, eltűnik a lobbyból, és a linkje nem működik többé.',
+    'admin.takenDown': 'A játszmát eltávolítottuk.',
+    'admin.alreadyGone': 'A játszma már nem létezett.',
+    'admin.failed': 'A kérés nem sikerült. Ellenőrizd a kapcsolatot, és próbáld újra.',
+    'admin.noText': '(nincs szöveg)',
   },
 
   de: {
@@ -2664,6 +2753,29 @@ const STRINGS = {
     'mod.err.GAME_NOT_FINISHED': 'Eine Partie kann erst nach ihrem Ende gelöscht werden.',
     'mod.err.NO_SUCH_GAME': 'Diese Partie gibt es nicht mehr.',
     'mod.err.NETWORK': 'Keine Antwort vom Server. Prüfe deine Verbindung und versuche es noch einmal.',
+    'admin.title': 'Verwaltung',
+    'admin.tokenLabel': 'Admin-Token',
+    'admin.tokenNote': 'Das Token bleibt nur in diesem Browser-Tab und wird beim Schließen vergessen.',
+    'admin.signIn': 'Anmelden',
+    'admin.signOut': 'Abmelden',
+    'admin.wrongToken': 'Falsches Token.',
+    'admin.locked': { one: 'Zu viele Fehlversuche. Versuche es in {n} Minute noch einmal.', other: 'Zu viele Fehlversuche. Versuche es in {n} Minuten noch einmal.' },
+    'admin.reports': 'Meldungen',
+    'admin.count': '{n} offen',
+    'admin.showHandled': 'Erledigte Meldungen zeigen',
+    'admin.refresh': 'Aktualisieren',
+    'admin.none': 'Keine Meldungen.',
+    'admin.noneOpen': 'Keine offenen Meldungen.',
+    'admin.openGame': 'Partie öffnen',
+    'admin.handled': 'Erledigt',
+    'admin.markHandled': 'Als erledigt markieren',
+    'admin.markOpen': 'Als offen markieren',
+    'admin.takedown': 'Partie entfernen',
+    'admin.takedownConfirm': 'Diese Partie für alle entfernen? Ihr Datensatz wird gelöscht, sie verschwindet aus der Lobby und ihr Link funktioniert nicht mehr.',
+    'admin.takenDown': 'Die Partie wurde entfernt.',
+    'admin.alreadyGone': 'Die Partie gab es schon nicht mehr.',
+    'admin.failed': 'Die Anfrage ist fehlgeschlagen. Prüfe deine Verbindung und versuche es noch einmal.',
+    'admin.noText': '(kein Text)',
   },
 
   fr: {
@@ -3022,6 +3134,29 @@ const STRINGS = {
     'mod.err.GAME_NOT_FINISHED': 'Une partie ne peut être supprimée qu’une fois terminée.',
     'mod.err.NO_SUCH_GAME': 'Cette partie n’existe plus.',
     'mod.err.NETWORK': 'Pas de réponse du serveur. Vérifiez votre connexion et réessayez.',
+    'admin.title': 'Administration',
+    'admin.tokenLabel': 'Jeton d’administration',
+    'admin.tokenNote': 'Le jeton est gardé seulement dans cet onglet et oublié à sa fermeture.',
+    'admin.signIn': 'Se connecter',
+    'admin.signOut': 'Se déconnecter',
+    'admin.wrongToken': 'Jeton incorrect.',
+    'admin.locked': { one: 'Trop d’échecs. Réessayez dans {n} minute.', other: 'Trop d’échecs. Réessayez dans {n} minutes.' },
+    'admin.reports': 'Signalements',
+    'admin.count': { one: '{n} ouvert', other: '{n} ouverts' },
+    'admin.showHandled': 'Afficher les signalements traités',
+    'admin.refresh': 'Actualiser',
+    'admin.none': 'Aucun signalement.',
+    'admin.noneOpen': 'Aucun signalement ouvert.',
+    'admin.openGame': 'Ouvrir la partie',
+    'admin.handled': 'Traité',
+    'admin.markHandled': 'Marquer comme traité',
+    'admin.markOpen': 'Marquer comme non traité',
+    'admin.takedown': 'Retirer la partie',
+    'admin.takedownConfirm': 'Retirer cette partie pour tout le monde ? Son enregistrement est supprimé, elle quitte le salon et son lien ne fonctionne plus.',
+    'admin.takenDown': 'La partie a été retirée.',
+    'admin.alreadyGone': 'La partie n’existait déjà plus.',
+    'admin.failed': 'La requête a échoué. Vérifiez votre connexion et réessayez.',
+    'admin.noText': '(pas de texte)',
   },
 
   ru: {
@@ -3380,6 +3515,29 @@ const STRINGS = {
     'mod.err.GAME_NOT_FINISHED': 'Партию можно удалить только после её окончания.',
     'mod.err.NO_SUCH_GAME': 'Этой партии больше нет.',
     'mod.err.NETWORK': 'Сервер не отвечает. Проверьте соединение и попробуйте ещё раз.',
+    'admin.title': 'Администрирование',
+    'admin.tokenLabel': 'Токен администратора',
+    'admin.tokenNote': 'Токен хранится только в этой вкладке и забывается при её закрытии.',
+    'admin.signIn': 'Войти',
+    'admin.signOut': 'Выйти',
+    'admin.wrongToken': 'Неверный токен.',
+    'admin.locked': { one: 'Слишком много неудачных попыток. Повторите через {n} минуту.', few: 'Слишком много неудачных попыток. Повторите через {n} минуты.', many: 'Слишком много неудачных попыток. Повторите через {n} минут.', other: 'Слишком много неудачных попыток. Повторите через {n} минуты.' },
+    'admin.reports': 'Жалобы',
+    'admin.count': 'открытых: {n}',
+    'admin.showHandled': 'Показывать обработанные',
+    'admin.refresh': 'Обновить',
+    'admin.none': 'Жалоб нет.',
+    'admin.noneOpen': 'Открытых жалоб нет.',
+    'admin.openGame': 'Открыть партию',
+    'admin.handled': 'Обработана',
+    'admin.markHandled': 'Отметить как обработанную',
+    'admin.markOpen': 'Отметить как необработанную',
+    'admin.takedown': 'Удалить партию',
+    'admin.takedownConfirm': 'Удалить эту партию для всех? Её запись будет стёрта, она исчезнет из лобби, а ссылка перестанет работать.',
+    'admin.takenDown': 'Партия удалена.',
+    'admin.alreadyGone': 'Этой партии уже не было.',
+    'admin.failed': 'Запрос не удался. Проверьте соединение и попробуйте ещё раз.',
+    'admin.noText': '(без текста)',
   },
 
   es: {
@@ -3738,6 +3896,29 @@ const STRINGS = {
     'mod.err.GAME_NOT_FINISHED': 'Una partida solo se puede eliminar cuando ha terminado.',
     'mod.err.NO_SUCH_GAME': 'Esta partida ya no existe.',
     'mod.err.NETWORK': 'El servidor no responde. Comprueba tu conexión e inténtalo de nuevo.',
+    'admin.title': 'Administración',
+    'admin.tokenLabel': 'Token de administración',
+    'admin.tokenNote': 'El token se guarda solo en esta pestaña y se olvida al cerrarla.',
+    'admin.signIn': 'Entrar',
+    'admin.signOut': 'Salir',
+    'admin.wrongToken': 'Token incorrecto.',
+    'admin.locked': { one: 'Demasiados intentos fallidos. Inténtalo de nuevo en {n} minuto.', other: 'Demasiados intentos fallidos. Inténtalo de nuevo en {n} minutos.' },
+    'admin.reports': 'Denuncias',
+    'admin.count': { one: '{n} abierta', other: '{n} abiertas' },
+    'admin.showHandled': 'Mostrar denuncias atendidas',
+    'admin.refresh': 'Actualizar',
+    'admin.none': 'No hay denuncias.',
+    'admin.noneOpen': 'No hay denuncias abiertas.',
+    'admin.openGame': 'Abrir partida',
+    'admin.handled': 'Atendida',
+    'admin.markHandled': 'Marcar como atendida',
+    'admin.markOpen': 'Marcar como no atendida',
+    'admin.takedown': 'Retirar la partida',
+    'admin.takedownConfirm': '¿Retirar esta partida para todos? Su registro se elimina, sale de la sala y su enlace deja de funcionar.',
+    'admin.takenDown': 'La partida se ha retirado.',
+    'admin.alreadyGone': 'La partida ya no existía.',
+    'admin.failed': 'La solicitud ha fallado. Comprueba tu conexión e inténtalo de nuevo.',
+    'admin.noText': '(sin texto)',
   },
 };
 
@@ -4010,6 +4191,9 @@ const MAX_SPECTATORS = 50;
 /** Result reasons of games that were aborted before they really started: no winner, no rematch, they do not count. */
 const ABORT_REASONS = Object.freeze(['aborted', 'notStarted']);
 const isAborted = (result) => !!result && ABORT_REASONS.includes(result.reason);
+
+/** Milestone 9: the reason codes of a report (POST /api/games/<id>/report); the page translates them. */
+const REPORT_REASONS = Object.freeze(['offensiveName', 'abuse', 'cheating', 'other']);
 
 /**
  * Error codes the server sends in `{type:'error', code, about}` (besides the engine's own move codes).
@@ -6215,6 +6399,269 @@ class LobbyConnection {
   }
 }
 
+// Milestone 9: the admin page at /admin (not linked from anywhere; the Worker serves it only when the ADMIN_TOKEN secret
+// is set, with X-Robots-Tag: noindex). The person who runs Turrifex reads reports newest first, opens the reported
+// game, marks a report handled and takes a game down.
+// The token is typed into the form, kept in sessionStorage only (forgotten when the tab closes), sent in the
+// Authorization header and never put in a URL. Report texts are untrusted: they are shown with textContent only.
+
+const ADMIN_TOKEN_KEY = 'turrifex.admin';
+const ADMIN_PATH = /^\/admin\/?$/;
+const admin = { token: null, reports: [], showHandled: false, confirming: null, busy: false };
+
+const isAdminPath = (path) => ADMIN_PATH.test(path);
+
+function adminSession() {
+  try {
+    return window.sessionStorage;
+  } catch (e) {
+    return null;
+  }
+}
+
+function adminRemember(token) {
+  admin.token = token;
+  try {
+    const st = adminSession();
+    if (st) token ? st.setItem(ADMIN_TOKEN_KEY, token) : st.removeItem(ADMIN_TOKEN_KEY);
+  } catch (e) {
+    /* storage blocked: the token lasts as long as this page */
+  }
+}
+
+/** A request to the admin API: resolves to {status, data}; status 0 when the server could not be reached. */
+async function adminFetch(path, body) {
+  const init = { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${admin.token}`, Accept: 'application/json' }, cache: 'no-store' };
+  if (body) {
+    init.headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
+  try {
+    const res = await fetch(path, init);
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (e) {
+      data = null;
+    }
+    return { status: res.status, data };
+  } catch (e) {
+    return { status: 0, data: null };
+  }
+}
+
+const adminEl = (id) => document.getElementById(id);
+
+function adminMessage(text, ok = false) {
+  const el = adminEl('admin-msg');
+  el.textContent = text;
+  el.classList.toggle('ok', ok);
+}
+
+/** Handles the answers every admin request can get. Returns true if the caller should go on. */
+function adminCheckAnswer(res) {
+  if (res.status === 401) {
+    adminRemember(null);
+    adminShowLogin(t('admin.wrongToken'));
+    return false;
+  }
+  if (res.status === 429) {
+    const n = Math.max(1, Math.ceil(((res.data && res.data.retryAfterMs) || 60000) / 60000));
+    adminRemember(null);
+    adminShowLogin(t('admin.locked', { n }));
+    return false;
+  }
+  if (res.status !== 200) {
+    adminMessage(t('admin.failed'));
+    return false;
+  }
+  return true;
+}
+
+function adminShowLogin(message = '') {
+  adminEl('admin-login').hidden = false;
+  adminEl('admin-main').hidden = true;
+  adminEl('admin-login-msg').textContent = message;
+  adminEl('adminToken').value = '';
+  adminEl('adminToken').focus();
+}
+
+async function adminSignIn(token) {
+  if (admin.busy) return;
+  adminRemember(token);
+  admin.busy = true;
+  const res = await adminFetch('/api/admin/check');
+  admin.busy = false;
+  if (res.status === 0) {
+    adminShowLogin(t('admin.failed'));
+    return;
+  }
+  if (res.status !== 200 && res.status !== 401 && res.status !== 429) {
+    adminRemember(null);
+    adminShowLogin(t('admin.failed'));
+    return;
+  }
+  if (!adminCheckAnswer(res)) return;
+  adminEl('admin-login').hidden = true;
+  adminEl('admin-main').hidden = false;
+  adminEl('admin-login-msg').textContent = '';
+  await adminLoad();
+}
+
+async function adminLoad() {
+  adminMessage('');
+  const res = await adminFetch('/api/admin/reports');
+  if (!adminCheckAnswer(res)) return;
+  admin.reports = Array.isArray(res.data && res.data.reports) ? res.data.reports : [];
+  admin.confirming = null;
+  adminRender();
+}
+
+/** One report as DOM nodes; every value from the server goes in as text. */
+function adminReportItem(r) {
+  const li = document.createElement('li');
+  li.className = 'areport' + (r.handled ? ' handled' : '');
+  const head = document.createElement('div');
+  head.className = 'ahead';
+  const when = document.createElement('time');
+  const at = Number(r.at);
+  when.textContent = Number.isFinite(at) ? new Date(at).toLocaleString() : '';
+  if (Number.isFinite(at)) when.dateTime = new Date(at).toISOString();
+  const reason = document.createElement('b');
+  reason.textContent = REPORT_REASONS.includes(r.reason) ? t('report.reason.' + r.reason) : String(r.reason);
+  head.append(when, reason);
+  const gameId = String(r.gameId || '');
+  if (GAME_PATH.test('/g/' + gameId)) {
+    const link = document.createElement('a');
+    link.href = '/g/' + gameId;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = `${t('admin.openGame')} (${gameId})`;
+    head.append(link);
+  } else {
+    const code = document.createElement('code');
+    code.textContent = gameId;
+    head.append(code);
+  }
+  if (r.handled) {
+    const chip = document.createElement('span');
+    chip.className = 'achip';
+    chip.textContent = t('admin.handled');
+    head.append(chip);
+  }
+  const text = document.createElement('p');
+  text.className = 'atext';
+  text.dir = 'auto';
+  text.textContent = r.text ? String(r.text) : t('admin.noText');
+  if (!r.text) text.classList.add('muted');
+  const row = document.createElement('div');
+  row.className = 'arow';
+  const button = (label, action, cls) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.dataset.action = action;
+    b.dataset.id = String(r.id);
+    if (cls) b.className = cls;
+    return b;
+  };
+  if (admin.confirming === r.id) {
+    const ask = document.createElement('span');
+    ask.className = 'ask';
+    ask.textContent = t('admin.takedownConfirm');
+    row.append(ask, button(t('admin.takedown'), 'takedown-yes', 'danger'), button(t('btn.cancel'), 'takedown-no'));
+  } else {
+    row.append(button(t(r.handled ? 'admin.markOpen' : 'admin.markHandled'), r.handled ? 'reopen' : 'handled'));
+    if (GAME_PATH.test('/g/' + gameId)) row.append(button(t('admin.takedown'), 'takedown'));
+  }
+  li.append(head, text, row);
+  return li;
+}
+
+function adminRender() {
+  const list = adminEl('admin-reports');
+  const shown = admin.reports.filter((r) => admin.showHandled || !r.handled);
+  list.replaceChildren(...shown.map(adminReportItem));
+  const open = admin.reports.filter((r) => !r.handled).length;
+  adminEl('admin-count').textContent = t('admin.count', { n: open });
+  adminEl('admin-empty').textContent = shown.length ? '' : t(admin.reports.length ? 'admin.noneOpen' : 'admin.none');
+}
+
+async function adminAction(action, id) {
+  const r = admin.reports.find((x) => String(x.id) === id);
+  if (!r || admin.busy) return;
+  if (action === 'takedown' || action === 'takedown-no') {
+    admin.confirming = action === 'takedown' ? r.id : null;
+    adminRender();
+    return;
+  }
+  admin.busy = true;
+  if (action === 'handled' || action === 'reopen') {
+    const res = await adminFetch(`/api/admin/reports/${encodeURIComponent(r.id)}/handled`, { handled: action === 'handled' });
+    admin.busy = false;
+    if (!adminCheckAnswer(res)) return;
+    r.handled = action === 'handled';
+    adminRender();
+    return;
+  }
+  if (action === 'takedown-yes') {
+    const res = await adminFetch(`/api/admin/games/${encodeURIComponent(r.gameId)}/takedown`, {});
+    admin.busy = false;
+    admin.confirming = null;
+    if (!adminCheckAnswer(res)) return;
+    adminRender();
+    adminMessage(t(res.data && res.data.existed ? 'admin.takenDown' : 'admin.alreadyGone'), true);
+    return;
+  }
+  admin.busy = false;
+}
+
+/** Shows the admin view instead of the game. Called by ui.js at /admin. */
+function startAdmin() {
+  document.querySelector('.app').hidden = true;
+  adminEl('admin').hidden = false;
+  const robots = document.createElement('meta');
+  robots.name = 'robots';
+  robots.content = 'noindex, nofollow';
+  document.head.append(robots);
+  document.title = `${t('admin.title')} · ${t('app.name')}`;
+  adminEl('admin-login').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const token = adminEl('adminToken').value.trim();
+    adminEl('adminToken').value = '';
+    if (token) adminSignIn(token);
+  });
+  adminEl('admin-refresh').addEventListener('click', adminLoad);
+  adminEl('admin-signout').addEventListener('click', () => {
+    adminRemember(null);
+    admin.reports = [];
+    adminRender();
+    adminShowLogin('');
+  });
+  adminEl('admin-showHandled').addEventListener('change', (e) => {
+    admin.showHandled = e.target.checked;
+    adminRender();
+  });
+  adminEl('admin-reports').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-action]');
+    if (b) adminAction(b.dataset.action, b.dataset.id);
+  });
+  let saved = null;
+  try {
+    const st = adminSession();
+    saved = st && st.getItem(ADMIN_TOKEN_KEY);
+  } catch (e) {
+    saved = null;
+  }
+  if (saved) adminSignIn(saved);
+  else adminShowLogin('');
+}
+
+/** The admin view's texts again after a language change. */
+function adminRefreshText() {
+  if (!adminEl('admin').hidden && !adminEl('admin-main').hidden) adminRender();
+}
+
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -6499,6 +6946,7 @@ function changeLanguage(code) {
   settings.language = setLanguage(code);
   saveSettings();
   applyStaticText();
+  adminRefreshText();
   if (session) render();
   renderLobby();
 }
@@ -8311,7 +8759,9 @@ function boot(data) {
   writeForms();
   applyStaticText();
   const m = GAME_PATH.exec(location.pathname);
-  if (m && onlineAvailable()) {
+  if (isAdminPath(location.pathname) && onlineAvailable()) {
+    startAdmin(); // milestone 9: the admin page (the Worker serves /admin only when ADMIN_TOKEN is set)
+  } else if (m && onlineAvailable()) {
     openGame(m[1]);
   } else if (data && data.config && Array.isArray(data.moves)) {
     startGame(data.config, data);

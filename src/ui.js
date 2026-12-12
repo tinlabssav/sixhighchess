@@ -13,6 +13,7 @@ import { readStoredSettings, writeStoredSettings, opponentSettings } from './sto
 import { checkName, guestName } from './names.js';
 import { LOBBY_PRESETS, lobbyPreset } from './lobby-protocol.js';
 import { LobbyConnection, lobbyToken } from './lobby-client.js';
+import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -297,6 +298,7 @@ function changeLanguage(code) {
   settings.language = setLanguage(code);
   saveSettings();
   applyStaticText();
+  adminRefreshText();
   if (session) render();
   renderLobby();
 }
@@ -2109,7 +2111,9 @@ function boot(data) {
   writeForms();
   applyStaticText();
   const m = GAME_PATH.exec(location.pathname);
-  if (m && onlineAvailable()) {
+  if (isAdminPath(location.pathname) && onlineAvailable()) {
+    startAdmin(); // milestone 9: the admin page (the Worker serves /admin only when ADMIN_TOKEN is set)
+  } else if (m && onlineAvailable()) {
     openGame(m[1]);
   } else if (data && data.config && Array.isArray(data.moves)) {
     startGame(data.config, data);

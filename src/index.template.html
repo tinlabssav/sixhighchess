@@ -56,6 +56,28 @@
   </main>
 </div>
 
+<section id="admin" class="adminpage" hidden>
+  <header class="top"><div class="brand"><h1 class="wordmark" data-i18n="app.name">Turrifex</h1><span class="tag" data-i18n="admin.title">Admin</span></div></header>
+  <form id="admin-login" class="card adminlogin" autocomplete="off" hidden>
+    <label class="stacked" for="adminToken" data-i18n="admin.tokenLabel">Admin token</label>
+    <input type="password" id="adminToken" class="admintoken" autocomplete="off" spellcheck="false">
+    <p class="muted small" data-i18n="admin.tokenNote"></p>
+    <p id="admin-login-msg" class="ngerror" role="alert"></p>
+    <div class="row"><button type="submit" class="primary" data-i18n="admin.signIn">Sign in</button></div>
+  </form>
+  <div id="admin-main" hidden>
+    <div class="adminbar">
+      <h2 data-i18n="admin.reports">Reports</h2><span id="admin-count" class="muted"></span>
+      <label class="check"><input type="checkbox" id="admin-showHandled"> <span data-i18n="admin.showHandled"></span></label>
+      <button type="button" id="admin-refresh" data-i18n="admin.refresh">Refresh</button>
+      <button type="button" id="admin-signout" data-i18n="admin.signOut">Sign out</button>
+    </div>
+    <p id="admin-msg" class="adminmsg" role="status"></p>
+    <ol id="admin-reports" class="adminlist"></ol>
+    <p id="admin-empty" class="muted"></p>
+  </div>
+</section>
+
 <div id="newgame" class="overlay" hidden>
   <div class="card" role="dialog" aria-labelledby="newgame-title">
     <div class="cardhead"><h2 id="newgame-title" data-i18n="ng.title">New game</h2><button type="button" id="newgame-close" data-i18n="btn.close">Close</button></div>

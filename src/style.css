@@ -294,3 +294,24 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .brow.mod { margin-top: 10px; gap: 18px; }
 .brow.mod .linkbtn.quiet { align-self: center; }
 .brow.mod .linkbtn { border: 0; background: none; padding: 0; }
+
+/* Milestone 9: the admin page (/admin) */
+.adminpage { max-width: 900px; margin: 0 auto; padding: 14px 20px 40px; display: flex; flex-direction: column; gap: 16px; }
+.adminlogin { max-width: 420px; }
+.admintoken { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: 14px var(--mono); }
+.adminbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.adminbar h2 { margin: 0; font: 600 26px/1 var(--title); text-transform: uppercase; letter-spacing: 0.03em; }
+.adminbar .check { margin-left: auto; }
+.adminbar button, .arow button:not(.danger) { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 5px 11px; cursor: pointer; }
+.adminmsg { margin: 0; min-height: 1.2em; color: var(--bad); }
+.adminmsg.ok { color: var(--good); }
+.adminlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.areport { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); padding: 10px 12px; }
+.areport.handled { opacity: 0.6; }
+.ahead { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; font-size: 14px; }
+.ahead time { color: var(--muted); font-family: var(--mono); }
+.ahead a { color: var(--accent); }
+.achip { border: 1px solid var(--good); color: var(--good); border-radius: var(--r); padding: 0 6px; font-size: 12px; }
+.atext { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.arow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.arow .ask { margin-right: 6px; }
