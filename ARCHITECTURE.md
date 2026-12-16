@@ -222,7 +222,9 @@ no bot games online, no bots in the lobby, no ratings.
   3. Root randomness: each root move gets a fixed random amount (seeded, at most the level's `noise`), so near-equal
      moves are chosen at random but forced wins and losses are not touched. Beginner also plays, with the chance
      `blunder`, a random move that the two-ply search did not see losing.
-- Evaluation (from the side to move), designed from the rules (see `evaluate` in `src/bot.js`):
+- Evaluation (from the side to move), designed from the rules (see `evaluate` in `src/bot.js`). All its numbers are
+  in one object, `EVAL_WEIGHTS`; `chooseMove` takes another set as `options.weights` (experiments only: BOT.md,
+  `npm run bot:scan`, `npm run bot:selfplay`):
   - King moves: a tower whose top disk is colour c that can land on a tower with (its height + target height) >= 6
     builds a King for c (the moved disks' top disk decides). For the side to move this is a win in one (Classic) or a
     point (Marathon, a win when it is the last one). For the other side it is a threat: one costs 160, two or more 450
@@ -230,7 +232,8 @@ no bot games online, no bots in the lobby, no ratings.
   - Near threats: c-topped towers that can land on a tower one disk short of a King (22 each).
   - Towers: for the colour on top, a value by height (4, 10, 18, 26, 34 for heights 1-5: taller towers are closer to
     a King and move differently) plus 3 for every tower it can land on (mobility).
-  - Reserves: 6 per disk in hand (placing a disk blocks a line or starts a tower).
+  - Reserves: −2 per disk in hand, i.e. a disk on the board is worth a little more than one in hand (was +6 until the
+    experiments in BOT.md showed −2 is clearly stronger).
   - Marathon: 1000 per point of score difference, plus 200 for being one point from `winPoints`.
   - Repetition and Ko come from the engine's search interface: a threefold repetition is a draw (0) inside the
     search, and Ko-refused moves are never generated.
