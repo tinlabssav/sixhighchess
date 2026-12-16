@@ -22,3 +22,6 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
+
+# Bot self-play data (npm run bot:selfplay): large, made on demand
+*.jsonl
