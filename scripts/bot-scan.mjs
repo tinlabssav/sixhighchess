@@ -99,18 +99,19 @@ if (!isMainThread) {
       const wins = r.filter((x) => x.score === 1).length;
       const losses = r.filter((x) => x.score === 0).length;
       const limits = r.filter((x) => x.reason === 'limit').length;
+      const stuck = r.filter((x) => x.reason === 'no-moves');
       const red = scoreStats(r.filter((x) => x.candidateRed).map((x) => x.score)).mean;
       const white = scoreStats(r.filter((x) => !x.candidateRed).map((x) => x.score)).mean;
       const plies = r.reduce((a, x) => a + x.plies, 0) / r.length;
       const verdict = st.mean - st.err > 0.5 ? ' better' : st.mean + st.err < 0.5 ? ' worse' : '';
-      rows.push({ label: v.label, weights: v.weights, mode, ...st, wins, draws: r.length - wins - losses, losses, limits, red, white, plies });
+      rows.push({ label: v.label, weights: v.weights, mode, ...st, wins, draws: r.length - wins - losses, losses, limits, noMoves: stuck.map((x) => x.stuck), red, white, plies });
       console.log(
         pad(v.label, 34) + pad(mode === 'basic' ? 'Classic' : 'Marathon', 10) + pad(st.n, 7) +
           pad(`${wins}-${r.length - wins - losses}-${losses}`, 13) +
           pad(`${(st.mean * 100).toFixed(1)} ± ${(st.err * 100).toFixed(1)}%`, 17) +
           pad(`${Math.round(elo(st.mean))} (${Math.round(elo(st.mean - st.err))}..${Math.round(elo(st.mean + st.err))})`, 19) +
           pad(`${(red * 100).toFixed(0)}% / ${(white * 100).toFixed(0)}%`, 16) + plies.toFixed(0) +
-          (limits ? ` (${limits} at ${MAX_PLIES} plies)` : '') + verdict,
+          (limits ? ` (${limits} at ${MAX_PLIES} plies)` : '') + (stuck.length ? ` (${stuck.length} with no legal move)` : '') + verdict,
       );
     }
   }

@@ -15,7 +15,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import { applyMove, serializePosition, searchRoot, reachTargets, KING_HEIGHT } from '../src/engine.js';
 import { chooseMove, createTable, BOT_LEVELS } from '../src/bot.js';
-import { virtualClock, randomOpening, POSITIONS_PER_MS, MAX_PLIES } from './bot-match-lib.mjs';
+import { virtualClock, randomOpening, isStuck, POSITIONS_PER_MS, MAX_PLIES } from './bot-match-lib.mjs';
 
 /**
  * The raw features of the evaluation for the side to move of a search node (see evaluate in src/bot.js). With the
@@ -74,6 +74,7 @@ export function playSelfGame({ game, mode, opening, every, level, nodes }) {
     if (st.plies % every === 0) positions.push({ ply: st.plies, position: serializePosition(st), toMove: st.turn, opening: isOpening, features: evalFeatures(searchRoot(st)) });
   };
   while (!s.result && s.plies < MAX_PLIES) {
+    if (isStuck(s)) break; // no legal move: kept as a draw (see isStuck)
     keep(s, s.plies <= opening);
     const res = chooseMove(s, { level: lvl, seed: game * 1000 + s.plies, table: tables[s.turn], now: virtualClock() });
     s = applyMove(s, res.move);

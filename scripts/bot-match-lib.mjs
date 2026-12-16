@@ -1,10 +1,17 @@
 // Shared by the bot experiment scripts (bot-scan.mjs, bot-selfplay.mjs): a virtual clock, random openings, one
 // candidate-against-defaults game, and the statistics. See BOT.md.
-import { newGame, applyMove, legalMoves } from '../src/engine.js';
+import { newGame, applyMove, legalMoves, serializePosition } from '../src/engine.js';
 import { chooseMove, createTable, createRng, evalWeights, EVAL_WEIGHTS, BOT_LEVELS } from '../src/bot.js';
 
 export const POSITIONS_PER_MS = 500; // measured on an idle machine (src/bot.js at depth 4, Node 22)
 export const MAX_PLIES = 400; // a game this long is stopped and counted as a draw (reported separately)
+
+/**
+ * True when the side to move has no legal move but the engine has not ended the game. README says this cannot happen,
+ * but bot games found such positions (see BOT.md). The engine has no rule for it, so the experiment scripts stop the
+ * game there, score it as a draw and report it separately; the rule itself is the game author's question.
+ */
+export const isStuck = (s) => !s.result && legalMoves(s).length === 0;
 
 /** A clock for chooseMove that advances by 1024 positions' worth each time the search reads it. */
 export function virtualClock() {
@@ -37,6 +44,7 @@ export function playMatchGame({ weights, mode, candidateRed, opening, seed, leve
   const w = { [cand]: evalWeights(weights), [cand === 'r' ? 'w' : 'r']: EVAL_WEIGHTS };
   const tables = { r: createTable(), w: createTable() };
   while (!s.result && s.plies < MAX_PLIES) {
+    if (isStuck(s)) return { score: 0.5, reason: 'no-moves', plies: s.plies, stuck: { position: serializePosition(s), turn: s.turn } };
     const res = chooseMove(s, { level: lvl, seed: seed * 1000 + s.plies, table: tables[s.turn], now: virtualClock(), weights: w[s.turn] });
     s = applyMove(s, res.move);
   }
