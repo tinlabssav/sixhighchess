@@ -5,6 +5,7 @@
 //   npm run bot:scan -- --weight height --values 0.5,1.5 --scale           (multiply the default, also for lists)
 //   npm run bot:scan -- --variant 'zero={"reserve":0}' --variant 'low={"reserve":0,"reserveLow":12,"reserveLowAt":4}'
 //
+// --baseline '{"reserve":0}' plays against that weight set instead of the defaults (variants change it further).
 // Options: --level medium|hard (default medium), --nodes N (search budget per move in positions; default: the
 // level's time at 500 positions per ms), --modes basic,sixth, --games N per value and mode (default 200),
 // --threads N, --openings N (random plies at the start of each game, default 4), --json file (raw results).
@@ -38,13 +39,15 @@ if (!isMainThread) {
   const opening = Number(arg('openings', 4));
   const modes = arg('modes', 'basic,sixth').split(',');
   const threads = Number(arg('threads', Math.max(1, Math.min(8, os.cpus().length))));
+  const baseline = JSON.parse(arg('baseline', '{}'));
+  const base = evalWeights(baseline);
   const variants = [];
   const weight = arg('weight', null);
   if (weight) {
     if (!(weight in EVAL_WEIGHTS)) throw new Error(`unknown weight ${weight}; known: ${Object.keys(EVAL_WEIGHTS).join(', ')}`);
     const scale = argv.includes('--scale');
     for (const v of arg('values', '').split(',').filter(Boolean).map(Number)) {
-      const d = EVAL_WEIGHTS[weight];
+      const d = base[weight];
       const value = scale ? (Array.isArray(d) ? d.map((x) => Math.round(x * v)) : d * v) : v;
       variants.push({ label: scale ? `${weight} x${v}` : `${weight} = ${v}`, weights: { [weight]: value } });
     }
@@ -54,18 +57,18 @@ if (!isMainThread) {
     variants.push({ label: spec.slice(0, i), weights: JSON.parse(spec.slice(i + 1)) });
   }
   if (!variants.length) throw new Error('nothing to play: give --weight NAME --values a,b,c or --variant label={...}');
-  for (const v of variants) evalWeights(v.weights); // fail early on a typo
+  for (const v of variants) evalWeights({ ...baseline, ...v.weights }); // fail early on a typo
 
   const jobs = [];
   for (const [vi, v] of variants.entries()) {
     for (const mode of modes) {
       for (let g = 0; g < games; g++) {
         const seed = Math.floor(g / 2) + 1; // pairs: same opening and seeds, colours swapped
-        jobs.push({ vi, weights: v.weights, mode, candidateRed: g % 2 === 0, opening, seed, level, nodes });
+        jobs.push({ vi, weights: v.weights, baseline, mode, candidateRed: g % 2 === 0, opening, seed, level, nodes });
       }
     }
   }
-  console.log(`${jobs.length} games on ${threads} threads: candidate against the defaults, level ${level}, ` +
+  console.log(`${jobs.length} games on ${threads} threads: candidate against ${Object.keys(baseline).length ? `the baseline ${JSON.stringify(baseline)}` : 'the defaults'}, level ${level}, ` +
     `${nodes} positions per move, ${opening} random opening plies, Marathon to 6 points`);
   const results = new Map();
   const t0 = Date.now();
@@ -115,7 +118,7 @@ if (!isMainThread) {
       );
     }
   }
-  console.log(`\nscore: the candidate's share of points (win 1, draw 1/2) against the defaults, ± 95 % error bar; ` +
+  console.log(`\nscore: the candidate's share of points (win 1, draw 1/2) against the baseline, ± 95 % error bar; ` +
     `"better"/"worse" when the whole error bar is above/below 50 %.\n${Math.round((Date.now() - t0) / 1000)} s in all`);
   const out = arg('json', null);
   if (out) fs.writeFileSync(out, JSON.stringify({ level, nodes, opening, games, rows }, null, 1));

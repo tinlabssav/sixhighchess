@@ -1,7 +1,7 @@
 // Shared by the bot experiment scripts (bot-scan.mjs, bot-selfplay.mjs): a virtual clock, random openings, one
 // candidate-against-defaults game, and the statistics. See BOT.md.
 import { newGame, applyMove, legalMoves, serializePosition } from '../src/engine.js';
-import { chooseMove, createTable, createRng, evalWeights, EVAL_WEIGHTS, BOT_LEVELS } from '../src/bot.js';
+import { chooseMove, createTable, createRng, evalWeights, BOT_LEVELS } from '../src/bot.js';
 
 export const POSITIONS_PER_MS = 500; // measured on an idle machine (src/bot.js at depth 4, Node 22)
 export const MAX_PLIES = 400; // a game this long is stopped and counted as a draw (reported separately)
@@ -32,16 +32,17 @@ export function randomOpening(mode, plies, seed) {
 }
 
 /**
- * One game: candidate weights against the defaults. Returns {score} from the candidate's side (1, 0.5, 0), the
+ * One game: candidate weights against the baseline (the defaults unless `baseline` is given; the candidate's changes
+ * apply on top of the baseline). Returns {score} from the candidate's side (1, 0.5, 0), the
  * reason and the length.
  */
-export function playMatchGame({ weights, mode, candidateRed, opening, seed, level, nodes }) {
+export function playMatchGame({ weights, baseline = {}, mode, candidateRed, opening, seed, level, nodes }) {
   let s = randomOpening(mode, opening, seed);
   let o = 0;
   while (!s) s = randomOpening(mode, opening, seed + 100000 * ++o); // rare: the random opening ended the game
   const cand = candidateRed ? 'r' : 'w';
   const lvl = { ...BOT_LEVELS[level], timeMs: nodes / POSITIONS_PER_MS };
-  const w = { [cand]: evalWeights(weights), [cand === 'r' ? 'w' : 'r']: EVAL_WEIGHTS };
+  const w = { [cand]: evalWeights({ ...baseline, ...weights }), [cand === 'r' ? 'w' : 'r']: evalWeights(baseline) };
   const tables = { r: createTable(), w: createTable() };
   while (!s.result && s.plies < MAX_PLIES) {
     if (isStuck(s)) return { score: 0.5, reason: 'no-moves', plies: s.plies, stuck: { position: serializePosition(s), turn: s.turn } };
