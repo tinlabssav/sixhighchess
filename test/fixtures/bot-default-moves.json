@@ -1,0 +1,566 @@
+[
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "-,-,-,-,w/-,-,r,-,-/-,-,w,-,-/-,-,-,-,-/-,r,-,-,- r 14,14 0,0",
+  "depth": 4,
+  "seed": 1,
+  "move": {
+   "type": "place",
+   "to": "c5"
+  },
+  "score": 3,
+  "nodes": 3444,
+  "eval": 0
+ },
+ {
+  "mode": "sixth",
+  "size": 5,
+  "position": "w,-,-,w,-/r,w,-,r,-/-,r,-,w,-/r,-,w,-,-/-,r,-,-,- r 11,11 0,0",
+  "depth": 3,
+  "seed": 2,
+  "move": {
+   "type": "move",
+   "from": "a4",
+   "to": "a5",
+   "count": 1
+  },
+  "score": 24,
+  "nodes": 1650,
+  "eval": 0
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "r,r,r,-,-/-,wr,-,-,r/-,-,-,-,-/-,-,w,-,-/-,-,-,-,ww w 11,12 0,0",
+  "depth": 3,
+  "seed": 3,
+  "move": {
+   "type": "move",
+   "from": "b4",
+   "to": "b5",
+   "count": 1
+  },
+  "score": 14,
+  "nodes": 2568,
+  "eval": -24
+ },
+ {
+  "mode": "sixth",
+  "size": 5,
+  "position": "-,-,-,wr,-/-,wrwrw,w,-,rr/w,-,-,-,w/r,-,-,-,-/-,-,-,-,wr r 9,8 0,0",
+  "depth": 4,
+  "seed": 4,
+  "move": {
+   "type": "move",
+   "from": "b4",
+   "to": "e1",
+   "count": 1
+  },
+  "score": -33,
+  "nodes": 6933,
+  "eval": -612
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "wr,w,-,w,r/-,-,-,wrw,-/-,rr,-,r,r/-,w,r,-,-/-,wr,-,-,- r 7,9 0,0",
+  "depth": 3,
+  "seed": 5,
+  "move": {
+   "type": "move",
+   "from": "d4",
+   "to": "b5",
+   "count": 3
+  },
+  "score": 509,
+  "nodes": 4236,
+  "eval": -15
+ },
+ {
+  "mode": "sixth",
+  "size": 4,
+  "position": "wwr,-,-,rw/-,wr,-,-/-,-,-,-/w,-,w,- w 9,6 0,0",
+  "depth": 3,
+  "seed": 6,
+  "move": {
+   "type": "place",
+   "to": "a3"
+  },
+  "score": 170,
+  "nodes": 722,
+  "eval": -3
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "-,wr,w,w,w/r,-,-,-,w/-,w,-,-,-/w,wrw,rww,-,r/-,-,-,r,r r 9,5 0,0",
+  "depth": 4,
+  "seed": 7,
+  "move": {
+   "type": "move",
+   "from": "b2",
+   "to": "a4",
+   "count": 1
+  },
+  "score": -159,
+  "nodes": 23921,
+  "eval": -28
+ },
+ {
+  "mode": "sixth",
+  "size": 5,
+  "position": "-,w,-,-,rw/-,-,w,r,-/r,-,r,-,-/-,w,-,r,ww/r,r,rw,-,w w 8,8 0,0",
+  "depth": 3,
+  "seed": 8,
+  "move": {
+   "type": "move",
+   "from": "e2",
+   "to": "e1",
+   "count": 2
+  },
+  "score": 558,
+  "nodes": 6122,
+  "eval": 37
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "-,-,-,-,-/w,-,-,-,r/r,-,-,rr,r/-,-,r,-,ww/w,w,-,-,- w 10,11 0,0",
+  "depth": 3,
+  "seed": 9,
+  "move": {
+   "type": "move",
+   "from": "d3",
+   "to": "e3",
+   "count": 2
+  },
+  "score": 41,
+  "nodes": 2782,
+  "eval": -4
+ },
+ {
+  "mode": "sixth",
+  "size": 5,
+  "position": "-,-,rrr,-,-/-,-,-,-,wr/-,-,wr,-,-/-,wwwr,-,-,w/r,r,-,rwr,- w 6,9 0,0",
+  "depth": 4,
+  "seed": 10,
+  "move": {
+   "type": "move",
+   "from": "b2",
+   "to": "a1",
+   "count": 2
+  },
+  "score": -775,
+  "nodes": 6936,
+  "eval": -808
+ },
+ {
+  "mode": "sixth",
+  "size": 4,
+  "position": "-,w,-,w/-,r,rw,-/wr,-,-,-/-,-,r,rrww w 6,6 0,0",
+  "depth": 3,
+  "seed": 12,
+  "move": {
+   "type": "move",
+   "from": "d1",
+   "to": "b3",
+   "count": 3
+  },
+  "score": 661,
+  "nodes": 1544,
+  "eval": 29
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "-,-,-,-,w/-,-,-,w,r/-,w,-,-,-/-,-,r,r,-/-,-,-,-,- r 13,13 0,0",
+  "depth": 4,
+  "seed": 13,
+  "move": {
+   "type": "move",
+   "from": "e4",
+   "to": "d4",
+   "count": 1
+  },
+  "score": 1,
+  "nodes": 8193,
+  "eval": 6
+ },
+ {
+  "mode": "sixth",
+  "size": 5,
+  "position": "r,r,-,-,r/w,www,rwr,w,-/rwwr,-,r,-,-/w,-,w,w,rrr/-,-,-,-,w r 5,4 0,0",
+  "depth": 3,
+  "seed": 14,
+  "move": {
+   "type": "move",
+   "from": "c4",
+   "to": "a3",
+   "count": 2
+  },
+  "score": 1009,
+  "nodes": 6679,
+  "eval": 851
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "-,-,-,r,w/wr,-,-,-,-/rr,-,-,wrw,r/-,w,-,-,rw/-,r,-,w,- w 8,9 0,0",
+  "depth": 3,
+  "seed": 15,
+  "move": {
+   "type": "move",
+   "from": "d3",
+   "to": "b2",
+   "count": 2
+  },
+  "score": 171,
+  "nodes": 4517,
+  "eval": -11
+ },
+ {
+  "mode": "sixth",
+  "size": 5,
+  "position": "r,-,w,r,-/w,-,-,-,-/-,-,w,wr,wr/rwr,r,-,-,w/w,-,rww,-,- r 8,6 0,0",
+  "depth": 4,
+  "seed": 16,
+  "move": {
+   "type": "move",
+   "from": "a2",
+   "to": "c1",
+   "count": 3
+  },
+  "score": 948,
+  "nodes": 8222,
+  "eval": 658
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "-,-,-,-,-/-,ww,-,-,-/-,-,-,-,-/r,-,-,r,w/-,r,-,-,- w 13,13 0,0",
+  "depth": 3,
+  "seed": 17,
+  "move": {
+   "type": "move",
+   "from": "e2",
+   "to": "d2",
+   "count": 1
+  },
+  "score": 33,
+  "nodes": 1504,
+  "eval": 5
+ },
+ {
+  "mode": "sixth",
+  "size": 4,
+  "position": "-,w,-,rr/-,rww,-,-/-,-,-,wr/-,rr,-,w w 6,7 0,0",
+  "depth": 3,
+  "seed": 18,
+  "move": {
+   "type": "move",
+   "from": "d2",
+   "to": "d4",
+   "count": 2
+  },
+  "score": 592,
+  "nodes": 2041,
+  "eval": 18
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "r,-,-,-,-/-,-,-,w,rwr/-,wwr,-,wrr,-/-,-,rw,r,w/-,r,w,-,- w 7,8 0,0",
+  "depth": 4,
+  "seed": 19,
+  "move": {
+   "type": "move",
+   "from": "b3",
+   "to": "a5",
+   "count": 1
+  },
+  "score": -58,
+  "nodes": 10389,
+  "eval": -47
+ },
+ {
+  "mode": "sixth",
+  "size": 5,
+  "position": "-,wr,w,rww,w/-,-,-,-,-/-,r,-,r,-/-,wr,-,-,-/rrr,-,-,r,- r 7,10 0,0",
+  "depth": 3,
+  "seed": 20,
+  "move": {
+   "type": "move",
+   "from": "a1",
+   "to": "b3",
+   "count": 3
+  },
+  "score": 615,
+  "nodes": 2985,
+  "eval": 12
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "-,r,-,-,w/-,-,wr,-,w/w,-,wrw,-,-/-,rrw,-,-,r/r,-,-,-,r r 8,9 0,0",
+  "depth": 3,
+  "seed": 21,
+  "move": {
+   "type": "move",
+   "from": "c3",
+   "to": "e4",
+   "count": 3
+  },
+  "score": 110,
+  "nodes": 4446,
+  "eval": -34
+ },
+ {
+  "mode": "sixth",
+  "size": 5,
+  "position": "r,-,-,-,w/-,w,-,-,-/-,w,w,-,-/-,wrrww,-,-,-/-,-,rrr,-,r w 9,9 0,0",
+  "depth": 4,
+  "seed": 22,
+  "move": {
+   "type": "move",
+   "from": "b2",
+   "to": "c1",
+   "count": 5
+  },
+  "score": 992,
+  "nodes": 5706,
+  "eval": 895
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "-,-,-,-,-/w,-,-,-,-/w,-,r,w,r/-,-,rw,-,-/-,rr,-,r,- r 10,12 0,0",
+  "depth": 3,
+  "seed": 23,
+  "move": {
+   "type": "move",
+   "from": "c3",
+   "to": "d3",
+   "count": 1
+  },
+  "score": 23,
+  "nodes": 2495,
+  "eval": -15
+ },
+ {
+  "mode": "sixth",
+  "size": 4,
+  "position": "-,w,rrrw,w/-,-,-,-/-,r,r,-/wwrr,-,-,w r 5,6 0,1",
+  "depth": 3,
+  "seed": 24,
+  "move": {
+   "type": "move",
+   "from": "b2",
+   "to": "c2",
+   "count": 1
+  },
+  "score": -431,
+  "nodes": 1160,
+  "eval": -1029
+ },
+ {
+  "mode": "sixth",
+  "size": 5,
+  "position": "-,r,w,-,w/wr,-,r,-,rrr/-,-,-,w,-/-,ww,-,w,-/w,-,-,r,- w 9,8 0,0",
+  "depth": 3,
+  "seed": 26,
+  "move": {
+   "type": "move",
+   "from": "e5",
+   "to": "e4",
+   "count": 1
+  },
+  "score": 246,
+  "nodes": 4838,
+  "eval": -13
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "w,rww,r,-,-/r,-,-,-,-/-,-,-,-,wwr/-,-,wwr,-,-/rrr,-,-,w,- r 8,8 0,0",
+  "depth": 3,
+  "seed": 27,
+  "move": {
+   "type": "move",
+   "from": "c2",
+   "to": "e3",
+   "count": 3
+  },
+  "score": 999999,
+  "nodes": 36,
+  "eval": 999999
+ },
+ {
+  "mode": "sixth",
+  "size": 5,
+  "position": "r,-,-,-,w/w,-,-,-,w/rww,r,r,w,rrrr/-,-,r,-,-/w,r,wr,-,w r 5,7 0,0",
+  "depth": 4,
+  "seed": 28,
+  "move": {
+   "type": "move",
+   "from": "e3",
+   "to": "c1",
+   "count": 4
+  },
+  "score": 911,
+  "nodes": 11402,
+  "eval": 820
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "-,-,r,-,-/-,-,-,w,-/-,-,r,-,-/-,-,-,w,-/-,-,-,-,- r 14,14 0,0",
+  "depth": 3,
+  "seed": 29,
+  "move": {
+   "type": "place",
+   "to": "b4"
+  },
+  "score": 24,
+  "nodes": 1404,
+  "eval": 0
+ },
+ {
+  "mode": "sixth",
+  "size": 4,
+  "position": "w,-,-,r/-,r,ww,-/-,rwr,rwr,-/r,-,-,wrww r 4,4 0,1",
+  "depth": 3,
+  "seed": 30,
+  "move": {
+   "type": "move",
+   "from": "b2",
+   "to": "d1",
+   "count": 2
+  },
+  "score": 33,
+  "nodes": 1937,
+  "eval": -355
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "-,-,w,-,r/-,rr,-,r,r/-,-,-,-,w/-,r,-,ww,-/-,-,-,w,wwww r 10,7 0,0",
+  "depth": 4,
+  "seed": 31,
+  "move": {
+   "type": "move",
+   "from": "e1",
+   "to": "d2",
+   "count": 1
+  },
+  "score": -508,
+  "nodes": 3164,
+  "eval": -186
+ },
+ {
+  "mode": "sixth",
+  "size": 5,
+  "position": "-,r,-,r,-/-,-,ww,-,w/-,-,-,w,-/rrr,-,-,-,-/-,w,-,-,rrr r 8,11 0,1",
+  "depth": 3,
+  "seed": 32,
+  "move": {
+   "type": "place",
+   "to": "a3"
+  },
+  "score": -763,
+  "nodes": 2377,
+  "eval": -996
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "-,w,-,-,-/-,-,-,r,-/-,-,w,-,r/-,-,-,-,-/r,w,-,-,- r 13,13 0,0",
+  "depth": 3,
+  "seed": 33,
+  "move": {
+   "type": "place",
+   "to": "e4"
+  },
+  "score": 21,
+  "nodes": 1123,
+  "eval": 0
+ },
+ {
+  "mode": "sixth",
+  "size": 5,
+  "position": "rr,r,r,-,w/-,-,-,rr,w/r,-,r,-,w/-,-,rww,-,-/w,-,www,r,r w 5,7 0,0",
+  "depth": 4,
+  "seed": 34,
+  "move": {
+   "type": "move",
+   "from": "c2",
+   "to": "e3",
+   "count": 3
+  },
+  "score": 615,
+  "nodes": 9443,
+  "eval": 39
+ },
+ {
+  "mode": "sixth",
+  "size": 4,
+  "position": "-,wrr,-,w/-,rww,-,-/w,-,rr,-/-,rw,w,rrr r 3,5 0,0",
+  "depth": 3,
+  "seed": 36,
+  "move": {
+   "type": "move",
+   "from": "c1",
+   "to": "b1",
+   "count": 1
+  },
+  "score": 576,
+  "nodes": 2269,
+  "eval": -15
+ },
+ {
+  "mode": "sixth",
+  "size": 5,
+  "position": "-,wrw,r,-,w/wr,r,-,-,wrww/rrw,-,w,-,-/-,rrr,-,-,wwr/-,r,-,-,- w 4,5 0,0",
+  "depth": 3,
+  "seed": 38,
+  "move": {
+   "type": "move",
+   "from": "a3",
+   "to": "b5",
+   "count": 3
+  },
+  "score": 996,
+  "nodes": 4763,
+  "eval": 862
+ },
+ {
+  "mode": "basic",
+  "size": 5,
+  "position": "-,-,r,-,-/-,-,-,w,-/-,w,r,-,-/-,-,-,r,-/-,-,-,-,- w 13,14 0,0",
+  "depth": 3,
+  "seed": 39,
+  "move": {
+   "type": "move",
+   "from": "b3",
+   "to": "c3",
+   "count": 1
+  },
+  "score": 32,
+  "nodes": 1372,
+  "eval": 2
+ },
+ {
+  "mode": "sixth",
+  "size": 5,
+  "position": "-,-,r,-,-/w,-,-,-,r/w,-,-,-,-/-,r,-,-,-/-,-,-,-,w r 13,13 0,0",
+  "depth": 4,
+  "seed": 40,
+  "move": {
+   "type": "place",
+   "to": "e5"
+  },
+  "score": 8,
+  "nodes": 3052,
+  "eval": -6
+ }
+]

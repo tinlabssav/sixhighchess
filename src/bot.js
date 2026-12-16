@@ -70,8 +70,45 @@ export function moveBudget(level, clock = null) {
 // Evaluation (from the side to move; positive is good for it)
 // ---------------------------------------------------------------------------------------------
 
-/** Value of a tower of each height for the colour on top: taller towers are closer to a King. */
-const HEIGHT_VALUE = [0, 4, 10, 18, 26, 34];
+/**
+ * The evaluation's weights, in one place (evaluation units: a point in Marathon is 1000). chooseMove takes another set
+ * as options.weights (experiments: scripts/bot-scan.mjs, BOT.md); every level uses these defaults.
+ */
+export const EVAL_WEIGHTS = Object.freeze({
+  /** value of a tower of each height (0-5) for the colour on top: taller towers are closer to a King */
+  height: Object.freeze([0, 4, 10, 18, 26, 34]),
+  /** per tower a tower can land on (mobility) */
+  mobility: 3,
+  /** per move of a tower onto a tower one disk too short for a King (the next threats) */
+  near: 22,
+  /**
+   * per disk in hand, compared with the opponent's. Slightly negative: a disk on the board is worth more than one in
+   * hand. Was +6; -2 won clearly against it at Medium and Hard in both modes (BOT.md, Results).
+   */
+  reserve: -2,
+  /**
+   * Scarcity term (off by default): per disk a side has fewer than reserveLowAt in hand, compared with the opponent.
+   * It only switches on when a side is running out of disks.
+   */
+  reserveLow: 0,
+  reserveLowAt: 0,
+  /** Classic: the opponent has one King move / two or more King moves ready */
+  threat1: 160,
+  threat2: 450,
+  /** Marathon: per point of score difference, and the bonus for being one point from winning */
+  point: 1000,
+  urgency: 200,
+  /** Marathon, in points: a King move of one's own (a point to take), the opponent's one / two or more King moves */
+  ownKingShare: 0.85,
+  threat1Share: 0.2,
+  threat2Share: 0.6,
+});
+
+/** A full weight set: the defaults with `changes` applied (unknown names are refused, so a typo cannot pass). */
+export function evalWeights(changes = {}) {
+  for (const k of Object.keys(changes)) if (!(k in EVAL_WEIGHTS)) throw new RangeError(`Unknown evaluation weight: ${k}`);
+  return Object.freeze({ ...EVAL_WEIGHTS, ...changes });
+}
 
 /**
  * Features:
@@ -79,11 +116,11 @@ const HEIGHT_VALUE = [0, 4, 10, 18, 26, 34];
  *    moved disks >= 6). For the side to move these are wins (Classic) or points (Marathon); for the other side,
  *    threats the side to move must answer, and two of them are hard to stop.
  *  - near[c]: moves of a c-topped tower onto a tower one disk too short for a King: the next threats.
- *  - reach[c]: how many towers c-topped towers can land on (mobility), and HEIGHT_VALUE of c-topped towers.
+ *  - reach[c]: how many towers c-topped towers can land on (mobility), and the height value of c-topped towers (weights: EVAL_WEIGHTS).
  *  - reserves: disks in hand (placing a disk blocks a line or starts a new tower).
  *  - Marathon: the score, and more weight as a player gets close to winPoints.
  */
-export function evaluate(node, ply = 0) {
+export function evaluate(node, ply = 0, w = EVAL_WEIGHTS) {
   const { cells, turn } = node;
   const { size, mode, winPoints } = node.config;
   const me = turn;
@@ -94,6 +131,8 @@ export function evaluate(node, ply = 0) {
   let nearOpp = 0;
   let posMe = 0;
   let posOpp = 0;
+  const heightValue = w.height;
+  const mobility = w.mobility;
   for (let i = 0; i < cells.length; i++) {
     const src = cells[i];
     const h = src.length;
@@ -107,7 +146,7 @@ export function evaluate(node, ply = 0) {
       if (sum >= KING_HEIGHT) kings++;
       else if (sum === KING_HEIGHT - 1) near++;
     }
-    const pos = HEIGHT_VALUE[h] + 3 * targets.length;
+    const pos = heightValue[h] + mobility * targets.length;
     if (top === me) {
       kingsMe += kings;
       nearMe += near;
@@ -118,11 +157,14 @@ export function evaluate(node, ply = 0) {
       posOpp += pos;
     }
   }
-  let s = posMe - posOpp + 22 * (nearMe - nearOpp) + 6 * (node.reserve[me] - node.reserve[opp]);
+  const rMe = node.reserve[me];
+  const rOpp = node.reserve[opp];
+  let s = posMe - posOpp + w.near * (nearMe - nearOpp) + w.reserve * (rMe - rOpp);
+  if (w.reserveLow !== 0) s -= w.reserveLow * (Math.max(0, w.reserveLowAt - rMe) - Math.max(0, w.reserveLowAt - rOpp));
   if (mode === 'basic') {
     if (kingsMe > 0) return MATE - (ply + 1); // the side to move builds a King now
-    if (kingsOpp >= 2) s -= 450;
-    else if (kingsOpp === 1) s -= 160;
+    if (kingsOpp >= 2) s -= w.threat2;
+    else if (kingsOpp === 1) s -= w.threat1;
     return s;
   }
   // Marathon
@@ -130,11 +172,11 @@ export function evaluate(node, ply = 0) {
   const sOpp = node.score[opp];
   if (kingsMe > 0 && sMe + 1 >= winPoints) return MATE - (ply + 1);
   const urgency = (pts) => (pts >= winPoints - 1 ? 2 : 1);
-  s += POINT * (sMe - sOpp);
-  s += 200 * (urgency(sMe) - urgency(sOpp));
-  if (kingsMe > 0) s += Math.round(POINT * 0.85); // a point is there for the taking
-  if (kingsOpp >= 2) s -= Math.round(POINT * 0.6 * urgency(sOpp));
-  else if (kingsOpp === 1) s -= Math.round(POINT * 0.2 * urgency(sOpp));
+  s += w.point * (sMe - sOpp);
+  s += w.urgency * (urgency(sMe) - urgency(sOpp));
+  if (kingsMe > 0) s += Math.round(w.point * w.ownKingShare); // a point is there for the taking
+  if (kingsOpp >= 2) s -= Math.round(w.point * w.threat2Share * urgency(sOpp));
+  else if (kingsOpp === 1) s -= Math.round(w.point * w.threat1Share * urgency(sOpp));
   return s;
 }
 
@@ -177,8 +219,9 @@ function kingSign(node, code) {
 }
 
 class Searcher {
-  constructor(table, now, deadline) {
+  constructor(table, now, deadline, weights = EVAL_WEIGHTS) {
     this.tt = table;
+    this.w = weights;
     this.now = now;
     this.deadline = deadline;
     this.nodes = 0;
@@ -209,7 +252,7 @@ class Searcher {
   search(node, depth, alpha, beta, ply) {
     if (node.result) return terminalScore(node, ply);
     if ((++this.nodes & 1023) === 0 && this.now() >= this.deadline) throw ABORT;
-    if (depth <= 0) return evaluate(node, ply);
+    if (depth <= 0) return evaluate(node, ply, this.w);
     const key = ttKey(node);
     const entry = this.tt.get(key);
     let ttMove = -1;
@@ -270,6 +313,8 @@ class Searcher {
  *   now       () => milliseconds (required: the bot reads no clock of its own)
  *   table     a transposition table from createTable(), kept between moves (optional)
  *   shouldStop  () => true to give up early (optional; the best move found so far is returned)
+ *   weights   evaluation weights (optional; EVAL_WEIGHTS by default, see evalWeights). Experiments only: a table kept
+ *             between moves must not be shared between different weight sets.
  * Returns {move, code, score, depth, nodes, ms, reason}; reason 'only' | 'win' | 'search' | 'blunder'.
  */
 export function chooseMove(state, options) {
@@ -302,7 +347,7 @@ export function chooseMove(state, options) {
 
   // 2. A full two-ply search first (never interrupted): it sees every King the opponent could build in reply,
   //    so an immediate loss is avoided whenever it can be. Then deeper iterations while time allows.
-  const searcher = new Searcher(table, now, Infinity);
+  const searcher = new Searcher(table, now, Infinity, options.weights || EVAL_WEIGHTS);
   let best = moves[0];
   let bestScore = -Infinity;
   let depthDone = 0;

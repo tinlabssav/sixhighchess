@@ -34,6 +34,9 @@ src/bot-worker.js        the computer's Web Worker (in dist/index.html it runs t
 src/bot-session.js       BotSession: a local game against the computer (take-back removes your move and the reply)
 scripts/bot-ladder.mjs   matches between the computer's levels (npm run bot:ladder, slow, not in CI)
 scripts/bot-check.mjs    the computer plays legal moves inside its time budget (npm run bot:check, slow)
+scripts/bot-scan.mjs     evaluation experiments: changed weights against the defaults, with error bars (npm run bot:scan; BOT.md)
+scripts/bot-selfplay.mjs self-play positions with their final result, for tuning weights later (npm run bot:selfplay)
+scripts/bot-match-lib.mjs shared by the two above: virtual clock, random openings, statistics
 src/retention.js         how long the server keeps games and other data (one place, for the privacy policy)
 worker/game-record-route.js  GET /api/games/<id>: the replay of a finished game
 worker/game-host.js      what the game's Durable Object does (storage, alarms, sockets), testable without Cloudflare
@@ -213,7 +216,7 @@ Everything after the board is optional (reserves default to disks minus disks on
 * **Sixth:** the King is removed from the board, **all** its disks return to the reserves of their owners, the colour on top scores a point, play continues with the opponent of the mover; first to `winPoints` wins. Ko / repetition history restarts.
 * **Ko:** a move may not produce the position (board + side to move) that existed two plies earlier.
 * **Repetition (optional rule, on by default):** the same position (board + side to move) three times is a draw.
-* No stalemate rule is needed: a player to move always has a legal move (checked on 600 random games per mode in the tests, and argued by the author).
+* No stalemate rule is needed: a player to move always has a legal move (checked on 600 random games per mode in the tests, and argued by the author). **Open question:** a bot game in Marathon found a position where the side to move has no legal move (BOT.md, "A position with no legal move"); the engine was not changed.
 
 ## Languages and settings
 
