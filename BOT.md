@@ -87,7 +87,39 @@ What this shows:
   that it is very unlikely to reverse there.
 
 ### Board presence: mobility, tower heights, near-Kings
-(scans against the new defaults; filled in below)
+`npm run bot:scan` against the new defaults (reserve −2), Medium, 200 games per cell:
+
+| Candidate | Classic | Marathon |
+|---|---|---|
+| mobility 0 | 34.8 ± 6.7 % worse | 32.3 ± 6.6 % worse |
+| mobility 1 | 45.3 ± 6.6 % | 37.3 ± 7.2 % worse |
+| mobility 6 | 34.5 ± 6.6 % worse | 50.7 ± 6.7 % |
+| mobility 10 | 34.3 ± 6.5 % worse | 52.5 ± 6.4 % |
+| height ×0.5 | 38.5 ± 6.5 % worse | 37.0 ± 6.8 % worse |
+| height ×1.5 | 57.8 ± 6.7 % better | 55.0 ± 6.9 % |
+| height ×2 | 62.0 ± 6.6 % better | 60.8 ± 7.2 % better |
+| height ×3 | 65.5 ± 7.0 % better | 66.8 ± 6.4 % better |
+| height ×4 | 55.0 ± 6.3 % | 65.5 ± 6.7 % better |
+| near 0 | 30.0 ± 6.1 % worse | 43.5 ± 6.7 % |
+| near 11 | 42.5 ± 6.1 % worse | 50.5 ± 6.3 % |
+| near 33 | 57.3 ± 6.4 % better | 55.8 ± 7.3 % |
+| near 44 | 65.0 ± 5.7 % better | 46.3 ± 6.6 % |
+
+Hard* check of the most promising one, 200 games per cell: height ×2: Classic 52.8 ± 6.4 %, Marathon 56.8 ± 6.5 %
+(better).
+
+What this shows:
+- **Mobility** (3 per reachable tower) is at or near its best: less is clearly worse in both modes, more is clearly
+  worse in Classic and no better in Marathon. Keep.
+- **Tower heights** want to count more. At Medium, ×2 to ×3 the current values win clearly in both modes (×3 by about
+  +110 Elo). At Hard*, ×2 is only slightly better in Marathon and level in Classic, so the gain shrinks with depth
+  (plausible: a deeper search finds the value of tall towers by itself). Not changed: it is not clearly better at Hard
+  in both modes. The best next experiment: height ×3 at Hard*, and the combination with mobility, because scaling the
+  heights also changes their balance with every other term.
+- **Near-Kings** (22 per move onto a tower one disk short of a King): more helps in Classic (44: +108 Elo), but not
+  in Marathon (44 is level, 33 not clearly better). Not changed. A separate value per mode could be worth trying.
+- These scans change one weight at a time from one baseline; the weights interact, so the next step is tuning from
+  data (`npm run bot:selfplay`) or a joint search, then confirming the result with `bot:scan` at Medium and Hard.
 
 ### A position with no legal move
 README says the side to move always has a legal move. A Medium bot game in Marathon reached this position, with White
@@ -101,7 +133,11 @@ to move, no disks in White's hand, and no White tower able to reach another towe
 1  .    .    .    .    wrw
    a    b    c    d    e      White to move; in hand: Red 14, White 0; score 4-4
 ```
-Position string: `www,-,-,-,-/-,w,-,w,-/www,-,-,-,www/rwww,-,-,-,-/-,-,-,-,wrw w 14,0 4,4`.
+Position string: `www,-,-,-,-/-,w,-,w,-/www,-,-,-,www/rwww,-,-,-,-/-,-,-,-,wrw w 14,0 4,4`. A second game (scan of
+mobility 6, also Marathon) reached `-,www,-,-,-/wwr,-,-,-,-/-,-,-,-,rrw/rrr,-,-,rww,rwr/wwww,-,-,-,www w 7,0 2,3`:
+again White to move with an empty hand.
 The engine has no rule for this, so the game simply cannot continue. The engine was not changed (the rules are the
 game author's); the experiment scripts stop such a game, count it as a draw and list it separately ("with no legal
-move"). It happened once in about 9,000 Medium and Hard games. A rule for it is an open question for Bálint.
+move"). It happened twice in about 14,500 Medium and Hard games, both times in Marathon. A rule for it is an open question
+for Bálint. In the app, the player who is stuck would have nothing to click; if the computer is stuck, its search
+returns an error instead of a move.
