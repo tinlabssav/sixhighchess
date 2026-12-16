@@ -287,22 +287,33 @@ test('the built page runs as the Web Worker: it answers a move request without a
 // Configurable evaluation weights (bot experiments)
 // ---------------------------------------------------------------------------------------------
 
-test('the default weights give exactly the moves, scores and search sizes recorded before they became configurable', () => {
+test('the old weights give exactly the moves, scores and search sizes recorded before they became configurable', () => {
   // test/fixtures/bot-default-moves.json was made with the bot as it was before EVAL_WEIGHTS existed: fixed depth 3 or
-  // 4, no clock, so it does not depend on the machine.
+  // 4, no clock, so it does not depend on the machine. Those weights were today's defaults with reserve +6 (changed to
+  // -2 after the experiments in BOT.md); everything else in the search is unchanged.
+  const OLD = { reserve: 6 };
+  assert.deepEqual(Object.keys(EVAL_WEIGHTS).filter((k) => String(EVAL_WEIGHTS[k]) !== String(evalWeights(OLD)[k])), ['reserve']);
   const golden = JSON.parse(fs.readFileSync(new URL('./fixtures/bot-default-moves.json', import.meta.url), 'utf8'));
   assert.ok(golden.length >= 30);
   for (const g of golden) {
     const s = parsePosition(g.position, { mode: g.mode, winPoints: 6 });
     const level = { maxDepth: g.depth, timeMs: 1e9, noise: 15, blunder: 0 };
-    for (const weights of [undefined, EVAL_WEIGHTS, evalWeights({})]) {
+    for (const weights of [evalWeights(OLD), { ...EVAL_WEIGHTS, ...OLD }]) {
       const res = chooseMove(s, { level, budgetMs: 1e12, now: () => 0, seed: g.seed, weights });
       assert.deepEqual(res.move, g.move, g.position);
       assert.equal(res.score, g.score, g.position);
       assert.equal(res.nodes, g.nodes, g.position);
     }
-    assert.equal(evaluate(searchRoot(s), 0), g.eval, g.position);
+    assert.equal(evaluate(searchRoot(s), 0, evalWeights(OLD)), g.eval, g.position);
   }
+});
+
+test('chooseMove uses EVAL_WEIGHTS when no weights are given', () => {
+  const s = parsePosition('w,-,r,-,-/-,rr,-,w,-/-,-,ww,-,r/-,-,-,-,-/r,-,-,w,- r 11,11 0,0', { mode: 'basic' });
+  const level = { maxDepth: 3, timeMs: 1e9, noise: 15, blunder: 0 };
+  const run = (weights) => chooseMove(s, { level, budgetMs: 1e12, now: () => 0, seed: 5, weights });
+  assert.deepEqual(run(undefined), run(EVAL_WEIGHTS));
+  assert.deepEqual(run(evalWeights({})), run(EVAL_WEIGHTS));
 });
 
 test('evalWeights: changes one weight, refuses unknown names; the scarcity term only counts disks below its threshold', () => {
@@ -312,7 +323,7 @@ test('evalWeights: changes one weight, refuses unknown names; the scarcity term 
   const s = parsePosition('-,-,-,-,-/-,-,-,-,-/-,-,-,-,-/-,-,-,-,-/-,-,-,-,- r 3,9 0,0', { mode: 'basic' });
   const node = searchRoot(s);
   const base = evaluate(node, 0, evalWeights({ reserve: 0 }));
-  assert.equal(evaluate(node, 0) - base, 6 * (3 - 9));
+  assert.equal(evaluate(node, 0) - base, EVAL_WEIGHTS.reserve * (3 - 9));
   assert.equal(evaluate(node, 0, evalWeights({ reserve: 0, reserveLow: 10, reserveLowAt: 5 })) - base, -10 * (5 - 3));
   assert.equal(evaluate(node, 0, evalWeights({ reserve: 0, reserveLow: 10, reserveLowAt: 2 })) - base, 0);
 });

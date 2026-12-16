@@ -81,8 +81,11 @@ export const EVAL_WEIGHTS = Object.freeze({
   mobility: 3,
   /** per move of a tower onto a tower one disk too short for a King (the next threats) */
   near: 22,
-  /** per disk in hand, compared with the opponent's */
-  reserve: 6,
+  /**
+   * per disk in hand, compared with the opponent's. Slightly negative: a disk on the board is worth more than one in
+   * hand. Was +6; -2 won clearly against it at Medium and Hard in both modes (BOT.md, Results).
+   */
+  reserve: -2,
   /**
    * Scarcity term (off by default): per disk a side has fewer than reserveLowAt in hand, compared with the opponent.
    * It only switches on when a side is running out of disks.
