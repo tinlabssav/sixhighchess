@@ -43,7 +43,8 @@ How a match is played, so that small differences can be trusted:
 - Levels: "Medium" is Medium's settings (up to 4 plies) with its normal budget (1 s = 500,000 positions; it nearly
   always finishes depth 4 well before that). "Hard" in these experiments is Hard's settings with a budget of
   120,000 positions per move (about 0.24 s; average depth 5.5), not its real 2.8 s: at the real budget one pairing of
-  400 games would take about 7 hours on 4 CPUs. Hard at 2.8 s searches about one ply deeper.
+  400 games would take about 7 hours on 4 CPUs. Hard at the real 2.8 s reached depth 7.0 on average (about a million
+  positions per move), so it searches about 1.5 plies deeper than in these tests.
 
 ## Results
 (filled in below)
