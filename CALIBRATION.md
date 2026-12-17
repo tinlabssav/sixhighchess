@@ -342,8 +342,9 @@ the old shared set (`shared-2026-12`); Classic and Marathon are separate sets fr
 will not touch Marathon.
 
 ## Stored games
-- **14,532 games** in 13 files (`data/selfplay/`, all committed), **1.6 MB** in all: about **110-130 KB per 1000
-  games** (gzip; a game is about 120 bytes). 13,932 Classic games from the calibration (rounds 1-6, C1-C5) and 600
+- **14,282 games** in 13 files (`data/selfplay/`, all committed), **1.6 MB** in all: about **112 KB per 1000
+  games** on average, 130 KB for the longer `bot:games` games (a game is about 115 bytes). 13,682 Classic games from
+  the calibration (rounds 1-6, C1-C5) and 600
   from `bot:games`. Every one replays through the engine to its stored result (checked for all; `npm test` checks a
   sample).
 - **Games with no legal move: 0** (all games here are Classic; the two known cases in BOT.md were Marathon).
