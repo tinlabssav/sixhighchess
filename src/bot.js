@@ -71,8 +71,13 @@ export function moveBudget(level, clock = null) {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * The evaluation's weights, in one place (evaluation units: a point in Marathon is 1000). chooseMove takes another set
- * as options.weights (experiments: scripts/bot-scan.mjs, BOT.md); every level uses these defaults.
+ * The evaluation's weights, in one place (evaluation units: a point in Marathon is 1000). Since the Classic calibration
+ * (CALIBRATION.md) each mode has its own set: CLASSIC_WEIGHTS and MARATHON_WEIGHTS (defaultWeights(mode) picks one).
+ * Every set has every key; a mode simply ignores the keys of the other mode. chooseMove takes another set as
+ * options.weights (experiments: scripts/bot-scan.mjs, scripts/bot-calibrate.mjs, BOT.md); every level uses the defaults.
+ *
+ * EVAL_WEIGHTS is the one shared set from before the calibration (named 'shared-2026-12' in WEIGHT_SETS). It stays
+ * exported, unchanged, for regression tests and as a baseline.
  */
 export const EVAL_WEIGHTS = Object.freeze({
   /** value of a tower of each height (0-5) for the colour on top: taller towers are closer to a King */
@@ -104,10 +109,40 @@ export const EVAL_WEIGHTS = Object.freeze({
   threat2Share: 0.6,
 });
 
-/** A full weight set: the defaults with `changes` applied (unknown names are refused, so a typo cannot pass). */
-export function evalWeights(changes = {}) {
+/** Classic defaults (the first King wins). Calibrated separately from Marathon: see CALIBRATION.md. */
+export const CLASSIC_WEIGHTS = EVAL_WEIGHTS;
+
+/** Marathon defaults: unchanged by the Classic calibration. */
+export const MARATHON_WEIGHTS = EVAL_WEIGHTS;
+
+/**
+ * Named weight sets, for regression tests and experiments (scripts accept these names). Old defaults keep their
+ * name here when the defaults change, so a later version can still be compared with them.
+ */
+export const WEIGHT_SETS = Object.freeze({
+  /** the one shared set before the Classic calibration (reserve already -2) */
+  'shared-2026-12': EVAL_WEIGHTS,
+  /** the set before the reserve experiment (BOT.md): reserve +6 */
+  'reserve6-2026-12': Object.freeze({ ...EVAL_WEIGHTS, reserve: 6 }),
+});
+
+/** The default weights of a mode ('basic' = Classic, 'sixth' = Marathon). */
+export function defaultWeights(mode) {
+  return mode === 'sixth' ? MARATHON_WEIGHTS : CLASSIC_WEIGHTS;
+}
+
+/**
+ * A full weight set: a base set with `changes` applied (unknown names are refused, so a typo cannot pass). The base is
+ * `base` when given (a set or a WEIGHT_SETS name), else the defaults of `mode` (Classic when no mode is given).
+ */
+export function evalWeights(changes = {}, { mode = 'basic', base = null } = {}) {
   for (const k of Object.keys(changes)) if (!(k in EVAL_WEIGHTS)) throw new RangeError(`Unknown evaluation weight: ${k}`);
-  return Object.freeze({ ...EVAL_WEIGHTS, ...changes });
+  let b = base === null ? defaultWeights(mode) : base;
+  if (typeof b === 'string') {
+    if (!WEIGHT_SETS[b]) throw new RangeError(`Unknown weight set: ${b}`);
+    b = WEIGHT_SETS[b];
+  }
+  return Object.freeze({ ...b, ...changes });
 }
 
 /**
@@ -120,7 +155,7 @@ export function evalWeights(changes = {}) {
  *  - reserves: disks in hand (placing a disk blocks a line or starts a new tower).
  *  - Marathon: the score, and more weight as a player gets close to winPoints.
  */
-export function evaluate(node, ply = 0, w = EVAL_WEIGHTS) {
+export function evaluate(node, ply = 0, w = defaultWeights(node.config.mode)) {
   const { cells, turn } = node;
   const { size, mode, winPoints } = node.config;
   const me = turn;
@@ -313,9 +348,11 @@ class Searcher {
  *   now       () => milliseconds (required: the bot reads no clock of its own)
  *   table     a transposition table from createTable(), kept between moves (optional)
  *   shouldStop  () => true to give up early (optional; the best move found so far is returned)
- *   weights   evaluation weights (optional; EVAL_WEIGHTS by default, see evalWeights). Experiments only: a table kept
- *             between moves must not be shared between different weight sets.
- * Returns {move, code, score, depth, nodes, ms, reason}; reason 'only' | 'win' | 'search' | 'blunder'.
+ *   weights   evaluation weights (optional; defaultWeights(mode) by default, see evalWeights). Experiments only: a
+ *             table kept between moves must not be shared between different weight sets.
+ *   temperature  experiments only (default 0, off): every root move is searched exactly and a move is drawn by a
+ *             softmax of the scores with this temperature (evaluation units). Use with noise 0.
+ * Returns {move, code, score, depth, nodes, ms, reason}; reason 'only' | 'win' | 'search' | 'blunder' | 'temperature'.
  */
 export function chooseMove(state, options) {
   const level = typeof options.level === 'object' && options.level ? options.level : botLevel(options.level);
@@ -347,7 +384,9 @@ export function chooseMove(state, options) {
 
   // 2. A full two-ply search first (never interrupted): it sees every King the opponent could build in reply,
   //    so an immediate loss is avoided whenever it can be. Then deeper iterations while time allows.
-  const searcher = new Searcher(table, now, Infinity, options.weights || EVAL_WEIGHTS);
+  const searcher = new Searcher(table, now, Infinity, options.weights || defaultWeights(root.config.mode));
+  const temperature = options.temperature > 0 ? options.temperature : 0;
+  let lastScores = null; // the root scores of the last finished iteration (temperature only)
   let best = moves[0];
   let bestScore = -Infinity;
   let depthDone = 0;
@@ -371,7 +410,7 @@ export function chooseMove(state, options) {
         const nz = noise.get(m);
         let v;
         // the first two plies are searched with a full window: exact scores for every move (used by Beginner)
-        if (i === 0 || depth <= 2) v = -searcher.search(child, depth - 1, -Infinity, Infinity, 1);
+        if (i === 0 || depth <= 2 || temperature > 0) v = -searcher.search(child, depth - 1, -Infinity, Infinity, 1);
         else {
           // null window around the best so far (noise included), then a full re-search if it might be better
           const a = alpha - nz;
@@ -390,6 +429,7 @@ export function chooseMove(state, options) {
       best = iterBest;
       bestScore = iterScore;
       depthDone = depth;
+      if (temperature > 0) lastScores = new Map(rootScores);
       if (bestScore > MATE_NEAR) break; // a forced win was found: no need to look deeper
     } catch (e) {
       if (e !== ABORT) throw e;
@@ -399,6 +439,27 @@ export function chooseMove(state, options) {
         bestScore = iterScore;
       }
       break;
+    }
+  }
+
+  // Softmax temperature (experiments: varied bot games, scripts/bot-games.mjs): with temperature T > 0 every root move
+  // got an exact score above, and a move is drawn with probability proportional to exp((score - best) / T). Forced
+  // wins are always played, and a move that loses by force is never drawn while another does not.
+  if (temperature > 0 && lastScores && bestScore < MATE_NEAR) {
+    const scored = [...lastScores].filter(([, v]) => v > -MATE_NEAR);
+    if (scored.length > 1) {
+      const top = Math.max(...scored.map(([, v]) => v));
+      const p = scored.map(([, v]) => Math.exp((v - top) / temperature));
+      let r = rand() * p.reduce((a, b) => a + b, 0);
+      let pick = scored[scored.length - 1][0];
+      for (let i = 0; i < scored.length; i++) {
+        r -= p[i];
+        if (r < 0) {
+          pick = scored[i][0];
+          break;
+        }
+      }
+      return done(pick, { score: lastScores.get(pick), depth: depthDone, nodes: searcher.nodes, reason: pick === best ? 'search' : 'temperature' });
     }
   }
 
