@@ -4,11 +4,13 @@ How the bot's evaluation is tested, what was tried, and what was found. The bot 
 ARCHITECTURE.md ("Computer opponent"); the code is `src/bot.js`.
 
 ## Weights in one place
-Every weight of the evaluation is in `EVAL_WEIGHTS` (`src/bot.js`). `chooseMove(state, {weights})` takes another set,
-made with `evalWeights({name: value})` (unknown names are refused). The game always uses the defaults.
-`test/bot.test.js` replays 36 positions recorded with the bot as it was before the weights became configurable and
-checks that the old weights (today's defaults with `reserve: 6`) still give the same moves, scores and search sizes,
-so the refactor itself changed nothing.
+Every weight of the evaluation is in `src/bot.js`. Since the Classic calibration (CALIBRATION.md) each mode has its own
+set: `CLASSIC_WEIGHTS` and `MARATHON_WEIGHTS` (`defaultWeights(mode)`); every set has every key and a mode ignores the
+keys of the other. Old defaults keep a name in `WEIGHT_SETS` (`shared-2026-12` = `EVAL_WEIGHTS`, the one shared set
+before the calibration; `reserve6-2026-12`, the set before the reserve experiment). `chooseMove(state, {weights})`
+takes another set, made with `evalWeights({name: value}, {mode, base})` (unknown names are refused). The game always
+uses the defaults. `test/bot.test.js` replays 36 positions recorded with the bot as it was before the weights became
+configurable and checks that `reserve6-2026-12` still gives the same moves, scores and search sizes.
 
 | Weight | Default | What it counts (from the side to move, minus the same for the opponent) |
 |---|---|---|
@@ -27,9 +29,14 @@ so the refactor itself changed nothing.
   `npm run bot:scan -- --weight mobility --values 0,1,5,8`,
   `npm run bot:scan -- --weight height --values 0.5,2 --scale` (multiplies the default),
   `npm run bot:scan -- --variant 'zero={"reserve":0}' --level hard --nodes 120000 --games 200`.
+  Further options (added for the calibration): `--depth D` (fixed depth for both sides, no clock), `--stop` (end a
+  value early once its result is clear), `--base NAME` (a `WEIGHT_SETS` name as the baseline), `--modes basic`.
 - `npm run bot:selfplay -- --games 200 --out selfplay.jsonl`: self-play games, every position on one JSON line with
-  the raw evaluation features and the game's final result for the side to move. Data for tuning the weights later
-  (a weight set is a linear model on these features in Classic); nothing is tuned yet.
+  the raw evaluation features and the game's final result for the side to move.
+- `npm run bot:fit`: joint logistic fit of the Classic weights from the stored games (CALIBRATION.md).
+- `npm run bot:games -- --games 1000`: varied games for puzzle mining (strong pairs, mid-level bots with a softmax
+  temperature, and strong against mid-level); PUZZLES.md.
+- Every game these scripts play (and `bot:ladder`) is stored in `data/selfplay/` (DATA.md).
 
 How a match is played, so that small differences can be trusted:
 - **Same effort for both sides.** The search runs on a virtual clock that counts searched positions (500 per

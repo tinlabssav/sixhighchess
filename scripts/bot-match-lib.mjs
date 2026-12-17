@@ -19,38 +19,77 @@ export function virtualClock() {
   return () => (calls++ * 1024) / POSITIONS_PER_MS;
 }
 
-/** The position after `plies` random legal moves (seeded), or null if the game ended on the way. */
-export function randomOpening(mode, plies, seed) {
+/**
+ * The position after `plies` random legal moves (seeded), or null if the game ended on the way. The state carries the
+ * moves played as `history` (notation).
+ */
+export function randomOpening(mode, plies, seed, winPoints = 6) {
   const rand = createRng(seed * 7919 + 13);
-  let s = newGame({ mode, winPoints: 6 });
+  let s = newGame({ mode, winPoints });
+  const history = [];
   for (let i = 0; i < plies; i++) {
     const moves = legalMoves(s);
     s = applyMove(s, moves[Math.floor(rand() * moves.length)]);
+    history.push(s.last.notation);
     if (s.result) return null;
   }
-  return s;
+  return { ...s, history };
+}
+
+/**
+ * The level settings of one player. A player is {weights, level?, depth?, nodes?, noise?, temperature?}:
+ *  - depth: a fixed search depth (no time budget at all: the same moves whatever the machine does);
+ *  - else nodes: a budget in searched positions per move on the virtual clock (default: the level's time);
+ *  - noise: root noise (default: the level's), temperature: softmax temperature (default 0, off).
+ */
+export function playerSearch(p) {
+  const base = BOT_LEVELS[p.level || 'medium'];
+  const noise = p.noise ?? base.noise;
+  if (p.depth) return { level: { maxDepth: p.depth, timeMs: 1e12, noise, blunder: 0 }, budgetMs: 1e12 };
+  const nodes = p.nodes ?? base.timeMs * POSITIONS_PER_MS;
+  return { level: { ...base, noise, timeMs: nodes / POSITIONS_PER_MS }, budgetMs: undefined };
+}
+
+/**
+ * One game between two players (see playerSearch), from a random opening of `opening` plies (seeded). Returns
+ * {mode, moves (notation, opening included), winner, reason ('king' | 'points' | 'repetition' | 'no-moves' | 'limit'),
+ * plies, seed, opening: {plies, seed}, stuck?}. 'no-moves': the side to move had no legal move (see isStuck).
+ */
+export function playGame({ players, mode, opening, seed, winPoints = 6 }) {
+  let openingSeed = seed;
+  let s = randomOpening(mode, opening, openingSeed, winPoints);
+  let o = 0;
+  while (!s) s = randomOpening(mode, opening, (openingSeed = seed + 100000 * ++o), winPoints); // rare: the random opening ended the game
+  const moves = s.history;
+  const search = { r: playerSearch(players.r), w: playerSearch(players.w) };
+  const tables = { r: createTable(), w: createTable() };
+  const game = (extra) => ({ mode, winPoints, moves, plies: s.plies, seed, opening: { plies: opening, seed: openingSeed }, ...extra });
+  while (!s.result && s.plies < MAX_PLIES) {
+    if (isStuck(s)) return game({ winner: null, reason: 'no-moves', stuck: { position: serializePosition(s), turn: s.turn } });
+    const p = players[s.turn];
+    const { level, budgetMs } = search[s.turn];
+    const res = chooseMove(s, { level, budgetMs, seed: seed * 1000 + s.plies, table: tables[s.turn], now: virtualClock(), weights: p.weights, temperature: p.temperature || 0 });
+    s = applyMove(s, res.move);
+    moves.push(s.last.notation);
+  }
+  if (!s.result) return game({ winner: null, reason: 'limit' });
+  return game({ winner: s.result.winner ?? null, reason: s.result.reason });
 }
 
 /**
  * One game: candidate weights against the baseline (the defaults unless `baseline` is given; the candidate's changes
  * apply on top of the baseline). Returns {score} from the candidate's side (1, 0.5, 0), the
- * reason and the length.
+ * reason and the length, and the game itself (`game`, see playGame).
  */
 export function playMatchGame({ weights, baseline = {}, mode, candidateRed, opening, seed, level, nodes }) {
-  let s = randomOpening(mode, opening, seed);
-  let o = 0;
-  while (!s) s = randomOpening(mode, opening, seed + 100000 * ++o); // rare: the random opening ended the game
   const cand = candidateRed ? 'r' : 'w';
-  const lvl = { ...BOT_LEVELS[level], timeMs: nodes / POSITIONS_PER_MS };
-  const w = { [cand]: evalWeights({ ...baseline, ...weights }), [cand === 'r' ? 'w' : 'r']: evalWeights(baseline) };
-  const tables = { r: createTable(), w: createTable() };
-  while (!s.result && s.plies < MAX_PLIES) {
-    if (isStuck(s)) return { score: 0.5, reason: 'no-moves', plies: s.plies, stuck: { position: serializePosition(s), turn: s.turn } };
-    const res = chooseMove(s, { level: lvl, seed: seed * 1000 + s.plies, table: tables[s.turn], now: virtualClock(), weights: w[s.turn] });
-    s = applyMove(s, res.move);
-  }
-  const winner = s.result ? s.result.winner : null;
-  return { score: winner === null || winner === undefined ? 0.5 : winner === cand ? 1 : 0, reason: s.result ? s.result.reason : 'limit', plies: s.plies };
+  const players = {
+    [cand]: { weights: evalWeights({ ...baseline, ...weights }, { mode }), level, nodes },
+    [cand === 'r' ? 'w' : 'r']: { weights: evalWeights(baseline, { mode }), level, nodes },
+  };
+  const game = playGame({ players, mode, opening, seed });
+  const score = game.winner === null ? 0.5 : game.winner === cand ? 1 : 0;
+  return { score, reason: game.reason, plies: game.plies, ...(game.stuck ? { stuck: game.stuck } : {}), game };
 }
 
 /**

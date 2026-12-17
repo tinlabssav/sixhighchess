@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { newGame, parsePosition, legalMoves, applyMove, isLegal, KING_HEIGHT } from '../src/engine.js';
-import { chooseMove, moveBudget, botLevel, createRng, createTable, evaluate, EVAL_WEIGHTS, evalWeights, BOT_LEVELS, BOT_LEVEL_IDS, BUDGET } from '../src/bot.js';
+import { chooseMove, moveBudget, botLevel, createRng, createTable, evaluate, EVAL_WEIGHTS, evalWeights, defaultWeights, CLASSIC_WEIGHTS, MARATHON_WEIGHTS, WEIGHT_SETS, BOT_LEVELS, BOT_LEVEL_IDS, BUDGET } from '../src/bot.js';
 import { searchRoot } from '../src/engine.js';
 import { BotSession } from '../src/bot-session.js';
 import { readStoredSettings, writeStoredSettings, opponentSettings } from '../src/storage.js';
@@ -292,38 +292,78 @@ test('the old weights give exactly the moves, scores and search sizes recorded b
   // 4, no clock, so it does not depend on the machine. Those weights were today's defaults with reserve +6 (changed to
   // -2 after the experiments in BOT.md); everything else in the search is unchanged.
   const OLD = { reserve: 6 };
-  assert.deepEqual(Object.keys(EVAL_WEIGHTS).filter((k) => String(EVAL_WEIGHTS[k]) !== String(evalWeights(OLD)[k])), ['reserve']);
+  assert.deepEqual(Object.keys(EVAL_WEIGHTS).filter((k) => String(EVAL_WEIGHTS[k]) !== String(evalWeights(OLD, { base: 'shared-2026-12' })[k])), ['reserve']);
   const golden = JSON.parse(fs.readFileSync(new URL('./fixtures/bot-default-moves.json', import.meta.url), 'utf8'));
   assert.ok(golden.length >= 30);
   for (const g of golden) {
     const s = parsePosition(g.position, { mode: g.mode, winPoints: 6 });
     const level = { maxDepth: g.depth, timeMs: 1e9, noise: 15, blunder: 0 };
-    for (const weights of [evalWeights(OLD), { ...EVAL_WEIGHTS, ...OLD }]) {
+    for (const weights of [evalWeights(OLD, { base: 'shared-2026-12' }), { ...EVAL_WEIGHTS, ...OLD }, WEIGHT_SETS['reserve6-2026-12']]) {
       const res = chooseMove(s, { level, budgetMs: 1e12, now: () => 0, seed: g.seed, weights });
       assert.deepEqual(res.move, g.move, g.position);
       assert.equal(res.score, g.score, g.position);
       assert.equal(res.nodes, g.nodes, g.position);
     }
-    assert.equal(evaluate(searchRoot(s), 0, evalWeights(OLD)), g.eval, g.position);
+    assert.equal(evaluate(searchRoot(s), 0, evalWeights(OLD, { base: 'shared-2026-12' })), g.eval, g.position);
   }
 });
 
-test('chooseMove uses EVAL_WEIGHTS when no weights are given', () => {
+test('chooseMove uses the Classic defaults when no weights are given (Classic position)', () => {
   const s = parsePosition('w,-,r,-,-/-,rr,-,w,-/-,-,ww,-,r/-,-,-,-,-/r,-,-,w,- r 11,11 0,0', { mode: 'basic' });
   const level = { maxDepth: 3, timeMs: 1e9, noise: 15, blunder: 0 };
   const run = (weights) => chooseMove(s, { level, budgetMs: 1e12, now: () => 0, seed: 5, weights });
-  assert.deepEqual(run(undefined), run(EVAL_WEIGHTS));
-  assert.deepEqual(run(evalWeights({})), run(EVAL_WEIGHTS));
+  assert.deepEqual(run(undefined), run(CLASSIC_WEIGHTS));
+  assert.deepEqual(run(evalWeights({})), run(CLASSIC_WEIGHTS));
 });
 
 test('evalWeights: changes one weight, refuses unknown names; the scarcity term only counts disks below its threshold', () => {
   assert.throws(() => evalWeights({ reserv: 0 }), /Unknown evaluation weight/);
-  assert.equal(evalWeights({ reserve: 0 }).mobility, EVAL_WEIGHTS.mobility);
+  assert.equal(evalWeights({ reserve: 0 }).mobility, CLASSIC_WEIGHTS.mobility);
   // red to move, 3 disks in hand against white's 9 (Classic, quiet position)
   const s = parsePosition('-,-,-,-,-/-,-,-,-,-/-,-,-,-,-/-,-,-,-,-/-,-,-,-,- r 3,9 0,0', { mode: 'basic' });
   const node = searchRoot(s);
   const base = evaluate(node, 0, evalWeights({ reserve: 0 }));
-  assert.equal(evaluate(node, 0) - base, EVAL_WEIGHTS.reserve * (3 - 9));
+  assert.equal(evaluate(node, 0) - base, CLASSIC_WEIGHTS.reserve * (3 - 9));
   assert.equal(evaluate(node, 0, evalWeights({ reserve: 0, reserveLow: 10, reserveLowAt: 5 })) - base, -10 * (5 - 3));
   assert.equal(evaluate(node, 0, evalWeights({ reserve: 0, reserveLow: 10, reserveLowAt: 2 })) - base, 0);
+});
+
+test('Classic and Marathon have their own default sets; old defaults keep a name', () => {
+  assert.equal(defaultWeights('basic'), CLASSIC_WEIGHTS);
+  assert.equal(defaultWeights('sixth'), MARATHON_WEIGHTS);
+  // Marathon is not part of the Classic calibration: its defaults stay the shared set from before it
+  assert.deepEqual(MARATHON_WEIGHTS, WEIGHT_SETS['shared-2026-12']);
+  assert.deepEqual(WEIGHT_SETS['shared-2026-12'], EVAL_WEIGHTS);
+  assert.equal(WEIGHT_SETS['reserve6-2026-12'].reserve, 6);
+  for (const set of [CLASSIC_WEIGHTS, MARATHON_WEIGHTS, ...Object.values(WEIGHT_SETS)]) {
+    assert.deepEqual(Object.keys(set).sort(), Object.keys(EVAL_WEIGHTS).sort());
+  }
+  assert.equal(evalWeights({}, { mode: 'sixth' }).mobility, MARATHON_WEIGHTS.mobility);
+  assert.equal(evalWeights({ mobility: 7 }, { base: 'reserve6-2026-12' }).reserve, 6);
+  assert.throws(() => evalWeights({}, { base: 'nope' }), /Unknown weight set/);
+  // without options.weights, each mode searches with its own defaults
+  for (const mode of ['basic', 'sixth']) {
+    const s = parsePosition('w,-,r,-,-/-,rr,-,w,-/-,-,ww,-,r/-,-,-,-,-/r,-,-,w,- r 11,11 0,0', { mode });
+    const level = { maxDepth: 3, timeMs: 1e9, noise: 15, blunder: 0 };
+    const run = (weights) => chooseMove(s, { level, budgetMs: 1e12, now: () => 0, seed: 5, weights });
+    assert.deepEqual(run(undefined), run(defaultWeights(mode)));
+    assert.equal(evaluate(searchRoot(s), 0), evaluate(searchRoot(s), 0, defaultWeights(mode)));
+  }
+});
+
+test('temperature (experiments only): off by default, repeatable with a seed, varied across seeds, never a forced loss', () => {
+  const s = parsePosition('w,-,r,-,-/-,rr,-,w,-/-,-,ww,-,r/-,-,-,-,-/r,-,-,w,- r 11,11 0,0', { mode: 'basic' });
+  const level = { maxDepth: 2, timeMs: 1e9, noise: 0, blunder: 0 };
+  const run = (seed, temperature) => chooseMove(s, { level, budgetMs: 1e12, now: () => 0, seed, temperature });
+  assert.deepEqual(run(3, 0), run(3, undefined));
+  assert.deepEqual(run(3, 40), run(3, 40));
+  const picks = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const r = run(seed, 40);
+    picks.add(r.code);
+    assert.ok(r.score > -900000, 'never a move that loses by force');
+  }
+  assert.ok(picks.size >= 3, `${picks.size} different moves`);
+  // a tiny temperature plays the best move
+  for (let seed = 1; seed <= 5; seed++) assert.equal(run(seed, 0.001).code, run(seed, 0).code);
 });

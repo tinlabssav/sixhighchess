@@ -223,8 +223,10 @@ no bot games online, no bots in the lobby, no ratings.
      moves are chosen at random but forced wins and losses are not touched. Beginner also plays, with the chance
      `blunder`, a random move that the two-ply search did not see losing.
 - Evaluation (from the side to move), designed from the rules (see `evaluate` in `src/bot.js`). All its numbers are
-  in one object, `EVAL_WEIGHTS`; `chooseMove` takes another set as `options.weights` (experiments only: BOT.md,
-  `npm run bot:scan`, `npm run bot:selfplay`):
+  in weight sets, one per mode: `CLASSIC_WEIGHTS` and `MARATHON_WEIGHTS` (`defaultWeights(mode)`); old defaults keep
+  a name in `WEIGHT_SETS`. `chooseMove` takes another set as `options.weights` and, for experiments only, a softmax
+  `temperature` (BOT.md, CALIBRATION.md, `npm run bot:scan`, `bot:fit`, `bot:games`). Every game the experiment
+  scripts play is stored in `data/selfplay/` (DATA.md), as data for tuning and for puzzles (PUZZLES.md, not built):
   - King moves: a tower whose top disk is colour c that can land on a tower with (its height + target height) >= 6
     builds a King for c (the moved disks' top disk decides). For the side to move this is a win in one (Classic) or a
     point (Marathon, a win when it is the last one). For the other side it is a threat: one costs 160, two or more 450

@@ -17,7 +17,7 @@ no chat at launch; server is authoritative for rules and clocks.
 | 9 | Launch prep, part 1: reports and admin page, game deletion, draft legal pages, self-hosted font, security headers, logs | Problems can be reported and removed; no third-party requests | Built; confirm on the live site |
 | 10 | Mobile layout | Comfortable on a phone | |
 | 11 | Launch prep, part 2: domain, legal review, spend alerts, name and font rights, profanity list | Safe to announce | |
-| 12 | Later: tournaments, puzzles | | |
+| 12 | Later: tournaments, puzzles (design proposal: PUZZLES.md) | | |
 
 Notes on milestone 1:
 - Deployed on the `turrifex` Worker (workers.dev address); the game is at `/` and the WebSocket echo test at `/echo`.
@@ -115,7 +115,8 @@ Notes on milestone 8:
   timed): every move legal, at most 6 ms over budget.
 - The single-file page grew from 331.6 KB to 363.9 KB (+32 KB: the engine's search interface, the bot, its session,
   the page code and six languages of text).
-- Known gaps: the evaluation weights are reasoned from the rules, not tuned by self-play (to be reviewed separately);
+- Known gaps: the evaluation weights are reasoned from the rules; a first calibration of the Classic weights by bot
+  matches (CALIBRATION.md, December 2026) found no set that is better at every depth, so they are unchanged;
   the computer's strength is not calibrated against people; a game against the computer is not restored after a page
   reload (like hot-seat games); Hard can run a little over its budget on a busy machine.
 
