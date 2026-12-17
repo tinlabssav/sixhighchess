@@ -86,6 +86,16 @@ export async function runScan(spec, log = (s) => process.stderr.write(s)) {
   const engine = engineVersion();
   const run = runName(spec.label || 'scan');
   const store = spec.store === false ? null : new GameStore(run);
+  // stopped by hand (Ctrl+C) or by a time limit: write the games played so far before leaving
+  const onSignal = () => {
+    if (store) {
+      const saved = store.close();
+      log(`\nstopped: ${saved.games} games stored in ${saved.file}\n`);
+    }
+    process.exit(130);
+  };
+  process.once('SIGINT', onSignal);
+  process.once('SIGTERM', onSignal);
   const baseOf = (mode) => evalWeights(spec.baseline || {}, { mode, base: spec.baseName || null });
   const player = (name, weights) => ({
     name,

@@ -66,6 +66,16 @@ export async function runGames({ games, first = 1, options = {}, threads = 1, la
   const engine = engineVersion();
   const run = runName(label);
   const st = store ? new GameStore(run) : null;
+  // stopped by hand (Ctrl+C) or by a time limit: write the games played so far before leaving
+  const onSignal = () => {
+    if (st) {
+      const saved = st.close();
+      log(`\nstopped: ${saved.games} games stored in ${saved.file}\n`);
+    }
+    process.exit(130);
+  };
+  process.once('SIGINT', onSignal);
+  process.once('SIGTERM', onSignal);
   const byPairing = {};
   const noMoves = [];
   let next = 0;
