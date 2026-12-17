@@ -1,0 +1,65 @@
+# Calibrating the Classic evaluation weights: running log
+
+Task (Bálint, December 2026): calibrate the Classic-mode weights of the evaluation (`src/bot.js`), store every bot
+game. Marathon weights are not touched. This file is the running log: what was guessed, measured and decided, round by
+round. The method and tools are in BOT.md; the stored games in DATA.md.
+
+## Which weights
+The Classic evaluation has eight weights (the first rows of the table in BOT.md): `height` (the tower values, one
+weight: its scale), `mobility`, `near`, `reserve`, `reserveLow` with `reserveLowAt` (scarcity term, off), `threat1`,
+`threat2`. The height values are the unit: a common factor on all weights changes nothing, so `height` stays
+`0, 4, 10, 18, 26, 34` and the others are tuned against it. (The earlier result "height ×3 is better" is, in these
+units, "all the other weights ÷ 3 is better".)
+
+Classic and Marathon now have separate sets (`CLASSIC_WEIGHTS`, `MARATHON_WEIGHTS`); the shared set from before is kept
+as `WEIGHT_SETS['shared-2026-12']` (= `EVAL_WEIGHTS`).
+
+## How a match is played
+- `npm run bot:scan -- --modes basic --depth 4 --stop ...`: candidate against a baseline, **fixed depth 4** for both
+  sides (no clock at all: identical on any machine), Medium's root noise (15) so that games differ, 4 random opening
+  plies, every opening played twice with colours swapped. Score = the candidate's share of points; 95 % error bar from
+  the pair averages.
+- Depth 4 because it is what Medium plays (Medium nearly always finishes depth 4) and because a game takes about 2 s,
+  so about 7000 games an hour fit on this machine's 4 CPUs. The final candidate is confirmed at depth 5 and 6 and with
+  the real Medium and Hard budgets (virtual clock: 500,000 and 1,400,000 positions per move).
+- **Early stop**: at most 400 games (200 pairs) per value; from 40 pairs on, after every 20 pairs, a value stops when
+  its score is more than 2.58 standard errors from 50 % (stricter than 1.96 because the result is looked at up to 9
+  times; that keeps the overall false-alarm rate near 5 %). The table shows the usual 95 % error bar.
+- **No legal move**: such a game is not a draw; its pair is left out of the score and the game is counted below.
+- Every game is stored (`data/selfplay/`, DATA.md).
+
+## Rounds
+
+### Round 1: threat1
+**Guess.** The worst-chosen weight is `threat1` (160, the penalty when the opponent has one King move ready). Reasons:
+- BOT.md found height ×3 about +110 Elo better at Medium. In height units that is "every other weight ÷ 3". But
+  `mobility` ÷ 3 (= 1) was not better, `near` smaller was clearly worse, and `reserve` was already scanned flat. What
+  is left to carry the gain are the two threat terms.
+- Of the two, `threat1` is the one that matters more often, and its value is hard to justify: the evaluation is read
+  with the side to move, which can usually answer a single threat (cap the tower, move the target, block); the real
+  cost is about a tempo. 160 is the value of about five tall towers. A double threat (`threat2`) usually cannot be
+  answered, so 450 is less suspect.
+
+Scan at depth 4 against the defaults (threat1 160), Classic, up to 400 games per value:
+
+| Candidate | Games | W-D-L | Score ± 95 % | Elo | Verdict |
+|---|---|---|---|---|---|
+| threat1 = 0 | 400 | 195-0-205 | 48.8 ± 4.6 % | −9 (−41..23) | equal within error |
+| threat1 = 40 | 400 | 214-1-185 | 53.6 ± 4.4 % | 25 (−5..56) | equal within error |
+| threat1 = 80 | 120 (stopped) | 73-0-47 | 60.8 ± 7.4 % | 76 (24..133) | better |
+| threat1 = 120 | 400 | 202-2-196 | 50.7 ± 3.7 % | 5 (−21..31) | equal within error |
+| threat1 = 240 | 400 | 197-1-202 | 49.4 ± 2.8 % | −4 (−24..15) | equal within error |
+| threat1 = 400 | 400 | 202-0-198 | 50.5 ± 3.7 % | 3 (−22..29) | equal within error |
+
+No game with no legal move. 2120 games stored (`r1-threat1`, 206 KB).
+
+**What this shows.** `threat1` hardly matters: from 0 to 400 every value is level with 160 except 80, which stopped
+early at 60.8 ± 7.4 %. Its neighbours (40 and 120) are level, and a value that stops early after few games
+overstates its result (it stopped because it happened to be ahead). So 80 is re-tested on 400 fresh openings without
+early stopping. My guess was wrong in its premise: `threat1` is not badly chosen, it is just weakly relevant at depth 4
+(a single threat at a leaf is answered one ply later by the search anyway).
+
+**A confound found on the way.** The root noise (Medium: 15) is in absolute evaluation units. Scaling every weight by 3
+does not change the evaluation's ranking of positions, but makes the noise relatively three times smaller, so the bot
+plays its best move more often. BOT.md's "height ×3 is +110 Elo at Medium, less at Hard" fits this: Hard has noise 4.
+So "a common scale factor has no effect" holds only without noise. Round 2 tests it directly with "all weights ×3".

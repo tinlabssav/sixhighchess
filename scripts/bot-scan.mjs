@@ -13,7 +13,8 @@
 // (Medium's 15 with --depth) unless --noise N.
 // Games: --modes basic,sixth, --games N per candidate and mode (the most, if --stop), --openings N (random plies,
 // default 4), --threads N, --stop (end a candidate early once its result is clear, see below), --json file,
-// --label NAME (run name for the stored games), --no-store (smoke tests only).
+// --label NAME (run name for the stored games), --seed-offset N (fresh openings: pair p uses seed N + p + 1),
+// --no-store (smoke tests only).
 //
 // Fair and repeatable: either a fixed depth or a virtual clock that counts positions, not milliseconds, so every value
 // gets the same search effort whatever the machine's load, and a run gives the same result again. Games come in
@@ -105,7 +106,8 @@ export async function runScan(spec, log = (s) => process.stderr.write(s)) {
           const cand = Object.freeze({ ...base, ...v.weights });
           const c = player(`candidate: ${v.label}`, cand);
           const b = player(`baseline: ${spec.baseName || 'defaults'}${spec.baseline && Object.keys(spec.baseline).length ? ' ' + JSON.stringify(spec.baseline) : ''}`, base);
-          jobs.push({ vi, mode, candidateRed, seed: p + 1, play: { players: candidateRed ? { r: c, w: b } : { r: b, w: c }, mode, opening, seed: p + 1 } });
+          const seed = (spec.seedOffset || 0) + p + 1;
+          jobs.push({ vi, mode, candidateRed, seed, play: { players: candidateRed ? { r: c, w: b } : { r: b, w: c }, mode, opening, seed } });
         }
       }
     }
@@ -205,7 +207,7 @@ if (isMainThread && process.argv[1] && new URL(import.meta.url).pathname === pro
     }
   }
   for (const spec of all('variant')) {
-    const i = spec.indexOf('=');
+    const i = spec.indexOf('={'); // the label may itself contain '='
     variants.push({ label: spec.slice(0, i), weights: JSON.parse(spec.slice(i + 1)) });
   }
   if (!variants.length) throw new Error('nothing to play: give --weight NAME --values a,b,c or --variant label={...}');
@@ -221,6 +223,7 @@ if (isMainThread && process.argv[1] && new URL(import.meta.url).pathname === pro
     noise: arg('noise', null) !== null ? Number(arg('noise')) : depth ? BOT_LEVELS.medium.noise : undefined,
     threads: Number(arg('threads', Math.max(1, Math.min(8, os.cpus().length)))),
     stop: argv.includes('--stop'),
+    seedOffset: Number(arg('seed-offset', 0)),
     label: arg('label', weight ? `scan-${weight}` : 'scan'),
     store: !argv.includes('--no-store'),
   };
