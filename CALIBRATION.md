@@ -148,3 +148,28 @@ somewhere around 66-132. Against the old default the differences between these v
 **Decision.** New baseline for the next rounds: **near 66** (the smallest value that won clearly twice). Round 5
 plays near 44, 99, 132 directly against it, and continues with the next weights against it: `mobility` (the fit
 suggests smaller), `threat1` 40 (just better in round 3) and `reserve` 0.
+
+### Round 5: everything against the new baseline (near 66)
+**Guess.** With `near` settled roughly, the next suspects in order: `near` itself (where in 66-132?), `mobility`
+(the fit wants it much smaller; BOT.md found 6 worse at noise 15), `threat1` 40 (just better in round 3), `reserve` 0.
+
+Depth 4, noise 0, against **near 66** (otherwise the defaults), fresh openings (seeds from 30001):
+
+| Candidate | Games | W-D-L | Score ± 95 % | Elo | Verdict |
+|---|---|---|---|---|---|
+| near = 44 | 400 | 186-2-212 | 46.8 ± 4.3 % | −23 (−53..7) | equal within error |
+| near = 99 | 400 | 213-1-186 | 53.4 ± 4.1 % | 23 (−5..52) | equal within error |
+| near = 132 | 400 | 211-1-188 | 52.9 ± 3.9 % | 20 (−7..47) | equal within error |
+| mobility = 1.5 | 400 | 214-0-186 | 53.5 ± 4.4 % | 24 (−6..55) | equal within error |
+| mobility = 6 | 80 (stopped) | 24-0-56 | 30.0 ± 11.5 % | −147 (−258..−59) | worse |
+| threat1 = 40 | 400 | 195-2-203 | 49.0 ± 4.2 % | −7 (−36..22) | equal within error |
+| reserve = 0 | 400 | 204-1-195 | 51.1 ± 4.3 % | 8 (−22..38) | equal within error |
+
+No game with no legal move. 2480 games stored (`r5-base-near66`, 295 KB).
+
+**What this shows.** Around near 66 nothing is clearly better any more: the one-at-a-time search has converged at
+depth 4 within what 400 games can resolve (about ±4 %, ±30 Elo). Weak hints: `near` a little higher (99-132) and
+`mobility` a little lower (1.5), each about +20 Elo, inside the error bars. `mobility` 6 is clearly worse.
+`threat1` 40's small gain from round 3 is gone with near 66. `reserve` 0 and −2 are equal (as in BOT.md).
+
+**Decision.** Round 6 is step c: the jointly fitted weights in a match, plus the two weak hints together.
