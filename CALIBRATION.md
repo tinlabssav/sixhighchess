@@ -262,3 +262,18 @@ Seeds from 60001 (Medium) and 90001 (depth 3). No game with no legal move. Store
   makes Medium relatively less random (the round-2 effect). Part of near 66's gain at Medium is therefore "less
   randomness", which is a level-design matter as much as a weight matter.
 - At **depth 3** (odd, like 5) neither candidate gains: the depth-4 gains are tied to even depth (or to depth 4).
+
+### C3: Hard* (120,000 positions per move, noise 4)
+Both candidates against the old default, seeds from 70001. Hard's settings with the budget used in BOT.md's earlier
+Hard experiments (about depth 5-6); the real Hard (about 1.4 million positions per move, depth about 7) would take
+about two minutes a game per CPU, too slow for a few hundred games in this budget.
+
+| Candidate | Games | W-D-L | Score ± 95 % | Elo | Verdict |
+|---|---|---|---|---|---|
+| near 66 | 400 | 210-0-190 | 52.5 ± 4.7 % | 17 (−16..51) | equal within error |
+| fitted | 400 | 193-1-206 | 48.4 ± 5.0 % | −11 (−47..24) | equal within error |
+
+No game with no legal move. 800 games stored (`c3-hard120k`, 99 KB).
+
+**What this shows.** With a deeper search neither candidate is better than the old default: the gains seen at
+depth 4 fade with depth, as the height gain did in BOT.md.
