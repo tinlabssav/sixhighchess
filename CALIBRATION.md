@@ -4,6 +4,32 @@ Task (Bálint, December 2026): calibrate the Classic-mode weights of the evaluat
 game. Marathon weights are not touched. This file is the running log: what was guessed, measured and decided, round by
 round. The method and tools are in BOT.md; the stored games in DATA.md.
 
+## Result in short
+- **No default weight changed.** No candidate is clearly better than the current defaults at the confirmation depths:
+  the gains found at depth 4 (and at Medium, which searches at most 4 plies) vanish at depth 3, depth 5 and Hard*.
+- **Where the eight weights stand** (heights as the unit):
+
+| Weight | Default (unchanged) | What the scans found |
+|---|---|---|
+| `height` | 0, 4, 10, 18, 26, 34 | the unit (a common factor changes nothing, except through the root noise: see below) |
+| `mobility` | 3 | 6 clearly worse; 1.5 level; the joint fit wants 0.3 |
+| `near` | 22 | **depth 4: 33 to 200 all clearly better (+30 to +140 Elo; the largest numbers come from early stops, which overstate); Medium: +108 Elo; depth 3, depth 5, Hard\*: level** |
+| `reserve` | −2 | 0 level (as in BOT.md) |
+| `reserveLow`, `reserveLowAt` | 0, 0 (off) | 5 below 6: level; the fit gains less than 0.001 log-loss. Stays off |
+| `threat1` | 160 | flat from 0 to 400 |
+| `threat2` | 450 | flat above 300; 150 clearly worse |
+
+- **Two findings that matter more than any single weight:**
+  1. *The root noise is in absolute units.* Multiplying every weight by 3 (same evaluation, relatively less noise)
+     wins by +117 Elo at depth 4 with Medium's noise. So the earlier "height ×3 is better" was mostly "less
+     randomness", and any weight set with a wider spread looks better at Medium. Scans were therefore run at noise 0.
+  2. *The best weights depend on the search depth*: near 66 is a large gain at depth 4 and nothing at depths 3, 5 and
+     Hard\*. The threat terms are read at the leaves from the side to move, which alternates with the depth.
+- **Joint fit (step c):** the logistic fit (mobility 0.3, near 7, reserve −1.4, threat1 26, threat2 34) beat near 66
+  at depth 4 (+40 Elo) but loses clearly at real Medium (−108 Elo, the noise again) and is level at depths 3, 5 and
+  Hard\*. A good predictor of the result is not automatically a good guide for the search.
+- **Games stored:** see "Stored games" at the end.
+
 ## Which weights
 The Classic evaluation has eight weights (the first rows of the table in BOT.md): `height` (the tower values, one
 weight: its scale), `mobility`, `near`, `reserve`, `reserveLow` with `reserveLowAt` (scarcity term, off), `threat1`,
@@ -277,3 +303,69 @@ No game with no legal move. 800 games stored (`c3-hard120k`, 99 KB).
 
 **What this shows.** With a deeper search neither candidate is better than the old default: the gains seen at
 depth 4 fade with depth, as the height gain did in BOT.md.
+
+### C4: depth 6 (stopped early for time)
+Both candidates against the old default, depth 6, noise 0, seeds from 80001. Depth 6 is far slower than expected
+(about one game a minute on 4 CPUs, 3 GB of transposition tables), so the run was stopped after the first 50 games were
+stored (47 minutes): too few to decide anything.
+
+| Candidate | Games | Score ± 95 % (pairs) | Verdict |
+|---|---|---|---|
+| near 66 | 26 | 65.4 ± 17.1 % | too few games |
+| fitted | 24 | 59.1 ± 22.2 % | too few games |
+
+50 games stored (`c4-depth6`), all replayed and verified. Games at depth 6 last 46 plies on average, like depth 4
+(45), while depth 3 and 5 games last 34: the parity of the depth shapes the games themselves.
+
+**What this shows.** Only a hint, but in the same direction as the parity idea: even depths (4, and perhaps 6) like
+near 66, odd depths (3, 5) do not. Hard (iterative deepening, stops at whatever depth the budget allows) is level.
+
+## bot:games (data for puzzles)
+`npm run bot:games -- --games 600 --threads 2` (run `games-puzzles-1`): 600 Classic games, 2 to 6 random opening
+plies, both sides with the Classic defaults.
+
+| Pairing | Games | Red wins | White wins | Draws | Avg plies |
+|---|---|---|---|---|---|
+| strong (depth 5 against depth 5, noise 4) | 170 | 99 | 71 | 0 | 34 |
+| noisy (depth 3 or 4, temperature 20-60, both sides) | 307 | 145 | 161 | 1 | 38 |
+| mixed (depth 5 against a noisy bot) | 123 | 63 | 60 | 0 | 28 |
+
+No game with no legal move. 80 KB (130 KB per 1000 games: the noisy games are longer). 17 minutes on 2 threads.
+More games: `npm run bot:games -- --games 5000 --seed 601` continues with new games (each game number gives the same
+game again, so use a new `--seed` range for new games).
+
+## Decision
+**No default weight changes.** Rule: change only for a candidate that is clearly better beyond the error bars at the
+confirmation depths. Near 66 is clearly better at depth 4 and at the real Medium budget, but level at depth 3, depth 5
+and Hard\*; the fitted set is clearly worse at Medium and level elsewhere. `CLASSIC_WEIGHTS` therefore stays equal to
+the old shared set (`shared-2026-12`); Classic and Marathon are separate sets from now on, so a later Classic change
+will not touch Marathon.
+
+## Stored games
+- **14,532 games** in 13 files (`data/selfplay/`, all committed), **1.6 MB** in all: about **110-130 KB per 1000
+  games** (gzip; a game is about 120 bytes). 13,932 Classic games from the calibration (rounds 1-6, C1-C5) and 600
+  from `bot:games`. Every one replays through the engine to its stored result (checked for all; `npm test` checks a
+  sample).
+- **Games with no legal move: 0** (all games here are Classic; the two known cases in BOT.md were Marathon).
+- At this size the whole set fits in the repository (the 10 MB limit is about 80,000 games). If it grows past that:
+  keep a sample of a few hundred games in the repository (for the test) and put the full set in a Cloudflare R2
+  bucket (the site's host already; or GitHub release assets), one file per run, with a list of files and their
+  SHA-256 in the repository so a download can be checked. Every game can also be played again from its stored settings
+  and seed (the bot is deterministic), as long as the engine and bot code of the stored commit is used.
+
+## What I propose next
+1. **Medium only, if wanted:** near 66 makes Medium clearly stronger (+108 Elo at its real settings). Medium always
+   searches at most 4 plies, exactly where near 66 helps. But a stronger Medium is a level-design question (how
+   beatable should Medium be?), and part of the gain is "less randomness" (point 3). Your call; it would need a weight
+   set per level, which the code now allows easily.
+2. **Make the evaluation depth-independent before tuning further.** The threat terms count King moves only for the
+   opponent of the side to move at a leaf (the side to move's own King move is scored as a win). Which side that is
+   alternates with the depth, and the best weights alternate with it. A small quiescence step (at a leaf where either
+   side has a King move or a near-King move, search those moves a little further) should remove most of the parity
+   effect. Then a new calibration has a chance to find weights that are good at every depth.
+3. **Root noise relative to the evaluation.** The noise is a fixed number of evaluation units, so any change of the
+   weights' overall size changes how random Medium and Easy play. Expressing the noise relative to the spread of the
+   root scores would separate "how strong the weights are" from "how random the level is".
+4. **The height shape.** The joint fit would like a quite different tower-value shape (a lone disk worth nothing,
+   height 4 worth most, height 5 little). Not one of the eight weights; worth a scan once point 2 is done.
+5. **Puzzles** (PUZZLES.md): the stored games are enough to start; more varied games with `npm run bot:games`.
