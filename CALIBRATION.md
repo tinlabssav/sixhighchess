@@ -63,3 +63,40 @@ early stopping. My guess was wrong in its premise: `threat1` is not badly chosen
 does not change the evaluation's ranking of positions, but makes the noise relatively three times smaller, so the bot
 plays its best move more often. BOT.md's "height ×3 is +110 Elo at Medium, less at Hard" fits this: Hard has noise 4.
 So "a common scale factor has no effect" holds only without noise. Round 2 tests it directly with "all weights ×3".
+
+### Round 2: threat2, and the noise check
+**Guess.** Next most suspect: `threat2` (450, two or more King moves ready for the opponent). A double threat usually
+cannot be answered, so it might be worth more. Also "all weights ×3" (identical ranking, relatively less noise).
+
+Depth 4, noise 15, against the defaults:
+
+| Candidate | Games | W-D-L | Score ± 95 % | Elo | Verdict |
+|---|---|---|---|---|---|
+| threat2 = 150 | 80 (stopped) | 31-0-49 | 38.8 ± 7.4 % | −80 (−136..−27) | worse |
+| threat2 = 300 | 400 | 202-0-198 | 50.5 ± 1.6 % | 3 (−7..14) | equal within error |
+| threat2 = 900 | 400 | 201-0-199 | 50.2 ± 0.5 % | 2 (−2..5) | equal within error |
+| threat2 = 1500 | 400 | 201-0-199 | 50.2 ± 0.5 % | 2 (−2..5) | equal within error |
+| all ×3 (noise relatively ÷3) | 80 (stopped) | 53-0-27 | 66.3 ± 10.8 % | 117 (38..210) | better |
+
+No game with no legal move. 1360 games stored (`r2b-threat2`, 96 KB).
+
+Re-test of round 1's "threat1 = 80" on 400 fresh openings (seeds 10001-10200), no early stop, noise 15:
+
+| Candidate | Games | W-D-L | Score ± 95 % | Elo | Verdict |
+|---|---|---|---|---|---|
+| threat1 = 80 (fresh openings) | 400 | 211-1-188 | 52.9 ± 4.1 % | 20 (−8..49) | equal within error |
+
+400 games stored (`r2a-threat1-80-fresh`, 55 KB).
+
+**What this shows.**
+- Round 1's "threat1 = 80 is better" was luck of an early stop: on fresh openings it is level. `threat1` stays 160.
+- `threat2` above about 300 changes almost nothing (900 and 1500 give nearly the same games as 450: the error bar is
+  ±0.5 %). Below that it hurts (150 clearly worse). 450 is fine; no change.
+- **All weights ×3 wins clearly** (+117 Elo). The bot's evaluation is the same, only the root noise is relatively
+  smaller. So the earlier "height ×3" gain was mostly less randomness, not better weights, and any candidate that makes
+  the evaluation's spread larger gets an unfair advantage at noise 15.
+
+**Decision.** From round 3 on, scans run at **noise 0** (`--noise 0`): then a common factor really changes nothing
+and only the ratios between the weights (with the heights as the unit) are measured. Games still differ through the
+random openings. The final candidate is confirmed at the real Medium and Hard settings, noise included. Medium's noise
+is a question of level design (how beatable Medium should be), not of weights; it is noted at the end, not changed.
