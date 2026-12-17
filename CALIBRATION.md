@@ -241,3 +241,24 @@ anything a little behind. It still beats the older reserve +6 default, as the ol
 testing: the threat terms are read from the side to move at the leaves, and which side that is alternates with the
 parity of the depth. At depth 4 (even) the leaves have the root side to move; at depth 5 the opponent. A weight that
 corrects an even-depth bias can be wrong at odd depth. Depth 6 (even) is in the queue and will tell.
+
+### C2: real Medium settings; C5: depth 3
+Both candidates against the old default (`shared-2026-12`).
+
+| Candidate | Setting | Games | W-D-L | Score ± 95 % | Elo | Verdict |
+|---|---|---|---|---|---|---|
+| near 66 | Medium (500,000 positions per move, noise 15) | 126 (stopped) | 82-0-44 | 65.1 ± 9.3 % | 108 (40..185) | better |
+| fitted | Medium (500,000 positions per move, noise 15) | 80 (stopped) | 28-0-52 | 35.0 ± 10.0 % | −108 (−191..−35) | worse |
+| near 66 | depth 3, noise 0 | 400 | 207-0-193 | 51.7 ± 4.8 % | 12 (−21..46) | equal within error |
+| fitted | depth 3, noise 0 | 400 | 196-1-203 | 49.1 ± 5.0 % | −6 (−41..29) | equal within error |
+
+Seeds from 60001 (Medium) and 90001 (depth 3). No game with no legal move. Stored: `c2-medium-real` (206 games),
+`c5-depth3` (800 games).
+
+**What this shows.**
+- At **Medium as it is played** (noise 15) near 66 wins clearly, and the fitted set loses just as clearly. The noise
+  explains the difference: the fitted set's terms are small next to the heights, so the evaluation's differences
+  between moves are smaller and the fixed noise of 15 scrambles more of them; near 66 widens the differences and so
+  makes Medium relatively less random (the round-2 effect). Part of near 66's gain at Medium is therefore "less
+  randomness", which is a level-design matter as much as a weight matter.
+- At **depth 3** (odd, like 5) neither candidate gains: the depth-4 gains are tied to even depth (or to depth 4).
