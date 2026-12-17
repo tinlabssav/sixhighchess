@@ -13,9 +13,10 @@
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import os from 'node:os';
 import fs from 'node:fs';
-import { applyMove, serializePosition, searchRoot, reachTargets, KING_HEIGHT } from '../src/engine.js';
-import { chooseMove, createTable, BOT_LEVELS } from '../src/bot.js';
-import { virtualClock, randomOpening, isStuck, POSITIONS_PER_MS, MAX_PLIES } from './bot-match-lib.mjs';
+import { newGame, applyMove, serializePosition, searchRoot, reachTargets, KING_HEIGHT } from '../src/engine.js';
+import { BOT_LEVELS, defaultWeights } from '../src/bot.js';
+import { playGame, POSITIONS_PER_MS } from './bot-match-lib.mjs';
+import { GameStore, gameLine, engineVersion, runName } from './game-store.mjs';
 
 /**
  * The raw features of the evaluation for the side to move of a search node (see evaluate in src/bot.js). With the
@@ -63,28 +64,28 @@ export function evalFeatures(node) {
   };
 }
 
+/** One self-play game and its positions (see the top of this file). Returns {rows, game, players}. */
 export function playSelfGame({ game, mode, opening, every, level, nodes }) {
-  let s = randomOpening(mode, opening, game);
-  let o = 0;
-  while (!s) s = randomOpening(mode, opening, game + 100000 * ++o);
-  const lvl = { ...BOT_LEVELS[level], timeMs: nodes / POSITIONS_PER_MS };
-  const tables = { r: createTable(), w: createTable() };
-  const positions = [];
-  const keep = (st, isOpening) => {
-    if (st.plies % every === 0) positions.push({ ply: st.plies, position: serializePosition(st), toMove: st.turn, opening: isOpening, features: evalFeatures(searchRoot(st)) });
-  };
-  while (!s.result && s.plies < MAX_PLIES) {
-    if (isStuck(s)) break; // no legal move: kept as a draw (see isStuck)
-    keep(s, s.plies <= opening);
-    const res = chooseMove(s, { level: lvl, seed: game * 1000 + s.plies, table: tables[s.turn], now: virtualClock() });
-    s = applyMove(s, res.move);
-  }
-  const winner = s.result ? s.result.winner ?? null : null;
-  return positions.map((p) => ({
-    game, mode, size: s.config.size, ...p,
-    result: winner === null ? 0 : winner === p.toMove ? 1 : -1,
-    winner, plies: s.plies,
+  const p = { name: `self-play ${level}`, level, nodes, weights: defaultWeights(mode) };
+  const players = { r: p, w: p };
+  const g = playGame({ players, mode, opening, seed: game });
+  const winner = g.winner;
+  const rows = [];
+  let s = newGame({ mode, winPoints: 6 });
+  g.moves.forEach((m, i) => {
+    if (s.plies % every === 0) rows.push({ ply: s.plies, position: serializePosition(s), toMove: s.turn, opening: s.plies <= opening, features: evalFeatures(searchRoot(s)) });
+    s = applyMove(s, m);
+    if (i === g.moves.length - 1 && g.reason === 'no-moves' && s.plies % every === 0) {
+      rows.push({ ply: s.plies, position: serializePosition(s), toMove: s.turn, opening: false, features: evalFeatures(searchRoot(s)) });
+    }
+  });
+  // the stored rows begin at the start of the game; positions of the random opening are marked "opening"
+  const out = rows.map((r) => ({
+    game, mode, size: s.config.size, ...r,
+    result: winner === null ? 0 : winner === r.toMove ? 1 : -1,
+    winner, plies: g.plies, reason: g.reason,
   }));
+  return { rows: out, game: g, players };
 }
 
 if (!isMainThread) {
@@ -111,6 +112,9 @@ if (!isMainThread) {
   const jobs = [];
   for (let g = 0; g < games; g++) jobs.push({ game: first + g, mode: modes[g % modes.length], opening, every, level, nodes });
   const out = fs.createWriteStream(outFile);
+  const engine = engineVersion();
+  const run = runName(`selfplay-${level}`);
+  const store = new GameStore(run);
   let lines = 0;
   let finished = 0;
   let next = 0;
@@ -119,7 +123,8 @@ if (!isMainThread) {
     for (let t = 0; t < Math.min(threads, jobs.length); t++) {
       const worker = new Worker(new URL(import.meta.url));
       const feed = () => worker.postMessage(next < jobs.length ? jobs[next++] : 'done');
-      worker.on('message', (rows) => {
+      worker.on('message', ({ rows, game, players }) => {
+        store.add(gameLine({ run, index: finished, game, players, engine }));
         for (const r of rows) out.write(JSON.stringify(r) + '\n');
         lines += rows.length;
         if (++finished % 20 === 0) process.stderr.write(`  ${finished}/${jobs.length} games, ${lines} positions\n`);
@@ -130,5 +135,6 @@ if (!isMainThread) {
     }
   });
   await new Promise((r) => out.end(r));
-  console.log(`${lines} positions from ${games} games (level ${level}, ${nodes} positions per move) written to ${outFile} in ${Math.round((Date.now() - t0) / 1000)} s`);
+  const saved = store.close();
+  console.log(`${lines} positions from ${games} games (level ${level}, ${nodes} positions per move) written to ${outFile} in ${Math.round((Date.now() - t0) / 1000)} s; games stored in ${saved.file}`);
 }

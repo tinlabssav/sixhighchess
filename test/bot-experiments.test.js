@@ -57,7 +57,7 @@ test('evalFeatures with the default weights reproduce the evaluation (Classic, n
 });
 
 test('self-play rows carry the position, the features and the final result from the side to move', () => {
-  const rows = playSelfGame({ game: 2, mode: 'basic', opening: 4, every: 1, level: 'easy', nodes: 3000 });
+  const { rows } = playSelfGame({ game: 2, mode: 'basic', opening: 4, every: 1, level: 'easy', nodes: 3000 });
   assert.ok(rows.length > 4);
   const last = rows[rows.length - 1];
   for (const r of rows) {
@@ -67,4 +67,23 @@ test('self-play rows carry the position, the features and the final result from 
     assert.equal(r.plies, last.plies);
   }
   assert.ok(rows.some((r) => r.result === 1) && rows.some((r) => r.result === -1));
+});
+
+test('bot:scan smoke test: a few games at fixed depth, pairs, no-legal-move games kept apart', async () => {
+  const { runScan, summarize, clearResult } = await import('../scripts/bot-scan.mjs');
+  const out = await runScan({ variants: [{ label: 'm0', weights: { mobility: 0 } }], modes: ['basic'], games: 4, opening: 4, search: { depth: 1 }, noise: 15, threads: 2, stop: false, store: false }, () => {});
+  assert.equal(out.games, 4);
+  assert.equal(out.rows[0].pairs, 2);
+  // a pair with a stuck game is not scored; the stuck game is listed
+  const st = summarize([
+    { seed: 1, score: 1, reason: 'king', candidateRed: true, plies: 30 },
+    { seed: 1, score: 0.5, reason: 'no-moves', candidateRed: false, plies: 50, stuck: { position: 'x', turn: 'w' } },
+    { seed: 2, score: 1, reason: 'king', candidateRed: true, plies: 30 },
+    { seed: 2, score: 0, reason: 'king', candidateRed: false, plies: 30 },
+  ]);
+  assert.equal(st.pairs, 1);
+  assert.equal(st.noMoves.length, 1);
+  assert.equal(clearResult({ pairs: 10, mean: 0.9, err: 0.01 }), false); // too few pairs
+  assert.equal(clearResult({ pairs: 40, mean: 0.6, err: 0.05 }), true);
+  assert.equal(clearResult({ pairs: 40, mean: 0.55, err: 0.05 }), false);
 });
