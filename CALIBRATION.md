@@ -219,3 +219,25 @@ No game with no legal move. 1520 games stored (`r6-fit-check`, 208 KB).
 Confirmation: a pool at depth 5 (near 66 against the old default, the older reserve +6 default, the fitted set and
 near 132), then both candidates against the old default at the real Medium budget (noise 15), at Hard* (120,000
 positions per move, noise 4) and at depth 6.
+
+## Confirmation
+
+### C1: pool at depth 5 (noise 0)
+Near 66 against four other sets, fresh openings (seeds from 50001), at most 300 games each. The table gives **near
+66's** score (100 % minus the pool member's):
+
+| Near 66 against | Games | Near 66's score ± 95 % | Elo | Verdict |
+|---|---|---|---|---|
+| old default (`shared-2026-12`) | 300 | 45.3 ± 5.0 % | −33 | equal within error (just) |
+| older default (`reserve6-2026-12`) | 120 (stopped) | 60.8 ± 8.1 % | +76 | better |
+| fitted (joint fit) | 300 | 53.3 ± 5.7 % | +23 | equal within error |
+| near 132 | 300 | 54.3 ± 5.4 % | +30 | equal within error |
+
+No game with no legal move. 1020 games stored (`c1-pool-depth5`, 123 KB). Games are shorter at depth 5 (34-35 plies
+against 45 at depth 4).
+
+**What this shows. The gain of near 66 does not carry over to depth 5**: there it is level with the old default, if
+anything a little behind. It still beats the older reserve +6 default, as the old default does. One explanation worth
+testing: the threat terms are read from the side to move at the leaves, and which side that is alternates with the
+parity of the depth. At depth 4 (even) the leaves have the root side to move; at depth 5 the opponent. A weight that
+corrects an even-depth bias can be wrong at odd depth. Depth 6 (even) is in the queue and will tell.
