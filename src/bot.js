@@ -74,7 +74,7 @@ export function moveBudget(level, clock = null) {
  * The evaluation's weights, in one place (evaluation units: a point in Marathon is 1000). Since the Classic calibration
  * (CALIBRATION.md) each mode has its own set: CLASSIC_WEIGHTS and MARATHON_WEIGHTS (defaultWeights(mode) picks one).
  * Every set has every key; a mode simply ignores the keys of the other mode. chooseMove takes another set as
- * options.weights (experiments: scripts/bot-scan.mjs, scripts/bot-calibrate.mjs, BOT.md); every level uses the defaults.
+ * options.weights (experiments: scripts/bot-scan.mjs, scripts/bot-fit.mjs, BOT.md); every level uses the defaults.
  *
  * EVAL_WEIGHTS is the one shared set from before the calibration (named 'shared-2026-12' in WEIGHT_SETS). It stays
  * exported, unchanged, for regression tests and as a baseline.
