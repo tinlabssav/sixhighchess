@@ -129,3 +129,22 @@ mobility 0.7, near 7, reserve −1.8, threat1 29, threat2 33: `near` *smaller*, 
 result from a static position; the bot needs weights that steer a 4-ply search. "Can make a 5-high tower" predicts
 little by itself (the opponent can often answer) but guides the search towards threats it cannot yet see. Step c tests
 the fitted set in matches.
+
+### Round 4: near, higher values
+Depth 4, noise 0, against the defaults, fresh openings (seeds from 20001):
+
+| Candidate | Games | W-D-L | Score ± 95 % | Elo | Verdict |
+|---|---|---|---|---|---|
+| near = 66 | 80 (stopped) | 55-0-25 | 68.8 ± 10.3 % | 137 (59..231) | better |
+| near = 99 | 362 (stopped) | 207-2-153 | 57.5 ± 4.9 % | 52 (18..88) | better |
+| near = 132 | 80 (stopped) | 52-0-28 | 65.0 ± 10.0 % | 108 (35..191) | better |
+| near = 200 | 322 (stopped) | 185-1-136 | 57.6 ± 5.2 % | 53 (17..91) | better |
+
+No game with no legal move. 846 games stored (`r4-near-high`, 97 KB).
+
+**What this shows.** 66 wins clearly again on fresh openings, and so does everything up to 200: the optimum is broad,
+somewhere around 66-132. Against the old default the differences between these values are inside the error bars.
+
+**Decision.** New baseline for the next rounds: **near 66** (the smallest value that won clearly twice). Round 5
+plays near 44, 99, 132 directly against it, and continues with the next weights against it: `mobility` (the fit
+suggests smaller), `threat1` 40 (just better in round 3) and `reserve` 0.
