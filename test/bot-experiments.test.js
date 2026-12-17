@@ -87,3 +87,52 @@ test('bot:scan smoke test: a few games at fixed depth, pairs, no-legal-move game
   assert.equal(clearResult({ pairs: 40, mean: 0.6, err: 0.05 }), true);
   assert.equal(clearResult({ pairs: 40, mean: 0.55, err: 0.05 }), false);
 });
+
+test('bot:games smoke test: a handful of mixed games, repeatable specs, temperature only on the noisy side', async () => {
+  const { gameSpec, runGames } = await import('../scripts/bot-games.mjs');
+  assert.deepEqual(gameSpec(7), gameSpec(7));
+  const kinds = new Set();
+  for (let n = 1; n <= 60; n++) {
+    const g = gameSpec(n, { modes: ['basic', 'sixth'] });
+    kinds.add(g.pairing);
+    assert.ok(g.opening >= 2 && g.opening <= 6);
+    for (const p of [g.players.r, g.players.w]) assert.equal(p.temperature > 0, p.depth < 5);
+  }
+  assert.deepEqual([...kinds].sort(), ['mixed', 'noisy', 'strong']);
+  const out = await runGames({ games: 3, options: { mix: 'noisy:1', depthStrong: 2, noisyDepths: [1] }, threads: 2, store: false }, () => {});
+  assert.equal(out.games, 3);
+  assert.equal(out.byPairing.noisy.games, 3);
+});
+
+test('bot:fit smoke test: the logistic fit recovers known coefficients; quiet positions come from stored games', async () => {
+  const { logistic, asWeights, collectPositions, featureRow, FEATURES } = await import('../scripts/bot-fit.mjs');
+  const rand = createRng(4);
+  const X = [];
+  const y = [];
+  for (let i = 0; i < 4000; i++) {
+    const x = [rand() * 4 - 2, rand() * 4 - 2];
+    X.push(x);
+    y.push(rand() < 1 / (1 + Math.exp(-(0.3 + 1.5 * x[0] - 0.75 * x[1]))) ? 1 : 0);
+  }
+  const fit = logistic(X, y);
+  assert.ok(Math.abs(fit.beta[1] - 1.5) < 0.25 && Math.abs(fit.beta[2] + 0.75) < 0.2, JSON.stringify(fit.beta));
+  // a stored game, fitted end to end (tiny: only checks the plumbing)
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { GameStore, gameLine } = await import('../scripts/game-store.mjs');
+  const { playGame } = await import('../scripts/bot-match-lib.mjs');
+  const { evalWeights } = await import('../src/bot.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'turrifex-fit-'));
+  const store = new GameStore('fit', { dir });
+  const p = { name: 'p', weights: evalWeights({}), depth: 1, noise: 15 };
+  for (let seed = 1; seed <= 6; seed++) store.add(gameLine({ run: 'fit', index: seed, game: playGame({ players: { r: p, w: p }, mode: 'basic', opening: 2, seed }), players: { r: p, w: p }, engine: 'test' }));
+  const { file } = store.close();
+  const { rows, games } = collectPositions({ files: [file], testShare: 0.5 });
+  assert.equal(games, 6);
+  assert.ok(rows.length > 20 && rows.every((r) => r.f.kingsMe === 0 && [0, 0.5, 1].includes(r.y)));
+  assert.equal(featureRow(rows[0].f, [0, 4, 10, 18, 26, 34], 0).length, FEATURES.length);
+  const w = asWeights({ beta: [0, 2, 1, 0, 0, 0, 0, 0], cov: Array.from({ length: 8 }, () => new Array(8).fill(0)) });
+  assert.equal(w.mobility.value, 0.5);
+  fs.rmSync(dir, { recursive: true });
+});

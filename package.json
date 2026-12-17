@@ -15,7 +15,9 @@
     "bot:check": "node scripts/bot-check.mjs",
     "check:launch": "node scripts/check-launch.mjs",
     "bot:scan": "node scripts/bot-scan.mjs",
-    "bot:selfplay": "node scripts/bot-selfplay.mjs"
+    "bot:selfplay": "node scripts/bot-selfplay.mjs",
+    "bot:games": "node scripts/bot-games.mjs",
+    "bot:fit": "node scripts/bot-fit.mjs"
   },
   "engines": {
     "node": ">=18"
