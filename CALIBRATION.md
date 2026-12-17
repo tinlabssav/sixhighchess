@@ -173,3 +173,49 @@ depth 4 within what 400 games can resolve (about ±4 %, ±30 Elo). Weak hints: `
 `threat1` 40's small gain from round 3 is gone with near 66. `reserve` 0 and −2 are equal (as in BOT.md).
 
 **Decision.** Round 6 is step c: the jointly fitted weights in a match, plus the two weak hints together.
+
+### Round 6: the joint fit (step c), and the weak hints together
+**The fit.** `npm run bot:fit` on all Classic games stored up to round 4 (6806 games, 262,000 quiet positions; 80 %
+of the games for training, 20 % held out). Logistic regression of the final result on the features, heights as the
+unit, ± 95 %:
+
+| reserveLowAt | test log-loss | mobility | near | reserve | reserveLow | threat1 | threat2 |
+|---|---|---|---|---|---|---|---|
+| off | 0.58795 | 0.29 ± 0.04 | 6.77 ± 0.31 | −1.42 ± 0.17 | – | 25.7 ± 1.1 | 34.0 ± 1.6 |
+| 6 | 0.58719 | 0.31 ± 0.04 | 6.69 ± 0.31 | −4.00 ± 0.25 | 5.17 ± 0.35 | 26.2 ± 1.1 | 34.0 ± 1.5 |
+| 4 | 0.58839 | 0.31 ± 0.04 | 6.73 ± 0.31 | −2.40 ± 0.20 | 3.68 ± 0.40 | 26.0 ± 1.1 | 34.0 ± 1.5 |
+| 3 | 0.58813 | 0.30 ± 0.04 | 6.73 ± 0.31 | −1.83 ± 0.18 | 3.17 ± 0.59 | 25.8 ± 1.1 | 33.9 ± 1.5 |
+
+Held-out log-loss of whole sets (only a common scale and the intercept refitted): defaults 0.6314, near 66 0.6209,
+the joint fit 0.5880. Free height shape, for information only (not one of the eight): −13.6, 24.9, 24.3, 46.1, 13.0
+for heights 1-5 (default 4, 10, 18, 26, 34), test log-loss 0.5447: the data would like a different shape (a lone disk
+worth nothing, height 5 worth little), a question for later.
+
+The scarcity term improves the log-loss by less than 0.001: not worth a term. So the fitted set is
+**mobility 0.3, near 7, reserve −1.4, threat1 26, threat2 34** (rounded). Everything is much smaller than the defaults
+relative to the heights, `near` included.
+
+Matches, depth 4, noise 0, against **near 66**, fresh openings (seeds from 40001):
+
+| Candidate | Games | W-D-L | Score ± 95 % | Elo | Verdict |
+|---|---|---|---|---|---|
+| fitted (joint fit) | 400 | 223-0-177 | 55.8 ± 4.9 % | 40 (6..75) | better |
+| fitted, but near 66 | 320 (stopped) | 137-1-182 | 43.0 ± 5.3 % | −49 (−87..−12) | worse |
+| near 99 + mobility 1.5 | 400 | 208-0-192 | 52.0 ± 4.9 % | 14 (−20..48) | equal within error |
+| scarcity 5 below 6 | 400 | 202-2-196 | 50.7 ± 3.2 % | 5 (−17..28) | equal within error |
+
+No game with no legal move. 1520 games stored (`r6-fit-check`, 208 KB).
+
+**What this shows.**
+- **The fitted set is at least as good as near 66, probably better** (+40 Elo, just outside the error bar). That is a
+  surprise after round 3, where `near` was the weight that wanted to go *up*. The two agree once you look at ratios:
+  what the defaults had wrong is `near` relative to the threats and to mobility. Near 66 with threat1 160 has
+  near/threat1 = 0.41; the fit has 7/26 = 0.27 and the old default 22/160 = 0.14. Both winners also have mobility
+  small relative to `near` (3/66 and 0.3/7, against 3/22 in the old default).
+- Mixing them is clearly worse: the fit's small threats and mobility with near 66 overweight `near`.
+- The two weak hints of round 5 together are still level; the scarcity term is level (as the fit said).
+
+**Decision.** Two candidates go to the confirmation stage: **near 66** (one weight changed) and **the fitted set**.
+Confirmation: a pool at depth 5 (near 66 against the old default, the older reserve +6 default, the fitted set and
+near 132), then both candidates against the old default at the real Medium budget (noise 15), at Hard* (120,000
+positions per move, noise 4) and at depth 6.
