@@ -100,3 +100,32 @@ Re-test of round 1's "threat1 = 80" on 400 fresh openings (seeds 10001-10200), n
 and only the ratios between the weights (with the heights as the unit) are measured. Games still differ through the
 random openings. The final candidate is confirmed at the real Medium and Hard settings, noise included. Medium's noise
 is a question of level design (how beatable Medium should be), not of weights; it is noted at the end, not changed.
+
+### Round 3: near (noise 0 from here on)
+**Guess.** Third suspect: `near` (22, per move that makes a tower one disk short of a King). Such a move makes a
+5-high tower, and a 5-high tower becomes a King by landing on any tower it reaches: it is the step before a threat,
+usually several threats. BOT.md already saw 44 better at noise 15. Also `threat1` 40 and 80 again, now at noise 0.
+
+Depth 4, noise 0, against the defaults:
+
+| Candidate | Games | W-D-L | Score ± 95 % | Elo | Verdict |
+|---|---|---|---|---|---|
+| near = 11 | 400 | 197-0-203 | 49.3 ± 4.6 % | −5 (−38..27) | equal within error |
+| near = 33 | 400 | 218-2-180 | 54.8 ± 4.7 % | 33 (1..66) | better |
+| near = 44 | 400 | 223-0-177 | 55.8 ± 4.8 % | 40 (6..75) | better |
+| near = 66 | 80 (stopped) | 55-2-23 | 70.0 ± 10.8 % | 147 (64..250) | better |
+| threat1 = 40 | 400 | 219-0-181 | 54.8 ± 4.1 % | 33 (4..62) | better (just) |
+| threat1 = 80 | 400 | 211-3-186 | 53.1 ± 4.5 % | 22 (−9..53) | equal within error |
+
+No game with no legal move. 2080 games stored (`r3-near-noise0`, 251 KB).
+
+**What this shows.** `near` is the badly chosen weight: the score rises steadily with it, and 66 (three times the
+default) wins by a lot. 66 is the edge of the scan and stopped early, so round 4 re-tests it on fresh openings and goes
+higher. `threat1` 40 is just better here and was 53.6 ± 4.4 % in round 1: a small gain from a lower `threat1`, kept in
+mind for the rescan once `near` is settled.
+
+**Side note: the joint fit disagrees.** `npm run bot:fit` on the 3880 games of rounds 1-2 gives (heights as the unit)
+mobility 0.7, near 7, reserve −1.8, threat1 29, threat2 33: `near` *smaller*, not larger. A fit predicts the final
+result from a static position; the bot needs weights that steer a 4-ply search. "Can make a 5-high tower" predicts
+little by itself (the opponent can often answer) but guides the search towards threats it cannot yet see. Step c tests
+the fitted set in matches.
