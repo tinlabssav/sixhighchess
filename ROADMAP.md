@@ -148,6 +148,19 @@ Front page and dialog redesign (December 2026, after milestone 9):
   limit) is played, with a neutral message and Try again (Enter). A slower win gets its own message and no answer.
   Measured: slowest answer 614 ms in Node, about 510 ms in the browser (PUZZLES.md, "Wrong moves").
 
+Puzzle opening, Home button, Back button (December 2026):
+- Decided (task): a puzzle opens one move earlier and animates the opponent's last move (0.7 s, then the drop-in),
+  input waits for it, a tap or key skips it, Try again and reduced motion leave it out; no last-move highlight on the
+  puzzle position; the "opened" time starts with input. A Home button next to the title on every screen but the front
+  page, doing what the title does; the title is a real link.
+- Built (optional part): the browser's and Android's Back button go to the previous screen (front page, game, puzzle,
+  and the windows Lobby, Settings, Rules, New game, Leaderboard, Load game, Report, Delete, legal texts); a local or
+  computer game in progress asks first; online games just leave (the seat stays).
+- My choices, to confirm: the "existing move animation" is the drop-in of the changed squares (there is no flying-disk
+  animation in the code); Next puzzle and a new game of the same kind replace the history entry instead of adding one
+  (Back goes to the previous kind of screen, not through every puzzle); "Try again" after solving does not animate
+  either; during the animation the status line says the opponent is to move; Back into a puzzle plays the animation.
+
 Phone interface (December 2026, milestone 10):
 - Built: phone layout below 700 px and for phones held sideways, touch stepper, Moves sheet, menu, bottom-sheet windows,
   lobby cards, screen wake lock, immediate reconnect on wake, Share link (ARCHITECTURE.md, "Phone interface").

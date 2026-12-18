@@ -11,6 +11,8 @@
 // Front page: the first-visit "Your name" window (and that links skip it), the five boxes and their windows (rows,
 // closing by X, Esc and a click outside, remembered values, heights in German and Russian), the title and N returning
 // to the front page (with a confirmation during a local game), the puzzles' hint steps and the arrow key default.
+// December 2026: the puzzles' opening animation (with motion; other pages use reduced motion), skipping it by a tap or
+// key, Try again without it, the Home button, and the browser's Back and Forward buttons.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
