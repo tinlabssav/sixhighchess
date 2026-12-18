@@ -152,7 +152,11 @@ solution, its kind, band, level and source game, a "Mark as bad" button (marks a
 put the ids into `puzzles/blocklist.json`, run `npm run puzzles:build` and `node build.mjs`, and commit.
 
 ## Mining log
-(Filled in as the rounds finish.)
+Candidates are in `data/puzzles/<run>.jsonl.gz`, the games each round looked at in `<run>.games.txt`.
+
+| Round | Wall clock | Games | Candidates (win / defend) | After a mistake (win / defend) | Notes |
+|---|---|---|---|---|---|
+| 1 | 32 min, 4 threads | 946 | 2182 (1480 / 702) | 312 / 59 | Stopped early by a container restart; everything written was kept. Win N = 1/2/3/4: 444/437/367/232; defend M = 2/4/6/8: 155/164/205/178. Per 100 positions: about 6 win and 3 defend candidates; 5 not unique, 2 obvious, 1.5 differing with history, 14 over budget. |
 
 ## Decisions to confirm
 These were my choices where the task left room; each is easy to change.
