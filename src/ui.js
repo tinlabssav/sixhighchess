@@ -1075,15 +1075,25 @@ function analysisRedChance(data, turn) {
   if (!data) return null;
   if (data.proof) return data.proof.side === 'r' ? 1 : 0;
   if (!data.lines.length) return null;
-  const p = analysisWinChance(data.lines[0].score);
+  const p = analysisWinChance(analysisEstimateOf(data, data.lines[0].score));
   return turn === 'r' ? p : 1 - p;
 }
 
+/**
+ * The score a line's estimate uses: its search score moved by the same amount as the best line's
+ * (AnalysisSearch.estimateScore: the mean of the last two depths), so line 1 agrees with the bar.
+ */
+function analysisEstimateOf(data, score) {
+  const best = data.lines.length ? data.lines[0].score : score;
+  if (typeof data.estimateScore !== 'number' || analysisKingDistance(score) || analysisKingDistance(best)) return score;
+  return score + (data.estimateScore - best);
+}
+
 /** The text of a line's evaluation: "Red: King in 3" for a forced King, else the side to move's chance. */
-function analysisLineEval(score, turn) {
+function analysisLineEval(data, score, turn) {
   const n = analysisKingDistance(score);
   if (n) return { text: t('an.kingFor.' + (score > 0 ? turn : otherColor(turn)), { n }), side: score > 0 ? turn : otherColor(turn) };
-  return { text: `${analysisPct(analysisWinChance(score))} %`, side: turn };
+  return { text: `${analysisPct(analysisWinChance(analysisEstimateOf(data, score)))} %`, side: turn };
 }
 
 /** Draws the engine panel, the estimate bar and the arrows. */
@@ -1143,7 +1153,7 @@ function renderEngine() {
     html += `<p class="engstats muted small">${[stats, note].filter(Boolean).join(' · ')}</p>`;
     html += `<ol class="englines" title="${t('an.lineTitle')}">`;
     shownLines.forEach((l, i) => {
-      const ev = l.proof ? { text: t('an.kingFor.' + data.proof.side, { n: data.proof.n }), side: data.proof.side } : analysisLineEval(l.score, st.turn);
+      const ev = l.proof ? { text: t('an.kingFor.' + data.proof.side, { n: data.proof.n }), side: data.proof.side } : analysisLineEval(data, l.score, st.turn);
       html += `<li class="eline l${i + 1}"><span class="eev ${ev.side}">${ev.text}</span>`;
       l.pv.slice(0, ANALYSIS_LIMITS.pvMoves).forEach((m, j) => {
         html += `<button type="button" class="pvm" data-line="${i}" data-i="${j}">${showNotation(m)}</button>`;

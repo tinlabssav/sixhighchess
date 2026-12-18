@@ -101,7 +101,21 @@ export class AnalysisSearch {
     this.lines = []; // its lines: [{code, notation, score, pv: [{code, notation}]}], best first
     this.iter = null;
     this.prev = new Map(); // root move -> score (or bound) of the last finished iteration, for the move order
+    this.prevBest = null; // the best score of the iteration before the last
     this.done = this.rootMoves.length === 0;
+  }
+
+  /**
+   * The score the estimate is based on: the mean of the best scores of the last two finished iterations. A search
+   * that stops after an even number of plies judges the position with the side to move to play, after an odd number
+   * with the opponent to play, and the evaluation leans towards the side to play (ANALYSIS.md, "Odd and even
+   * depths"); the mean of two neighbouring depths cancels most of that. A forced King is taken as it is.
+   */
+  get estimateScore() {
+    if (!this.lines.length) return null;
+    const best = this.lines[0].score;
+    if (this.prevBest === null || Math.abs(best) > MATE_NEAR || Math.abs(this.prevBest) > MATE_NEAR) return best;
+    return (best + this.prevBest) / 2;
   }
 
   get nodes() {
@@ -177,6 +191,7 @@ export class AnalysisSearch {
     const it = this.iter;
     this.iter = null;
     this.depth = it.depth;
+    this.prevBest = this.lines.length ? this.lines[0].score : null;
     this.lines = it.top;
     this.prev = it.scores;
     const allKings = this.lines.length > 0 && this.lines.every((l) => Math.abs(l.score) > MATE_NEAR);
@@ -337,6 +352,7 @@ export class AnalysisJob {
       nps: this.elapsed > 0 ? Math.round((nodes * 1000) / this.elapsed) : 0,
       elapsedMs: Math.round(this.elapsed),
       lines: this.search.lines.map((l) => ({ code: l.code, notation: l.notation, score: l.score, pv: l.pv.map((p) => p.notation) })),
+      estimateScore: this.search.estimateScore,
       proof: this.proof.result ? { kind: this.proof.result.kind, n: this.proof.result.n, side: this.proof.result.side, line: this.proof.result.line.map((p) => p.notation) } : null,
       proofDone: this.proof.done,
       stopped: this.stopped,

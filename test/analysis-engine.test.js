@@ -164,6 +164,27 @@ test('a position with no legal move: no lines, no proof, no crash', () => {
   assert.ok(snap.stopped);
 });
 
+test('the estimate uses the mean of the best scores of the last two depths (odd and even depths), not a forced King', () => {
+  let checked = 0;
+  for (const st of randomPositions(8, 33)) {
+    const s = new AnalysisSearch(st, { lines: 1 });
+    s.step(() => 0, Infinity, 1);
+    assert.equal(s.estimateScore, s.lines[0].score, 'one depth only: its own score');
+    const scores = [s.lines[0].score];
+    while (!s.done && s.depth < 4) {
+      s.step(() => 0, Infinity, s.depth + 1);
+      scores.push(s.lines[0].score);
+      const [a, b] = scores.slice(-2);
+      if (Math.abs(a) > MATE_NEAR || Math.abs(b) > MATE_NEAR) assert.equal(s.estimateScore, b);
+      else {
+        assert.equal(s.estimateScore, (a + b) / 2);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked >= 10);
+});
+
 test('winning chance: monotonic, antisymmetric, never certain from the estimate', () => {
   assert.ok(ANALYSIS_LOGISTIC_K > 0);
   let prev = -1;

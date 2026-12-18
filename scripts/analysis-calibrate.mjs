@@ -5,8 +5,8 @@
 //   npm run analysis:calibrate                    (defaults: depth 4, every 3rd position, at most 12000 positions)
 //   npm run analysis:calibrate -- --depth 3 --every 2 --max 20000 --json calib.json
 //
-// The score is what the analysis board shows: AnalysisSearch (src/analysis-engine.js, the bot's search and evaluation)
-// at a fixed depth, from the side to move. Positions: Classic games that ended with a King (draws by repetition count
+// The score is what the analysis board's estimate uses: AnalysisSearch.estimateScore (src/analysis-engine.js, the
+// bot's search and evaluation), the mean of the best scores at depths DEPTH - 1 and DEPTH, from the side to move. Positions: Classic games that ended with a King (draws by repetition count
 // as 1/2; games stopped by the ply limit or with no legal move are left out), after the random opening, and not
 // already decided in the search (a King found by the search is shown as 99 % / 1 % anyway). The curve has no constant
 // term, so swapping the colours gives exactly 1 - P (antisymmetry); the first-move advantage is not modelled.
@@ -44,8 +44,8 @@ outer: for (const file of storeFiles()) {
       const search = new AnalysisSearch(s, { lines: 1, ttMax: 200000 });
       while (!search.done && search.depth < DEPTH) search.step(() => 0, Infinity, DEPTH);
       if (!search.lines.length) continue;
-      const score = search.lines[0].score;
-      if (Math.abs(score) > MATE_NEAR) continue;
+      if (Math.abs(search.lines[0].score) > MATE_NEAR) continue;
+      const score = search.estimateScore; // what the page's estimate uses: the mean of depths DEPTH - 1 and DEPTH
       const y = line.result === 'draw' ? 0.5 : line.result === s.turn ? 1 : 0;
       samples.push({ score, y, half: half(line.id), ply: i });
       if (samples.length >= MAX) break outer;

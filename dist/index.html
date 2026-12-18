@@ -8611,7 +8611,21 @@ class AnalysisSearch {
     this.lines = []; // its lines: [{code, notation, score, pv: [{code, notation}]}], best first
     this.iter = null;
     this.prev = new Map(); // root move -> score (or bound) of the last finished iteration, for the move order
+    this.prevBest = null; // the best score of the iteration before the last
     this.done = this.rootMoves.length === 0;
+  }
+
+  /**
+   * The score the estimate is based on: the mean of the best scores of the last two finished iterations. A search
+   * that stops after an even number of plies judges the position with the side to move to play, after an odd number
+   * with the opponent to play, and the evaluation leans towards the side to play (ANALYSIS.md, "Odd and even
+   * depths"); the mean of two neighbouring depths cancels most of that. A forced King is taken as it is.
+   */
+  get estimateScore() {
+    if (!this.lines.length) return null;
+    const best = this.lines[0].score;
+    if (this.prevBest === null || Math.abs(best) > MATE_NEAR || Math.abs(this.prevBest) > MATE_NEAR) return best;
+    return (best + this.prevBest) / 2;
   }
 
   get nodes() {
@@ -8687,6 +8701,7 @@ class AnalysisSearch {
     const it = this.iter;
     this.iter = null;
     this.depth = it.depth;
+    this.prevBest = this.lines.length ? this.lines[0].score : null;
     this.lines = it.top;
     this.prev = it.scores;
     const allKings = this.lines.length > 0 && this.lines.every((l) => Math.abs(l.score) > MATE_NEAR);
@@ -8847,6 +8862,7 @@ class AnalysisJob {
       nps: this.elapsed > 0 ? Math.round((nodes * 1000) / this.elapsed) : 0,
       elapsedMs: Math.round(this.elapsed),
       lines: this.search.lines.map((l) => ({ code: l.code, notation: l.notation, score: l.score, pv: l.pv.map((p) => p.notation) })),
+      estimateScore: this.search.estimateScore,
       proof: this.proof.result ? { kind: this.proof.result.kind, n: this.proof.result.n, side: this.proof.result.side, line: this.proof.result.line.map((p) => p.notation) } : null,
       proofDone: this.proof.done,
       stopped: this.stopped,
@@ -12481,15 +12497,25 @@ function analysisRedChance(data, turn) {
   if (!data) return null;
   if (data.proof) return data.proof.side === 'r' ? 1 : 0;
   if (!data.lines.length) return null;
-  const p = analysisWinChance(data.lines[0].score);
+  const p = analysisWinChance(analysisEstimateOf(data, data.lines[0].score));
   return turn === 'r' ? p : 1 - p;
 }
 
+/**
+ * The score a line's estimate uses: its search score moved by the same amount as the best line's
+ * (AnalysisSearch.estimateScore: the mean of the last two depths), so line 1 agrees with the bar.
+ */
+function analysisEstimateOf(data, score) {
+  const best = data.lines.length ? data.lines[0].score : score;
+  if (typeof data.estimateScore !== 'number' || analysisKingDistance(score) || analysisKingDistance(best)) return score;
+  return score + (data.estimateScore - best);
+}
+
 /** The text of a line's evaluation: "Red: King in 3" for a forced King, else the side to move's chance. */
-function analysisLineEval(score, turn) {
+function analysisLineEval(data, score, turn) {
   const n = analysisKingDistance(score);
   if (n) return { text: t('an.kingFor.' + (score > 0 ? turn : otherColor(turn)), { n }), side: score > 0 ? turn : otherColor(turn) };
-  return { text: `${analysisPct(analysisWinChance(score))} %`, side: turn };
+  return { text: `${analysisPct(analysisWinChance(analysisEstimateOf(data, score)))} %`, side: turn };
 }
 
 /** Draws the engine panel, the estimate bar and the arrows. */
@@ -12549,7 +12575,7 @@ function renderEngine() {
     html += `<p class="engstats muted small">${[stats, note].filter(Boolean).join(' · ')}</p>`;
     html += `<ol class="englines" title="${t('an.lineTitle')}">`;
     shownLines.forEach((l, i) => {
-      const ev = l.proof ? { text: t('an.kingFor.' + data.proof.side, { n: data.proof.n }), side: data.proof.side } : analysisLineEval(l.score, st.turn);
+      const ev = l.proof ? { text: t('an.kingFor.' + data.proof.side, { n: data.proof.n }), side: data.proof.side } : analysisLineEval(data, l.score, st.turn);
       html += `<li class="eline l${i + 1}"><span class="eev ${ev.side}">${ev.text}</span>`;
       l.pv.slice(0, ANALYSIS_LIMITS.pvMoves).forEach((m, j) => {
         html += `<button type="button" class="pvm" data-line="${i}" data-i="${j}">${showNotation(m)}</button>`;
