@@ -1,5 +1,5 @@
-import { legalMoves, applyMove, parseMove, formatMove } from './engine.js';
-import { PuzzlePlay } from './puzzles.js';
+import { legalMoves, applyMove, parseMove, formatMove, newGame } from './engine.js';
+import { PuzzlePlay, puzzleConfig, puzzleMoves } from './puzzles.js';
 
 /**
  * PuzzleSession: one puzzle on the board, with the same interface as LocalSession (see session.js), so the page draws
@@ -15,6 +15,12 @@ import { PuzzlePlay } from './puzzles.js';
  * tower to move), hintLevel, goalShown, hintSquare, hintSteps, revealStep() (Show solution), firstTry (solved without a
  * wrong move, the second hint or the solution).
  * Pure: no DOM, no timers. Positions before the puzzle position are not shown: index 0 is the puzzle position.
+ *
+ * Opening animation: `introState` is the position one move before the puzzle position (the empty starting board when
+ * the stored game has one move; null when it has none). The page calls startIntro() when a puzzle opens: `state` is then
+ * the earlier position (intro 'before') and no move is allowed. introMove() switches to the puzzle position (intro
+ * 'move': the page animates the opponent's last move), and endIntro() lets the player move (intro null). skipIntro()
+ * jumps straight to the end. The timing is the page's; restart() (Try again) never replays the animation.
  */
 export class PuzzleSession {
   constructor(puzzle) {
@@ -30,10 +36,56 @@ export class PuzzleSession {
     this.revealed = false;
     this.wrongMove = null; // {played, move}: the moves before the wrong move and the wrong move (notation)
     this.refutation = null; // phase 'refuted': {kind, move?} (puzzles.js puzzleRefutation), or {kind: 'none'}
+    this.intro = null; // the opening animation: null (not playing), 'before' (earlier position shown) or 'move'
+    this._introState = undefined;
     this._subs = new Set();
   }
 
+  /** The position one move before the puzzle position (computed when first asked), or null if there is none. */
+  get introState() {
+    if (this._introState === undefined) {
+      const moves = puzzleMoves(this.puzzle);
+      if (!moves.length) this._introState = null;
+      else {
+        let s = newGame(puzzleConfig(this.puzzle));
+        for (const m of moves.slice(0, -1)) s = applyMove(s, m);
+        this._introState = s;
+      }
+    }
+    return this._introState;
+  }
+
+  /** Starts the opening animation (earlier position shown). False if there is no earlier position. */
+  startIntro() {
+    if (!this.introState || this.index !== 0 || this.states.length !== 1) return false;
+    this.intro = 'before';
+    this._emit();
+    return true;
+  }
+
+  /** The opponent's last move: the puzzle position is shown (the page animates it); moves still wait for endIntro. */
+  introMove() {
+    if (this.intro !== 'before') return false;
+    this.intro = 'move';
+    this._emit();
+    return true;
+  }
+
+  /** The end of the opening animation: the player may move. */
+  endIntro() {
+    if (this.intro === null) return false;
+    this.intro = null;
+    this._emit();
+    return true;
+  }
+
+  /** A tap or key during the animation: straight to the puzzle position, ready to move. */
+  skipIntro() {
+    return this.endIntro();
+  }
+
   get state() {
+    if (this.intro === 'before') return this.introState;
     return this.states[this.index];
   }
 
@@ -108,7 +160,7 @@ export class PuzzleSession {
   }
 
   canMove(color) {
-    return this.phase === 'play' && !this.viewing && color === this.side && !this.state.result;
+    return this.intro === null && this.phase === 'play' && !this.viewing && color === this.side && !this.state.result;
   }
 
   legalMoves() {
@@ -185,6 +237,7 @@ export class PuzzleSession {
 
   /** Try again: the puzzle from its starting position. Wrong moves and hints used so far still count. */
   restart() {
+    this.intro = null;
     this.play = new PuzzlePlay(this.puzzle);
     this.states = [this.play.start];
     this.index = 0;
@@ -284,6 +337,7 @@ export class PuzzleSession {
   resume() {}
 
   goto(i) {
+    if (this.intro !== null) return;
     if (this.phase === 'wrong' || this.phase === 'reply') return;
     const j = Math.max(0, Math.min(this.states.length - 1, i));
     if (j === this.index) return;
