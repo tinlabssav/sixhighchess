@@ -1131,6 +1131,12 @@ function openComputerChoice() {
 // ------------------------------------------------------------------------------------------------
 
 const PUZZLE_REPLY_MS = 450; // the defender's reply comes after this pause, so the player sees it
+// Opening animation (PuzzleSession.startIntro): the position one move earlier for PUZZLE_INTRO_WAIT_MS, then the
+// opponent's last move with the usual move animation (the drop-in, 0.28 s in style.css), then input. A tap or a key
+// skips it; prefers-reduced-motion leaves it out. Try again never plays it.
+const PUZZLE_INTRO_WAIT_MS = 700;
+const PUZZLE_INTRO_MOVE_MS = 320;
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // A wrong move stays on the board and the opponent's answer (puzzles.js puzzleRefutation) is worked out in the bot's
 // worker, so the page never freezes: a waiting sign after PUZZLE_REFUTE_WAIT_MS, and after PUZZLE_REFUTE_MS the worker
 // is stopped and only Try again is offered. Without workers it runs on the page with a small node budget.
@@ -1233,14 +1239,20 @@ function puzzlePick(band, current) {
   return list[(at + 1) % list.length];
 }
 
-function startPuzzle(p, note = '') {
+/**
+ * Opens puzzle p. intro: play the opening animation (not for Try again). The "puzzle opened" time the server keeps for
+ * the leaderboard is sent when the player can move, so after the animation.
+ */
+function startPuzzle(p, note = '', { intro = true } = {}) {
   const review = puzzleReviewMode();
   leaveOnline(false);
   clearTimeout(puzzleView && puzzleView.timer);
   cancelRefute();
   session = new PuzzleSession(p);
   puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null };
-  puzzleResultOpened(p);
+  const animate = intro && !reducedMotion() && session.startIntro(); // before subscribe: no render yet
+  if (animate) puzzleView.timer = setTimeout(puzzleIntroMove, PUZZLE_INTRO_WAIT_MS);
+  else puzzleResultOpened(p);
   const pr = puzzleProgressGet();
   if (pr.band !== p.band) {
     pr.band = p.band;
@@ -1260,6 +1272,28 @@ function startPuzzle(p, note = '') {
   closeOverlays();
   render();
 }
+
+/** The opening animation's second step: the opponent's last move (the board's drop-in), then input. */
+function puzzleIntroMove() {
+  const s = session;
+  if (!puzzleView || !(s instanceof PuzzleSession) || !s.introMove()) return;
+  puzzleView.timer = setTimeout(() => {
+    if (session === s) puzzleIntroEnd();
+  }, PUZZLE_INTRO_MOVE_MS);
+}
+
+/** The end of the opening animation (also after a skip): the player may move; the "opened" time starts now. */
+function puzzleIntroEnd() {
+  const s = session;
+  if (!puzzleView || !(s instanceof PuzzleSession) || s.intro === null) return false;
+  clearTimeout(puzzleView.timer);
+  pulsePly = s.states[0].plies; // a skip shows the puzzle position at once, without the drop-in
+  s.endIntro();
+  puzzleResultOpened(s.puzzle);
+  return true;
+}
+
+const puzzleIntroPlaying = () => Boolean(puzzleView && session instanceof PuzzleSession && session.intro !== null);
 
 /** Leaves the puzzle screen (another game was opened); the address loses its #puzzle part. */
 function leavePuzzles() {
@@ -1422,7 +1456,7 @@ function puzzleHint() {
 }
 
 function puzzleRetry() {
-  startPuzzle(session.puzzle);
+  startPuzzle(session.puzzle, '', { intro: false }); // "Try again" after solving: no opening animation either
 }
 
 function puzzleResetProgress() {
@@ -1465,6 +1499,7 @@ function puzzleTaskText(p) {
 
 /** Until the first hint only whose turn it is ("Red to move"); then the goal. Review mode always shows the goal. */
 function puzzleHeadline(p) {
+  if (session.intro === 'before') return t('status.toMove.' + session.state.turn); // the opponent's move is coming
   return session.goalShown || puzzleView.review ? puzzleTaskText(p) : t('status.toMove.' + p.side);
 }
 
@@ -1480,7 +1515,7 @@ function renderPuzzlePanel() {
   const bands = PUZZLE_BANDS.map(
     (b) => `<label><input type="radio" name="pzband" value="${b}"${b === pr.band ? ' checked' : ''}><span>${t('pz.band.' + b)}</span></label>`,
   ).join('');
-  top.className = `pside puzzlepanel ${p.side}`;
+  top.className = `pside puzzlepanel ${session.intro === 'before' ? session.state.turn : p.side}`;
   top.innerHTML =
     `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` +
     `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>` +
@@ -1543,7 +1578,7 @@ function renderPuzzleStatus() {
   else if (s.phase === 'shown') html = `<span class="chip ${p.side}"></span><strong>${t(s.revealMore ? 'pz.showing' : 'pz.shown')}</strong>`;
   else if (s.phase === 'refuted') html = `<span class="chip ${p.side}"></span><strong class="pzrefuted">${t(puzzleRefutedKey(s.refutation))}</strong>`;
   else if (s.phase === 'wrong' && puzzleView.waiting) html = `<span class="spinner" aria-hidden="true"></span><strong>${t('pz.thinking')}</strong>`;
-  else html = `<span class="chip ${p.side}"></span><strong>${puzzleHeadline(p)}</strong>`;
+  else html = `<span class="chip ${s.intro === 'before' ? s.state.turn : p.side}"></span><strong>${puzzleHeadline(p)}</strong>`;
   byId('status').innerHTML = html;
 }
 
@@ -2116,6 +2151,8 @@ function renderBoard() {
   pulsePly = st.plies;
   const last = st.last;
   const lastSquares = new Set(last ? (last.move.type === 'place' ? [last.move.to] : [last.move.from, last.move.to]) : []);
+  // a puzzle's start position has no last-move ring (it confused players); the drop-in of the opening move stays
+  const ringSquares = puzzleView && session.index === 0 ? new Set() : lastSquares;
   const hintSq = puzzleView && session.hintSquare && session.hintSquare.from ? session.hintSquare.from : null; // Hint: the tower to move
 
   let svg = `<svg class="board" viewBox="0 0 ${S} ${S}" role="application" aria-label="${t('aria.board')}">`;
@@ -2146,7 +2183,7 @@ function renderBoard() {
       const tone = (f + r) % 2 ? 'onlight' : 'ondark';
       svg += `<g class="${cls.join(' ')}" data-sq="${sq}">`;
       svg += `<rect class="sq" x="${x}" y="${y}" width="${CELL}" height="${CELL}"/>`;
-      if (lastSquares.has(sq)) svg += `<rect class="lastring" x="${x + 2}" y="${y + 2}" width="${CELL - 4}" height="${CELL - 4}" rx="1"/>`;
+      if (ringSquares.has(sq)) svg += `<rect class="lastring" x="${x + 2}" y="${y + 2}" width="${CELL - 4}" height="${CELL - 4}" rx="1"/>`;
       if (f === 0) svg += `<text class="coord ${tone}" x="${x + 6}" y="${y + 15}">${r + 1}</text>`;
       if (r === 0) svg += `<text class="coord ${tone}" x="${x + CELL - 7}" y="${y + CELL - 7}" text-anchor="end">${'abcdefgh'[f]}</text>`;
       if (isSel) svg += `<rect class="selring" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
@@ -2177,7 +2214,9 @@ function renderBoard() {
     }
   }
   svg += `</svg>`;
-  byId('board').innerHTML = svg;
+  const boardEl = byId('board');
+  boardEl.innerHTML = svg;
+  boardEl.dataset.intro = puzzleView && session.intro ? session.intro : ''; // read by the browser test
 }
 
 /** The disks in hand of colour c (dots and a number), and the score in Marathon. */
@@ -2864,6 +2903,30 @@ function bindEvents() {
     closeOverlays();
     showHome();
   });
+  // the puzzle's opening animation: a tap or a key skips it (capture phase, before anything else sees it). A tap on the
+  // board only skips; a tap on a button skips and then does what the button does.
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!puzzleIntroPlaying()) return;
+      puzzleIntroEnd();
+      if (e.target.closest && e.target.closest('#board')) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    },
+    true,
+  );
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (!puzzleIntroPlaying() || ['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return;
+      puzzleIntroEnd();
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    true,
+  );
   // puzzle screen: its buttons (panel, actions, banner) and the difficulty choice
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-pz]');
