@@ -48,3 +48,26 @@ test('the built page contains the shared name rule', () => {
   assert.ok(html.includes('function checkName('));
   assert.ok(html.indexOf('const NAME_ERROR_CODES') < html.indexOf('const ERROR_CODES'), 'names.js must come before protocol.js');
 });
+
+test('milestone 14: names in puzzle lists and on the leaderboard are put in with textContent only', () => {
+  const social = fs.readFileSync(new URL('../src/puzzle-social.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(social, /innerHTML|insertAdjacentHTML|outerHTML|document\.write/);
+  // the name goes in as an element's text (puzzleSocialEl sets textContent)
+  assert.match(social, /puzzleSocialEl\('bdi', 'pname', n\.name\)/);
+  assert.match(social, /puzzleSocialEl\('bdi', 'pname', r\.name\)/);
+  assert.match(/function puzzleSocialEl[\s\S]*?\n}/.exec(social)[0], /el\.textContent = String\(text\)/);
+  // ui.js never touches the names of the stats or the board itself
+  for (const m of ui.matchAll(/stats\.names|board\.top|data\.top\[/g)) assert.fail(`src/ui.js handles names itself: ${m[0]}`);
+  // the admin page shows a reported name as text
+  const admin = fs.readFileSync(new URL('../src/admin.js', import.meta.url), 'utf8');
+  assert.match(admin, /name\.textContent = String\(r\.name \|\| ''\)/);
+  assert.doesNotMatch(admin, /innerHTML/);
+});
+
+test('milestone 14: nothing of the puzzle results runs in the offline single file', () => {
+  for (const fn of ['puzzleResultOpened', 'puzzleResultSend', 'openLeaderboard']) {
+    const body = new RegExp(`function ${fn}[\\s\\S]*?\\n}`).exec(ui)[0];
+    assert.match(body, /if \(!onlineAvailable\(\)\) return;/, fn);
+  }
+  assert.match(ui, /byId\('puzzlesettings'\)\.hidden = !can;/);
+});

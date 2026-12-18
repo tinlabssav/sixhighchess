@@ -7,6 +7,8 @@
 //   /ws/echo/<room>   WebSocket echo test (milestone 1)
 //   POST /api/games/<id>/report, POST /api/games/<id>/delete   milestone 9: reports and deleting a finished game
 //   /api/admin/*, /admin   milestone 9: the admin page and its API (404 unless the ADMIN_TOKEN secret is set)
+//   /api/puzzles/*, /api/leaderboard   milestone 14: puzzle results (PuzzleDO, one per puzzle) and the leaderboard
+//                     (LeaderboardDO, one for now); see worker/puzzle-routes.js
 // Every response the Worker makes carries the security headers (worker/headers.js); static files get the same from
 // dist/_headers. Errors are logged without tokens, names, game contents or addresses (worker/log.js).
 import { DurableObject } from 'cloudflare:workers';
@@ -25,6 +27,13 @@ import { adminConfigured } from '../server/admin-auth.js';
 import { REPORT_LIMITS } from '../server/reports.js';
 import { CREATE_LIMIT } from '../server/limits.js';
 import { GAME_ID_PATTERN, MAX_CREATE_LENGTH, makeGameId, parseCreateRequest } from '../server/create.js';
+import { PuzzleHost } from './puzzle-host.js';
+import { LeaderboardHost } from './leaderboard-host.js';
+import { isPuzzleRoute, puzzleRouteBodyMax, puzzleRouteResponse } from './puzzle-routes.js';
+import PUZZLE_FILE from '../puzzles/classic.json';
+
+/** Milestone 14: the shipped puzzles by id (the same file the page loads), for checking results on the server. */
+const PUZZLES_BY_ID = new Map((PUZZLE_FILE.puzzles || []).map((p) => [p.id, p]));
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -47,6 +56,9 @@ const lobbyOf = (env) => env.LOBBY.getByName('global');
 const limiterOf = (env) => env.CREATE_LIMITER.getByName('global');
 /** Milestone 9: the one reports object. */
 const reportsOf = (env) => env.REPORTS.getByName('global');
+/** Milestone 14: one object per puzzle, and the one leaderboard (it could be split later, see ARCHITECTURE.md). */
+const puzzleOf = (env, id) => env.PUZZLE.getByName(id);
+const leaderboardOf = (env) => env.LEADERBOARD.getByName('global');
 const clientHash = (request, env) => limiterOf(env).hash(request.headers.get('CF-Connecting-IP'));
 
 /** A body of at most `max` bytes as text, or null. */
@@ -87,6 +99,8 @@ async function moderation(request, env, path) {
         reports: reportsOf(env),
         takedown: (id) => env.GAME_ROOM.getByName(id).takedown(),
         removeFromLobby: (id) => lobbyOf(env).roomUpdate(id, { open: false, hostConnected: false }),
+        removePuzzleEntry: (kind, puzzleId, entry) =>
+          (kind === 'puzzle' ? (PUZZLES_BY_ID.has(puzzleId) ? puzzleStub(env, puzzleId).removeEntry(entry) : false) : leaderboardOf(env).removeEntry(entry)),
         now,
       },
     );
@@ -95,6 +109,27 @@ async function moderation(request, env, path) {
     return answer;
   }
   return null;
+}
+
+/** Milestone 14: puzzle results and the leaderboard (worker/puzzle-routes.js). */
+async function puzzleApi(request, env, path) {
+  const text = request.method === 'POST' ? await smallBody(request, puzzleRouteBodyMax(path)) : '';
+  if (text === null) return json({ error: 'BAD_REQUEST' }, 413);
+  const res = await puzzleRouteResponse(
+    { method: request.method, path, contentType: request.headers.get('Content-Type'), text },
+    {
+      now: Date.now(),
+      addr: await clientHash(request, env),
+      gate: (token, addr, now) => leaderboardOf(env).gate(token, addr, now),
+      puzzleExists: (id) => PUZZLES_BY_ID.has(id),
+      puzzle: (id) => puzzleStub(env, id),
+      leaderboard: leaderboardOf(env),
+      reports: reportsOf(env),
+    },
+  );
+  const answer = json(res.body, res.status);
+  if (res.retryAfterMs) answer.headers.set('Retry-After', String(Math.ceil(res.retryAfterMs / 1000)));
+  return answer;
 }
 
 /** Creates a game with GameRoom `options` under a fresh random id; the id, or null after 3 taken ids. */
@@ -170,6 +205,8 @@ function routeName(path) {
   if (/^\/api\/games\/[^/]+\/delete$/.test(path)) return 'delete';
   if (/^\/api\/games\/[^/]+$/.test(path)) return 'record';
   if (path.startsWith('/api/admin/')) return 'admin-api';
+  if (path === '/api/leaderboard') return 'leaderboard';
+  if (path.startsWith('/api/puzzles/')) return 'puzzle-api';
   if (path === '/admin') return 'admin-page';
   if (path.startsWith('/ws/g/')) return 'game-socket';
   if (path === '/ws/lobby') return 'lobby-socket';
@@ -187,6 +224,7 @@ async function route(request, env, url) {
     }
     const mod = await moderation(request, env, path);
     if (mod) return mod;
+    if (isPuzzleRoute(path)) return puzzleApi(request, env, path);
     if (path === '/api/games') return createGame(request, env);
     let r = /^\/api\/games\/([^/]+)$/.exec(path);
     if (r) {
@@ -443,12 +481,139 @@ export class ReportsDO extends DurableObject {
     return this.host.setHandled(id, handled);
   }
 
+  /** Milestone 14: a report about a name in a puzzle list or on the leaderboard. */
+  async addNameReport(report, now) {
+    return this.host.addNameReport(report, now ?? Date.now());
+  }
+
+  /** Milestone 14: the admin removed a reported entry. */
+  async markEntryRemoved(kind, puzzleId, entry) {
+    return this.host.markEntryRemoved(kind, puzzleId, entry);
+  }
+
   async adminAllowed(addr, now) {
     return this.host.adminAllowed(addr, now ?? Date.now());
   }
 
   async adminFailed(addr, now) {
     return this.host.adminFailed(addr, now ?? Date.now());
+  }
+
+  async alarm() {
+    await this.host.cleanup(Date.now());
+  }
+}
+
+/**
+ * Milestone 14: one puzzle's results (worker/puzzle-host.js): one object per puzzle id. Stores at most 200 records
+ * (keyed hashes of puzzle tokens, never a token or an address), each deleted 365 days after its last update.
+ * Every call names the puzzle id (the object's name); the object keeps it under `id` for its alarm.
+ */
+export class PuzzleDO extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.hosts = new Map();
+  }
+
+  async _host(id) {
+    if (!PUZZLES_BY_ID.has(id)) throw new Error('unknown puzzle');
+    if ((await this.ctx.storage.get('id')) !== id) await this.ctx.storage.put('id', id);
+    if (!this.hosts.has(id)) {
+      this.hosts.set(id, new PuzzleHost({
+        storage: this.ctx.storage,
+        puzzle: PUZZLES_BY_ID.get(id),
+        notifyLeaderboard: (award) => leaderboardOf(this.env).award(award, Date.now()),
+      }));
+    }
+    return this.hosts.get(id);
+  }
+
+  async open(id, hash) {
+    return (await this._host(id)).open(hash, Date.now());
+  }
+
+  async result(id, req) {
+    return (await this._host(id)).result(req, Date.now());
+  }
+
+  async stats(id, hash) {
+    return (await this._host(id)).stats(hash);
+  }
+
+  async setShow(id, hash, show) {
+    return (await this._host(id)).setShow(hash, show, Date.now());
+  }
+
+  async deleteToken(id, hash) {
+    return (await this._host(id)).deleteToken(hash);
+  }
+
+  async entryName(id, entry) {
+    return (await this._host(id)).entryName(entry);
+  }
+
+  async removeEntry(id, entry) {
+    return (await this._host(id)).removeEntry(entry);
+  }
+
+  async alarm() {
+    const id = await this.ctx.storage.get('id');
+    if (PUZZLES_BY_ID.has(id)) await (await this._host(id)).alarm(Date.now());
+    else await this.ctx.storage.deleteAll(); // the puzzle left the file: nothing to show any more
+  }
+}
+
+/** The calls the routes make on one puzzle's object, with its id filled in. */
+function puzzleStub(env, id) {
+  const stub = puzzleOf(env, id);
+  return {
+    open: (hash) => stub.open(id, hash),
+    result: (req) => stub.result(id, req),
+    stats: (hash) => stub.stats(id, hash),
+    setShow: (hash, show) => stub.setShow(id, hash, show),
+    deleteToken: (hash) => stub.deleteToken(id, hash),
+    entryName: (entry) => stub.entryName(id, entry),
+    removeEntry: (entry) => stub.removeEntry(id, entry),
+  };
+}
+
+/**
+ * Milestone 14: the puzzle leaderboard and the gate for puzzle requests (worker/leaderboard-host.js). One instance
+ * ('global') for now; it could be split later (ARCHITECTURE.md). Stores keyed hashes of puzzle tokens, never a token
+ * or an address; entries are deleted 365 days after their last update.
+ */
+export class LeaderboardDO extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.host = new LeaderboardHost({ storage: ctx.storage });
+  }
+
+  async gate(token, addr, now) {
+    return this.host.gate(token, addr, now ?? Date.now());
+  }
+
+  async award(award, now) {
+    return this.host.award(award, now ?? Date.now());
+  }
+
+  async board(hash, period, now) {
+    return this.host.board(hash, period, now ?? Date.now());
+  }
+
+  async setShow(hash, show, name, now) {
+    return this.host.setShow(hash, show, name, now ?? Date.now());
+  }
+
+  async deleteToken(hash) {
+    return this.host.deleteToken(hash);
+  }
+
+  async entryName(entry) {
+    return this.host.entryName(entry);
+  }
+
+  async removeEntry(entry) {
+    return this.host.removeEntry(entry);
   }
 
   async alarm() {

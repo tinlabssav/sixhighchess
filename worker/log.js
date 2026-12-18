@@ -6,7 +6,7 @@
  *
  *   logEvent('error', { where: 'worker.fetch', route: 'report', code: 'UNHANDLED', status: 500 })
  */
-export const LOG_ROUTES = Object.freeze(['create', 'record', 'report', 'delete', 'admin-api', 'admin-page', 'game-socket', 'lobby-socket', 'game-page', 'other']);
+export const LOG_ROUTES = Object.freeze(['create', 'record', 'report', 'delete', 'admin-api', 'admin-page', 'puzzle-api', 'leaderboard', 'game-socket', 'lobby-socket', 'game-page', 'other']);
 
 const FIELDS = {
   where: (v) => typeof v === 'string' && /^[a-z][a-zA-Z]{0,30}(\.[a-zA-Z]{1,30}){0,3}$/.test(v), // a code location

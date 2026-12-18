@@ -99,3 +99,23 @@ test('the launch checker lists placeholders and the DRAFT marker, and is quiet w
   for (const p of ['[YOUR NAME]', '[CONTACT EMAIL]']) assert.ok(found.includes(`placeholder ${p}`) || !Object.values(SITE_CONFIG).includes(p));
   assert.ok(JSON.parse(fs.readFileSync('package.json', 'utf8')).scripts['check:launch']);
 });
+
+test('milestone 14: the privacy policy describes puzzle results and the leaderboard in every language', async () => {
+  const { t } = await import('../src/i18n.js');
+  for (const { code } of LANGUAGES) {
+    const text = legalBlocks('privacy', code).map(([, c]) => [c].flat().join(' ')).join(' ');
+    for (const ms of [RETENTION.puzzleRecordMs, RETENTION.leaderboardEntryMs, RETENTION.puzzleOpenedMs]) {
+      assert.ok(text.includes(legalDuration(ms, code)), `${code}: ${legalDuration(ms, code)}`);
+    }
+    // the policy names the real Settings switch and button, in the page's own words
+    assert.ok(text.includes(t('set.puzzleNames', {}, code)), `${code}: the "Show my name" switch`);
+    assert.ok(text.includes(t('btn.deletePuzzleResults', {}, code)), `${code}: the delete button`);
+    assert.ok(text.includes('200') && text.includes('10') && text.includes('50'), `${code}: the numbers shown and kept`);
+  }
+  const en = legalBlocks('privacy', 'en').map(([, c]) => [c].flat().join(' ')).join(' ');
+  assert.match(en, /keyed hash of your puzzle code \(never the code itself\)/);
+  assert.match(en, /names of players who gave up are never shown/);
+  assert.match(en, /If you have already cleared this site’s data/);
+  assert.doesNotMatch(en, /It is never sent anywhere/, 'puzzle results are sent now');
+  assert.equal(legalIsDraft('privacy'), SITE_CONFIG.legalDraft, 'the DRAFT banner stays');
+});

@@ -48,6 +48,8 @@ export const isAborted = (result) => !!result && ABORT_REASONS.includes(result.r
 
 /** Milestone 9: the reason codes of a report (POST /api/games/<id>/report); the page translates them. */
 export const REPORT_REASONS = Object.freeze(['offensiveName', 'abuse', 'cheating', 'other']);
+/** Milestone 14: the reason of a report about a name shown in a puzzle list or on the puzzle leaderboard (not a game report). */
+export const PUZZLE_NAME_REPORT_REASON = 'puzzleName';
 
 /**
  * Error codes the server sends in `{type:'error', code, about}` (besides the engine's own move codes).

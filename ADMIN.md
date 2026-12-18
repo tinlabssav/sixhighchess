@@ -8,6 +8,8 @@ search engines are told not to index it. On it you can:
 - mark a report as handled (or not handled again);
 - take a game down: its record is deleted for everyone, it leaves the lobby, and its link then says
   "This game no longer exists".
+- see reports about **names in puzzle lists and on the puzzle leaderboard** (reason "Offensive name in a puzzle list")
+  and remove such an entry.
 
 The page is locked with a secret word, the **admin token**, that only you know. Until you set it, the page and
 everything behind it answer "Not found", as if they did not exist.
@@ -57,6 +59,23 @@ while (the page says how long). This also applies if you mistype it yourself; ju
   the existing secret). Old tabs are signed out at their next action.
 - **Turn the admin page off:** delete the `ADMIN_TOKEN` secret in the same place. The page and its API then answer
   "Not found" again.
+
+## Reported names in puzzle lists and on the leaderboard
+
+After finishing a puzzle, players see the names of others who solved it, and the Leaderboard window lists the top
+players. Every shown name has a small **Report** link. Such a report appears on the admin page with the reason
+**Offensive name in a puzzle list**, the reported name (as plain text), and where it was shown: **Puzzle <id>** or
+**Leaderboard**.
+
+- **Remove entry** takes that name off the list at once: for a puzzle, that player's result on that puzzle is deleted;
+  for the leaderboard, the player's entry and points are deleted (the puzzles that earned them do not earn them again).
+  All reports about the same entry are marked removed and handled.
+- Removing is not a ban: without accounts, the same person can appear again with a new solve under the same name. If
+  that becomes a problem, the pending profanity word list (src/names.js, `BLOCKED_WORDS`) is the place to block a
+  word for every name.
+- To remove someone's puzzle results on request (for example, they cleared their browser and cannot use "Delete my
+  puzzle results" any more): ask for the name they used. Find it in a puzzle list or on the leaderboard, report it
+  yourself from the page, then remove the entry here.
 
 ## Good to know
 

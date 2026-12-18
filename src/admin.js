@@ -5,7 +5,7 @@
 // Authorization header and never put in a URL. Report texts are untrusted: they are shown with textContent only.
 import { t } from './i18n.js';
 import { GAME_PATH } from './online.js';
-import { REPORT_REASONS } from './protocol.js';
+import { REPORT_REASONS, PUZZLE_NAME_REPORT_REASON } from './protocol.js';
 
 const ADMIN_TOKEN_KEY = 'turrifex.admin';
 const ADMIN_PATH = /^\/admin\/?$/;
@@ -130,10 +130,16 @@ function adminReportItem(r) {
   when.textContent = Number.isFinite(at) ? new Date(at).toLocaleString() : '';
   if (Number.isFinite(at)) when.dateTime = new Date(at).toISOString();
   const reason = document.createElement('b');
-  reason.textContent = REPORT_REASONS.includes(r.reason) ? t('report.reason.' + r.reason) : String(r.reason);
+  const nameReport = r.reason === PUZZLE_NAME_REPORT_REASON;
+  reason.textContent = REPORT_REASONS.includes(r.reason) || nameReport ? t('report.reason.' + r.reason) : String(r.reason);
   head.append(when, reason);
   const gameId = String(r.gameId || '');
-  if (GAME_PATH.test('/g/' + gameId)) {
+  if (nameReport) {
+    // milestone 14: a name in a puzzle list or on the leaderboard (the puzzle id is 10 hex digits: shown as text)
+    const where = document.createElement('code');
+    where.textContent = r.kind === 'puzzle' ? t('admin.where.puzzle', { id: String(r.puzzleId) }) : t('admin.where.leaderboard');
+    head.append(where);
+  } else if (GAME_PATH.test('/g/' + gameId)) {
     const link = document.createElement('a');
     link.href = '/g/' + gameId;
     link.target = '_blank';
@@ -156,6 +162,19 @@ function adminReportItem(r) {
   text.dir = 'auto';
   text.textContent = r.text ? String(r.text) : t('admin.noText');
   if (!r.text) text.classList.add('muted');
+  if (nameReport) {
+    text.textContent = t('admin.reportedName') + ' ';
+    text.classList.remove('muted');
+    const name = document.createElement('bdi');
+    name.textContent = String(r.name || '');
+    text.append(name);
+    if (r.removed) {
+      const chip = document.createElement('span');
+      chip.className = 'achip';
+      chip.textContent = t('admin.entryRemoved');
+      head.append(chip);
+    }
+  }
   const row = document.createElement('div');
   row.className = 'arow';
   const button = (label, action, cls) => {
@@ -175,6 +194,7 @@ function adminReportItem(r) {
   } else {
     row.append(button(t(r.handled ? 'admin.markOpen' : 'admin.markHandled'), r.handled ? 'reopen' : 'handled'));
     if (GAME_PATH.test('/g/' + gameId)) row.append(button(t('admin.takedown'), 'takedown'));
+    if (nameReport && !r.removed) row.append(button(t('admin.removeEntry'), 'remove-entry', 'danger'));
   }
   li.append(head, text, row);
   return li;
@@ -204,6 +224,17 @@ async function adminAction(action, id) {
     if (!adminCheckAnswer(res)) return;
     r.handled = action === 'handled';
     adminRender();
+    return;
+  }
+  if (action === 'remove-entry') {
+    const res = await adminFetch('/api/admin/puzzle-entries/remove', r.kind === 'puzzle' ? { kind: 'puzzle', puzzleId: r.puzzleId, entry: r.entry } : { kind: 'leaderboard', entry: r.entry });
+    admin.busy = false;
+    if (!adminCheckAnswer(res)) return;
+    for (const x of admin.reports) {
+      if (x.reason === r.reason && x.kind === r.kind && x.puzzleId === r.puzzleId && x.entry === r.entry) Object.assign(x, { removed: true, handled: true });
+    }
+    adminRender();
+    adminMessage(t(res.data && res.data.existed ? 'admin.entryRemoved' : 'admin.entryGone'), true);
     return;
   }
   if (action === 'takedown-yes') {

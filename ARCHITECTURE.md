@@ -364,6 +364,50 @@ Details, rules and the mining log: PUZZLES.md.
 - Scripts (not in `npm test`): `puzzles:mine` (stored games → candidates), `puzzles:build` (candidates → the shipped
   file, with bot-level difficulty), `puzzles:verify` (re-proves the file; CI runs a daily sample of 20).
 
+## Puzzle results and the leaderboard (milestone 14)
+After a puzzle is finished on the site (solved, or Show solution) the page shows who else solved it; a leaderboard
+counts points. Details of the requests: PROTOCOL.md, "Puzzle results and the leaderboard". Not in the offline file.
+- `src/puzzle-results.js` (shared, pure): outcomes, `LEADERBOARD_POINTS` (Easy 1, Medium 2, Hard 3), the limits
+  (`PUZZLE_RESULT_LIMITS`: 200 records per puzzle, 10 names, top 50, request counts), `leaderboardWeekStart` (Monday
+  00:00 UTC), `leaderboardPoints` (only a solve with at most the first hint), `puzzleResultCompare` (best result first)
+  and the request checks.
+- `server/puzzle-check.js`: `puzzleResultValid` replays a reported move list through the engine and the page's own
+  `PuzzlePlay` (src/puzzles.js): player moves must be accepted, defender moves must be exactly `PuzzlePlay.reply`'s
+  (deterministic, so the page and the server agree), and the last move must finish the puzzle. Show solution needs
+  legal moves only. No rule is changed or duplicated: the same engine and solver decide.
+- `worker/puzzle-host.js`: `PuzzleHost`, one per puzzle (`PuzzleDO`, named by the puzzle id; every call passes the id,
+  which the object stores under `id` for its alarm). Records keyed by the token hash (`r:<hash>`), the best result
+  kept; anonymous `counts` (clean / hinted / gave up) that survive eviction (least recently updated first, above 200)
+  and expiry; `o:<hash>` the time the puzzle was opened (time to result); `n:<hash>` a points notification not yet
+  delivered. Points are decided here: only the token's first result on the puzzle can earn them, so seeing the solution
+  and solving again later earns nothing. Stats are given only to a token that has a record.
+- `worker/leaderboard-host.js`: `LeaderboardHost` (`LeaderboardDO`, one instance `global`): the gate every puzzle
+  request passes (keyed token hash: HMAC with a random key that is kept, so a browser has the same hash in every
+  puzzle object; rate limits per token hash and per address hash, with `rateLimit` from `src/protocol.js`), `award`
+  (idempotent by `a:<hash>:<puzzle id>`; the points and the solve time come from the puzzle object, so points are fixed
+  at solve time and a late delivery counts for the week of the solve), `board` (top 50 of those who show their name,
+  equal points share a rank, plus the asker's own row), delete, visibility, admin removal and an hourly cleanup.
+  **One object for now**: every puzzle request and every board passes it, and a board sorts all entries (kept in
+  memory between requests). If it ever gets busy it can be split: the gate (hash and limits) into its own object, or
+  sharded by token hash, and the board into per-week objects with a cached top list.
+- `worker/puzzle-routes.js` (pure HTTP side, like `worker/moderation.js`); `worker/index.js` wires it (`/api/puzzles/*`,
+  `/api/leaderboard`), imports `puzzles/classic.json` to know each puzzle, and adds `PuzzleDO`, `LeaderboardDO`
+  (migration `v6`) and the name-report methods of `ReportsDO`. Reports: `ReportsHost.addNameReport` (reason
+  `puzzleName`, with the name as shown and the entry's public id; "once per entry" by a salted hash of target and token
+  hash), `markEntryRemoved`; admin route `POST /api/admin/puzzle-entries/remove`.
+- Page: `src/puzzle-social.js` (requests; the stats box and the leaderboard table, built with `createElement` and
+  `textContent` only: names never go through HTML, `test/names-page.test.js`). `src/ui.js`, section "Milestone 14":
+  the token in the puzzle progress (`token`, and `sent`: puzzles whose result was sent; both survive Reset progress),
+  "opened" on every puzzle start, the result on solving or Show solution (hints = the most ever used on the puzzle,
+  at most 2), the box under the disks in hand once the puzzle is finished, the Leaderboard button (panel and result
+  card) and window, Settings "Show my name in puzzle lists" (`settings.puzzleNames`, default on; sent for the puzzles
+  in the progress) and "Delete my puzzle results" (deletes, then forgets the token). `src/admin.js` lists name reports
+  and removes entries.
+- Tests: `test/puzzle-results.test.js` (validation, best result, eviction, points and their rules, weeks with fake time,
+  retried and repeated notifications, visibility, top 50 and own rank, delete, retention, time spent, rate limits,
+  nothing secret stored or returned, wake-up, name reports and removal, the DO wrappers' methods), the policy test, and
+  the browser test (two profiles).
+
 ## Retention
 Every period is in `src/retention.js` (`RETENTION`), the one place the privacy policy should quote:
 
@@ -377,11 +421,17 @@ Every period is in `src/retention.js` (`RETENTION`), the one place the privacy p
 | A report (game id, reason code, text, time, handled flag; `ReportsDO`) | 90 days after it was made | `reportMs` (also `REPORT_LIMITS.keepMs`) |
 | "Once per game" check for reports: a salted SHA-256 of game id and seat token | 90 days, like the report | `reportMs` |
 | Report and failed admin sign-in counts per client: a keyed hash of the address and the times | 1 hour | `reportAddressMs` |
+| A puzzle result: keyed hash of the puzzle token, name at the time, show flag, outcome, hint steps, wrong moves, time, dates (`PuzzleDO`) | 365 days after its last update | `puzzleRecordMs` |
+| A leaderboard entry and the list of puzzles that earned its points (`LeaderboardDO`) | 365 days after its last update | `leaderboardEntryMs` |
+| The time a puzzle was opened (to measure the time to the result) | at most 24 hours (used up by the result) | `puzzleOpenedMs` |
+| Puzzle request counts per token hash and per address hash | 1 hour | `puzzleRequestCountMs` |
 
 Not on a timer, for completeness: the lobby's per-socket data (browser token, address hash, Play now entry) lives in the
 socket's attachment and goes when the socket closes. In the browser (not on the server), settings and seat tokens
-and puzzle progress (`turrifex.puzzles.v1`) stay in localStorage until the person clears them; the admin token stays in sessionStorage until its tab closes.
-No addresses are stored with games or reports. Logs hold only our own error lines (see milestone 9), never tokens,
+and puzzle progress (`turrifex.puzzles.v1`, with the puzzle token since milestone 14) stay in localStorage until the person clears them; the admin token stays in sessionStorage until its tab closes.
+No addresses are stored with games, reports or puzzle results. The anonymous per-puzzle totals (how many solved, solved
+without hints, gave up) are kept when records are evicted or expire; a player's own delete takes their result out of
+them. Logs hold only our own error lines (see milestone 9), never tokens,
 names, game ids, game contents or addresses. A stored finished game still holds the seat tokens (needed for the
 rematch, reports and deletion); they never leave the server. A game is deleted earlier when a player deletes it
 (finished games only) or the admin takes it down. The Privacy Policy (`src/legal.js`) fills its periods in from

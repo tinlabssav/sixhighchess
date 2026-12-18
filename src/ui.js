@@ -18,6 +18,7 @@ import { LobbyConnection, lobbyToken } from './lobby-client.js';
 import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
+import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard } from './puzzle-social.js';
 import { puzzleProgress, recordPuzzleHints, puzzleRefutation, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
@@ -42,7 +43,7 @@ const DISK = {
 // name: the player's name for online games (a guest name such as Guest4821 until one is chosen); nameSeen: the browser
 // has a confirmed name (saved, or the "Your name" window dismissed), so that window does not open again.
 const DEFAULT_SETTINGS = { firstPlayer: 'r', drawOnThreefold: true, language: null, arrowUpMore: false, name: null, nameSeen: false, newGame: null, settingsVersion: SETTINGS_VERSION };
-const OVERLAYS = ['newgame', 'namepop', 'leavegame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal'];
+const OVERLAYS = ['newgame', 'namepop', 'leavegame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal', 'leaderboard'];
 const LIFT = 26; // how far selected disks rise above the tower
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -108,6 +109,7 @@ function loadSettings() {
   // each game window's remembered values; the first time, from the old single New game window's settings
   s.newGame = newGameSettings(s);
   s.nameSeen = s.nameSeen === true;
+  s.puzzleNames = s.puzzleNames !== false; // milestone 14: "Show my name in puzzle lists", on by default
   const name = checkName(s.name);
   s.name = name.ok ? name.name : null; // a stored name that is no longer valid is replaced by a new guest name when needed
   return s;
@@ -188,6 +190,7 @@ function writeForms() {
   byId('threefold').checked = settings.drawOnThreefold;
   byId('playerName').value = settings.name || '';
   byId('nameMsg').textContent = '';
+  byId('puzzleNames').checked = settings.puzzleNames;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1222,7 +1225,8 @@ function startPuzzle(p, note = '') {
   clearTimeout(puzzleView && puzzleView.timer);
   cancelRefute();
   session = new PuzzleSession(p);
-  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false };
+  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null };
+  puzzleResultOpened(p);
   const pr = puzzleProgressGet();
   if (pr.band !== p.band) {
     pr.band = p.band;
@@ -1353,6 +1357,7 @@ function puzzleSolved() {
     pr.solved[session.puzzle.id] = true;
     recordPuzzleHints(pr, session.puzzle.id, session.hintSteps);
     puzzleProgressSave();
+    puzzleResultSend(session, 'solved');
   }
   setNotice('');
   render();
@@ -1376,6 +1381,7 @@ function puzzleShowSolution() {
   const s = session;
   clearTimeout(puzzleView.timer);
   cancelRefute();
+  if (s.phase !== 'solved' && s.phase !== 'shown') puzzleResultSend(s, 'gaveUp'); // the moves before the solution is shown
   recordPuzzleHints(puzzleProgressGet(), s.puzzle.id, PUZZLE_HINT_STEPS.solution);
   puzzleProgressSave();
   const step = () => {
@@ -1407,7 +1413,9 @@ function puzzleRetry() {
 
 function puzzleResetProgress() {
   const band = puzzleProgressGet().band;
-  puzzleProgressState = puzzleProgress({ band, bad: puzzleProgressGet().bad });
+  const old = puzzleProgressGet();
+  // the token and the list of results sent stay, so that "Delete my puzzle results" still finds them
+  puzzleProgressState = puzzleProgress({ band, bad: old.bad, token: old.token, sent: old.sent });
   puzzleProgressSave();
   puzzleView.resetAsk = false;
   startPuzzle(puzzlePick(band, null));
@@ -1467,6 +1475,7 @@ function renderPuzzlePanel() {
       ? `<span class="ask">${t('pz.resetAsk')}</span><button type="button" class="linkbtn" data-pz="reset-yes">${t('btn.resetProgress')}</button>` +
         `<button type="button" class="linkbtn quiet" data-pz="reset-no">${t('btn.cancel')}</button>`
       : `<button type="button" class="linkbtn quiet" data-pz="reset">${t('btn.resetProgress')}</button>`) +
+    (onlineAvailable() ? `<button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button>` : '') +
     `</div>` +
     (puzzleView.note ? `<p class="pznote small">${puzzleView.note}</p>` : '') +
     (puzzleView.allSolved ? `<p class="pznote small">${t('pz.allSolved')}</p>` : '');
@@ -1476,7 +1485,8 @@ function renderPuzzlePanel() {
     .join('');
   if (!puzzleView.review) {
     bottom.className = 'pside pzhands';
-    bottom.innerHTML = hands;
+    bottom.innerHTML = hands + '<div class="pzstats" id="pzstats" aria-live="polite"></div>';
+    renderPuzzleStats();
     return;
   }
   const bad = Boolean(pr.bad[p.id]);
@@ -1488,7 +1498,9 @@ function renderPuzzlePanel() {
     `<p class="small">${t('pz.review.solution')} <code>${p.line.map((m) => escapeAttr(showNotation(m))).join(' ')}</code></p>` +
     `<p class="small muted">${escapeAttr(kind)} · ${t('pz.band.' + p.band)} · level ${p.level === null || p.level === undefined ? '-' : p.level} · ${escapeAttr(p.source || '')}</p>` +
     `<div class="row"><button type="button" data-pz="bad"${bad ? ' class="primary"' : ''}>${t(bad ? 'pz.review.marked' : 'pz.review.mark')}</button>` +
-    `<button type="button" data-pz="export">${t('pz.review.export', { n: nBad })}</button></div></div>`;
+    `<button type="button" data-pz="export">${t('pz.review.export', { n: nBad })}</button></div></div>` +
+    '<div class="pzstats" id="pzstats" aria-live="polite"></div>';
+  renderPuzzleStats();
 }
 
 function renderPuzzleActions() {
@@ -1543,7 +1555,9 @@ function renderPuzzleBanner() {
   el.innerHTML =
     `<div class="bcard ${s.solved ? s.puzzle.side : 'draw'}"><h2>${title}</h2><p>${sub}</p>` +
     `<div class="brow"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
-    `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
+    `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div>` +
+    (onlineAvailable() ? `<p class="small"><button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button></p>` : '') +
+    `</div>`;
 }
 
 function onPuzzleClick(b) {
@@ -1563,6 +1577,149 @@ function onPuzzleClick(b) {
   } else if (what === 'reset-yes') puzzleResetProgress();
   else if (what === 'bad') puzzleToggleBad();
   else if (what === 'export') puzzleExportMarks();
+  else if (what === 'leaderboard') openLeaderboard();
+}
+
+// ------------------------------------------------------------------------------------------------
+// Milestone 14: puzzle results on the server (who else solved a puzzle) and the leaderboard. Only on the site, never in
+// the offline single file (onlineAvailable). The browser's random puzzle token is kept in the puzzle progress; the
+// server keeps only a keyed hash of it. Nothing about other players is shown before the player has finished the puzzle
+// (the server gives stats only to a browser that has sent a result). Names are drawn by src/puzzle-social.js with
+// textContent only.
+// ------------------------------------------------------------------------------------------------
+
+const puzzleReportedEntries = new Set(); // "kind:entry" reported from this page
+let lbPeriod = 'week';
+let lbSeq = 0;
+
+/** This browser's puzzle token; made (and saved) the first time it is needed. */
+function puzzleToken() {
+  const pr = puzzleProgressGet();
+  if (!pr.token) {
+    pr.token = newToken();
+    puzzleProgressSave();
+  }
+  return pr.token;
+}
+
+/** "Puzzle opened": lets the server measure the time to the result. Nothing is shown from it. */
+function puzzleResultOpened(p) {
+  if (!onlineAvailable()) return;
+  puzzleSocialPost(`/api/puzzles/${p.id}/open`, { token: puzzleToken() });
+}
+
+/**
+ * Sends a finished puzzle (solved, or gaveUp when the solution is shown) with its moves; the server replays them. The
+ * hint steps are the most ever used on this puzzle in this browser (so a solve after seeing the solution earlier never
+ * counts as one without hints), at most 2. The answer's stats are shown in the panel.
+ */
+async function puzzleResultSend(s, outcome) {
+  if (!onlineAvailable()) return;
+  const id = s.puzzle.id;
+  const pr = puzzleProgressGet();
+  const hints = Math.min(2, Math.max(s.hintSteps, pr.hints[id] || 0));
+  const body = { token: puzzleToken(), outcome, hints, attempts: s.attempts, moves: s.play.played.slice(), name: myName(), show: settings.puzzleNames };
+  const res = await puzzleSocialPost(`/api/puzzles/${id}/result`, body);
+  if (res.status !== 200 || !res.data || !res.data.stats) return; // ignored or unreachable: show nothing
+  pr.sent[id] = true;
+  puzzleProgressSave();
+  if (session === s && puzzleView) {
+    puzzleView.stats = res.data.stats;
+    renderPuzzleStats();
+  }
+}
+
+/** Fills the "who else solved it" box, only once this puzzle is finished on the board. */
+function renderPuzzleStats() {
+  const el = byId('pzstats');
+  if (!el) return;
+  const s = session;
+  const finished = s instanceof PuzzleSession && (s.solved || s.phase === 'shown');
+  puzzleSocialRenderStats(el, finished && puzzleView && puzzleView.stats, {
+    report: (entry) => puzzleReportName('puzzle', entry, s.puzzle.id),
+    reported: (entry) => puzzleReportedEntries.has('puzzle:' + entry),
+    openLeaderboard,
+  });
+}
+
+/** Reports a shown name (reason "offensive name in a puzzle list"). Resolves to true when it is (or already was) sent. */
+async function puzzleReportName(kind, entry, puzzleId) {
+  const body = { token: puzzleToken(), kind, entry };
+  if (kind === 'puzzle') body.puzzleId = puzzleId;
+  const res = await puzzleSocialPost('/api/puzzles/report', body);
+  const ok = res.status === 200 || (res.data && res.data.error === 'ALREADY_REPORTED');
+  if (ok) puzzleReportedEntries.add(kind + ':' + entry);
+  return ok;
+}
+
+function openLeaderboard() {
+  if (!onlineAvailable()) return;
+  showOverlay('leaderboard');
+  loadLeaderboard(lbPeriod);
+}
+
+async function loadLeaderboard(period) {
+  lbPeriod = period;
+  const seq = ++lbSeq;
+  document.querySelectorAll('input[name="lbperiod"]').forEach((el) => (el.checked = el.value === period));
+  const body = byId('lb-body');
+  body.replaceChildren();
+  byId('lb-msg').textContent = t('lb.loading');
+  const req = { period };
+  const pr = puzzleProgressGet();
+  if (pr.token) req.token = pr.token;
+  const res = await puzzleSocialPost('/api/leaderboard', req);
+  if (seq !== lbSeq) return;
+  if (res.status !== 200 || !res.data || !Array.isArray(res.data.top)) {
+    byId('lb-msg').textContent = t('lb.failed');
+    return;
+  }
+  byId('lb-msg').textContent = '';
+  puzzleSocialRenderBoard(body, res.data, {
+    report: (entry) => puzzleReportName('leaderboard', entry),
+    reported: (entry) => puzzleReportedEntries.has('leaderboard:' + entry),
+  });
+}
+
+/** The puzzle ids this browser may have results for on the server. */
+function puzzleIdsOfProgress() {
+  const pr = puzzleProgressGet();
+  return [...new Set([...Object.keys(pr.sent), ...Object.keys(pr.solved), ...Object.keys(pr.attempts), ...Object.keys(pr.hints)])];
+}
+
+/** Settings, "Show my name in puzzle lists": saved, and sent for the results already on the server. */
+function setPuzzleNames(on) {
+  settings.puzzleNames = on;
+  saveSettings();
+  const pr = puzzleProgressGet();
+  if (!onlineAvailable() || !pr.token) return;
+  puzzleSocialPost('/api/puzzles/visibility', { token: pr.token, ids: puzzleIdsOfProgress(), show: on, name: settings.name || null });
+}
+
+/**
+ * Settings, "Delete my puzzle results": deletes this browser's results for every puzzle in its progress and its
+ * leaderboard entry, then starts a new token (the old one is forgotten). The progress in this browser stays.
+ */
+async function deletePuzzleResults() {
+  const pr = puzzleProgressGet();
+  const msg = byId('pzdel-msg');
+  byId('pzdel-ask').hidden = true;
+  if (!pr.token) {
+    msg.textContent = t('set.deleted');
+    return;
+  }
+  msg.textContent = '';
+  const res = await puzzleSocialPost('/api/puzzles/delete', { token: pr.token, ids: puzzleIdsOfProgress() });
+  if (res.status !== 200) {
+    msg.textContent = t('set.deleteFailed');
+    return;
+  }
+  pr.token = null;
+  pr.sent = {};
+  puzzleProgressSave();
+  if (puzzleView) puzzleView.stats = null;
+  msg.textContent = t('set.deleted');
+  if (session) render();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1609,6 +1766,7 @@ function newGameAgain() {
 function showOnlineButtons() {
   const can = onlineAvailable();
   byId('btn-lobby').hidden = !can;
+  byId('puzzlesettings').hidden = !can; // milestone 14: puzzle results need the server
   for (const box of document.querySelectorAll('[data-home]')) {
     const def = HOME_BOXES.find((b) => b.id === box.dataset.home);
     box.hidden = Boolean(def && def.online && !can);
@@ -2648,6 +2806,15 @@ function bindEvents() {
     if (file) loadGameFile(file);
   });
   byId('settings-close').addEventListener('click', closeOverlays);
+  byId('puzzleNames').addEventListener('change', (e) => setPuzzleNames(e.target.checked));
+  byId('btn-pzdel').addEventListener('click', () => {
+    byId('pzdel-ask').hidden = false;
+    byId('pzdel-msg').textContent = '';
+  });
+  byId('btn-pzdel-no').addEventListener('click', () => (byId('pzdel-ask').hidden = true));
+  byId('btn-pzdel-yes').addEventListener('click', deletePuzzleResults);
+  byId('lb-close').addEventListener('click', closeOverlays);
+  document.querySelectorAll('input[name="lbperiod"]').forEach((el) => el.addEventListener('change', () => loadLeaderboard(el.value)));
   // Your name: checked and saved when the field is left, Enter is pressed or Settings is closed (commitName)
   byId('playerName').addEventListener('input', () => {
     byId('nameMsg').classList.remove('bad');

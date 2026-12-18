@@ -425,6 +425,23 @@ label.stacked { display: block; margin: 12px 0 6px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
 
+/* Milestone 14: who else solved a puzzle (after finishing), the puzzle leaderboard, the puzzle settings */
+.pzstats:empty { display: none; }
+.pzstats { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.pzstats p { margin: 4px 0; }
+.pzstathead { font-weight: 600; }
+.pznames .pzname { white-space: nowrap; }
+.pzreport { font-size: 12px; margin-left: 4px; padding: 0 2px; }
+.lbbody { max-height: 55vh; overflow: auto; margin: 8px 0; }
+.lbtable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.lbtable th { text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); padding: 4px 6px; }
+.lbtable td { padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.lbtable td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.lbtable th:nth-child(1), .lbtable th:nth-child(3), .lbtable th:nth-child(4) { text-align: right; }
+.lbtable tr.me td { color: var(--accent); font-weight: 600; }
+.lbname { overflow-wrap: anywhere; }
+.pzsettings .pzdelask { margin: 6px 0; }
+
 </style>
 </head>
 <body>
@@ -667,7 +684,31 @@ label.stacked { display: block; margin: 12px 0 6px; }
       <p id="nameMsg" class="namemsg" role="status"></p>
       <p id="nameHint" class="muted small" data-i18n="set.nameHint"></p>
     </fieldset>
+    <fieldset id="puzzlesettings" class="pzsettings">
+      <legend data-i18n="btn.puzzles">Puzzles</legend>
+      <label class="check"><input type="checkbox" id="puzzleNames"> <span data-i18n="set.puzzleNames">Show my name in puzzle lists</span></label>
+      <p class="muted small" data-i18n="set.puzzleNamesHint"></p>
+      <button type="button" class="linkbtn" id="btn-pzdel" data-i18n="btn.deletePuzzleResults">Delete my puzzle results</button>
+      <div id="pzdel-ask" class="pzdelask" role="alertdialog" aria-describedby="pzdel-text" hidden>
+        <p id="pzdel-text" class="small" data-i18n="set.deleteAsk"></p>
+        <div class="row"><button type="button" class="danger" id="btn-pzdel-yes" data-i18n="set.deleteYes">Delete</button><button type="button" id="btn-pzdel-no" data-i18n="btn.cancel">Cancel</button></div>
+      </div>
+      <p id="pzdel-msg" class="muted small" role="status"></p>
+    </fieldset>
     <button type="button" class="linkbtn quiet" id="btn-gamesettings" data-i18n="btn.gameSettings">Game settings</button>
+  </div>
+</div>
+
+<div id="leaderboard" class="overlay" hidden>
+  <div class="card wide" role="dialog" aria-labelledby="lb-title">
+    <div class="cardhead"><h2 id="lb-title" data-i18n="lb.title">Puzzle leaderboard</h2><button type="button" id="lb-close" data-i18n="btn.close">Close</button></div>
+    <div class="seg" role="radiogroup" aria-labelledby="lb-title">
+      <label><input type="radio" name="lbperiod" value="week" checked><span data-i18n="lb.week">This week</span></label>
+      <label><input type="radio" name="lbperiod" value="all"><span data-i18n="lb.all">All time</span></label>
+    </div>
+    <p id="lb-msg" class="muted small" role="status"></p>
+    <div id="lb-body" class="lbbody"></div>
+    <p class="muted small" data-i18n="lb.rules"></p>
   </div>
 </div>
 
@@ -2212,6 +2253,45 @@ const STRINGS = {
     'legal.licence': 'Read the font licence (SIL Open Font License 1.1)',
     'dur.days': { one: '{n} day', other: '{n} days' },
     'dur.hours': { one: '{n} hour', other: '{n} hours' },
+    // milestone 14: puzzle results and the leaderboard
+    'btn.leaderboard': 'Leaderboard',
+    'lb.title': 'Puzzle leaderboard',
+    'lb.week': 'This week',
+    'lb.all': 'All time',
+    'lb.rank': 'Rank',
+    'lb.name': 'Name',
+    'lb.points': 'Points',
+    'lb.solved': 'Puzzles solved',
+    'lb.empty': 'No points yet. Solve a puzzle to be the first.',
+    'lb.you': 'You',
+    'lb.hiddenNote': 'Only you see your own row: your name is hidden in puzzle lists (Settings).',
+    'lb.rules': 'Points: Easy 1, Medium 2, Hard 3, once per puzzle, for a solve with at most the first hint (the second hint or the solution gives none). The week starts on Monday at 00:00 UTC. Only players who show their name are listed.',
+    'lb.loading': 'Loading…',
+    'lb.failed': 'The leaderboard could not be loaded. Try again later.',
+    'ps.youAndOthers': { one: 'You and {n} other player solved this puzzle.', other: 'You and {n} others solved this puzzle.' },
+    'ps.firstSolver': 'You are the first to solve this puzzle.',
+    'ps.othersSolved': { one: '{n} player solved this puzzle.', other: '{n} players solved this puzzle.' },
+    'ps.alsoSolved': 'Also solved by:',
+    'ps.andMore': { one: 'and {n} more', other: 'and {n} more' },
+    'ps.cleanShare': '{pct}% of them solved it without a hint.',
+    'ps.gaveUp': { one: '{n} player gave up.', other: '{n} players gave up.' },
+    'ps.report': 'Report',
+    'ps.reported': 'Reported',
+    'ps.reportFailed': 'Could not report',
+    'set.puzzleNames': 'Show my name in puzzle lists',
+    'set.puzzleNamesHint': 'Players who finish a puzzle you solved, and the leaderboard, show your name. When it is off you are still counted, without your name.',
+    'btn.deletePuzzleResults': 'Delete my puzzle results',
+    'set.deleteAsk': 'Delete your puzzle results and leaderboard points from the server? Your progress in this browser stays.',
+    'set.deleteYes': 'Delete',
+    'set.deleted': 'Your puzzle results were deleted from the server.',
+    'set.deleteFailed': 'Deleting failed. Try again later.',
+    'report.reason.puzzleName': 'Offensive name in a puzzle list',
+    'admin.removeEntry': 'Remove entry',
+    'admin.entryRemoved': 'Entry removed',
+    'admin.reportedName': 'Reported name:',
+    'admin.where.puzzle': 'Puzzle {id}',
+    'admin.where.leaderboard': 'Leaderboard',
+    'admin.entryGone': 'The entry no longer existed.',
   },
 
   hu: {
@@ -2657,6 +2737,45 @@ const STRINGS = {
     'legal.licence': 'A betűtípusok licence (SIL Open Font License 1.1)',
     'dur.days': '{n} nap',
     'dur.hours': '{n} óra',
+    // milestone 14: puzzle results and the leaderboard
+    'btn.leaderboard': 'Ranglista',
+    'lb.title': 'Feladvány-ranglista',
+    'lb.week': 'Ezen a héten',
+    'lb.all': 'Mindenkori',
+    'lb.rank': 'Helyezés',
+    'lb.name': 'Név',
+    'lb.points': 'Pont',
+    'lb.solved': 'Megoldott feladvány',
+    'lb.empty': 'Még nincs pont. Oldj meg egy feladványt, és te leszel az első.',
+    'lb.you': 'Te',
+    'lb.hiddenNote': 'A saját sorodat csak te látod: a neved rejtve van a feladványlistákban (Beállítások).',
+    'lb.rules': 'Pontok: Könnyű 1, Közepes 2, Nehéz 3, feladványonként egyszer, legfeljebb az első segítséggel elért megoldásért (a második segítség vagy a megoldás megnézése után nincs pont). A hét hétfőn 00:00-kor (UTC) kezdődik. Csak azok szerepelnek a listán, akik megjelenítik a nevüket.',
+    'lb.loading': 'Betöltés…',
+    'lb.failed': 'A ranglistát nem sikerült betölteni. Próbáld újra később.',
+    'ps.youAndOthers': { other: 'Rajtad kívül még {n} játékos oldotta meg ezt a feladványt.' },
+    'ps.firstSolver': 'Te vagy az első, aki megoldotta ezt a feladványt.',
+    'ps.othersSolved': { other: '{n} játékos oldotta meg ezt a feladványt.' },
+    'ps.alsoSolved': 'Megoldotta még:',
+    'ps.andMore': { other: 'és még {n} játékos' },
+    'ps.cleanShare': 'Közülük {pct}% segítség nélkül oldotta meg.',
+    'ps.gaveUp': { other: '{n} játékos feladta.' },
+    'ps.report': 'Jelentés',
+    'ps.reported': 'Jelentve',
+    'ps.reportFailed': 'Nem sikerült jelenteni',
+    'set.puzzleNames': 'A nevem jelenjen meg a feladványlistákban',
+    'set.puzzleNamesHint': 'Azok a játékosok, akik befejeznek egy általad megoldott feladványt, és a ranglista is látják a nevedet. Ha kikapcsolod, továbbra is beleszámítasz, de név nélkül.',
+    'btn.deletePuzzleResults': 'Feladványeredményeim törlése',
+    'set.deleteAsk': 'Törlöd a feladványeredményeidet és a ranglistapontjaidat a szerverről? A böngészőben tárolt haladásod megmarad.',
+    'set.deleteYes': 'Törlés',
+    'set.deleted': 'A feladványeredményeidet töröltük a szerverről.',
+    'set.deleteFailed': 'A törlés nem sikerült. Próbáld újra később.',
+    'report.reason.puzzleName': 'Sértő név egy feladványlistában',
+    'admin.removeEntry': 'Bejegyzés eltávolítása',
+    'admin.entryRemoved': 'Bejegyzés eltávolítva',
+    'admin.reportedName': 'Jelentett név:',
+    'admin.where.puzzle': 'Feladvány: {id}',
+    'admin.where.leaderboard': 'Ranglista',
+    'admin.entryGone': 'A bejegyzés már nem létezett.',
   },
 
   de: {
@@ -3102,6 +3221,45 @@ const STRINGS = {
     'legal.licence': 'Die Schriftlizenz lesen (SIL Open Font License 1.1)',
     'dur.days': { one: '{n} Tag', other: '{n} Tage' },
     'dur.hours': { one: '{n} Stunde', other: '{n} Stunden' },
+    // milestone 14: puzzle results and the leaderboard
+    'btn.leaderboard': 'Rangliste',
+    'lb.title': 'Rätsel-Rangliste',
+    'lb.week': 'Diese Woche',
+    'lb.all': 'Gesamt',
+    'lb.rank': 'Platz',
+    'lb.name': 'Name',
+    'lb.points': 'Punkte',
+    'lb.solved': 'Gelöste Rätsel',
+    'lb.empty': 'Noch keine Punkte. Löse ein Rätsel und sei der Erste.',
+    'lb.you': 'Du',
+    'lb.hiddenNote': 'Nur du siehst deine eigene Zeile: Dein Name ist in Rätsellisten ausgeblendet (Einstellungen).',
+    'lb.rules': 'Punkte: Leicht 1, Mittel 2, Schwer 3, einmal pro Rätsel, für eine Lösung mit höchstens dem ersten Hinweis (nach dem zweiten Hinweis oder der Lösung gibt es keine). Die Woche beginnt montags um 00:00 UTC. Aufgeführt werden nur Spieler, die ihren Namen zeigen.',
+    'lb.loading': 'Wird geladen…',
+    'lb.failed': 'Die Rangliste konnte nicht geladen werden. Versuche es später noch einmal.',
+    'ps.youAndOthers': { one: 'Du und {n} weiterer Spieler habt dieses Rätsel gelöst.', other: 'Du und {n} weitere Spieler habt dieses Rätsel gelöst.' },
+    'ps.firstSolver': 'Du hast dieses Rätsel als Erster gelöst.',
+    'ps.othersSolved': { one: '{n} Spieler hat dieses Rätsel gelöst.', other: '{n} Spieler haben dieses Rätsel gelöst.' },
+    'ps.alsoSolved': 'Ebenfalls gelöst von:',
+    'ps.andMore': { one: 'und {n} weiterer', other: 'und {n} weitere' },
+    'ps.cleanShare': '{pct} % von ihnen haben es ohne Hinweis gelöst.',
+    'ps.gaveUp': { one: '{n} Spieler hat aufgegeben.', other: '{n} Spieler haben aufgegeben.' },
+    'ps.report': 'Melden',
+    'ps.reported': 'Gemeldet',
+    'ps.reportFailed': 'Melden fehlgeschlagen',
+    'set.puzzleNames': 'Meinen Namen in Rätsellisten zeigen',
+    'set.puzzleNamesHint': 'Spieler, die ein von dir gelöstes Rätsel beenden, und die Rangliste zeigen deinen Namen. Ist es aus, wirst du weiter mitgezählt, aber ohne Namen.',
+    'btn.deletePuzzleResults': 'Meine Rätselergebnisse löschen',
+    'set.deleteAsk': 'Deine Rätselergebnisse und Ranglistenpunkte vom Server löschen? Dein Fortschritt in diesem Browser bleibt.',
+    'set.deleteYes': 'Löschen',
+    'set.deleted': 'Deine Rätselergebnisse wurden vom Server gelöscht.',
+    'set.deleteFailed': 'Löschen fehlgeschlagen. Versuche es später noch einmal.',
+    'report.reason.puzzleName': 'Beleidigender Name in einer Rätselliste',
+    'admin.removeEntry': 'Eintrag entfernen',
+    'admin.entryRemoved': 'Eintrag entfernt',
+    'admin.reportedName': 'Gemeldeter Name:',
+    'admin.where.puzzle': 'Rätsel {id}',
+    'admin.where.leaderboard': 'Rangliste',
+    'admin.entryGone': 'Der Eintrag existierte nicht mehr.',
   },
 
   fr: {
@@ -3547,6 +3705,45 @@ const STRINGS = {
     'legal.licence': 'Lire la licence des polices (SIL Open Font License 1.1)',
     'dur.days': { one: '{n} jour', other: '{n} jours' },
     'dur.hours': { one: '{n} heure', other: '{n} heures' },
+    // milestone 14: puzzle results and the leaderboard
+    'btn.leaderboard': 'Classement',
+    'lb.title': 'Classement des problèmes',
+    'lb.week': 'Cette semaine',
+    'lb.all': 'Depuis toujours',
+    'lb.rank': 'Rang',
+    'lb.name': 'Nom',
+    'lb.points': 'Points',
+    'lb.solved': 'Problèmes résolus',
+    'lb.empty': 'Aucun point pour l’instant. Résolvez un problème pour être le premier.',
+    'lb.you': 'Vous',
+    'lb.hiddenNote': 'Vous seul voyez votre ligne : votre nom est masqué dans les listes des problèmes (Paramètres).',
+    'lb.rules': 'Points : Facile 1, Moyen 2, Difficile 3, une fois par problème, pour une solution trouvée avec au plus le premier indice (le deuxième indice ou la solution n’en donne aucun). La semaine commence le lundi à 00:00 UTC. Seuls les joueurs qui affichent leur nom sont listés.',
+    'lb.loading': 'Chargement…',
+    'lb.failed': 'Le classement n’a pas pu être chargé. Réessayez plus tard.',
+    'ps.youAndOthers': { one: 'Vous et {n} autre joueur avez résolu ce problème.', other: 'Vous et {n} autres joueurs avez résolu ce problème.' },
+    'ps.firstSolver': 'Vous êtes le premier à résoudre ce problème.',
+    'ps.othersSolved': { one: '{n} joueur a résolu ce problème.', other: '{n} joueurs ont résolu ce problème.' },
+    'ps.alsoSolved': 'Également résolu par :',
+    'ps.andMore': { one: 'et {n} autre', other: 'et {n} autres' },
+    'ps.cleanShare': '{pct} % d’entre eux l’ont résolu sans indice.',
+    'ps.gaveUp': { one: '{n} joueur a abandonné.', other: '{n} joueurs ont abandonné.' },
+    'ps.report': 'Signaler',
+    'ps.reported': 'Signalé',
+    'ps.reportFailed': 'Échec du signalement',
+    'set.puzzleNames': 'Afficher mon nom dans les listes des problèmes',
+    'set.puzzleNamesHint': 'Les joueurs qui terminent un problème que vous avez résolu, et le classement, affichent votre nom. Désactivé, vous êtes toujours compté, mais sans votre nom.',
+    'btn.deletePuzzleResults': 'Supprimer mes résultats aux problèmes',
+    'set.deleteAsk': 'Supprimer vos résultats aux problèmes et vos points du classement sur le serveur ? Votre progression dans ce navigateur est conservée.',
+    'set.deleteYes': 'Supprimer',
+    'set.deleted': 'Vos résultats aux problèmes ont été supprimés du serveur.',
+    'set.deleteFailed': 'La suppression a échoué. Réessayez plus tard.',
+    'report.reason.puzzleName': 'Nom offensant dans une liste des problèmes',
+    'admin.removeEntry': 'Retirer l’entrée',
+    'admin.entryRemoved': 'Entrée retirée',
+    'admin.reportedName': 'Nom signalé :',
+    'admin.where.puzzle': 'Problème {id}',
+    'admin.where.leaderboard': 'Classement',
+    'admin.entryGone': 'L’entrée n’existait plus.',
   },
 
   ru: {
@@ -3992,6 +4189,45 @@ const STRINGS = {
     'legal.licence': 'Лицензия шрифтов (SIL Open Font License 1.1)',
     'dur.days': { one: '{n} день', few: '{n} дня', many: '{n} дней', other: '{n} дня' },
     'dur.hours': { one: '{n} час', few: '{n} часа', many: '{n} часов', other: '{n} часа' },
+    // milestone 14: puzzle results and the leaderboard
+    'btn.leaderboard': 'Рейтинг',
+    'lb.title': 'Рейтинг по задачам',
+    'lb.week': 'Эта неделя',
+    'lb.all': 'За всё время',
+    'lb.rank': 'Место',
+    'lb.name': 'Имя',
+    'lb.points': 'Очки',
+    'lb.solved': 'Решено задач',
+    'lb.empty': 'Очков пока нет. Решите задачу и станьте первым.',
+    'lb.you': 'Вы',
+    'lb.hiddenNote': 'Свою строку видите только вы: ваше имя скрыто в списках задач (Настройки).',
+    'lb.rules': 'Очки: Лёгкая 1, Средняя 2, Трудная 3, один раз за задачу, за решение не более чем с первой подсказкой (после второй подсказки или показа решения очков нет). Неделя начинается в понедельник в 00:00 UTC. В списке только игроки, которые показывают своё имя.',
+    'lb.loading': 'Загрузка…',
+    'lb.failed': 'Не удалось загрузить рейтинг. Попробуйте позже.',
+    'ps.youAndOthers': { one: 'Эту задачу решили вы и ещё {n} игрок.', few: 'Эту задачу решили вы и ещё {n} игрока.', many: 'Эту задачу решили вы и ещё {n} игроков.', other: 'Эту задачу решили вы и ещё {n} игрока.' },
+    'ps.firstSolver': 'Вы первым решили эту задачу.',
+    'ps.othersSolved': { one: 'Эту задачу решил {n} игрок.', few: 'Эту задачу решили {n} игрока.', many: 'Эту задачу решили {n} игроков.', other: 'Эту задачу решили {n} игрока.' },
+    'ps.alsoSolved': 'Также решили:',
+    'ps.andMore': { one: 'и ещё {n}', few: 'и ещё {n}', many: 'и ещё {n}', other: 'и ещё {n}' },
+    'ps.cleanShare': '{pct}% из них решили без подсказки.',
+    'ps.gaveUp': { one: '{n} игрок сдался.', few: '{n} игрока сдались.', many: '{n} игроков сдались.', other: '{n} игрока сдались.' },
+    'ps.report': 'Пожаловаться',
+    'ps.reported': 'Жалоба отправлена',
+    'ps.reportFailed': 'Не удалось отправить жалобу',
+    'set.puzzleNames': 'Показывать моё имя в списках задач',
+    'set.puzzleNamesHint': 'Ваше имя видят игроки, закончившие решённую вами задачу, и рейтинг. Если выключить, вы всё равно учитываетесь, но без имени.',
+    'btn.deletePuzzleResults': 'Удалить мои результаты задач',
+    'set.deleteAsk': 'Удалить ваши результаты задач и очки рейтинга с сервера? Ваш прогресс в этом браузере сохранится.',
+    'set.deleteYes': 'Удалить',
+    'set.deleted': 'Ваши результаты задач удалены с сервера.',
+    'set.deleteFailed': 'Не удалось удалить. Попробуйте позже.',
+    'report.reason.puzzleName': 'Оскорбительное имя в списке задач',
+    'admin.removeEntry': 'Удалить запись',
+    'admin.entryRemoved': 'Запись удалена',
+    'admin.reportedName': 'Имя в жалобе:',
+    'admin.where.puzzle': 'Задача {id}',
+    'admin.where.leaderboard': 'Рейтинг',
+    'admin.entryGone': 'Записи уже не было.',
   },
 
   es: {
@@ -4437,6 +4673,45 @@ const STRINGS = {
     'legal.licence': 'Leer la licencia de las fuentes (SIL Open Font License 1.1)',
     'dur.days': { one: '{n} día', other: '{n} días' },
     'dur.hours': { one: '{n} hora', other: '{n} horas' },
+    // milestone 14: puzzle results and the leaderboard
+    'btn.leaderboard': 'Clasificación',
+    'lb.title': 'Clasificación de problemas',
+    'lb.week': 'Esta semana',
+    'lb.all': 'Histórico',
+    'lb.rank': 'Puesto',
+    'lb.name': 'Nombre',
+    'lb.points': 'Puntos',
+    'lb.solved': 'Problemas resueltos',
+    'lb.empty': 'Aún no hay puntos. Resuelve un problema para ser el primero.',
+    'lb.you': 'Tú',
+    'lb.hiddenNote': 'Solo tú ves tu propia fila: tu nombre está oculto en las listas de problemas (Ajustes).',
+    'lb.rules': 'Puntos: Fácil 1, Medio 2, Difícil 3, una vez por problema, por una solución con como mucho la primera pista (la segunda pista o la solución no dan puntos). La semana empieza el lunes a las 00:00 UTC. Solo aparecen los jugadores que muestran su nombre.',
+    'lb.loading': 'Cargando…',
+    'lb.failed': 'No se pudo cargar la clasificación. Inténtalo más tarde.',
+    'ps.youAndOthers': { one: 'Tú y {n} jugador más habéis resuelto este problema.', other: 'Tú y {n} jugadores más habéis resuelto este problema.' },
+    'ps.firstSolver': 'Eres el primero en resolver este problema.',
+    'ps.othersSolved': { one: '{n} jugador ha resuelto este problema.', other: '{n} jugadores han resuelto este problema.' },
+    'ps.alsoSolved': 'También lo resolvieron:',
+    'ps.andMore': { one: 'y {n} más', other: 'y {n} más' },
+    'ps.cleanShare': 'El {pct} % lo resolvió sin pistas.',
+    'ps.gaveUp': { one: '{n} jugador se rindió.', other: '{n} jugadores se rindieron.' },
+    'ps.report': 'Denunciar',
+    'ps.reported': 'Denunciado',
+    'ps.reportFailed': 'No se pudo denunciar',
+    'set.puzzleNames': 'Mostrar mi nombre en las listas de problemas',
+    'set.puzzleNamesHint': 'Los jugadores que terminan un problema que resolviste, y la clasificación, muestran tu nombre. Si lo desactivas, sigues contando, pero sin tu nombre.',
+    'btn.deletePuzzleResults': 'Eliminar mis resultados de problemas',
+    'set.deleteAsk': '¿Eliminar tus resultados de problemas y tus puntos de la clasificación del servidor? Tu progreso en este navegador se conserva.',
+    'set.deleteYes': 'Eliminar',
+    'set.deleted': 'Tus resultados de problemas se eliminaron del servidor.',
+    'set.deleteFailed': 'No se pudo eliminar. Inténtalo más tarde.',
+    'report.reason.puzzleName': 'Nombre ofensivo en una lista de problemas',
+    'admin.removeEntry': 'Quitar entrada',
+    'admin.entryRemoved': 'Entrada quitada',
+    'admin.reportedName': 'Nombre denunciado:',
+    'admin.where.puzzle': 'Problema {id}',
+    'admin.where.leaderboard': 'Clasificación',
+    'admin.entryGone': 'La entrada ya no existía.',
   },
 };
 
@@ -4887,6 +5162,8 @@ const isAborted = (result) => !!result && ABORT_REASONS.includes(result.reason);
 
 /** Milestone 9: the reason codes of a report (POST /api/games/<id>/report); the page translates them. */
 const REPORT_REASONS = Object.freeze(['offensiveName', 'abuse', 'cheating', 'other']);
+/** Milestone 14: the reason of a report about a name shown in a puzzle list or on the puzzle leaderboard (not a game report). */
+const PUZZLE_NAME_REPORT_REASON = 'puzzleName';
 
 /**
  * Error codes the server sends in `{type:'error', code, about}` (besides the engine's own move codes).
@@ -5040,6 +5317,14 @@ const RETENTION = Object.freeze({
   reportMs: 90 * RETENTION_DAY,
   /** Milestone 9: report and admin sign-in counts per client (keyed hash of the address and the times), kept this long. */
   reportAddressMs: RETENTION_HOUR,
+  /** Milestone 14: a puzzle result (name, outcome, hint steps, wrong attempts, time; a keyed hash of the browser's puzzle token), deleted this long after its last update. */
+  puzzleRecordMs: 365 * RETENTION_DAY,
+  /** Milestone 14: a leaderboard entry (name, points, puzzles solved, keyed token hash, which puzzles earned points), deleted this long after its last update. */
+  leaderboardEntryMs: 365 * RETENTION_DAY,
+  /** Milestone 14: the time a puzzle was opened (to measure the time spent), kept this long at most. */
+  puzzleOpenedMs: 24 * RETENTION_HOUR,
+  /** Milestone 14: puzzle requests counted per puzzle token hash and per address hash, kept this long. */
+  puzzleRequestCountMs: RETENTION_HOUR,
 });
 
 /**
@@ -7422,10 +7707,19 @@ function recordPuzzleHints(progress, id, steps) {
   return progress;
 }
 
-/** Progress object read back from storage, cleaned: {solved: {id: true}, attempts: {id: n}, hints: {id: 0-3}, band, bad: {id: true}}. */
+/**
+ * Progress object read back from storage, cleaned: {solved: {id: true}, attempts: {id: n}, hints: {id: 0-3}, band,
+ * bad: {id: true}, token, sent: {id: true}}. Milestone 14: `token` is this browser's random puzzle token (null until
+ * the first result is sent to the server), `sent` the puzzles whose result was sent (kept by Reset progress, so that
+ * "Delete my puzzle results" still finds them).
+ */
 function puzzleProgress(raw) {
-  const out = { solved: {}, attempts: {}, hints: {}, band: 'easy', bad: {} };
+  const out = { solved: {}, attempts: {}, hints: {}, band: 'easy', bad: {}, token: null, sent: {} };
   if (!raw || typeof raw !== 'object') return out;
+  if (typeof raw.token === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(raw.token)) out.token = raw.token;
+  if (raw.sent && typeof raw.sent === 'object') {
+    for (const k of Object.keys(raw.sent)) if (/^[0-9a-f]{10}$/.test(k) && raw.sent[k]) out.sent[k] = true;
+  }
   if (raw.solved && typeof raw.solved === 'object') {
     for (const k of Object.keys(raw.solved)) if (/^[0-9a-f]{10}$/.test(k) && raw.solved[k]) out.solved[k] = true;
   }
@@ -8393,7 +8687,8 @@ const SITE_CONFIG = Object.freeze({
  * Each text is a list of blocks: ['h', heading], ['p', paragraph], ['ul', [items]], or ['licence'] (a link to the font
  * licence, only on the served page). Placeholders are filled in by legalBlocks():
  *   {name} {address} {email} {date}     from src/site-config.js
- *   {finished} {unfinished} {aborted} {lobby} {report} {addr}   from src/retention.js, as "365 days", "1 hour", ...
+ *   {finished} {unfinished} {aborted} {lobby} {report} {addr} {puzzle} {leaderboard} {opened}   from src/retention.js, as
+ *   "365 days", "1 hour", ...
  * The privacy text must describe exactly what the code does; test/legal.test.js checks that every language has the same
  * blocks and placeholders, and that the retention periods come from src/retention.js.
  * The page shows these texts with textContent only.
@@ -8419,25 +8714,28 @@ const LEGAL_TEXTS = {
         'your settings, including the language and the name you chose (or a guest name such as Guest4821);',
         'a random seat code for each online game you join. It lets you return to your seat, and shows that you played the game when you report or delete it;',
         'a random code that lets the list of open games (“Play online”) recognise your own game;',
-        'your puzzle progress (which puzzles you solved, how many tries they took, the difficulty you chose) and, if you use the review mode, the puzzles you marked. It is never sent anywhere.',
+        'your puzzle progress (which puzzles you solved, how many tries and hints they took, the difficulty you chose), a random puzzle code that links your puzzle results on the server to this browser, and, if you use the review mode, the puzzles you marked. The marks never leave your browser.',
       ]],
-      ['p', 'The page sends your name and these codes to the server only when you play online or use “Play online”. You can remove all of it by clearing this site’s data in your browser.'],
+      ['p', 'The page sends your name and these codes to the server only when you play online, use “Play online”, or finish a puzzle on the site (the offline file sends nothing). You can remove all of it by clearing this site’s data in your browser.'],
       ['h', 'What the server stores'],
       ['ul', [
         'Online games: the settings, the players’ names, the moves, the result and the times, and each player’s seat code. Finished games are deleted {finished} after they end, unfinished games {unfinished} after the last activity, and aborted games {aborted} after they were aborted.',
         'Public games listed under “Play online”: the creator’s name and the game settings, while the game waits for an opponent, at most {lobby}.',
         'Reports: the game, the reason, the text written by the reporter and the time, and a salted hash of the reporter’s seat code, used only so that each player can report a game once. Reports are deleted {report} after they are made.',
+        'Puzzle results, when you finish a puzzle on the site: a keyed hash of your puzzle code (never the code itself), the name you had at the time, whether you solved the puzzle or showed the solution, how many hints and wrong moves you used, how long it took (from opening the puzzle; the opening time is kept at most {opened}), and the times. One result per browser and puzzle, the best one; at most 200 per puzzle (the oldest are removed, the totals stay as plain numbers). Each result is deleted {puzzle} after its last change. Puzzle requests count towards the limits below.',
+        'The puzzle leaderboard: for the same hash, your latest name, whether it may be shown, your points, the puzzles you solved this week and in all, and which puzzles earned points (so that none counts twice). An entry is deleted {leaderboard} after its last change.',
         'Limits against abuse: to limit how many games, listings, reports and admin sign-in attempts come from one connection, the server keeps a scrambled code made from your internet address (a keyed hash, not the address itself) together with the times of your requests, for {addr}.',
       ]],
       ['h', 'What is not stored'],
       ['p', 'Turrifex does not store your internet address. The page loads nothing from other websites. Turrifex’s own error logs contain no names, codes, game contents or addresses.'],
       ['h', 'Who can see what'],
-      ['p', 'Your opponent and spectators see your name and your moves during a game. Anyone who has a finished game’s link can see it as a replay: the names, the moves and the result, never the seat codes. The person who runs Turrifex can read reports and remove games.'],
+      ['p', 'Your opponent and spectators see your name and your moves during a game. Anyone who has a finished game’s link can see it as a replay: the names, the moves and the result, never the seat codes. The person who runs Turrifex can read reports and remove games. After you finish a puzzle you see how many players solved it or gave up, the share who solved it without hints, and the names of up to 10 recent solvers. The leaderboard shows the name, points and puzzles solved of the top 50. Your name appears in both only while “Show my name in puzzle lists” is on in Settings (it is on until you turn it off); when it is off you are counted without your name, and only you see your own rank. The names of players who gave up are never shown. Anyone can report a shown name, and the person who runs Turrifex can remove it.'],
       ['h', 'Hosting'],
       ['p', 'Turrifex runs on Cloudflare (Cloudflare, Inc.). As the hosting provider, Cloudflare receives every connection to the site, including your internet address, in order to deliver the page and protect the site against attacks, and processes it under its own privacy policy.'],
       ['h', 'Deleting your data'],
       ['ul', [
         'A finished online game you played: open it and choose “Delete this game”. It is deleted for everyone at once.',
+        'Your puzzle results and leaderboard points: Settings, “Delete my puzzle results”. It deletes the results for the puzzles in this browser’s progress and your leaderboard entry, and starts a new puzzle code. If you have already cleared this site’s data, the browser no longer has the code and the server cannot tell which results are yours: write to {email} with the name you used and roughly when, and the entries showing that name will be removed.',
         'The data in your browser: clear this site’s data in your browser’s settings.',
         'Anything else, or if you can no longer use the button (for example, on another device): write to {email} and include the game’s link.',
       ]],
@@ -8462,25 +8760,28 @@ const LEGAL_TEXTS = {
         'a beállításaidat, köztük a nyelvet és a választott nevedet (vagy egy vendégnevet, például Guest4821);',
         'minden online játszmához, amelybe beléptél, egy véletlen helykódot. Ezzel tudsz visszatérni a helyedre, és ez igazolja, hogy te játszottad a játszmát, amikor jelented vagy törlöd;',
         'egy véletlen kódot, amelyből a nyitott játszmák listája („Játék online”) felismeri a saját játszmádat;',
-        'a feladványokban elért haladásodat (mely feladványokat oldottad meg, hány próbálkozással, melyik nehézséget választottad), és ha az ellenőrző módot használod, a megjelölt feladványokat. Ezt az oldal sehova sem küldi el.',
+        'a feladványokban elért haladásodat (mely feladványokat oldottad meg, hány próbálkozással és segítséggel, melyik nehézséget választottad), egy véletlen feladványkódot, amely a szerveren tárolt feladványeredményeidet ehhez a böngészőhöz köti, és ha az ellenőrző módot használod, a megjelölt feladványokat. A jelölések sosem hagyják el a böngésződet.',
       ]],
-      ['p', 'Az oldal a nevedet és ezeket a kódokat csak akkor küldi el a szervernek, ha online játszol vagy a „Játék online” részt használod. Mindent törölhetsz, ha a böngésződben törlöd ennek az oldalnak az adatait.'],
+      ['p', 'Az oldal csak akkor küldi el a nevedet és ezeket a kódokat a szervernek, ha online játszol, a „Játék online” részt használod, vagy befejezel egy feladványt a weboldalon (az offline fájl semmit sem küld). Mindezt törölheted, ha a böngésződben törlöd ennek az oldalnak az adatait.'],
       ['h', 'Mit tárol a szerver'],
       ['ul', [
         'Online játszmák: a beállítások, a játékosok neve, a lépések, az eredmény és az időpontok, valamint mindkét játékos helykódja. A befejezett játszmákat a végük után {finished} elteltével, a befejezetleneket az utolsó aktivitás után {unfinished} elteltével, a megszakítottakat a megszakítás után {aborted} elteltével töröljük.',
         'A „Játék online” listáján szereplő nyilvános játszmák: a létrehozó neve és a játszma beállításai, amíg a játszma ellenfélre vár, legfeljebb {lobby} időtartamig.',
         'Jelentések: a játszma, az ok, a bejelentő által írt szöveg és az időpont, valamint a bejelentő helykódjának sózott hash-e (kivonata), amely csak arra szolgál, hogy minden játékos egyszer jelenthessen egy játszmát. A jelentéseket a beküldésük után {report} elteltével töröljük.',
+        'Feladványeredmények, amikor a weboldalon befejezel egy feladványt: a feladványkódod kulcsos hash-e (sosem maga a kód), az akkori neved, hogy megoldottad-e a feladványt vagy megnézted a megoldást, hány segítséget és hibás lépést használtál, mennyi ideig tartott (a feladvány megnyitásától; a megnyitás idejét legfeljebb {opened} ideig őrizzük), és az időpontok. Böngészőnként és feladványonként egy eredmény, a legjobb; feladványonként legfeljebb 200 (a legrégebbiek törlődnek, az összesítés csak számként marad meg). Minden eredményt az utolsó változása után {puzzle} elteltével törlünk. A feladványokkal kapcsolatos kérések beleszámítanak az alábbi korlátokba.',
+        'A feladvány-ranglista: ugyanehhez a hash-hez a legutóbbi neved, hogy megjeleníthető-e, a pontjaid, az ezen a héten és összesen megoldott feladványaid száma, és hogy mely feladványokért kaptál pontot (hogy egyik se számítson kétszer). Egy bejegyzést az utolsó változása után {leaderboard} elteltével törlünk.',
         'Visszaélések elleni korlátok: hogy korlátozni lehessen, hány játszma, listabejegyzés, jelentés és adminbelépési kísérlet érkezik egy kapcsolatról, a szerver {addr} időtartamig megőriz egy, az internetcímedből képzett kódolt azonosítót (kulcsos hash-t, nem magát a címet) a kéréseid időpontjaival együtt.',
       ]],
       ['h', 'Mit nem tárolunk'],
       ['p', 'A Turrifex nem tárolja az internetcímedet. Az oldal semmit nem tölt be más webhelyekről. A Turrifex saját hibanaplói nem tartalmaznak neveket, kódokat, játszmatartalmat vagy címeket.'],
       ['h', 'Ki mit lát'],
-      ['p', 'Játszma közben az ellenfeled és a nézők látják a nevedet és a lépéseidet. Egy befejezett játszmát visszajátszásként bárki megnézhet, akinek megvan a linkje: a neveket, a lépéseket és az eredményt, a helykódokat soha. A Turrifex üzemeltetője elolvashatja a jelentéseket, és eltávolíthat játszmákat.'],
+      ['p', 'Játszma közben az ellenfeled és a nézők látják a nevedet és a lépéseidet. Egy befejezett játszmát visszajátszásként bárki megnézhet, akinek megvan a linkje: a neveket, a lépéseket és az eredményt, a helykódokat soha. A Turrifex üzemeltetője elolvashatja a jelentéseket, és eltávolíthat játszmákat. Ha befejezel egy feladványt, látod, hány játékos oldotta meg vagy adta fel, hányad részük oldotta meg segítség nélkül, és legfeljebb 10 friss megoldó nevét. A ranglista az első 50 játékos nevét, pontjait és megoldott feladványainak számát mutatja. A neved mindkettőben csak akkor jelenik meg, ha a Beállításokban be van kapcsolva „A nevem jelenjen meg a feladványlistákban” (amíg ki nem kapcsolod, be van kapcsolva); kikapcsolva név nélkül számítasz bele, és a saját helyezésedet csak te látod. A feladók nevét sosem mutatjuk. Bárki jelenthet egy megjelenített nevet, és a Turrifex üzemeltetője eltávolíthatja.'],
       ['h', 'Tárhelyszolgáltató'],
       ['p', 'A Turrifex a Cloudflare (Cloudflare, Inc.) szolgáltatásán fut. Tárhelyszolgáltatóként a Cloudflare megkap minden, az oldalra irányuló kapcsolatot, az internetcímedet is, hogy kiszolgálja az oldalt és megvédje a támadásoktól, és ezeket a saját adatvédelmi szabályai szerint kezeli.'],
       ['h', 'Az adataid törlése'],
       ['ul', [
         'Egy általad játszott befejezett online játszma: nyisd meg, és válaszd a „Játszma törlése” gombot. Azonnal mindenki számára törlődik.',
+        'A feladványeredményeid és ranglistapontjaid: Beállítások, „Feladványeredményeim törlése”. Ez törli a böngésző haladásában szereplő feladványok eredményeit és a ranglistabejegyzésedet, és új feladványkódot kezd. Ha már törölted ennek az oldalnak az adatait, a böngészőben nincs meg a kód, és a szerver nem tudja megállapítani, mely eredmények a tieid: írj a(z) {email} címre a használt neveddel és a hozzávetőleges időponttal, és az ezt a nevet mutató bejegyzéseket eltávolítjuk.',
         'A böngésződben tárolt adatok: töröld ennek az oldalnak az adatait a böngésző beállításaiban.',
         'Minden más esetben, vagy ha már nem tudod használni a gombot (például másik eszközön): írj erre a címre: {email}, és küldd el a játszma linkjét.',
       ]],
@@ -8505,25 +8806,28 @@ const LEGAL_TEXTS = {
         'deine Einstellungen, darunter die Sprache und den gewählten Namen (oder einen Gastnamen wie Guest4821);',
         'für jede Online-Partie, der du beitrittst, einen zufälligen Platzcode. Damit kommst du an deinen Platz zurück, und er zeigt, dass du die Partie gespielt hast, wenn du sie meldest oder löschst;',
         'einen zufälligen Code, an dem die Liste offener Partien („Online spielen“) deine eigene Partie erkennt;',
-        'deinen Fortschritt bei den Rätseln (welche Rätsel du gelöst hast, wie viele Versuche du gebraucht hast, welche Schwierigkeit du gewählt hast) und, wenn du den Prüfmodus benutzt, die Rätsel, die du markiert hast. Das wird nirgendwohin gesendet.',
+        'deinen Fortschritt bei den Rätseln (welche Rätsel du gelöst hast, wie viele Versuche und Hinweise du gebraucht hast, welche Schwierigkeit du gewählt hast), einen zufälligen Rätselcode, der deine Rätselergebnisse auf dem Server mit diesem Browser verbindet, und, wenn du den Prüfmodus benutzt, die Rätsel, die du markiert hast. Die Markierungen verlassen deinen Browser nie.',
       ]],
-      ['p', 'Die Seite schickt deinen Namen und diese Codes nur an den Server, wenn du online spielst oder „Online spielen“ benutzt. Du kannst alles entfernen, indem du die Daten dieser Website in deinem Browser löschst.'],
+      ['p', 'Die Seite sendet deinen Namen und diese Codes nur dann an den Server, wenn du online spielst, „Online spielen“ benutzt oder auf der Website ein Rätsel beendest (die Offline-Datei sendet nichts). Du kannst alles entfernen, indem du die Daten dieser Website in deinem Browser löschst.'],
       ['h', 'Was der Server speichert'],
       ['ul', [
         'Online-Partien: die Einstellungen, die Namen der Spieler, die Züge, das Ergebnis und die Zeiten sowie den Platzcode jedes Spielers. Beendete Partien werden {finished} nach ihrem Ende gelöscht, unbeendete {unfinished} nach der letzten Aktivität und abgebrochene {aborted} nach dem Abbruch.',
         'Öffentliche Partien in der Liste unter „Online spielen“: der Name des Erstellers und die Einstellungen, solange die Partie auf einen Gegner wartet, höchstens {lobby}.',
         'Meldungen: die Partie, der Grund, der vom Meldenden geschriebene Text und die Zeit sowie ein gesalzener Hash des Platzcodes des Meldenden, der nur dazu dient, dass jeder Spieler eine Partie einmal melden kann. Meldungen werden {report} nach ihrem Eingang gelöscht.',
+        'Rätselergebnisse, wenn du auf der Website ein Rätsel beendest: ein Hash mit geheimem Schlüssel deines Rätselcodes (nie der Code selbst), dein damaliger Name, ob du das Rätsel gelöst oder die Lösung angezeigt hast, wie viele Hinweise und falsche Züge du gebraucht hast, wie lange es gedauert hat (ab dem Öffnen des Rätsels; der Zeitpunkt des Öffnens wird höchstens {opened} gespeichert) und die Zeiten. Ein Ergebnis pro Browser und Rätsel, das beste; höchstens 200 pro Rätsel (die ältesten werden entfernt, die Summen bleiben als bloße Zahlen). Jedes Ergebnis wird {puzzle} nach seiner letzten Änderung gelöscht. Anfragen zu Rätseln zählen zu den Grenzen unten.',
+        'Die Rätsel-Rangliste: zum selben Hash dein letzter Name, ob er gezeigt werden darf, deine Punkte, die diese Woche und insgesamt gelösten Rätsel und für welche Rätsel es Punkte gab (damit keines doppelt zählt). Ein Eintrag wird {leaderboard} nach seiner letzten Änderung gelöscht.',
         'Schutz vor Missbrauch: Um zu begrenzen, wie viele Partien, Listeneinträge, Meldungen und Admin-Anmeldeversuche von einer Verbindung kommen, speichert der Server {addr} lang einen aus deiner Internetadresse gebildeten verschlüsselten Code (einen Hash mit geheimem Schlüssel, nicht die Adresse selbst) zusammen mit den Zeiten deiner Anfragen.',
       ]],
       ['h', 'Was nicht gespeichert wird'],
       ['p', 'Turrifex speichert deine Internetadresse nicht. Die Seite lädt nichts von anderen Websites. Die eigenen Fehlerprotokolle von Turrifex enthalten keine Namen, Codes, Spielinhalte oder Adressen.'],
       ['h', 'Wer was sieht'],
-      ['p', 'Dein Gegner und Zuschauer sehen während einer Partie deinen Namen und deine Züge. Wer den Link einer beendeten Partie hat, kann sie nachspielen: die Namen, die Züge und das Ergebnis, nie die Platzcodes. Die Person, die Turrifex betreibt, kann Meldungen lesen und Partien entfernen.'],
+      ['p', 'Dein Gegner und Zuschauer sehen während einer Partie deinen Namen und deine Züge. Wer den Link einer beendeten Partie hat, kann sie nachspielen: die Namen, die Züge und das Ergebnis, nie die Platzcodes. Die Person, die Turrifex betreibt, kann Meldungen lesen und Partien entfernen. Wenn du ein Rätsel beendest, siehst du, wie viele Spieler es gelöst oder aufgegeben haben, welcher Anteil es ohne Hinweis gelöst hat, und die Namen von bis zu 10 Spielern, die es zuletzt gelöst haben. Die Rangliste zeigt Name, Punkte und gelöste Rätsel der besten 50. Dein Name erscheint in beiden nur, solange „Meinen Namen in Rätsellisten zeigen“ in den Einstellungen an ist (es ist an, bis du es ausschaltest); ist es aus, wirst du ohne Namen mitgezählt, und deinen eigenen Platz siehst nur du. Die Namen von Spielern, die aufgegeben haben, werden nie gezeigt. Jeder kann einen gezeigten Namen melden, und der Betreiber von Turrifex kann ihn entfernen.'],
       ['h', 'Hosting'],
       ['p', 'Turrifex läuft bei Cloudflare (Cloudflare, Inc.). Als Hosting-Anbieter erhält Cloudflare jede Verbindung zur Website, einschließlich deiner Internetadresse, um die Seite auszuliefern und die Website vor Angriffen zu schützen, und verarbeitet sie nach seiner eigenen Datenschutzerklärung.'],
       ['h', 'Deine Daten löschen'],
       ['ul', [
         'Eine beendete Online-Partie, die du gespielt hast: Öffne sie und wähle „Diese Partie löschen“. Sie wird sofort für alle gelöscht.',
+        'Deine Rätselergebnisse und Ranglistenpunkte: Einstellungen, „Meine Rätselergebnisse löschen“. Das löscht die Ergebnisse der Rätsel im Fortschritt dieses Browsers und deinen Ranglisteneintrag und beginnt einen neuen Rätselcode. Hast du die Daten dieser Website schon gelöscht, hat der Browser den Code nicht mehr, und der Server kann nicht erkennen, welche Ergebnisse deine sind: Schreibe an {email} mit dem Namen, den du benutzt hast, und ungefähr wann, dann werden die Einträge mit diesem Namen entfernt.',
         'Die Daten in deinem Browser: Lösche die Daten dieser Website in den Einstellungen deines Browsers.',
         'Alles andere, oder wenn du die Schaltfläche nicht mehr benutzen kannst (zum Beispiel auf einem anderen Gerät): Schreib an {email} und füge den Link der Partie bei.',
       ]],
@@ -8548,25 +8852,28 @@ const LEGAL_TEXTS = {
         'vos réglages, dont la langue et le nom choisi (ou un nom d’invité comme Guest4821) ;',
         'un code de place aléatoire pour chaque partie en ligne que vous rejoignez. Il vous permet de retrouver votre place et montre que vous avez joué la partie quand vous la signalez ou la supprimez ;',
         'un code aléatoire qui permet à la liste des parties ouvertes (« Jouer en ligne ») de reconnaître votre propre partie ;',
-        'votre progression dans les problèmes (ceux que vous avez résolus, le nombre d’essais, la difficulté choisie) et, si vous utilisez le mode de relecture, les problèmes que vous avez marqués. Rien de cela n’est envoyé.',
+        'votre progression dans les problèmes (ceux que vous avez résolus, le nombre d’essais et d’indices, la difficulté choisie), un code de problèmes aléatoire qui relie vos résultats sur le serveur à ce navigateur et, si vous utilisez le mode de relecture, les problèmes que vous avez marqués. Les marques ne quittent jamais votre navigateur.',
       ]],
-      ['p', 'La page n’envoie votre nom et ces codes au serveur que lorsque vous jouez en ligne ou utilisez « Jouer en ligne ». Vous pouvez tout effacer en supprimant les données de ce site dans votre navigateur.'],
+      ['p', 'La page n’envoie votre nom et ces codes au serveur que lorsque vous jouez en ligne, utilisez « Jouer en ligne » ou terminez un problème sur le site (le fichier hors ligne n’envoie rien). Vous pouvez tout effacer en supprimant les données de ce site dans votre navigateur.'],
       ['h', 'Ce que le serveur enregistre'],
       ['ul', [
         'Parties en ligne : les réglages, les noms des joueurs, les coups, le résultat et les horaires, ainsi que le code de place de chaque joueur. Les parties terminées sont supprimées {finished} après leur fin, les parties inachevées {unfinished} après la dernière activité, et les parties annulées {aborted} après leur annulation.',
         'Parties publiques dans la liste de « Jouer en ligne » : le nom du créateur et les réglages de la partie, tant que la partie attend un adversaire, au plus {lobby}.',
         'Signalements : la partie, le motif, le texte écrit par l’auteur du signalement et l’heure, ainsi qu’une empreinte salée (hash) du code de place de l’auteur, qui sert uniquement à n’accepter qu’un signalement par joueur et par partie. Les signalements sont supprimés {report} après leur envoi.',
+        'Résultats aux problèmes, quand vous terminez un problème sur le site : une empreinte avec clé secrète de votre code de problèmes (jamais le code lui-même), le nom que vous aviez alors, si vous avez résolu le problème ou affiché la solution, le nombre d’indices et de coups faux utilisés, le temps passé (depuis l’ouverture du problème ; l’heure d’ouverture est gardée au plus {opened}) et les heures. Un résultat par navigateur et par problème, le meilleur ; au plus 200 par problème (les plus anciens sont retirés, les totaux restent de simples nombres). Chaque résultat est supprimé {puzzle} après sa dernière modification. Les requêtes liées aux problèmes comptent dans les limites ci-dessous.',
+        'Le classement des problèmes : pour la même empreinte, votre dernier nom, s’il peut être affiché, vos points, les problèmes résolus cette semaine et au total, et les problèmes qui ont rapporté des points (pour qu’aucun ne compte deux fois). Une entrée est supprimée {leaderboard} après sa dernière modification.',
         'Limites contre les abus : pour limiter le nombre de parties, d’annonces, de signalements et de tentatives de connexion à l’administration venant d’une même connexion, le serveur garde pendant {addr} un code brouillé calculé à partir de votre adresse internet (une empreinte avec clé secrète, pas l’adresse elle-même), avec les heures de vos requêtes.',
       ]],
       ['h', 'Ce qui n’est pas enregistré'],
       ['p', 'Turrifex n’enregistre pas votre adresse internet. La page ne charge rien depuis d’autres sites. Les journaux d’erreurs de Turrifex ne contiennent ni noms, ni codes, ni contenu de partie, ni adresses.'],
       ['h', 'Qui voit quoi'],
-      ['p', 'Pendant une partie, votre adversaire et les spectateurs voient votre nom et vos coups. Toute personne qui a le lien d’une partie terminée peut la revoir : les noms, les coups et le résultat, jamais les codes de place. La personne qui gère Turrifex peut lire les signalements et retirer des parties.'],
+      ['p', 'Pendant une partie, votre adversaire et les spectateurs voient votre nom et vos coups. Toute personne qui a le lien d’une partie terminée peut la revoir : les noms, les coups et le résultat, jamais les codes de place. La personne qui gère Turrifex peut lire les signalements et retirer des parties. Après avoir terminé un problème, vous voyez combien de joueurs l’ont résolu ou ont abandonné, la part de ceux qui l’ont résolu sans indice, et les noms d’au plus 10 joueurs l’ayant résolu récemment. Le classement montre le nom, les points et les problèmes résolus des 50 premiers. Votre nom n’apparaît dans les deux que si « Afficher mon nom dans les listes des problèmes » est activé dans les Paramètres (activé tant que vous ne le désactivez pas) ; désactivé, vous êtes compté sans votre nom et vous seul voyez votre rang. Les noms des joueurs qui ont abandonné ne sont jamais affichés. Chacun peut signaler un nom affiché, et la personne qui gère Turrifex peut le retirer.'],
       ['h', 'Hébergement'],
       ['p', 'Turrifex fonctionne chez Cloudflare (Cloudflare, Inc.). En tant qu’hébergeur, Cloudflare reçoit chaque connexion au site, y compris votre adresse internet, afin de livrer la page et de protéger le site contre les attaques, et la traite selon sa propre politique de confidentialité.'],
       ['h', 'Supprimer vos données'],
       ['ul', [
         'Une partie en ligne terminée que vous avez jouée : ouvrez-la et choisissez « Supprimer cette partie ». Elle est supprimée immédiatement pour tout le monde.',
+        'Vos résultats aux problèmes et vos points au classement : Paramètres, « Supprimer mes résultats aux problèmes ». Cela supprime les résultats des problèmes présents dans la progression de ce navigateur et votre entrée au classement, et crée un nouveau code de problèmes. Si vous avez déjà effacé les données de ce site, le navigateur n’a plus le code et le serveur ne peut pas savoir quels résultats sont les vôtres : écrivez à {email} en indiquant le nom utilisé et la période approximative, et les entrées portant ce nom seront retirées.',
         'Les données de votre navigateur : effacez les données de ce site dans les réglages du navigateur.',
         'Pour tout le reste, ou si vous ne pouvez plus utiliser le bouton (par exemple sur un autre appareil) : écrivez à {email} en indiquant le lien de la partie.',
       ]],
@@ -8591,25 +8898,28 @@ const LEGAL_TEXTS = {
         'ваши настройки, в том числе язык и выбранное имя (или гостевое имя, например Guest4821);',
         'случайный код места для каждой онлайн-партии, к которой вы присоединились. Он позволяет вернуться на своё место и подтверждает, что вы играли в партии, когда вы жалуетесь на неё или удаляете её;',
         'случайный код, по которому список открытых партий («Играть онлайн») узнаёт вашу собственную партию;',
-        'ваш прогресс в задачах (какие задачи вы решили, сколько попыток понадобилось, какую сложность вы выбрали) и, если вы пользуетесь режимом проверки, отмеченные вами задачи. Это никуда не отправляется.',
+        'ваш прогресс в задачах (какие задачи вы решили, сколько понадобилось попыток и подсказок, какую сложность вы выбрали), случайный код задач, который связывает ваши результаты на сервере с этим браузером, и, если вы используете режим проверки, отмеченные вами задачи. Отметки никогда не покидают ваш браузер.',
       ]],
-      ['p', 'Страница отправляет ваше имя и эти коды на сервер, только когда вы играете онлайн или пользуетесь разделом «Играть онлайн». Всё это можно удалить, очистив данные этого сайта в браузере.'],
+      ['p', 'Страница отправляет ваше имя и эти коды на сервер только когда вы играете онлайн, пользуетесь разделом «Играть онлайн» или заканчиваете задачу на сайте (офлайн-файл ничего не отправляет). Всё это можно удалить, очистив данные этого сайта в браузере.'],
       ['h', 'Что хранит сервер'],
       ['ul', [
         'Онлайн-партии: настройки, имена игроков, ходы, результат и время, а также код места каждого игрока. Законченные партии удаляются через {finished} после окончания, незаконченные — через {unfinished} после последнего действия, прерванные — через {aborted} после прерывания.',
         'Открытые партии в списке «Играть онлайн»: имя создателя и настройки партии, пока партия ждёт соперника, максимум {lobby}.',
         'Жалобы: партия, причина, текст автора жалобы и время, а также «солёный» хеш кода места автора, который нужен только для того, чтобы каждый игрок мог пожаловаться на партию один раз. Жалобы удаляются через {report} после отправки.',
+        'Результаты задач, когда вы заканчиваете задачу на сайте: хеш вашего кода задач с секретным ключом (никогда не сам код), ваше имя на тот момент, решили ли вы задачу или посмотрели решение, сколько подсказок и неверных ходов вы использовали, сколько времени это заняло (с открытия задачи; время открытия хранится не дольше {opened}), и время. Один результат на браузер и задачу, лучший; не более 200 на задачу (самые старые удаляются, итоги остаются просто числами). Каждый результат удаляется через {puzzle} после последнего изменения. Запросы, связанные с задачами, учитываются в ограничениях ниже.',
+        'Рейтинг по задачам: для того же хеша ваше последнее имя, можно ли его показывать, ваши очки, число задач, решённых на этой неделе и всего, и за какие задачи начислены очки (чтобы ни одна не засчитывалась дважды). Запись удаляется через {leaderboard} после последнего изменения.',
         'Защита от злоупотреблений: чтобы ограничить число партий, записей в списке, жалоб и попыток входа в администрирование с одного подключения, сервер хранит зашифрованный код, полученный из вашего интернет-адреса (хеш с секретным ключом, а не сам адрес), вместе со временем ваших запросов. Срок хранения — {addr}.',
       ]],
       ['h', 'Что не хранится'],
       ['p', 'Turrifex не хранит ваш интернет-адрес. Страница ничего не загружает с других сайтов. Собственные журналы ошибок Turrifex не содержат имён, кодов, содержания партий или адресов.'],
       ['h', 'Кто что видит'],
-      ['p', 'Во время партии соперник и зрители видят ваше имя и ваши ходы. Любой, у кого есть ссылка на законченную партию, может пересмотреть её: имена, ходы и результат, но никогда не коды мест. Человек, который ведёт Turrifex, может читать жалобы и удалять партии.'],
+      ['p', 'Во время партии соперник и зрители видят ваше имя и ваши ходы. Любой, у кого есть ссылка на законченную партию, может пересмотреть её: имена, ходы и результат, но никогда не коды мест. Человек, который ведёт Turrifex, может читать жалобы и удалять партии. Закончив задачу, вы видите, сколько игроков её решили или сдались, долю решивших без подсказок и имена до 10 недавно решивших. Рейтинг показывает имя, очки и число решённых задач первых 50 игроков. Ваше имя появляется в обоих случаях, только пока в Настройках включено «Показывать моё имя в списках задач» (включено, пока вы его не выключите); если выключено, вы учитываетесь без имени, и своё место видите только вы. Имена сдавшихся игроков никогда не показываются. Любой может пожаловаться на показанное имя, и тот, кто управляет Turrifex, может его удалить.'],
       ['h', 'Хостинг'],
       ['p', 'Turrifex работает на Cloudflare (Cloudflare, Inc.). Как хостинг-провайдер Cloudflare получает каждое подключение к сайту, включая ваш интернет-адрес, чтобы доставлять страницу и защищать сайт от атак, и обрабатывает эти данные по своей политике конфиденциальности.'],
       ['h', 'Удаление ваших данных'],
       ['ul', [
         'Законченная онлайн-партия, в которой вы играли: откройте её и выберите «Удалить эту партию». Она сразу удаляется для всех.',
+        'Ваши результаты задач и очки рейтинга: Настройки, «Удалить мои результаты задач». Это удаляет результаты задач из прогресса этого браузера и вашу запись в рейтинге и создаёт новый код задач. Если вы уже очистили данные этого сайта, в браузере больше нет кода, и сервер не может определить, какие результаты ваши: напишите на {email}, указав имя, которое вы использовали, и примерное время, и записи с этим именем будут удалены.',
         'Данные в браузере: очистите данные этого сайта в настройках браузера.',
         'Во всех остальных случаях или если вы больше не можете воспользоваться кнопкой (например, на другом устройстве): напишите на {email} и приложите ссылку на партию.',
       ]],
@@ -8634,25 +8944,28 @@ const LEGAL_TEXTS = {
         'tus ajustes, incluidos el idioma y el nombre que elegiste (o un nombre de invitado como Guest4821);',
         'un código de asiento aleatorio por cada partida en línea en la que entras. Te permite volver a tu sitio y demuestra que jugaste la partida cuando la denuncias o la eliminas;',
         'un código aleatorio con el que la lista de partidas abiertas («Jugar en línea») reconoce tu propia partida;',
-        'tu progreso en los problemas (cuáles resolviste, cuántos intentos necesitaste y la dificultad que elegiste) y, si usas el modo de revisión, los problemas que marcaste. No se envía a ningún sitio.',
+        'tu progreso en los problemas (cuáles resolviste, cuántos intentos y pistas necesitaste y la dificultad que elegiste), un código de problemas aleatorio que vincula tus resultados en el servidor con este navegador y, si usas el modo de revisión, los problemas que marcaste. Las marcas nunca salen de tu navegador.',
       ]],
-      ['p', 'La página envía tu nombre y estos códigos al servidor solo cuando juegas en línea o usas «Jugar en línea». Puedes borrarlo todo eliminando los datos de este sitio en tu navegador.'],
+      ['p', 'La página envía tu nombre y estos códigos al servidor solo cuando juegas en línea, usas «Jugar en línea» o terminas un problema en el sitio (el archivo sin conexión no envía nada). Puedes borrarlo todo eliminando los datos de este sitio en tu navegador.'],
       ['h', 'Qué guarda el servidor'],
       ['ul', [
         'Partidas en línea: los ajustes, los nombres de los jugadores, las jugadas, el resultado y las horas, además del código de asiento de cada jugador. Las partidas terminadas se eliminan {finished} después de terminar, las no terminadas {unfinished} después de la última actividad y las anuladas {aborted} después de anularse.',
         'Partidas públicas en la lista de «Jugar en línea»: el nombre de quien la crea y los ajustes de la partida, mientras la partida espera rival, como máximo {lobby}.',
         'Denuncias: la partida, el motivo, el texto escrito por quien denuncia y la hora, además de un hash con sal del código de asiento de quien denuncia, que solo sirve para que cada jugador pueda denunciar una partida una vez. Las denuncias se eliminan {report} después de enviarse.',
+        'Resultados de problemas, cuando terminas un problema en el sitio: un hash con clave secreta de tu código de problemas (nunca el código en sí), el nombre que tenías entonces, si resolviste el problema o mostraste la solución, cuántas pistas y jugadas erróneas usaste, cuánto tardaste (desde que abriste el problema; la hora de apertura se guarda como máximo {opened}) y las horas. Un resultado por navegador y problema, el mejor; como máximo 200 por problema (los más antiguos se eliminan, los totales quedan como simples números). Cada resultado se elimina {puzzle} después de su último cambio. Las solicitudes sobre problemas cuentan para los límites de abajo.',
+        'La clasificación de problemas: para el mismo hash, tu último nombre, si puede mostrarse, tus puntos, los problemas resueltos esta semana y en total, y qué problemas dieron puntos (para que ninguno cuente dos veces). Una entrada se elimina {leaderboard} después de su último cambio.',
         'Límites contra el abuso: para limitar cuántas partidas, anuncios, denuncias e intentos de acceso a la administración llegan desde una misma conexión, el servidor guarda durante {addr} un código cifrado obtenido de tu dirección de internet (un hash con clave secreta, no la dirección en sí) junto con las horas de tus solicitudes.',
       ]],
       ['h', 'Qué no se guarda'],
       ['p', 'Turrifex no guarda tu dirección de internet. La página no carga nada de otros sitios web. Los registros de errores propios de Turrifex no contienen nombres, códigos, contenido de partidas ni direcciones.'],
       ['h', 'Quién ve qué'],
-      ['p', 'Durante una partida, tu rival y los espectadores ven tu nombre y tus jugadas. Cualquiera que tenga el enlace de una partida terminada puede verla de nuevo: los nombres, las jugadas y el resultado, nunca los códigos de asiento. La persona que gestiona Turrifex puede leer las denuncias y retirar partidas.'],
+      ['p', 'Durante una partida, tu rival y los espectadores ven tu nombre y tus jugadas. Cualquiera que tenga el enlace de una partida terminada puede verla de nuevo: los nombres, las jugadas y el resultado, nunca los códigos de asiento. La persona que gestiona Turrifex puede leer las denuncias y retirar partidas. Al terminar un problema ves cuántos jugadores lo resolvieron o se rindieron, la parte que lo resolvió sin pistas y los nombres de hasta 10 jugadores que lo resolvieron recientemente. La clasificación muestra el nombre, los puntos y los problemas resueltos de los 50 primeros. Tu nombre aparece en ambos solo mientras «Mostrar mi nombre en las listas de problemas» esté activado en Ajustes (lo está hasta que lo desactives); si está desactivado, cuentas sin tu nombre y solo tú ves tu puesto. Los nombres de quienes se rindieron nunca se muestran. Cualquiera puede denunciar un nombre mostrado, y quien gestiona Turrifex puede quitarlo.'],
       ['h', 'Alojamiento'],
       ['p', 'Turrifex funciona en Cloudflare (Cloudflare, Inc.). Como proveedor de alojamiento, Cloudflare recibe cada conexión al sitio, incluida tu dirección de internet, para entregar la página y proteger el sitio contra ataques, y la trata según su propia política de privacidad.'],
       ['h', 'Eliminar tus datos'],
       ['ul', [
         'Una partida en línea terminada que jugaste: ábrela y elige «Eliminar esta partida». Se elimina al momento para todos.',
+        'Tus resultados de problemas y puntos de la clasificación: Ajustes, «Eliminar mis resultados de problemas». Elimina los resultados de los problemas del progreso de este navegador y tu entrada en la clasificación, y crea un nuevo código de problemas. Si ya borraste los datos de este sitio, el navegador ya no tiene el código y el servidor no puede saber qué resultados son tuyos: escribe a {email} con el nombre que usaste y más o menos cuándo, y se quitarán las entradas con ese nombre.',
         'Los datos de tu navegador: borra los datos de este sitio en los ajustes del navegador.',
         'Para todo lo demás, o si ya no puedes usar el botón (por ejemplo, en otro dispositivo): escribe a {email} e incluye el enlace de la partida.',
       ]],
@@ -8913,7 +9226,10 @@ function legalValues(lang, site = SITE_CONFIG) {
     aborted: legalDuration(RETENTION.abortedGameMs, lang),
     lobby: legalDuration(RETENTION.lobbyListingMs, lang),
     report: legalDuration(RETENTION.reportMs, lang),
-    addr: legalDuration(Math.max(RETENTION.addressCountMs, RETENTION.reportAddressMs), lang),
+    addr: legalDuration(Math.max(RETENTION.addressCountMs, RETENTION.reportAddressMs, RETENTION.puzzleRequestCountMs), lang),
+    puzzle: legalDuration(RETENTION.puzzleRecordMs, lang),
+    leaderboard: legalDuration(RETENTION.leaderboardEntryMs, lang),
+    opened: legalDuration(RETENTION.puzzleOpenedMs, lang),
   };
 }
 
@@ -9059,10 +9375,16 @@ function adminReportItem(r) {
   when.textContent = Number.isFinite(at) ? new Date(at).toLocaleString() : '';
   if (Number.isFinite(at)) when.dateTime = new Date(at).toISOString();
   const reason = document.createElement('b');
-  reason.textContent = REPORT_REASONS.includes(r.reason) ? t('report.reason.' + r.reason) : String(r.reason);
+  const nameReport = r.reason === PUZZLE_NAME_REPORT_REASON;
+  reason.textContent = REPORT_REASONS.includes(r.reason) || nameReport ? t('report.reason.' + r.reason) : String(r.reason);
   head.append(when, reason);
   const gameId = String(r.gameId || '');
-  if (GAME_PATH.test('/g/' + gameId)) {
+  if (nameReport) {
+    // milestone 14: a name in a puzzle list or on the leaderboard (the puzzle id is 10 hex digits: shown as text)
+    const where = document.createElement('code');
+    where.textContent = r.kind === 'puzzle' ? t('admin.where.puzzle', { id: String(r.puzzleId) }) : t('admin.where.leaderboard');
+    head.append(where);
+  } else if (GAME_PATH.test('/g/' + gameId)) {
     const link = document.createElement('a');
     link.href = '/g/' + gameId;
     link.target = '_blank';
@@ -9085,6 +9407,19 @@ function adminReportItem(r) {
   text.dir = 'auto';
   text.textContent = r.text ? String(r.text) : t('admin.noText');
   if (!r.text) text.classList.add('muted');
+  if (nameReport) {
+    text.textContent = t('admin.reportedName') + ' ';
+    text.classList.remove('muted');
+    const name = document.createElement('bdi');
+    name.textContent = String(r.name || '');
+    text.append(name);
+    if (r.removed) {
+      const chip = document.createElement('span');
+      chip.className = 'achip';
+      chip.textContent = t('admin.entryRemoved');
+      head.append(chip);
+    }
+  }
   const row = document.createElement('div');
   row.className = 'arow';
   const button = (label, action, cls) => {
@@ -9104,6 +9439,7 @@ function adminReportItem(r) {
   } else {
     row.append(button(t(r.handled ? 'admin.markOpen' : 'admin.markHandled'), r.handled ? 'reopen' : 'handled'));
     if (GAME_PATH.test('/g/' + gameId)) row.append(button(t('admin.takedown'), 'takedown'));
+    if (nameReport && !r.removed) row.append(button(t('admin.removeEntry'), 'remove-entry', 'danger'));
   }
   li.append(head, text, row);
   return li;
@@ -9133,6 +9469,17 @@ async function adminAction(action, id) {
     if (!adminCheckAnswer(res)) return;
     r.handled = action === 'handled';
     adminRender();
+    return;
+  }
+  if (action === 'remove-entry') {
+    const res = await adminFetch('/api/admin/puzzle-entries/remove', r.kind === 'puzzle' ? { kind: 'puzzle', puzzleId: r.puzzleId, entry: r.entry } : { kind: 'leaderboard', entry: r.entry });
+    admin.busy = false;
+    if (!adminCheckAnswer(res)) return;
+    for (const x of admin.reports) {
+      if (x.reason === r.reason && x.kind === r.kind && x.puzzleId === r.puzzleId && x.entry === r.entry) Object.assign(x, { removed: true, handled: true });
+    }
+    adminRender();
+    adminMessage(t(res.data && res.data.existed ? 'admin.entryRemoved' : 'admin.entryGone'), true);
     return;
   }
   if (action === 'takedown-yes') {
@@ -9193,6 +9540,126 @@ function adminRefreshText() {
   if (!adminEl('admin').hidden && !adminEl('admin-main').hidden) adminRender();
 }
 
+// Milestone 14: the page side of puzzle results and the leaderboard. Requests to /api/puzzles/* and /api/leaderboard,
+// and the two views that show other players' names: the "who else solved it" box after a puzzle is finished and the
+// leaderboard window. Names come from other people: they are put in with textContent only, never as HTML
+// (test/names-page.test.js checks this file). Every top-level name starts with puzzleSocial / PUZZLE_SOCIAL, because
+// the page puts every source file into one scope. Nothing here runs in the offline single file (no server).
+
+/** POSTs JSON to one of the puzzle routes: {status, data}; status 0 when the server could not be reached. */
+async function puzzleSocialPost(path, body) {
+  try {
+    const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (e) {
+      data = null;
+    }
+    return { status: res.status, data };
+  } catch (e) {
+    return { status: 0, data: null };
+  }
+}
+
+function puzzleSocialEl(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = String(text);
+  return el;
+}
+
+/**
+ * A "Report" link for one shown name; `report()` resolves to true when the report went through (or was already sent).
+ * `done`: this browser already reported the name (shown as "Reported").
+ */
+function puzzleSocialReportButton(report, done = false) {
+  const b = puzzleSocialEl('button', 'linkbtn quiet pzreport', t(done ? 'ps.reported' : 'ps.report'));
+  b.type = 'button';
+  b.disabled = done;
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    const done = await report();
+    b.textContent = t(done ? 'ps.reported' : 'ps.reportFailed');
+    b.disabled = done;
+  });
+  return b;
+}
+
+/**
+ * The box shown after finishing a puzzle (solved or solution shown), from the server's stats:
+ * "You and N others solved this puzzle", the most recent solvers by name (only those who show their name), the share
+ * solved without hints, and how many gave up (a number only, never names).
+ * opts: { report(entry) -> Promise<boolean>, reported(entry) -> boolean, openLeaderboard() }
+ */
+function puzzleSocialRenderStats(container, stats, opts) {
+  container.replaceChildren();
+  if (!stats) return;
+  const iSolved = stats.me && stats.me.outcome === 'solved';
+  const head = iSolved
+    ? (stats.solvedOthers > 0 ? t('ps.youAndOthers', { n: stats.solvedOthers }) : t('ps.firstSolver'))
+    : t('ps.othersSolved', { n: stats.solvedOthers });
+  container.appendChild(puzzleSocialEl('p', 'pzstathead', head));
+  if (stats.names && stats.names.length) {
+    const p = puzzleSocialEl('p', 'pznames small');
+    p.appendChild(puzzleSocialEl('span', 'muted', t('ps.alsoSolved') + ' '));
+    stats.names.forEach((n, i) => {
+      const item = puzzleSocialEl('span', 'pzname');
+      item.appendChild(puzzleSocialEl('bdi', 'pname', n.name));
+      item.appendChild(puzzleSocialReportButton(() => opts.report(n.entry), opts.reported(n.entry)));
+      p.appendChild(item);
+      if (i < stats.names.length - 1 || stats.more > 0) p.appendChild(document.createTextNode(', '));
+    });
+    if (stats.more > 0) p.appendChild(document.createTextNode(t('ps.andMore', { n: stats.more })));
+    container.appendChild(p);
+  }
+  if (stats.solved > 0) container.appendChild(puzzleSocialEl('p', 'small muted', t('ps.cleanShare', { pct: Math.round(stats.cleanShare * 100) })));
+  if (stats.gaveUp > 0) container.appendChild(puzzleSocialEl('p', 'small muted', t('ps.gaveUp', { n: stats.gaveUp })));
+  const link = puzzleSocialEl('button', 'linkbtn', t('btn.leaderboard'));
+  link.type = 'button';
+  link.dataset.leaderboard = 'open';
+  link.addEventListener('click', () => opts.openLeaderboard());
+  container.appendChild(link);
+}
+
+/**
+ * The leaderboard table: rank, name, points, puzzles solved, for the top 50 who show their name, and the browser's own
+ * row (also outside the top 50, or with its name hidden: only it sees that).
+ * opts: { report(entry) -> Promise<boolean>, reported(entry) -> boolean }
+ */
+function puzzleSocialRenderBoard(container, board, opts) {
+  container.replaceChildren();
+  const table = puzzleSocialEl('table', 'lbtable');
+  const head = puzzleSocialEl('tr');
+  for (const k of ['lb.rank', 'lb.name', 'lb.points', 'lb.solved']) head.appendChild(puzzleSocialEl('th', '', t(k)));
+  head.appendChild(puzzleSocialEl('th', ''));
+  table.appendChild(puzzleSocialEl('thead')).appendChild(head);
+  const body = table.appendChild(puzzleSocialEl('tbody'));
+  const mineEntry = board.me && board.me.shown ? board.me.entry : null;
+  for (const r of board.top) {
+    const tr = puzzleSocialEl('tr', r.entry === mineEntry ? 'me' : '');
+    tr.appendChild(puzzleSocialEl('td', 'num', r.rank));
+    tr.appendChild(puzzleSocialEl('td', 'lbname')).appendChild(puzzleSocialEl('bdi', 'pname', r.name));
+    tr.appendChild(puzzleSocialEl('td', 'num', r.points));
+    tr.appendChild(puzzleSocialEl('td', 'num', r.solved));
+    const act = tr.appendChild(puzzleSocialEl('td'));
+    if (r.entry !== mineEntry) act.appendChild(puzzleSocialReportButton(() => opts.report(r.entry), opts.reported(r.entry)));
+    body.appendChild(tr);
+  }
+  if (board.me && !board.top.some((r) => r.entry === mineEntry && mineEntry)) {
+    const tr = puzzleSocialEl('tr', 'me');
+    tr.appendChild(puzzleSocialEl('td', 'num', board.me.rank));
+    tr.appendChild(puzzleSocialEl('td', 'lbname', t('lb.you')));
+    tr.appendChild(puzzleSocialEl('td', 'num', board.me.points));
+    tr.appendChild(puzzleSocialEl('td', 'num', board.me.solved));
+    tr.appendChild(puzzleSocialEl('td'));
+    body.appendChild(tr);
+  }
+  if (!board.top.length && !board.me) container.appendChild(puzzleSocialEl('p', 'muted', t('lb.empty')));
+  else container.appendChild(table);
+  if (board.me && !board.me.shown) container.appendChild(puzzleSocialEl('p', 'small muted', t('lb.hiddenNote')));
+}
+
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -9216,7 +9683,7 @@ const DISK = {
 // name: the player's name for online games (a guest name such as Guest4821 until one is chosen); nameSeen: the browser
 // has a confirmed name (saved, or the "Your name" window dismissed), so that window does not open again.
 const DEFAULT_SETTINGS = { firstPlayer: 'r', drawOnThreefold: true, language: null, arrowUpMore: false, name: null, nameSeen: false, newGame: null, settingsVersion: SETTINGS_VERSION };
-const OVERLAYS = ['newgame', 'namepop', 'leavegame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal'];
+const OVERLAYS = ['newgame', 'namepop', 'leavegame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal', 'leaderboard'];
 const LIFT = 26; // how far selected disks rise above the tower
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -9282,6 +9749,7 @@ function loadSettings() {
   // each game window's remembered values; the first time, from the old single New game window's settings
   s.newGame = newGameSettings(s);
   s.nameSeen = s.nameSeen === true;
+  s.puzzleNames = s.puzzleNames !== false; // milestone 14: "Show my name in puzzle lists", on by default
   const name = checkName(s.name);
   s.name = name.ok ? name.name : null; // a stored name that is no longer valid is replaced by a new guest name when needed
   return s;
@@ -9362,6 +9830,7 @@ function writeForms() {
   byId('threefold').checked = settings.drawOnThreefold;
   byId('playerName').value = settings.name || '';
   byId('nameMsg').textContent = '';
+  byId('puzzleNames').checked = settings.puzzleNames;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -10396,7 +10865,8 @@ function startPuzzle(p, note = '') {
   clearTimeout(puzzleView && puzzleView.timer);
   cancelRefute();
   session = new PuzzleSession(p);
-  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false };
+  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null };
+  puzzleResultOpened(p);
   const pr = puzzleProgressGet();
   if (pr.band !== p.band) {
     pr.band = p.band;
@@ -10527,6 +10997,7 @@ function puzzleSolved() {
     pr.solved[session.puzzle.id] = true;
     recordPuzzleHints(pr, session.puzzle.id, session.hintSteps);
     puzzleProgressSave();
+    puzzleResultSend(session, 'solved');
   }
   setNotice('');
   render();
@@ -10550,6 +11021,7 @@ function puzzleShowSolution() {
   const s = session;
   clearTimeout(puzzleView.timer);
   cancelRefute();
+  if (s.phase !== 'solved' && s.phase !== 'shown') puzzleResultSend(s, 'gaveUp'); // the moves before the solution is shown
   recordPuzzleHints(puzzleProgressGet(), s.puzzle.id, PUZZLE_HINT_STEPS.solution);
   puzzleProgressSave();
   const step = () => {
@@ -10581,7 +11053,9 @@ function puzzleRetry() {
 
 function puzzleResetProgress() {
   const band = puzzleProgressGet().band;
-  puzzleProgressState = puzzleProgress({ band, bad: puzzleProgressGet().bad });
+  const old = puzzleProgressGet();
+  // the token and the list of results sent stay, so that "Delete my puzzle results" still finds them
+  puzzleProgressState = puzzleProgress({ band, bad: old.bad, token: old.token, sent: old.sent });
   puzzleProgressSave();
   puzzleView.resetAsk = false;
   startPuzzle(puzzlePick(band, null));
@@ -10641,6 +11115,7 @@ function renderPuzzlePanel() {
       ? `<span class="ask">${t('pz.resetAsk')}</span><button type="button" class="linkbtn" data-pz="reset-yes">${t('btn.resetProgress')}</button>` +
         `<button type="button" class="linkbtn quiet" data-pz="reset-no">${t('btn.cancel')}</button>`
       : `<button type="button" class="linkbtn quiet" data-pz="reset">${t('btn.resetProgress')}</button>`) +
+    (onlineAvailable() ? `<button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button>` : '') +
     `</div>` +
     (puzzleView.note ? `<p class="pznote small">${puzzleView.note}</p>` : '') +
     (puzzleView.allSolved ? `<p class="pznote small">${t('pz.allSolved')}</p>` : '');
@@ -10650,7 +11125,8 @@ function renderPuzzlePanel() {
     .join('');
   if (!puzzleView.review) {
     bottom.className = 'pside pzhands';
-    bottom.innerHTML = hands;
+    bottom.innerHTML = hands + '<div class="pzstats" id="pzstats" aria-live="polite"></div>';
+    renderPuzzleStats();
     return;
   }
   const bad = Boolean(pr.bad[p.id]);
@@ -10662,7 +11138,9 @@ function renderPuzzlePanel() {
     `<p class="small">${t('pz.review.solution')} <code>${p.line.map((m) => escapeAttr(showNotation(m))).join(' ')}</code></p>` +
     `<p class="small muted">${escapeAttr(kind)} · ${t('pz.band.' + p.band)} · level ${p.level === null || p.level === undefined ? '-' : p.level} · ${escapeAttr(p.source || '')}</p>` +
     `<div class="row"><button type="button" data-pz="bad"${bad ? ' class="primary"' : ''}>${t(bad ? 'pz.review.marked' : 'pz.review.mark')}</button>` +
-    `<button type="button" data-pz="export">${t('pz.review.export', { n: nBad })}</button></div></div>`;
+    `<button type="button" data-pz="export">${t('pz.review.export', { n: nBad })}</button></div></div>` +
+    '<div class="pzstats" id="pzstats" aria-live="polite"></div>';
+  renderPuzzleStats();
 }
 
 function renderPuzzleActions() {
@@ -10717,7 +11195,9 @@ function renderPuzzleBanner() {
   el.innerHTML =
     `<div class="bcard ${s.solved ? s.puzzle.side : 'draw'}"><h2>${title}</h2><p>${sub}</p>` +
     `<div class="brow"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
-    `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
+    `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div>` +
+    (onlineAvailable() ? `<p class="small"><button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button></p>` : '') +
+    `</div>`;
 }
 
 function onPuzzleClick(b) {
@@ -10737,6 +11217,149 @@ function onPuzzleClick(b) {
   } else if (what === 'reset-yes') puzzleResetProgress();
   else if (what === 'bad') puzzleToggleBad();
   else if (what === 'export') puzzleExportMarks();
+  else if (what === 'leaderboard') openLeaderboard();
+}
+
+// ------------------------------------------------------------------------------------------------
+// Milestone 14: puzzle results on the server (who else solved a puzzle) and the leaderboard. Only on the site, never in
+// the offline single file (onlineAvailable). The browser's random puzzle token is kept in the puzzle progress; the
+// server keeps only a keyed hash of it. Nothing about other players is shown before the player has finished the puzzle
+// (the server gives stats only to a browser that has sent a result). Names are drawn by src/puzzle-social.js with
+// textContent only.
+// ------------------------------------------------------------------------------------------------
+
+const puzzleReportedEntries = new Set(); // "kind:entry" reported from this page
+let lbPeriod = 'week';
+let lbSeq = 0;
+
+/** This browser's puzzle token; made (and saved) the first time it is needed. */
+function puzzleToken() {
+  const pr = puzzleProgressGet();
+  if (!pr.token) {
+    pr.token = newToken();
+    puzzleProgressSave();
+  }
+  return pr.token;
+}
+
+/** "Puzzle opened": lets the server measure the time to the result. Nothing is shown from it. */
+function puzzleResultOpened(p) {
+  if (!onlineAvailable()) return;
+  puzzleSocialPost(`/api/puzzles/${p.id}/open`, { token: puzzleToken() });
+}
+
+/**
+ * Sends a finished puzzle (solved, or gaveUp when the solution is shown) with its moves; the server replays them. The
+ * hint steps are the most ever used on this puzzle in this browser (so a solve after seeing the solution earlier never
+ * counts as one without hints), at most 2. The answer's stats are shown in the panel.
+ */
+async function puzzleResultSend(s, outcome) {
+  if (!onlineAvailable()) return;
+  const id = s.puzzle.id;
+  const pr = puzzleProgressGet();
+  const hints = Math.min(2, Math.max(s.hintSteps, pr.hints[id] || 0));
+  const body = { token: puzzleToken(), outcome, hints, attempts: s.attempts, moves: s.play.played.slice(), name: myName(), show: settings.puzzleNames };
+  const res = await puzzleSocialPost(`/api/puzzles/${id}/result`, body);
+  if (res.status !== 200 || !res.data || !res.data.stats) return; // ignored or unreachable: show nothing
+  pr.sent[id] = true;
+  puzzleProgressSave();
+  if (session === s && puzzleView) {
+    puzzleView.stats = res.data.stats;
+    renderPuzzleStats();
+  }
+}
+
+/** Fills the "who else solved it" box, only once this puzzle is finished on the board. */
+function renderPuzzleStats() {
+  const el = byId('pzstats');
+  if (!el) return;
+  const s = session;
+  const finished = s instanceof PuzzleSession && (s.solved || s.phase === 'shown');
+  puzzleSocialRenderStats(el, finished && puzzleView && puzzleView.stats, {
+    report: (entry) => puzzleReportName('puzzle', entry, s.puzzle.id),
+    reported: (entry) => puzzleReportedEntries.has('puzzle:' + entry),
+    openLeaderboard,
+  });
+}
+
+/** Reports a shown name (reason "offensive name in a puzzle list"). Resolves to true when it is (or already was) sent. */
+async function puzzleReportName(kind, entry, puzzleId) {
+  const body = { token: puzzleToken(), kind, entry };
+  if (kind === 'puzzle') body.puzzleId = puzzleId;
+  const res = await puzzleSocialPost('/api/puzzles/report', body);
+  const ok = res.status === 200 || (res.data && res.data.error === 'ALREADY_REPORTED');
+  if (ok) puzzleReportedEntries.add(kind + ':' + entry);
+  return ok;
+}
+
+function openLeaderboard() {
+  if (!onlineAvailable()) return;
+  showOverlay('leaderboard');
+  loadLeaderboard(lbPeriod);
+}
+
+async function loadLeaderboard(period) {
+  lbPeriod = period;
+  const seq = ++lbSeq;
+  document.querySelectorAll('input[name="lbperiod"]').forEach((el) => (el.checked = el.value === period));
+  const body = byId('lb-body');
+  body.replaceChildren();
+  byId('lb-msg').textContent = t('lb.loading');
+  const req = { period };
+  const pr = puzzleProgressGet();
+  if (pr.token) req.token = pr.token;
+  const res = await puzzleSocialPost('/api/leaderboard', req);
+  if (seq !== lbSeq) return;
+  if (res.status !== 200 || !res.data || !Array.isArray(res.data.top)) {
+    byId('lb-msg').textContent = t('lb.failed');
+    return;
+  }
+  byId('lb-msg').textContent = '';
+  puzzleSocialRenderBoard(body, res.data, {
+    report: (entry) => puzzleReportName('leaderboard', entry),
+    reported: (entry) => puzzleReportedEntries.has('leaderboard:' + entry),
+  });
+}
+
+/** The puzzle ids this browser may have results for on the server. */
+function puzzleIdsOfProgress() {
+  const pr = puzzleProgressGet();
+  return [...new Set([...Object.keys(pr.sent), ...Object.keys(pr.solved), ...Object.keys(pr.attempts), ...Object.keys(pr.hints)])];
+}
+
+/** Settings, "Show my name in puzzle lists": saved, and sent for the results already on the server. */
+function setPuzzleNames(on) {
+  settings.puzzleNames = on;
+  saveSettings();
+  const pr = puzzleProgressGet();
+  if (!onlineAvailable() || !pr.token) return;
+  puzzleSocialPost('/api/puzzles/visibility', { token: pr.token, ids: puzzleIdsOfProgress(), show: on, name: settings.name || null });
+}
+
+/**
+ * Settings, "Delete my puzzle results": deletes this browser's results for every puzzle in its progress and its
+ * leaderboard entry, then starts a new token (the old one is forgotten). The progress in this browser stays.
+ */
+async function deletePuzzleResults() {
+  const pr = puzzleProgressGet();
+  const msg = byId('pzdel-msg');
+  byId('pzdel-ask').hidden = true;
+  if (!pr.token) {
+    msg.textContent = t('set.deleted');
+    return;
+  }
+  msg.textContent = '';
+  const res = await puzzleSocialPost('/api/puzzles/delete', { token: pr.token, ids: puzzleIdsOfProgress() });
+  if (res.status !== 200) {
+    msg.textContent = t('set.deleteFailed');
+    return;
+  }
+  pr.token = null;
+  pr.sent = {};
+  puzzleProgressSave();
+  if (puzzleView) puzzleView.stats = null;
+  msg.textContent = t('set.deleted');
+  if (session) render();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -10783,6 +11406,7 @@ function newGameAgain() {
 function showOnlineButtons() {
   const can = onlineAvailable();
   byId('btn-lobby').hidden = !can;
+  byId('puzzlesettings').hidden = !can; // milestone 14: puzzle results need the server
   for (const box of document.querySelectorAll('[data-home]')) {
     const def = HOME_BOXES.find((b) => b.id === box.dataset.home);
     box.hidden = Boolean(def && def.online && !can);
@@ -11822,6 +12446,15 @@ function bindEvents() {
     if (file) loadGameFile(file);
   });
   byId('settings-close').addEventListener('click', closeOverlays);
+  byId('puzzleNames').addEventListener('change', (e) => setPuzzleNames(e.target.checked));
+  byId('btn-pzdel').addEventListener('click', () => {
+    byId('pzdel-ask').hidden = false;
+    byId('pzdel-msg').textContent = '';
+  });
+  byId('btn-pzdel-no').addEventListener('click', () => (byId('pzdel-ask').hidden = true));
+  byId('btn-pzdel-yes').addEventListener('click', deletePuzzleResults);
+  byId('lb-close').addEventListener('click', closeOverlays);
+  document.querySelectorAll('input[name="lbperiod"]').forEach((el) => el.addEventListener('change', () => loadLeaderboard(el.value)));
   // Your name: checked and saved when the field is left, Enter is pressed or Settings is closed (commitName)
   byId('playerName').addEventListener('input', () => {
     byId('nameMsg').classList.remove('bad');

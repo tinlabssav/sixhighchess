@@ -8,12 +8,15 @@
  *   POST /api/admin/reports/<rid>/handled  {handled}     -> 200 {ok: true}
  *   POST /api/admin/games/<id>/takedown                  -> 200 {ok: true, existed}
  *   GET  /api/admin/check                                -> 200 {ok: true}   (the admin page's sign-in test)
+ *   POST /api/admin/puzzle-entries/remove  {kind, puzzleId?, entry}  -> 200 {ok: true, existed}  (milestone 14: a
+ *        reported name in a puzzle list (kind 'puzzle') or on the leaderboard (kind 'leaderboard') is removed)
  * Admin routes need `Authorization: Bearer <ADMIN_TOKEN>` (server/admin-auth.js); without a configured ADMIN_TOKEN they
  * answer 404. Request bodies are JSON (a cross-site form cannot send that content type without the browser asking).
  */
 import { GAME_ID_PATTERN } from '../server/create.js';
 import { parseReportRequest, parseDeleteRequest, REPORT_LIMITS } from '../server/reports.js';
 import { adminConfigured, bearerToken, tokenMatches } from '../server/admin-auth.js';
+import { PUZZLE_RESULT_ENTRY, PUZZLE_RESULT_ID } from '../src/puzzle-results.js';
 
 const fail = (status, error, extra = {}) => ({ status, body: { error }, ...extra });
 
@@ -65,8 +68,8 @@ export async function deleteResponse({ method, gameId, contentType, text }, deps
 
 /**
  * Every /api/admin/* request.
- * deps: { secret (env.ADMIN_TOKEN), reports: {list, setHandled, adminAllowed, adminFailed}, takedown(gameId) -> bool,
- *         removeFromLobby(gameId), now }
+ * deps: { secret (env.ADMIN_TOKEN), reports: {list, setHandled, adminAllowed, adminFailed, markEntryRemoved},
+ *         takedown(gameId) -> bool, removeFromLobby(gameId), removePuzzleEntry(kind, puzzleId, entry) -> bool, now }
  */
 export async function adminResponse({ method, path, authorization, contentType, text, addr }, deps) {
   if (!adminConfigured(deps.secret)) return fail(404, 'NOT_FOUND'); // as if the admin pages did not exist
@@ -87,6 +90,18 @@ export async function adminResponse({ method, path, authorization, contentType, 
     const body = jsonBody(contentType, text, 256);
     const handled = body && typeof body.handled === 'boolean' ? body.handled : true;
     return (await deps.reports.setHandled(m[1], handled)) ? { status: 200, body: { ok: true } } : fail(404, 'NO_SUCH_REPORT');
+  }
+  if (path === '/api/admin/puzzle-entries/remove') {
+    if (method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED');
+    const body = jsonBody(contentType, text, 256);
+    const kind = body && body.kind;
+    const puzzleId = kind === 'puzzle' ? body.puzzleId : null;
+    if ((kind !== 'puzzle' && kind !== 'leaderboard') || !PUZZLE_RESULT_ENTRY.test(String(body.entry)) || (kind === 'puzzle' && !PUZZLE_RESULT_ID.test(String(puzzleId)))) {
+      return fail(400, 'BAD_REQUEST');
+    }
+    const existed = await deps.removePuzzleEntry(kind, puzzleId, body.entry);
+    await deps.reports.markEntryRemoved(kind, puzzleId, body.entry);
+    return { status: 200, body: { ok: true, existed: Boolean(existed) } };
   }
   m = /^\/api\/admin\/games\/([^/]+)\/takedown$/.exec(path);
   if (m) {

@@ -258,7 +258,31 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
       <p id="nameMsg" class="namemsg" role="status"></p>
       <p id="nameHint" class="muted small" data-i18n="set.nameHint"></p>
     </fieldset>
+    <fieldset id="puzzlesettings" class="pzsettings">
+      <legend data-i18n="btn.puzzles">Puzzles</legend>
+      <label class="check"><input type="checkbox" id="puzzleNames"> <span data-i18n="set.puzzleNames">Show my name in puzzle lists</span></label>
+      <p class="muted small" data-i18n="set.puzzleNamesHint"></p>
+      <button type="button" class="linkbtn" id="btn-pzdel" data-i18n="btn.deletePuzzleResults">Delete my puzzle results</button>
+      <div id="pzdel-ask" class="pzdelask" role="alertdialog" aria-describedby="pzdel-text" hidden>
+        <p id="pzdel-text" class="small" data-i18n="set.deleteAsk"></p>
+        <div class="row"><button type="button" class="danger" id="btn-pzdel-yes" data-i18n="set.deleteYes">Delete</button><button type="button" id="btn-pzdel-no" data-i18n="btn.cancel">Cancel</button></div>
+      </div>
+      <p id="pzdel-msg" class="muted small" role="status"></p>
+    </fieldset>
     <button type="button" class="linkbtn quiet" id="btn-gamesettings" data-i18n="btn.gameSettings">Game settings</button>
+  </div>
+</div>
+
+<div id="leaderboard" class="overlay" hidden>
+  <div class="card wide" role="dialog" aria-labelledby="lb-title">
+    <div class="cardhead"><h2 id="lb-title" data-i18n="lb.title">Puzzle leaderboard</h2><button type="button" id="lb-close" data-i18n="btn.close">Close</button></div>
+    <div class="seg" role="radiogroup" aria-labelledby="lb-title">
+      <label><input type="radio" name="lbperiod" value="week" checked><span data-i18n="lb.week">This week</span></label>
+      <label><input type="radio" name="lbperiod" value="all"><span data-i18n="lb.all">All time</span></label>
+    </div>
+    <p id="lb-msg" class="muted small" role="status"></p>
+    <div id="lb-body" class="lbbody"></div>
+    <p class="muted small" data-i18n="lb.rules"></p>
   </div>
 </div>
 
