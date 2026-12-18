@@ -23,6 +23,23 @@ export const DEFAULT_LANGUAGE = 'en';
 export const STRINGS = {
   en: {
     'app.name': 'Turrifex',
+    'an.title': 'Analysis board',
+    'an.analyze': 'Analyze',
+    'an.puzzle': 'Analyze this position',
+    'an.promote': 'Make main line',
+    'an.delete': 'Delete from here',
+    'an.backToGame': 'Back to the game',
+    'an.noExport': 'Variations are not saved: Copy game and Download game save only the game itself, and the variations are gone when you leave this board.',
+    'an.empty': 'No moves yet. Make a move on the board.',
+    'an.noMoves': 'No legal moves in this position',
+    'an.hint': 'Make any move to try a variation; step through the moves with the arrows or the arrow keys.',
+    'an.hintTouch': 'Tap a tower or a square to try a move; step through the moves with the arrows.',
+    'an.source.imported': 'Loaded game',
+    'an.source.replay': 'Replay',
+    'an.source.online': 'Online game',
+    'an.source.local': 'Local game',
+    'an.source.computer': 'Game against the computer',
+    'an.source.puzzle': 'Puzzle',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Play online',
     // puzzles
@@ -521,6 +538,23 @@ export const STRINGS = {
 
   hu: {
     'app.name': 'Turrifex',
+    'an.title': 'Elemző tábla',
+    'an.analyze': 'Elemzés',
+    'an.puzzle': 'Állás elemzése',
+    'an.promote': 'Legyen fővonal',
+    'an.delete': 'Törlés innen',
+    'an.backToGame': 'Vissza a játszmához',
+    'an.noExport': 'A változatok nem mentődnek: a Játszma másolása és a Játszma letöltése csak magát a játszmát menti, a változatok pedig eltűnnek, ha elhagyod ezt a táblát.',
+    'an.empty': 'Még nincs lépés. Lépj a táblán.',
+    'an.noMoves': 'Ebben az állásban nincs szabályos lépés',
+    'an.hint': 'Bármilyen lépéssel új változatot próbálhatsz; a nyilakkal vagy a nyílbillentyűkkel léptethetsz.',
+    'an.hintTouch': 'Koppints egy toronyra vagy mezőre egy lépés kipróbálásához; a nyilakkal léptethetsz.',
+    'an.source.imported': 'Betöltött játszma',
+    'an.source.replay': 'Visszajátszás',
+    'an.source.online': 'Online játszma',
+    'an.source.local': 'Helyi játszma',
+    'an.source.computer': 'Játszma a számítógép ellen',
+    'an.source.puzzle': 'Feladvány',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Játék online',
     // puzzles
@@ -1019,6 +1053,23 @@ export const STRINGS = {
 
   de: {
     'app.name': 'Turrifex',
+    'an.title': 'Analysebrett',
+    'an.analyze': 'Analysieren',
+    'an.puzzle': 'Diese Stellung analysieren',
+    'an.promote': 'Zur Hauptvariante',
+    'an.delete': 'Ab hier löschen',
+    'an.backToGame': 'Zurück zur Partie',
+    'an.noExport': 'Varianten werden nicht gespeichert: Partie kopieren und Partie herunterladen speichern nur die Partie selbst, und die Varianten verschwinden, wenn du dieses Brett verlässt.',
+    'an.empty': 'Noch keine Züge. Mach einen Zug auf dem Brett.',
+    'an.noMoves': 'In dieser Stellung gibt es keinen erlaubten Zug',
+    'an.hint': 'Mach einen beliebigen Zug, um eine Variante zu probieren; mit den Pfeilen oder Pfeiltasten gehst du durch die Züge.',
+    'an.hintTouch': 'Tippe auf einen Turm oder ein Feld, um einen Zug zu probieren; mit den Pfeilen gehst du durch die Züge.',
+    'an.source.imported': 'Geladene Partie',
+    'an.source.replay': 'Wiedergabe',
+    'an.source.online': 'Online-Partie',
+    'an.source.local': 'Lokale Partie',
+    'an.source.computer': 'Partie gegen den Computer',
+    'an.source.puzzle': 'Rätsel',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Online spielen',
     // puzzles
@@ -1517,6 +1568,23 @@ export const STRINGS = {
 
   fr: {
     'app.name': 'Turrifex',
+    'an.title': 'Échiquier d’analyse',
+    'an.analyze': 'Analyser',
+    'an.puzzle': 'Analyser cette position',
+    'an.promote': 'En ligne principale',
+    'an.delete': 'Supprimer à partir d’ici',
+    'an.backToGame': 'Retour à la partie',
+    'an.noExport': 'Les variantes ne sont pas enregistrées : « Copier la partie » et « Télécharger la partie » n’enregistrent que la partie elle-même, et les variantes disparaissent quand vous quittez cet échiquier.',
+    'an.empty': 'Aucun coup pour l’instant. Jouez un coup sur l’échiquier.',
+    'an.noMoves': 'Aucun coup légal dans cette position',
+    'an.hint': 'Jouez n’importe quel coup pour essayer une variante ; parcourez les coups avec les flèches ou les touches fléchées.',
+    'an.hintTouch': 'Touchez une tour ou une case pour essayer un coup ; parcourez les coups avec les flèches.',
+    'an.source.imported': 'Partie chargée',
+    'an.source.replay': 'Relecture',
+    'an.source.online': 'Partie en ligne',
+    'an.source.local': 'Partie locale',
+    'an.source.computer': 'Partie contre l’ordinateur',
+    'an.source.puzzle': 'Problème',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Jouer en ligne',
     // puzzles
@@ -2015,6 +2083,23 @@ export const STRINGS = {
 
   ru: {
     'app.name': 'Turrifex',
+    'an.title': 'Доска анализа',
+    'an.analyze': 'Анализ',
+    'an.puzzle': 'Анализ позиции',
+    'an.promote': 'Сделать главной',
+    'an.delete': 'Удалить отсюда',
+    'an.backToGame': 'Назад к партии',
+    'an.noExport': 'Варианты не сохраняются: «Копировать партию» и «Скачать партию» сохраняют только саму партию, а варианты пропадут, когда вы уйдёте с этой доски.',
+    'an.empty': 'Ходов пока нет. Сделайте ход на доске.',
+    'an.noMoves': 'В этой позиции нет допустимых ходов',
+    'an.hint': 'Сделайте любой ход, чтобы попробовать вариант; листайте ходы стрелками или клавишами со стрелками.',
+    'an.hintTouch': 'Коснитесь башни или клетки, чтобы попробовать ход; листайте ходы стрелками.',
+    'an.source.imported': 'Загруженная партия',
+    'an.source.replay': 'Запись партии',
+    'an.source.online': 'Онлайн-партия',
+    'an.source.local': 'Локальная партия',
+    'an.source.computer': 'Партия с компьютером',
+    'an.source.puzzle': 'Задача',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Играть онлайн',
     // puzzles
@@ -2513,6 +2598,23 @@ export const STRINGS = {
 
   es: {
     'app.name': 'Turrifex',
+    'an.title': 'Tablero de análisis',
+    'an.analyze': 'Analizar',
+    'an.puzzle': 'Analizar esta posición',
+    'an.promote': 'Hacer línea principal',
+    'an.delete': 'Borrar desde aquí',
+    'an.backToGame': 'Volver a la partida',
+    'an.noExport': 'Las variantes no se guardan: Copiar partida y Descargar partida guardan solo la partida, y las variantes desaparecen al salir de este tablero.',
+    'an.empty': 'Aún no hay jugadas. Haz una jugada en el tablero.',
+    'an.noMoves': 'No hay jugadas legales en esta posición',
+    'an.hint': 'Haz cualquier jugada para probar una variante; recorre las jugadas con las flechas o las teclas de flecha.',
+    'an.hintTouch': 'Toca una torre o una casilla para probar una jugada; recorre las jugadas con las flechas.',
+    'an.source.imported': 'Partida cargada',
+    'an.source.replay': 'Reproducción',
+    'an.source.online': 'Partida en línea',
+    'an.source.local': 'Partida local',
+    'an.source.computer': 'Partida contra el ordenador',
+    'an.source.puzzle': 'Problema',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Jugar en línea',
     // puzzles

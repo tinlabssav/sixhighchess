@@ -988,16 +988,16 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   await F.click('#btn-loadgame');
   await F.setInputFiles('#loadFile', { name: 'game.txt', mimeType: 'text/plain', buffer: Buffer.from(copied) });
   await F.waitForSelector('#loadgame', { state: 'hidden' });
-  assert.match(await F.textContent('#netbar'), /^Loaded game/);
-  assert.equal(await F.textContent('#banner .bcard h2'), 'White wins');
+  // a loaded game opens on the analysis board (ANALYSIS.md): no result card, the result is in the line above the board
+  assert.match(await F.textContent('#netbar'), /^Analysis board\s*Loaded game · .* · White wins$/);
+  assert.ok(await F.isHidden('#banner'));
   assert.deepEqual(await names(F), ['Ελένη', 'Bálint']);
   assert.equal(await moves(F), '+c3 +c4');
   assert.equal(await F.$('#banner #bn-lobby'), null); // offline: no online play
   assert.equal(await F.evaluate(() => window.__pwned), undefined);
-  step('Load game in the offline page: bad, too new, illegal and hostile texts are refused with a message; a good one is a replay');
+  step('Load game in the offline page: bad, too new, illegal and hostile texts are refused with a message; a good one opens on the analysis board');
 
   // play on from the position after move 1, as an untimed game on this screen
-  await F.click('#banner #bn-view');
   await F.click('#nav-first');
   await F.click('#nav-next');
   await F.click('#mactions #btn-playon');

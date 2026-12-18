@@ -5,6 +5,8 @@ import { chooseMove, moveBudget, botLevel } from './bot.js';
 import { RemoteSession } from './remote-session.js';
 import { GAME_PATH, OnlineConnection, onlineAvailable, newToken, tokenFor, rememberToken, createOnlineGame, gameUrl, hasToken, fetchGame, reportGame, deleteGame } from './online.js';
 import { ReplaySession } from './replay-session.js';
+import { AnalysisSession } from './analysis-session.js';
+import { analysisAllowed } from './analysis-tree.js';
 import { exportGameText, parseGameText, gameRecordFrom, gameRecordOfSession, gameRecordDate, gameTextFileName, GAME_TEXT_MAX_LENGTH } from './game-record.js';
 import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl, nearestIndex, parseNumber } from './clock.js';
 import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage, errorKey } from './i18n.js';
@@ -19,7 +21,7 @@ import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
 import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard } from './puzzle-social.js';
-import { puzzleProgress, recordPuzzleHints, puzzleRefutation, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
+import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -64,6 +66,7 @@ let online = null; // { id, conn, status } while an online game is open
 let lastPosition = ''; // online: selection is cleared only when the shown position changes
 let lobby = null; // while the "Play online" window is open: see openLobby()
 let replayView = null; // milestone 7: { id: game id or null, imported } while a ReplaySession is shown
+let analysisView = null; // the analysis board is shown: { source, prev } (see "Analysis board")
 let homeView = false; // the front page is shown: the board in its starting position (decoration) and the five boxes
 let openTicket = 0; // grows whenever another game is opened, so a late answer from the server is ignored
 let movesSheet = false; // phones: the Moves sheet (the whole move list and every action) is open
@@ -157,7 +160,7 @@ function commitName() {
 }
 
 /** Online games, replays and games against the computer show the players' names; local games show the colours. */
-const showsNames = () => Boolean(online || replayView || vsBot());
+const showsNames = () => Boolean(online || replayView || vsBot() || (analysisView && session.names && (session.names.r || session.names.w)));
 /** A game against the computer is on screen (milestone 8). */
 const vsBot = () => Boolean(session && session.vsBot && !online && !replayView);
 /** "Computer (Medium)", in the page's language. */
@@ -481,6 +484,7 @@ function leaveOnline() {
   if (online) online.conn.stop();
   online = null;
   replayView = null;
+  leaveAnalysis();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -506,6 +510,7 @@ const navOk = () => typeof history !== 'undefined' && typeof location !== 'undef
 /** The screen shown now. */
 function screenKind() {
   if (homeView) return 'home';
+  if (analysisView) return 'analysis';
   if (puzzleView) return 'puzzle';
   if (online || (replayView && replayView.id)) return 'game';
   return 'local';
@@ -637,11 +642,13 @@ function onPopState() {
   } else if (kind === 'puzzle') {
     const m = PUZZLE_HASH.exec(location.hash);
     if (!puzzleView || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
-  } else if (kind === 'local') {
-    if (screenKind() !== 'local') {
+  } else if (kind === 'local' && analysisView && analysisView.prev) {
+    analysisBackToGame(); // Back from the analysis board to the finished local or computer game it came from
+  } else if (kind === 'local' || kind === 'analysis') {
+    if (screenKind() !== kind) {
       // Forward to a game that is gone (left, or lost by a reload): the front page instead
       showHome();
-      history.replaceState({ s: 'home', back: st.back }, '', navBase());
+      history.replaceState({ s: 'home', back: st.back }, '', navBase()); // the analysis board too: its tree is gone
     }
   } else if (!homeView) showHome();
 }
@@ -730,7 +737,7 @@ const today = () => gameRecordDate(Date.now());
 
 /** The record of the game on screen: its moves as they stand (after take-backs), its result, and for online games the names. */
 function currentRecord() {
-  if (replayView) return session.record;
+  if (replayView || analysisView) return session.record; // the analysis board saves the game as loaded, never variations
   if (online) return gameRecordOfSession(session, { names: session.names, date: gameRecordDate(session.endedAt) || today() });
   if (vsBot()) return gameRecordOfSession(session, { names: { [session.bot]: botName(session.level), [session.human]: null }, date: today() });
   return gameRecordOfSession(session, { date: today() });
@@ -771,7 +778,7 @@ function importErrorText(res) {
 function loadGameText(text) {
   const res = parseGameText(text);
   const msg = byId('load-error');
-  if (!res.ok || !startReplay(res.record, { imported: true })) {
+  if (!res.ok || !openAnalysis(res.record, { source: 'imported' })) {
     msg.textContent = importErrorText(res.ok ? { code: 'IMPORT_RESULT' } : res);
     return;
   }
@@ -798,7 +805,7 @@ async function loadGameFile(file) {
 }
 
 /** "Play on from here": an imported game, continued as an untimed hot-seat game from the position shown. */
-const canPlayOn = () => Boolean(replayView && replayView.imported && !session.states[session.index].result);
+const canPlayOn = () => Boolean(((replayView && replayView.imported) || analysisView) && !session.state.result && !session.noMoves);
 
 function playOn() {
   if (!canPlayOn()) return;
@@ -811,6 +818,161 @@ function playOn() {
 /** "Classic · 10+5 · 2026-12-11": what the replay's status line says about the game (our own texts only). */
 function gameInfoText(cfg, timeControl, date) {
   return [modeLabel(cfg.mode, cfg.winPoints), timeLabel(timeControl), date].filter(Boolean).join(' · ');
+}
+
+// ------------------------------------------------------------------------------------------------
+// Analysis board (ANALYSIS.md): a finished or loaded game in an AnalysisSession (src/analysis-session.js), whose
+// variation tree takes any legal move. Opened from Analyze (result card and move panel of a finished game, a replay),
+// from Load game (an imported game opens here directly), and from a finished puzzle ("Analyze this position").
+// Fair-play guard: analysisAllowed (src/analysis-tree.js) decides when the buttons exist; never during a live online
+// game (as player or spectator), a local or computer game in progress, or an unsolved puzzle. Nothing is sent anywhere.
+// ------------------------------------------------------------------------------------------------
+
+/** What is on screen, for the fair-play guard. */
+function analysisContext() {
+  if (analysisView) return { kind: 'analysis' };
+  if (homeView || !session || !session.state) return { kind: 'home' };
+  if (puzzleView) return { kind: 'puzzle', phase: session.revealMore ? 'play' : session.phase };
+  if (replayView) return { kind: replayView.imported ? 'imported' : 'replay' };
+  if (online) return { kind: 'online', over: Boolean(session.finalState && session.finalState.result) };
+  return { kind: vsBot() ? 'computer' : 'local', over: Boolean(session.finalState && session.finalState.result) };
+}
+
+/** May an Analyze button be shown now? (Not on the analysis board itself.) */
+const canAnalyze = () => !analysisView && analysisAllowed(analysisContext());
+
+/**
+ * Opens the analysis board with `record` (a game record whose moves replay through the engine), showing the position
+ * `at` moves into it (default: the end). Returns false, changing nothing, if the record does not replay.
+ */
+function openAnalysis(record, { at = null, source = 'imported', prev = null } = {}) {
+  let next;
+  try {
+    next = new AnalysisSession(record, { at, source });
+  } catch (e) {
+    return false;
+  }
+  leaveOnline();
+  session = next;
+  analysisView = { source, prev };
+  session.subscribe(() => {
+    selection = null;
+    render();
+  });
+  selection = null;
+  pulsePly = session.state.plies;
+  dismissedBannerPly = -1;
+  setNotice('');
+  resignOpen = false;
+  abortOpen = false;
+  claimShown = '';
+  closeOverlays();
+  render();
+  navGo();
+  return true;
+}
+
+/** Analyze: the game on screen (finished) goes to the analysis board at the position shown. */
+function analyzeCurrent() {
+  if (!canAnalyze()) return;
+  const ctx = analysisContext();
+  if (ctx.kind === 'puzzle') return analyzePuzzle();
+  const record = currentRecord();
+  // a finished local or computer game can be returned to with Back (its session is kept)
+  const prev = ctx.kind === 'local' || ctx.kind === 'computer' ? { session, kind: 'local' } : null;
+  openAnalysis(record, { at: session.index, source: ctx.kind, prev });
+}
+
+/** "Analyze this position" after a puzzle: the game up to the puzzle position, then the moves made on the puzzle board. */
+function analyzePuzzle() {
+  const p = session.puzzle;
+  const before = puzzleMoves(p);
+  const played = session.states.slice(1).map((st) => st.last.notation);
+  const record = gameRecordFrom({ config: { ...puzzleConfig(p), winPoints: 6 }, moves: before.concat(played), result: null });
+  openAnalysis(record, { at: before.length, source: 'puzzle' });
+}
+
+/** Leaves the analysis board (its variations go). */
+function leaveAnalysis() {
+  if (!analysisView) return;
+  analysisView = null;
+}
+
+/** Back from the analysis board to the finished local or computer game it was opened from. */
+function analysisBackToGame() {
+  const prev = analysisView.prev;
+  leaveOnline();
+  session = prev.session; // its own subscription (startGame) still redraws the page
+  selection = null;
+  dismissedBannerPly = -1;
+  render();
+}
+
+/** Move number text of a node: "3." for the first mover's move, "3…" for the second's when it starts a group. */
+function analysisMoveNumber(item, forceDots) {
+  const first = item.depth % 2 === 1;
+  const n = Math.ceil(item.depth / 2);
+  if (first) return `${n}.`;
+  return forceDots ? `${n}…` : '';
+}
+
+/** The move list of the analysis board: the main line, variations in parentheses on their own indented lines. */
+function renderAnalysisMoves() {
+  const el = byId('moves');
+  const tree = session.tree;
+  const items = tree.listItems();
+  let html = '<div class="atree">';
+  let fresh = true; // the next move starts a line or follows a variation: it shows its number
+  for (const it of items) {
+    if (it.type === 'open') {
+      html += '<div class="avar"><span class="apar">(</span>';
+      fresh = true;
+    } else if (it.type === 'close') {
+      html += '<span class="apar">)</span></div>';
+      fresh = true;
+    } else {
+      const num = analysisMoveNumber(it, fresh);
+      fresh = false;
+      const cls = ['mv', 'amv'];
+      if (it.id === tree.current) cls.push('cur');
+      if (!it.game) cls.push('var');
+      html +=
+        (num ? `<span class="anum">${num}</span>` : '') +
+        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${t('mv.title.' + it.player, { n: it.depth })}">${showNotation(it.notation)}</button>`;
+    }
+  }
+  html += '</div>';
+  if (!items.length) html = `<p class="muted small anote">${t('an.empty')}</p>`;
+  el.innerHTML = html + `<p class="muted small anote">${t('an.noExport')}</p>`;
+  if (session.index !== lastShownIndex || tree.version !== analysisView.shownVersion) {
+    lastShownIndex = session.index;
+    analysisView.shownVersion = tree.version;
+    const cur = el.querySelector('.cur');
+    if (cur) {
+      const top = cur.offsetTop - el.offsetTop;
+      if (top < el.scrollTop || top + cur.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = Math.max(0, top - el.clientHeight / 2);
+    } else el.scrollTop = 0;
+  }
+}
+
+/** The actions of the analysis board: promote, delete, back to the game line, Play on from here, export. */
+function renderAnalysisActions(el) {
+  const tree = session.tree;
+  const cur = tree.current;
+  const onGame = tree.isOnGameLine(cur);
+  el.innerHTML =
+    `<button type="button" class="anact" id="btn-anpromote"${tree.isOnMainLine(cur) ? ' disabled' : ''}>${t('an.promote')}</button>` +
+    `<button type="button" class="anact" id="btn-andelete"${tree.canDelete(cur) ? '' : ' disabled'}>${t('an.delete')}</button>` +
+    `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>` +
+    (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '') +
+    exportButtons();
+}
+
+/** The Analyze button for the move panel (icon) or the result card (text). */
+function analyzeButton(where) {
+  if (!canAnalyze()) return '';
+  if (where === 'banner') return `<button type="button" id="bn-analyze">${t(puzzleView ? 'an.puzzle' : 'an.analyze')}</button>`;
+  return `<button type="button" id="btn-analyze" title="${t('an.analyze')}" aria-label="${t('an.analyze')}">${ICON_ANALYZE}</button>`;
 }
 
 function onServerEvent(msg) {
@@ -1720,8 +1882,11 @@ function renderPuzzleActions() {
   // first goes back to the position before it)
   const second = s.hintLevel >= 1;
   const hintOn = second ? s.hintLevel < 2 && (s.phase === 'play' || s.phase === 'refuted') : playing;
+  // once the puzzle is over (solved, or its solution shown) the Hint button gives way to "Analyze this position"
   el.innerHTML =
-    `<button type="button" data-pz="hint"${hintOn ? '' : ' disabled'}>${t(second ? 'btn.hint2' : 'btn.hint')}</button>` +
+    (canAnalyze()
+      ? `<button type="button" data-pz="analyze">${t('an.puzzle')}</button>`
+      : `<button type="button" data-pz="hint"${hintOn ? '' : ' disabled'}>${t(second ? 'btn.hint2' : 'btn.hint')}</button>`) +
     `<button type="button" data-pz="solution"${playing ? '' : ' disabled'}>${t('btn.solution')}</button>` +
     (s.solved || s.phase === 'shown'
       ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>`
@@ -1765,6 +1930,7 @@ function renderPuzzleBanner() {
     `<div class="bcard ${s.solved ? s.puzzle.side : 'draw'}"><h2>${title}</h2><p>${sub}</p>` +
     `<div class="brow"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
     `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div>` +
+    (canAnalyze() ? `<div class="brow"><button type="button" data-pz="analyze">${t('an.puzzle')}</button></div>` : '') +
     (onlineAvailable() ? `<p class="small"><button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button></p>` : '') +
     `</div>`;
 }
@@ -1787,6 +1953,7 @@ function onPuzzleClick(b) {
   else if (what === 'bad') puzzleToggleBad();
   else if (what === 'export') puzzleExportMarks();
   else if (what === 'leaderboard') openLeaderboard();
+  else if (what === 'analyze') analyzeCurrent();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1938,7 +2105,7 @@ async function deletePuzzleResults() {
 
 /** A local game or one against the computer has moves and no result: leaving it loses it. */
 const localGameInProgress = () =>
-  Boolean(session && !homeView && !online && !replayView && !puzzleView && session.moves.length > 0 && !session.finalState.result);
+  Boolean(session && !homeView && !online && !replayView && !puzzleView && !analysisView && session.moves.length > 0 && !session.finalState.result);
 
 /** Shows the front page at once (an online game is just left: its seat stays this browser's). */
 function showHome() {
@@ -2037,6 +2204,7 @@ function render() {
   const app = document.querySelector('.app');
   app.classList.toggle('home', homeView);
   app.classList.toggle('puzzle', Boolean(puzzleView)); // phones: the puzzle screen's own order (CSS)
+  app.classList.toggle('analysis', Boolean(analysisView)); // the analysis board's move tree and engine panel (CSS)
   app.classList.toggle('selecting', Boolean(selection) && !homeView); // phones: the stepper replaces the control bar
   document.documentElement.classList.toggle('ingame', !homeView); // no pull-to-refresh on a game (CSS)
   if (homeView) movesSheet = false;
@@ -2157,6 +2325,14 @@ function syncWakeLock() {
 function renderNet() {
   const el = byId('netbar');
   byId('firstSet').hidden = Boolean(online); // red always starts online
+  if (analysisView) {
+    // the analysis board: what it is, where the game came from, its settings, date and result
+    const fin = session.finalState;
+    const info = [gameInfoText(session.config, session.timeControl, session.record.date), fin.result ? resultText(fin).title : ''].filter(Boolean).join(' · ');
+    el.hidden = false;
+    el.innerHTML = `<span class="who">${t('an.title')}</span><span class="info">${t('an.source.' + analysisView.source)} · ${info}</span>`;
+    return;
+  }
   if (replayView) {
     // a replay: what it is, the game's settings and date. No presence, no connection state.
     el.hidden = false;
@@ -2475,6 +2651,9 @@ function renderStatus() {
   if (st.result) {
     const r = resultText(st);
     html = `<span class="chip ${st.result.winner || 'none'}"></span><strong>${r.title}</strong><span class="evt">${r.sub}</span>`;
+  } else if (analysisView && session.noMoves) {
+    // a position where the side to move has no legal move (a rules question is pending): said, never a crash
+    html = `<span class="chip ${st.turn}"></span><strong>${t('status.toMove.' + st.turn)}</strong><span class="evt" id="an-nomoves">${t('an.noMoves')}</span>`;
   } else if (vsBot() && session.botToMove) {
     // milestone 8: shown while the computer thinks (and until its move appears)
     html = `<span class="chip ${session.bot}"></span><strong class="thinking" id="bot-thinking">${t('bot.thinking')}</strong>`;
@@ -2491,6 +2670,7 @@ function renderStatus() {
 }
 
 function renderMoves() {
+  if (analysisView) return renderAnalysisMoves();
   const el = byId('moves');
   const moves = session.moves;
   const cell = (i) =>
@@ -2515,6 +2695,7 @@ const ICON_ABORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" 
 const ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>';
 const ICON_DOWNLOAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
 const ICON_REPORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17v.5"/></svg>';
+const ICON_ANALYZE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/><path d="M8 12.5l2-2.5 1.5 1.5L13.5 8"/></svg>';
 const ICON_DELETE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
 
 // ------------------------------------------------------------------------------------------------
@@ -2640,10 +2821,11 @@ function renderActions() {
 function renderActionsInner() {
   if (puzzleView) return renderPuzzleActions();
   const el = byId('mactions');
+  if (analysisView) return renderAnalysisActions(el);
   const over = Boolean(session.state.result);
   if (replayView) {
     // read-only: export, and for a loaded game "Play on from here" (untimed, on this screen)
-    el.innerHTML = exportButtons() + moderationIcons() + (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '');
+    el.innerHTML = analyzeButton() + exportButtons() + moderationIcons() + (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '');
     return;
   }
   if (online) return renderOnlineActions(el, over);
@@ -2663,18 +2845,18 @@ function renderActionsInner() {
   el.innerHTML =
     `<button type="button" id="btn-takeback" title="${t('btn.takeBack')} (U)" aria-label="${t('btn.takeBack')}"${session.canUndo ? '' : ' disabled'}>${ICON_TAKEBACK}</button>` +
     `<button type="button" id="btn-resign" title="${t('btn.resign')}" aria-label="${t('btn.resign')}"${over ? ' disabled' : ''}>${ICON_FLAG}</button>` +
-    exportButtons();
+    analyzeButton() + exportButtons();
 }
 
 function renderOnlineActions(el, over) {
   const me = session.localPlayer;
   if (me !== 'r' && me !== 'w') {
-    el.innerHTML = exportButtons(); // spectators: view only (export once the game is over)
+    el.innerHTML = analyzeButton() + exportButtons(); // spectators: view only (export and Analyze once the game is over)
     return;
   }
   if (session.finalState.result) {
     // with the result banner closed ("View board"), the rematch controls are here
-    el.innerHTML = (dismissedBannerPly === session.finalState.plies ? rematchHtml() : '') + exportButtons() + moderationIcons();
+    el.innerHTML = (dismissedBannerPly === session.finalState.plies ? rematchHtml() : '') + analyzeButton() + exportButtons() + moderationIcons();
     return;
   }
   const tb = session.takeback;
@@ -2737,6 +2919,10 @@ function renderNav() {
 function renderBanner() {
   if (puzzleView) return renderPuzzleBanner();
   const el = byId('banner');
+  if (analysisView) {
+    el.hidden = true; // the analysis board has no result card: the game's result is in the line above the board
+    return;
+  }
   const st = session.state;
   if (waitingForOpponent()) {
     el.hidden = false;
@@ -2756,7 +2942,7 @@ function renderBanner() {
   el.hidden = false;
   // milestone 7: export and "Play online" on every result card (online games and replays)
   const exportRow =
-    `<div class="brow"><button type="button" id="bn-copygame">${t('btn.copyGame')}</button>` +
+    `<div class="brow">${analyzeButton('banner')}<button type="button" id="bn-copygame">${t('btn.copyGame')}</button>` +
     `<button type="button" id="bn-download">${t('btn.downloadGame')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div>`;
   const lobbyBtn = onlineAvailable() ? `<button type="button" id="bn-lobby">${t('btn.playOnline')}</button>` : '';
   if (replayView) {
@@ -2789,7 +2975,7 @@ function renderBanner() {
     `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + botWon +
     `<div class="brow"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>` +
     `<button type="button" id="bn-undo"${session.canUndo ? '' : ' disabled'}>${t('btn.takeBack')}</button>` +
-    `<button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
+    `<button type="button" id="bn-view">${t('btn.view')}</button>${analyzeButton('banner')}</div></div>`;
 }
 
 function defaultHint() {
@@ -2801,6 +2987,7 @@ function defaultHint() {
     if (session.phase === 'solved' || session.phase === 'shown') return t('pz.hintDone');
   }
   if (replayView) return t('hint.replay');
+  if (analysisView && !st.result && !selection) return t(touchFirst() ? 'an.hintTouch' : 'an.hint');
   if (st.result) return t('hint.over');
   if ((session.timed || online || vsBot()) && session.viewing) return t('hint.viewing');
   if (vsBot() && session.botToMove) return t('hint.opponentTurn');
@@ -3156,6 +3343,10 @@ function bindEvents() {
     else if (b.id === 'btn-copygame') copyGame();
     else if (b.id === 'btn-download') downloadGame();
     else if (b.id === 'btn-playon') playOn();
+    else if (b.id === 'btn-analyze') analyzeCurrent();
+    else if (b.id === 'btn-anpromote') session.promote();
+    else if (b.id === 'btn-andelete') session.deleteVariation();
+    else if (b.id === 'btn-angame') session.backToGameLine();
     else if (b.id === 'btn-report') openReport();
     else if (b.id === 'btn-delgame-open') openDeleteGame();
     else if (b.id === 'btn-abort') {
@@ -3228,7 +3419,8 @@ function bindEvents() {
 
   byId('moves').addEventListener('click', (e) => {
     const b = e.target.closest('.mv');
-    if (b) session.goto(Number(b.dataset.i));
+    if (b && b.dataset.node !== undefined && analysisView) session.gotoNode(Number(b.dataset.node));
+    else if (b) session.goto(Number(b.dataset.i));
   });
 
   byId('banner').addEventListener('click', (e) => {
@@ -3239,6 +3431,7 @@ function bindEvents() {
     else if (b.dataset.rm) rematchClick(b.dataset.rm);
     else if (b.id === 'bn-watch' && session.next) goToGame(session.next, false);
     else if (b.id === 'bn-new') newGameAgain();
+    else if (b.id === 'bn-analyze') analyzeCurrent();
     else if (b.id === 'bn-lobby') showOverlay('lobby');
     else if (b.id === 'bn-copygame') copyGame();
     else if (b.id === 'bn-download') downloadGame();
@@ -3341,7 +3534,7 @@ function boot(data) {
 const hot = typeof window !== 'undefined' && window.claude && window.claude.hot;
 if (hot && hot.snapshot) {
   hot.snapshot(() =>
-    session && !homeView && !online && !replayView && !puzzleView && !session.vsBot ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
+    session && !homeView && !online && !replayView && !puzzleView && !analysisView && !session.vsBot ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
   );
 }
 // In the computer opponent's Web Worker (milestone 8: it runs this same script) there is no page to start.

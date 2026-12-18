@@ -202,6 +202,20 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .mv { border: 0; background: transparent; text-align: left; padding: 0 10px; font: 500 13px var(--mono); cursor: pointer; border-radius: 0; }
 .mv:hover { background: #292929; }
 .mv.cur { background: #3a3220; color: #fff; }
+/* analysis board (ANALYSIS.md): the move tree flows as text; each variation is an indented line in parentheses */
+.app.analysis .moves { height: 220px; padding: 6px 8px; }
+.atree { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 2px; line-height: 1.7; }
+.atree .avar { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px; margin: 1px 0 1px 14px; padding-left: 8px; border-left: 2px solid var(--line); color: var(--muted); }
+.atree .avar .avar { margin-left: 8px; }
+.atree .anum { font: 500 12px var(--mono); color: #777; padding-left: 4px; }
+.atree .apar { color: #666; font-family: var(--mono); }
+.amv { padding: 1px 5px; border-radius: var(--r); }
+.amv.var { color: #c9c9c9; }
+.avar .amv { font-size: 12.5px; }
+.anote { margin: 8px 0 2px; font-family: var(--body); }
+.mactions .anact { color: var(--ink); border: 1px solid var(--line); padding: 4px 9px; }
+.mactions .anact:disabled { border-color: transparent; }
+.app.analysis .mactions { flex-wrap: wrap; justify-content: flex-start; }
 .mactions { display: flex; justify-content: space-around; align-items: center; gap: 6px; border-top: 1px solid var(--line); min-height: 40px; padding: 4px 8px; font-size: 13px; }
 .mactions button { background: transparent; border: 0; padding: 6px 14px; cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r); }
 .mactions button:hover:not(:disabled) { color: var(--ink); background: #262626; }
@@ -559,6 +573,11 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .mactions svg { width: 22px; height: 22px; }
   .mactions .ask { padding: 0 6px; color: var(--ink); }
   .movespanel:not(.open) #btn-copygame, .movespanel:not(.open) #btn-download { display: none; }
+  .movespanel:not(.open) .anact, .app.analysis .movespanel:not(.open) #btn-playon { display: none; }
+  .app.analysis .movespanel.open #moves { min-height: 160px; }
+  .atree .mv { min-height: 44px; padding: 0 8px; font-size: 15px; }
+  .atree { line-height: 2.4; }
+  .mactions .anact { min-height: 44px; }
   .movespanel.asking:not(.open) .mnav { display: none; }
   .movespanel.asking .mactions { border-left: 0; justify-content: center; }
 

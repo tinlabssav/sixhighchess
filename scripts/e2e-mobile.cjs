@@ -164,8 +164,8 @@ async function main() {
       await check(P, `${lang} load game`);
       await P.fill('#loadText', gameText);
       await P.tap('#btn-load');
-      await P.waitForSelector('#btn-playon');
-      await check(P, `${lang} replay`);
+      await P.waitForSelector('.app.analysis'); // a loaded game opens on the analysis board
+      await check(P, `${lang} analysis board`);
       await menu(P, '#btn-settings');
       await check(P, `${lang} settings`);
       await P.tap('#btn-gamesettings');
