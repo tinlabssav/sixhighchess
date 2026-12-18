@@ -8,7 +8,7 @@
 // On every screen and window: no sideways scrolling (document.documentElement.scrollWidth <= window.innerWidth),
 // windows and sheets no taller than the screen, every tap target at least 44 x 44 CSS px. Then, by touch: a full local
 // move with the disk stepper, the Moves sheet, a result card, a game against the computer (the inline worker under
-// the content security policy), a puzzle solved, the lobby, an online game's waiting screen, Report and Delete.
+// the content security policy), a puzzle (its opening animation skipped by a tap) solved, the Home button, the lobby, an online game's waiting screen, Report and Delete.
 // The name popup's text box has a font size of at least 16 px. The small phone also checks Russian, German and
 // Hungarian (the longest texts), and that the board, both clocks and both reserves fit without scrolling.
 const assert = require('node:assert/strict');
@@ -240,6 +240,13 @@ async function main() {
       // a puzzle, solved by touch
       await P.goto(`${BASE}/#puzzle/${PUZZLE}`);
       await P.waitForFunction((id) => location.hash === '#puzzle/' + id && document.querySelector('.puzzlepanel'), PUZZLE);
+      // the opening animation (the position one move earlier, then the opponent's move): a tap skips it, and is not a move
+      await P.waitForFunction(() => document.querySelector('#board').dataset.intro === 'before');
+      await P.tap('.cell[data-sq="c5"] rect.sq', { force: true }); // at once (no waiting for the disks to stand still)
+      assert.equal(await P.$eval('#board', (b) => b.dataset.intro), '');
+      assert.equal(await P.$$eval('.disk.sel', (e) => e.length), 0);
+      assert.equal(await P.$$eval('.lastring', (e) => e.length), 0); // no square highlighted at the puzzle start
+      assert.ok(await P.isVisible('#btn-gohome'));
       await check(P, `${lang} puzzle`);
       await tapSq(P, 'c5');
       await stepTo(P, 1);
@@ -255,7 +262,11 @@ async function main() {
         await check(P, `${lang} leaderboard`);
         await P.tap('#lb-close');
       }
-      step(`${prof.name} ${lang}: a puzzle solved by touch`);
+      await P.tap('#banner [data-pz="next"]'); // the result card off; the Home button in the header goes to the front page
+      await P.tap('#btn-gohome');
+      await P.waitForSelector('.app.home');
+      assert.ok(await P.isHidden('#btn-gohome'));
+      step(`${prof.name} ${lang}: a puzzle by touch (the opening animation skipped by a tap, solved, Home button)`);
 
       // the lobby, and a text window from its footer
       await P.goto(BASE + '/');
