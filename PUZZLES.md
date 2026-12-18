@@ -1,4 +1,9 @@
-# Puzzles: proposed design (not built yet)
+# Puzzles
+
+**Status: being built** (branch `claude/pensive-ride-qswm6m`). The design below is the proposal from the previous task;
+this file is rewritten with what was actually built, the mining log and the open questions as the work goes on.
+
+## Proposed design (previous task)
 
 Plan for the next task: puzzles mined from stored bot games (DATA.md). Nothing of this exists yet; the data it needs
 is being collected now (`npm run bot:games`, and every calibration game).
