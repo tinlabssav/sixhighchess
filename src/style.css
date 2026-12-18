@@ -633,7 +633,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .engexpand { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); cursor: pointer; }
   .enginepanel:not(.open) .eline:not(.l1), .enginepanel:not(.open) .engopts, .enginepanel:not(.open) .engstats { display: none; }
   .enginepanel:not(.open) .eline { border-top: 0; padding: 0; }
-  .pvm { min-height: 44px; padding: 0 6px; font-size: 14px; }
+  .pvm { min-height: 44px; min-width: 44px; padding: 0 6px; font-size: 14px; }
   .engn { min-width: 44px; min-height: 44px; }
   .app.analysis .boardwrap { width: min(100%, max(220px, calc(100vh - 380px))); width: min(100%, max(220px, calc(100dvh - 380px))); }
   .atree .mv { min-height: 44px; padding: 0 8px; font-size: 15px; }
