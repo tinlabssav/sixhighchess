@@ -89,13 +89,14 @@ function randomStates(seed, games, plies, back = 0) {
 //   1  .   r   .   w   r
 const WIN2 = '-,-,-,-,-/-,-,-,-,www/-,-,-,-,-/-,wrr,-,-,-/-,r,-,w,r r 0,0';
 
-// Red to move, King in 2, but two first moves win (1c3-e3 and another): rejected as a puzzle.
-//   5  .   .   .   w   .
-//   4  .   .   .   .   .
-//   3  .   .   wr  .   rrw
+// Red to move, King in 2, but two first moves win (c1-b3, the red-topped knight jumping onto b3, and another):
+// rejected as a puzzle.
+//   5  w   .   .   .   .
+//   4  .   rr  .   .   .
+//   3  .   r   .   rr  .
 //   2  .   .   .   .   .
-//   1  .   .   rrr .   .
-const TWO_WINS = '-,-,-,w,-/-,-,-,-,-/-,-,wr,-,rrw/-,-,-,-,-/-,-,rrr,-,- r 0,0';
+//   1  .   .   rwr .   .
+const TWO_WINS = 'w,-,-,-,-/-,rr,-,-,-/-,r,-,rr,-/-,-,-,-,-/-,-,rwr,-,- r 0,0';
 
 // Red to move; White threatens a forced King. Only 1e4-c2 (the top white disk of e4 jumps onto c2) does not lose
 // within 4 plies; each of the 7 other moves does.
@@ -213,6 +214,18 @@ test('the solver agrees with a naive search where positions repeat (repetition d
     return { ...s, seen };
   });
   compareWithNaive(states, 2);
+});
+
+test('a position with no legal move counts as unknown: only questions that depend on it stop with NO_MOVES', () => {
+  // Red to move, no disks in hand. Red forces a King in 2 (that line never meets a stuck position), but for one of
+  // the other first moves the answer depends on a position where a side has no legal move, so the uniqueness check
+  // cannot be decided and stops.
+  const s = parsePosition('-,-,-,w,-/-,-,-,-,-/-,-,wr,-,rrw/-,-,-,-,-/-,-,rrr,-,- r 0,0');
+  const solver = new Solver();
+  const node = solver.root(s);
+  assert.equal(solver.minWin(node, 2), 2);
+  assert.throws(() => solver.winningMoves(node, 2), (e) => e instanceof SolverError && e.code === 'NO_MOVES');
+  assert.throws(() => solverAnalyzeWin(s, { maxN: 4 }), (e) => e instanceof SolverError && e.code === 'NO_MOVES');
 });
 
 test('the node budget stops the search with code BUDGET', () => {

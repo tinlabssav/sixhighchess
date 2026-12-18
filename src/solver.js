@@ -20,8 +20,9 @@ import { searchRoot, searchMoves, searchApply, searchSeenCount, searchMoveObject
  *  - 'free': the same rules without Ko and without the repetition draw. A puzzle is accepted only if both give the same
  *    answer along its solution, which is how "the solution does not involve Ko or repetition" is checked.
  *
- * A position where the side to move has no legal move (a pending rules question, BOT.md) is never judged: the search
- * stops with SolverError code 'NO_MOVES' when it meets one, and callers drop the puzzle (or the move being checked).
+ * A position where the side to move has no legal move (a pending rules question, BOT.md) is never judged: it counts as
+ * unknown (three-valued logic), and a question whose answer depends on one stops with SolverError code 'NO_MOVES';
+ * callers drop the puzzle (or treat the move being checked as not proved).
  * With maxNodes set, the search stops with code 'BUDGET' when it has visited that many positions.
  */
 
@@ -57,6 +58,13 @@ export function solverHasKingMove(node, colour) {
     for (let j = 0; j < t.length; j++) if (cells[t[j]].length + h >= KING_HEIGHT) return true;
   }
   return false;
+}
+
+/** The side to move has no legal move (and the game is not over). Cheap when a disk can be placed. */
+export function solverStuck(node) {
+  if (node.result) return false;
+  if (node.reserve[node.turn] > 0 && node.cells.includes('')) return false;
+  return searchMoves(node).length === 0;
 }
 
 export class Solver {
@@ -112,6 +120,7 @@ export class Solver {
     return c;
   }
 
+  /** Legal moves of a node; a node that is not over and has none (stuck) stops a question about it (NO_MOVES). */
   moves(node) {
     const m = searchMoves(node);
     if (m.length === 0 && !node.result) throw new SolverError('NO_MOVES', 'A position with no legal move was reached.');
@@ -128,7 +137,7 @@ export class Solver {
   }
 
   store(attacker, node, n, win) {
-    if (!node.hc) return;
+    if (!node.hc || win === null) return;
     const t = this.tables[attacker];
     const k = this.key(node);
     let e = t.get(k);
@@ -138,10 +147,28 @@ export class Solver {
   }
 
   /**
-   * True if the side to move (the attacker) at `node` forces a King within n of its moves. n >= 1.
-   * The node must not be over.
+   * True if the side to move (the attacker) at `node` forces a King within n of its moves (n >= 1), false if not.
+   * Throws SolverError('NO_MOVES') when the answer depends on a position where the side to move has no legal move.
    */
   attackerWins(node, n) {
+    const r = this.aw(node, n);
+    if (r === null) throw new SolverError('NO_MOVES', 'The answer depends on a position with no legal move.');
+    return r;
+  }
+
+  /** True if `attacker` (not to move) forces a King within n of its moves (n >= 1) whatever the side to move does. */
+  defenderLoses(node, n, attacker) {
+    const r = this.dl(node, n, attacker);
+    if (r === null) throw new SolverError('NO_MOVES', 'The answer depends on a position with no legal move.');
+    return r;
+  }
+
+  // The search itself, in three-valued logic: true, false, or null (unknown) when the answer depends on a position
+  // where the side to move has no legal move. Such a position counts as unknown (it could be anything under a future
+  // rule): "one move wins" is true if a winning move needs no unknown position; "every move fails" is false only if
+  // no unknown is involved. Unknown results are never stored in the table.
+
+  aw(node, n) {
     const a = node.turn;
     if (solverHasKingMove(node, a)) return true;
     const e = this.probe(a, node);
@@ -149,39 +176,39 @@ export class Solver {
       if (e.hi <= n) return true;
       if (e.lo >= n) return false;
     }
-    const moves = this.moves(node);
+    const moves = searchMoves(node);
+    if (moves.length === 0) return null; // stuck
     if (n === 1) return false;
     const saved = this.sawDirty;
     this.sawDirty = false;
     let win = false;
     const ordered = this.orderAttack(node, moves, n);
-    for (let i = 0; i < ordered.length && !win; i++) {
+    for (let i = 0; i < ordered.length && win !== true; i++) {
       const m = ordered[i];
       if (solverKingSign(node, m) !== 0) continue; // own King: handled above; the other colour's King loses at once
       const c = this.child(node, m);
       if (c.result) continue; // repetition draw
-      if (this.defenderLoses(c, n - 1, a)) {
+      const r = this.dl(c, n - 1, a);
+      if (r === true) {
         win = true;
         this.killers[n * 2] = m;
-      }
+      } else if (r === null) win = null;
     }
     if (!this.sawDirty) this.store(a, node, n, win);
     this.sawDirty = saved || this.sawDirty;
     return win;
   }
 
-  /**
-   * True if `attacker` (not to move) forces a King within n of its moves, whatever the side to move does. n >= 1.
-   */
-  defenderLoses(node, n, attacker) {
+  dl(node, n, attacker) {
     const d = node.turn;
     if (solverHasKingMove(node, d)) return false;
-    const moves = this.moves(node);
     const e = this.probe(attacker, node);
     if (e) {
       if (e.hi <= n) return true;
       if (e.lo >= n) return false;
     }
+    const moves = searchMoves(node);
+    if (moves.length === 0) return null; // stuck
     const saved = this.sawDirty;
     this.sawDirty = false;
     let loses = true;
@@ -193,13 +220,19 @@ export class Solver {
         moves[0] = killer;
       }
     }
-    for (let i = 0; i < moves.length && loses; i++) {
+    for (let i = 0; i < moves.length && loses !== false; i++) {
       const m = moves[i];
       if (solverKingSign(node, m) < 0) continue; // the defender builds a King with the attacker's colour on top: loses
       const c = this.child(node, m);
-      if (c.result) loses = false; // repetition draw
-      else if (n === 1 ? !solverHasKingMove(c, attacker) : !this.attackerWins(c, n)) loses = false;
-      if (!loses) this.killers[n * 2 + 1] = m;
+      let r;
+      if (c.result) r = false; // repetition draw
+      else if (n > 1) r = this.aw(c, n);
+      else if (solverHasKingMove(c, attacker)) r = true;
+      else r = solverStuck(c) ? null : false;
+      if (r === false) {
+        loses = false;
+        this.killers[n * 2 + 1] = m;
+      } else if (r === null) loses = null;
     }
     if (!this.sawDirty) this.store(attacker, node, n, loses);
     this.sawDirty = saved || this.sawDirty;

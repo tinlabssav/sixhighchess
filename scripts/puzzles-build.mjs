@@ -106,7 +106,9 @@ function readJsonl(file) {
 /** The candidates after steps 1-3 (no rating yet), with their id, and the counts of what was dropped. */
 export function selectCandidates({ anyLast = false, perGame = 2, blocklist = new Set() } = {}) {
   const drop = { blocked: 0, lastStep: 0, sameLine: 0, perGame: 0, duplicate: 0 };
-  const files = fs.existsSync(MINED_DIR) ? fs.readdirSync(MINED_DIR).filter((f) => f.endsWith('.jsonl') || f.endsWith('.jsonl.gz')).sort() : [];
+  // a round's file is committed compressed (<run>.jsonl.gz; *.jsonl is not committed): read one of the two, not both
+  const names = fs.existsSync(MINED_DIR) ? fs.readdirSync(MINED_DIR) : [];
+  const files = names.filter((f) => f.endsWith('.jsonl.gz') || (f.endsWith('.jsonl') && !names.includes(f + '.gz'))).sort();
   let all = [];
   for (const f of files) all = all.concat(readJsonl(path.join(MINED_DIR, f)));
   const read = all.length;
