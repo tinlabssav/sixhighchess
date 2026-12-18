@@ -77,11 +77,12 @@ if (!isMainThread && workerData === 'rate') {
 const lengthOf = (p) => (p.type === 'win' ? p.n : Math.max(1, Math.ceil(p.m / 2)));
 
 /**
- * Difficulty score: the lowest bot level that solved it (0-4) plus the length beyond one move. Bands: Easy up to 1.5,
- * Medium up to 3, Hard above (PUZZLES.md).
+ * Difficulty score: the lowest bot level that solved it (0-4) plus the length beyond one move: 0.75 for each further
+ * move the solver must find (win), 0.5 for each further opponent move the only saving move must see (defend: the player
+ * finds a single move). Bands: Easy up to 1.5, Medium up to 3, Hard above (PUZZLES.md).
  */
 export function difficulty(p) {
-  return p.level + (lengthOf(p) - 1) * 0.75;
+  return p.level + (lengthOf(p) - 1) * (p.type === 'win' ? 0.75 : 0.5);
 }
 export function bandOf(score) {
   return score <= 1.5 ? 'easy' : score <= 3 ? 'medium' : 'hard';

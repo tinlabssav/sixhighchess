@@ -121,7 +121,8 @@ positions per move on the virtual clock (BOT.md), with seeds 1, 2 and 3. A move 
 accepts it, and the defender answers as on the page. The puzzle's `level` is the lowest level that solves it with at
 least 2 of the 3 seeds, or 4 if none does.
 
-Score = level + 0.75 × (length − 1), where length is N (win) or M/2 rounded up (defend). Bands: **Easy** up to 1.5,
+Score = level + 0.75 × (N − 1) for a win, level + 0.5 × (⌈M/2⌉ − 1) for a defence (the player finds one move
+there; the horizon makes it harder, but less than finding several moves). Bands: **Easy** up to 1.5,
 **Medium** up to 3, **Hard** above. Within a band: by score, then fewer legal moves first.
 
 ## The page
