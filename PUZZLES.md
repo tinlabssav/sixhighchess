@@ -33,8 +33,9 @@ Quality rules:
 - **No Ko, no repetition.** Every puzzle is proved twice: under the real rules (Ko and the repetition draw, with the
   game's history) and with both switched off. Both must give the same answer (the same N or M, the same main line, the
   same uniqueness); otherwise the puzzle is dropped. So neither rule changes anything along the solution.
-- **No stuck positions.** If the search meets a position where the side to move has no legal move (a pending rules
-  question, BOT.md), the puzzle is dropped.
+- **No stuck positions.** A position where the side to move has no legal move (a pending rules question, BOT.md)
+  counts as "unknown" in the search (neither a win nor a loss). If a puzzle's answer depends on such a position, the
+  puzzle is dropped; positions far off the solution do not matter.
 - **From real games, preferably after a mistake.** Every puzzle is a position of a stored bot game. For a win, the
   miner records whether the previous mover had a move that did not allow the forced King (`mistake`); for a defence,
   whether the bot in the game failed to find the saving move. The build prefers these (below).
@@ -154,7 +155,26 @@ put the ids into `puzzles/blocklist.json`, run `npm run puzzles:build` and `node
 (Filled in as the rounds finish.)
 
 ## Decisions to confirm
-(Filled in with the final report.)
+These were my choices where the task left room; each is easy to change.
+1. **Last step unique too.** A win whose last move can be made in two ways (two different King moves) is dropped,
+   although the page would accept either. Keeping them (`--any-last`) gives more puzzles, mostly short ones.
+2. **"After a mistake" for a defence** means: the bot in the game did not play the saving move. For a win it means the
+   previous mover had a move that did not allow the forced King.
+3. **Defence horizon**: the saving move must hold off a forced King for 4 opponent moves, and every other move must
+   lose within 4 opponent moves. A move that only holds longer than that is not checked further.
+4. **"Obvious" King in one** (dropped): a single tower can become a King with own colour on top by sliding one square
+   or stepping as a pawn, and no other move makes a tower of six or more with the opponent's colour on top. Everything
+   else (a trap, a knight jump, a slide of two squares or more) is kept.
+5. **No legal move** counts as "unknown" (see above), not as a loss or a draw.
+6. **Difficulty**: the bot gets 100 000 positions per move (about 0.2 s on the virtual clock), the same for all levels;
+   the score adds 0.75 per further move (win) or 0.5 per further opponent move (defence) to the lowest level that
+   solves it. Bands: Easy ≤ 1.5, Medium ≤ 3, Hard above.
+7. **Offline page**: the embedded 50 KB holds the easiest puzzles of each band (not only Easy ones), so every band
+   works offline.
+8. **Symmetry**: the test found the rules symmetric under all 8 rotations and reflections, so mirrored positions count
+   as duplicates.
+9. **Show solution** and **Skip** leave the puzzle unsolved; Next goes on to the next unsolved puzzle of the band, so
+   it comes back once the band has been gone through.
 
 ## Open questions
 1. A position where the side to move has no legal move (pending rules question): such puzzles are dropped for now.
