@@ -5,6 +5,7 @@
 //   terminal 2:  npm run test:e2e
 // Separate browser contexts play the roles of a normal window, a private window and a spectator. Milestone 7: a
 // finished game opened in a fresh private window (replay), Copy/Download game, and Load game in the offline page.
+// Puzzles: the puzzle screen, a solved puzzle, a wrong move, hint, solution, progress after a reload, review mode.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -86,6 +87,89 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   assert.equal(saved.opponent, 'computer');
   assert.equal(saved.botLevel, 'beginner');
   step('a game against the computer (Beginner): the thinking indicator shows, replies arrive, take-back removes two moves');
+
+  // Puzzles: solve one, a wrong move is taken back, hint, show solution, progress survives a reload, review mode,
+  // and the offline page has puzzles of its own
+  {
+    const { puzzleState } = await import('../src/puzzles.js');
+    const { legalMoves, formatMove } = await import('../src/engine.js');
+    const file = JSON.parse(require('node:fs').readFileSync(path.resolve(__dirname, '../puzzles/classic.json'), 'utf8'));
+    const winP = file.puzzles.find((x) => x.type === 'win' && x.n >= 2) || file.puzzles.find((x) => x.type === 'win');
+    const other = file.puzzles.find((x) => x.id !== winP.id);
+    /** Plays a move by clicking, as a person would: a tower (or some of its disks), then the target; or an empty square. */
+    const playMove = async (p, notation) => {
+      const pl = /^\+([a-h][1-8])$/.exec(notation);
+      if (pl) return p.click(`.cell[data-sq="${pl[1]}"] rect.sq`, { force: true });
+      const mm = /^(\d+)?([a-h][1-8])-([a-h][1-8])#?$/.exec(notation);
+      const h = await p.$$eval(`.cell[data-sq="${mm[2]}"] .disk`, (els) => els.length);
+      const k = mm[1] ? Number(mm[1]) : h;
+      // the whole tower: click its square beside the stack; part of it: click the lowest disk to lift
+      if (k === h) await p.click(`.cell[data-sq="${mm[2]}"] rect.sq`, { force: true, position: { x: 30, y: 8 } });
+      else await p.click(`.cell[data-sq="${mm[2]}"] .disk[data-level="${h - k}"] path`, { force: true });
+      await p.click(`.cell[data-sq="${mm[3]}"] rect.sq`, { force: true });
+    };
+    const P = await page('puzzles');
+    await P.goto(BASE + '/');
+    await P.waitForSelector('#newgame:not([hidden])');
+    await P.click('#newgame-close');
+    await P.click('#btn-puzzles');
+    await P.waitForFunction(() => /#puzzle\/[0-9a-f]{10}$/.test(location.href));
+    assert.match(await P.innerText('#status'), /to move: (build a King in \d moves?|find the only move that does not lose)$/);
+    step('the Puzzles button opens a puzzle with its task, at an address with the puzzle id');
+
+    await P.goto(`${BASE}/#puzzle/${winP.id}`);
+    await P.waitForFunction((id) => location.hash === '#puzzle/' + id, winP.id);
+    await P.waitForFunction(() => document.querySelector('#status').textContent.includes('build a King in'));
+    const start = puzzleState(winP);
+    const wrong = legalMoves(start).map((m) => formatMove(start, m)).find((n) => n !== winP.line[0]);
+    await playMove(P, wrong);
+    await P.waitForFunction(() => document.querySelector('#notice').textContent === 'That is not it. Try again.');
+    await moveCount(P, 1); // shown for a moment...
+    await moveCount(P, 0); // ...then taken back
+    await P.click('[data-pz="hint"]');
+    assert.match(await P.innerText('#notice'), /^Hint: (move the tower on [a-e][1-5]|place a disk from your hand)\.$/);
+    if (/tower/.test(await P.innerText('#notice'))) assert.equal(await P.$$eval('.hintring', (e) => e.length), 1);
+    for (let i = 0; i < winP.line.length; i += 2) {
+      await playMove(P, winP.line[i]);
+      await moveCount(P, Math.min(i + 2, winP.line.length)); // the defender's reply follows on its own
+    }
+    await P.waitForFunction(() => document.querySelector('#status').textContent === 'Solved');
+    assert.ok(await P.isVisible('#banner [data-pz="next"]'));
+    step('a puzzle: a wrong move is refused and taken back, the hint shows where to start, the right moves get replies, then "Solved"');
+
+    await P.reload();
+    await P.waitForFunction((id) => location.hash === '#puzzle/' + id, winP.id);
+    const prog = await P.evaluate(() => JSON.parse(localStorage.getItem('turrifex.puzzles.v1')));
+    assert.equal(prog.solved[winP.id], true);
+    assert.equal(prog.attempts[winP.id], 1);
+    assert.match(await P.innerText('.pzprog'), /^[1-9]\d* of \d+ solved/);
+    step('progress (solved puzzles and attempts) is kept in the browser and survives a reload');
+
+    await P.goto(`${BASE}/#puzzle/${other.id}`);
+    await P.waitForFunction((id) => location.hash === '#puzzle/' + id, other.id);
+    await P.click('[data-pz="solution"]');
+    await moveCount(P, other.line.length);
+    await P.waitForFunction(() => document.querySelector('#status').textContent === 'Solution shown');
+    assert.equal(await P.evaluate((id) => Boolean(JSON.parse(localStorage.getItem('turrifex.puzzles.v1')).solved[id]), other.id), false);
+    await P.click('#banner [data-pz="next"]');
+    await P.waitForFunction((id) => !location.hash.endsWith(id), other.id);
+    step('Show solution plays the solution through and the puzzle does not count as solved; Next opens another');
+
+    await P.goto(`${BASE}/?review#puzzle/${other.id}`);
+    await P.waitForSelector('.pzreview');
+    assert.ok((await P.innerText('.pzreview')).includes(other.id));
+    assert.ok((await P.innerText('.pzreview')).includes('Solution:'));
+    await P.click('[data-pz="bad"]');
+    await P.waitForFunction(() => /Export 1 marked id/.test(document.querySelector('.pzreview').textContent));
+    assert.equal(await P.evaluate((id) => JSON.parse(localStorage.getItem('turrifex.puzzles.v1')).bad[id], other.id), true);
+    step('review mode (?review) shows the id and solution and keeps a "bad" mark in the browser');
+
+    const FP = await page('file-puzzles');
+    await FP.goto('file://' + path.resolve(__dirname, '../dist/index.html') + '#puzzles');
+    await FP.waitForFunction(() => /#puzzle\/[0-9a-f]{10}$/.test(location.href));
+    assert.match(await FP.innerText('#status'), /to move/);
+    step('the offline page opens puzzles of its own (embedded)');
+  }
 
   // names: a refused name is explained and not saved; a valid one is saved
   const A = await page('A');
