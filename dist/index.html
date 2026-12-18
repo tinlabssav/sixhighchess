@@ -420,6 +420,11 @@ label.stacked { display: block; margin: 12px 0 6px; }
   .nglabel { margin-top: 8px; }
 }
 
+/* Puzzles: the small waiting sign while the opponent's answer to a wrong move is worked out (over half a second) */
+.spinner { align-self: center; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted); border-top-color: transparent; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
 </style>
 </head>
 <body>
@@ -1810,6 +1815,11 @@ const STRINGS = {
     'pz.wrong': 'That is not it. Try again.',
     'pz.unknown': 'That move could not be checked in time. Try another one.',
     'pz.replying': 'The opponent answers…',
+    'pz.refuted': 'That move has a good answer.',
+    'pz.slower': 'That move wins too, but not in the fewest moves.',
+    'pz.endsGame': 'That move ends the game.',
+    'pz.thinking': 'Looking for the opponent\'s answer…',
+    'pz.againHint': 'Press Try again (or Enter) to start the puzzle again.',
     'pz.hintTower': 'Hint: move the tower on {sq}.',
     'pz.hintPlace': 'Hint: place a disk from your hand.',
     'pz.hintDone': 'Choose Next for another puzzle.',
@@ -2250,6 +2260,11 @@ const STRINGS = {
     'pz.wrong': 'Nem ez az. Próbáld újra.',
     'pz.unknown': 'Ezt a lépést nem sikerült időben ellenőrizni. Próbálj másikat.',
     'pz.replying': 'Az ellenfél válaszol…',
+    'pz.refuted': 'Erre a lépésre van jó válasz.',
+    'pz.slower': 'Ez a lépés is nyer, de nem a legkevesebb lépésből.',
+    'pz.endsGame': 'Ez a lépés véget vet a játszmának.',
+    'pz.thinking': 'Az ellenfél válaszát keresem…',
+    'pz.againHint': 'Az Újra gombbal (vagy Enterrel) elölről kezdheted a feladványt.',
     'pz.hintTower': 'Súgás: lépj a toronnyal erről a mezőről: {sq}.',
     'pz.hintPlace': 'Súgás: tegyél le egy korongot a kezedből.',
     'pz.hintDone': 'Új feladványhoz válaszd a Következőt.',
@@ -2690,6 +2705,11 @@ const STRINGS = {
     'pz.wrong': 'Das ist es nicht. Versuch es noch einmal.',
     'pz.unknown': 'Dieser Zug konnte nicht rechtzeitig geprüft werden. Versuch einen anderen.',
     'pz.replying': 'Der Gegner antwortet …',
+    'pz.refuted': 'Auf diesen Zug gibt es eine gute Antwort.',
+    'pz.slower': 'Dieser Zug gewinnt auch, aber nicht in den wenigsten Zügen.',
+    'pz.endsGame': 'Dieser Zug beendet die Partie.',
+    'pz.thinking': 'Die Antwort des Gegners wird gesucht …',
+    'pz.againHint': 'Mit „Noch einmal“ (oder Enter) beginnt die Aufgabe von vorn.',
     'pz.hintTower': 'Tipp: Ziehe den Turm auf {sq}.',
     'pz.hintPlace': 'Tipp: Setze eine Scheibe aus deinem Vorrat.',
     'pz.hintDone': 'Wähle „Weiter“ für ein neues Rätsel.',
@@ -3130,6 +3150,11 @@ const STRINGS = {
     'pz.wrong': 'Ce n’est pas ça. Réessayez.',
     'pz.unknown': 'Ce coup n’a pas pu être vérifié à temps. Essayez-en un autre.',
     'pz.replying': 'L’adversaire répond…',
+    'pz.refuted': 'Ce coup a une bonne réponse.',
+    'pz.slower': 'Ce coup gagne aussi, mais pas en un minimum de coups.',
+    'pz.endsGame': 'Ce coup met fin à la partie.',
+    'pz.thinking': 'Recherche de la réponse de l’adversaire…',
+    'pz.againHint': 'Appuyez sur Réessayer (ou Entrée) pour recommencer le problème.',
     'pz.hintTower': 'Indice : jouez la tour en {sq}.',
     'pz.hintPlace': 'Indice : posez un disque de votre réserve.',
     'pz.hintDone': 'Choisissez « Suivant » pour un autre problème.',
@@ -3570,6 +3595,11 @@ const STRINGS = {
     'pz.wrong': 'Не то. Попробуйте ещё раз.',
     'pz.unknown': 'Этот ход не удалось проверить вовремя. Попробуйте другой.',
     'pz.replying': 'Соперник отвечает…',
+    'pz.refuted': 'На этот ход есть хороший ответ.',
+    'pz.slower': 'Этот ход тоже выигрывает, но не за наименьшее число ходов.',
+    'pz.endsGame': 'Этот ход заканчивает партию.',
+    'pz.thinking': 'Ищем ответ соперника…',
+    'pz.againHint': 'Нажмите «Ещё раз» (или Enter), чтобы начать задачу заново.',
     'pz.hintTower': 'Подсказка: ходите башней с поля {sq}.',
     'pz.hintPlace': 'Подсказка: поставьте диск из запаса.',
     'pz.hintDone': 'Нажмите «Дальше», чтобы перейти к другой задаче.',
@@ -4010,6 +4040,11 @@ const STRINGS = {
     'pz.wrong': 'No es eso. Inténtalo de nuevo.',
     'pz.unknown': 'No se pudo comprobar esa jugada a tiempo. Prueba otra.',
     'pz.replying': 'El rival responde…',
+    'pz.refuted': 'Esa jugada tiene una buena respuesta.',
+    'pz.slower': 'Esa jugada también gana, pero no en el menor número de jugadas.',
+    'pz.endsGame': 'Esa jugada termina la partida.',
+    'pz.thinking': 'Buscando la respuesta del rival…',
+    'pz.againHint': 'Pulsa Reintentar (o Intro) para empezar el problema de nuevo.',
     'pz.hintTower': 'Pista: mueve la torre de {sq}.',
     'pz.hintPlace': 'Pista: coloca un disco de tu reserva.',
     'pz.hintDone': 'Elige «Siguiente» para otro problema.',
@@ -7254,6 +7289,110 @@ class PuzzlePlay {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// After a move that is not accepted: the opponent's best answer (the page plays it instead of taking the move back)
+// ---------------------------------------------------------------------------------------------
+
+/** Node budget of the refutation search (the page also stops it after PUZZLE_REFUTE_MS, ui.js). */
+const PUZZLE_REFUTE_NODES = 4000000;
+
+/**
+ * The opponent's answer to a move the puzzle does not accept. `played`: the moves made on the puzzle board before it
+ * (notation, both sides, from the puzzle position); `move`: the move (notation). Pure: the shared solver only.
+ *
+ * Returns one of
+ *   {kind: 'reply', move, defenderWins}  the answer (notation). Win puzzle: a reply after which the puzzle's side has no
+ *     forced King within the moves it has left; preferred: one that builds the opponent's King at once, then one after
+ *     which the opponent forces a King itself (fewest moves first, defenderWins true), then the one after which the
+ *     puzzle's side needs the most moves (counted up to PUZZLE_MAX_N), then the first in move order. Defend puzzle: the
+ *     first move of the opponent's shortest forced King.
+ *   {kind: 'slower'}  win puzzle only: the move does force a King, but needs more moves than are left (no answer shown).
+ *   {kind: 'over'}    the move ends the game (it builds the opponent's King, or it is a repetition draw).
+ *   {kind: 'none'}    no answer was found (the move is not shown to be wrong, or the budget ran out).
+ */
+function puzzleRefutation(puzzle, played, move, { maxNodes = PUZZLE_REFUTE_NODES } = {}) {
+  let state = puzzleState(puzzle);
+  let step = 0;
+  for (const m of played) {
+    if (state.turn === puzzle.side) step++;
+    state = applyMove(state, m);
+  }
+  const solver = new Solver({ maxNodes });
+  try {
+    const node = solver.root(state);
+    const code = puzzleCode(node, parseMove(state, move));
+    if (code === null) return { kind: 'none' };
+    if (solverKingSign(node, code) < 0) return { kind: 'over' };
+    const after = solver.child(node, code);
+    if (after.result) return { kind: 'over' };
+    const notation = (c) => solverNotation(after, c, state);
+    if (puzzle.type === 'defend') {
+      const k = solver.minWin(after, PUZZLE_MAX_K);
+      if (k === Infinity) return { kind: 'none' };
+      return { kind: 'reply', move: notation(solver.winningMoves(after, k, 1)[0]), defenderWins: true };
+    }
+    const left = puzzle.n - step;
+    const opp = after.turn;
+    const replies = solver.moves(after);
+    for (const r of replies) {
+      if (solverKingSign(after, r) > 0) return { kind: 'reply', move: notation(r), defenderWins: true }; // a King at once
+    }
+    const children = new Map();
+    const childOf = (r) => {
+      if (!children.has(r)) children.set(r, solver.child(after, r));
+      return children.get(r);
+    };
+    // the reply refutes: the puzzle's side cannot force a King within left - 1 moves after it
+    const refutes = (r) => {
+      if (solverKingSign(after, r) < 0) return false;
+      const c = childOf(r);
+      return Boolean(c.result) || left <= 1 || !solver.attackerWins(c, left - 1);
+    };
+    // 1. one refuting reply (the whole budget may be used for this)
+    const first = replies.find(refutes);
+    if (first === undefined) return { kind: 'none' };
+    // 2. does the move force a King, only more slowly? (a part of the budget; not known counts as no)
+    const budgeted = (nodes, fn) => {
+      const was = solver.maxNodes;
+      solver.maxNodes = Math.min(was, solver.nodes + nodes);
+      try {
+        return fn();
+      } catch (e) {
+        if (!(e instanceof SolverError)) throw e;
+        return null;
+      } finally {
+        solver.maxNodes = was;
+      }
+    };
+    if (left + 1 <= PUZZLE_MAX_N && budgeted(maxNodes / 4, () => solver.moveWins(node, code, left + 1))) return { kind: 'slower' };
+    // 3. a better reply, within a part of the budget: one after which the opponent forces a King itself (fewest moves),
+    // else one after which the puzzle's side cannot force a King even within `left` moves
+    const better = budgeted(maxNodes / 4, () => {
+      for (let d = 1; d <= 2; d++) {
+        for (const r of replies) {
+          if (solverKingSign(after, r) !== 0) continue;
+          const c = childOf(r);
+          if (!c.result && solver.dl(c, d, opp) === true) return { code: r, defenderWins: true };
+        }
+      }
+      return null;
+    }) || (left + 1 <= PUZZLE_MAX_N
+      ? budgeted(maxNodes / 4, () => {
+        for (const r of replies) {
+          const c = solverKingSign(after, r) === 0 ? childOf(r) : null;
+          if (c && (c.result || !solver.attackerWins(c, left))) return { code: r, defenderWins: false };
+        }
+        return null;
+      })
+      : null);
+    const best = better || { code: first, defenderWins: false };
+    return { kind: 'reply', move: notation(best.code), defenderWins: best.defenderWins };
+  } catch (e) {
+    if (!(e instanceof SolverError)) throw e;
+    return { kind: 'none' };
+  }
+}
+
 /** The move code of a move object at a search node, or null if it is not legal there. */
 function puzzleCode(node, mv) {
   const size = node.config.size;
@@ -7314,11 +7453,15 @@ function puzzleProgress(raw) {
  * PuzzleSession: one puzzle on the board, with the same interface as LocalSession (see session.js), so the page draws
  * it and takes moves the same way. The player moves the puzzle's side only. A right move (checked by the shared solver,
  * src/puzzles.js PuzzlePlay) stays on the board and the defender's reply follows (the page calls playReply after a
- * short pause, so it is seen); a wrong move is shown for a moment and then taken back (the page calls takeBackWrong).
+ * short pause, so it is seen). A wrong move stays on the board too (phase 'wrong') while the page works out the
+ * opponent's answer (puzzles.js puzzleRefutation, in the worker: `wrongMove` holds what it needs); the page then calls
+ * refute(result), which plays the answer, if any (phase 'refuted'). From there the player steps through the moves,
+ * takes a hint or the solution (both go back to the position before the wrong move), or starts again (restart).
  *
- * Extra members: puzzle, side, phase ('play' | 'reply' | 'wrong' | 'solved' | 'shown'), attempts (wrong moves in this
- * visit), hint() (two steps: first the goal, then the tower to move), hintLevel, goalShown, hintSquare, hintSteps,
- * revealStep() (Show solution), firstTry (solved without a wrong move, the second hint or the solution).
+ * Extra members: puzzle, side, phase ('play' | 'reply' | 'wrong' | 'refuted' | 'solved' | 'shown'), attempts (wrong
+ * moves in this visit), refutation (the result shown in phase 'refuted'), hint() (two steps: first the goal, then the
+ * tower to move), hintLevel, goalShown, hintSquare, hintSteps, revealStep() (Show solution), firstTry (solved without a
+ * wrong move, the second hint or the solution).
  * Pure: no DOM, no timers. Positions before the puzzle position are not shown: index 0 is the puzzle position.
  */
 class PuzzleSession {
@@ -7333,7 +7476,8 @@ class PuzzleSession {
     this.hintLevel = 0; // hint steps taken: 0 none, 1 the goal is shown, 2 the tower to move was shown
     this.hintSquare = null;
     this.revealed = false;
-    this._wrong = null;
+    this.wrongMove = null; // {played, move}: the moves before the wrong move and the wrong move (notation)
+    this.refutation = null; // phase 'refuted': {kind, move?} (puzzles.js puzzleRefutation), or {kind: 'none'}
     this._subs = new Set();
   }
 
@@ -7421,7 +7565,7 @@ class PuzzleSession {
 
   /**
    * The player's move. {ok: true, right: true}: it is right (the reply is due: phase 'reply', or the puzzle is solved);
-   * {ok: true, right: false}: it is wrong, shown until takeBackWrong(); {ok: false, code}: not a legal move now.
+   * {ok: true, right: false}: it is wrong (phase 'wrong' until refute()); {ok: false, code}: not a legal move now.
    */
   submit(input) {
     if (!this.canMove(this.state.turn)) return { ok: false, code: 'NOT_YOUR_TURN', error: 'Not now.' };
@@ -7437,7 +7581,7 @@ class PuzzleSession {
     this.hintSquare = null;
     if (!res.ok) {
       this.attempts++;
-      this._wrong = next;
+      this.wrongMove = { played: this.play.played.slice(), move: formatMove(this.state, move) };
       this.states.push(next);
       this.index = this.states.length - 1;
       this.phase = 'wrong';
@@ -7451,13 +7595,51 @@ class PuzzleSession {
     return { ok: true, right: true };
   }
 
-  /** Takes a wrong move back (the page calls this after showing it). */
-  takeBackWrong() {
-    if (this.phase !== 'wrong') return;
-    this.states.pop();
-    this._wrong = null;
+  /**
+   * The opponent's answer to the wrong move (puzzles.js puzzleRefutation's result, or {kind: 'none'} when it could not
+   * be found in time): a reply is played on the board; the phase becomes 'refuted'. Returns the reply or null.
+   */
+  refute(result) {
+    if (this.phase !== 'wrong') return null;
+    const r = result && typeof result.kind === 'string' ? result : { kind: 'none' };
+    let reply = null;
+    if (r.kind === 'reply') {
+      try {
+        const st = this.finalState;
+        const next = applyMove(st, parseMove(st, r.move));
+        this.states.push(next);
+        reply = r.move;
+      } catch (e) {
+        reply = null; // not a legal move here (cannot happen): shown as no answer
+      }
+    }
+    this.refutation = reply || r.kind !== 'reply' ? r : { kind: 'none' };
+    this.index = this.states.length - 1;
+    this.phase = 'refuted';
+    this._emit();
+    return reply;
+  }
+
+  /** Back to the position before the wrong move (and its answer); used by the second hint and Show solution. */
+  backToPlay() {
+    if (this.phase !== 'wrong' && this.phase !== 'refuted') return;
+    this.states.length = this.play.played.length + 1;
+    this.wrongMove = null;
+    this.refutation = null;
     this.index = this.states.length - 1;
     this.phase = 'play';
+    this._emit();
+  }
+
+  /** Try again: the puzzle from its starting position. Wrong moves and hints used so far still count. */
+  restart() {
+    this.play = new PuzzlePlay(this.puzzle);
+    this.states = [this.play.start];
+    this.index = 0;
+    this.phase = 'play';
+    this.hintSquare = null;
+    this.wrongMove = null;
+    this.refutation = null;
     this._emit();
   }
 
@@ -7485,6 +7667,7 @@ class PuzzleSession {
       this._emit();
       return { goal: true };
     }
+    if (this.phase === 'refuted') this.backToPlay();
     if (this.phase !== 'play') return null;
     this.hintLevel = 2;
     this.hintSquare = this.play.hint();
@@ -7497,7 +7680,7 @@ class PuzzleSession {
    * solver's move, then the defender's reply); returns the move, or null at the end.
    */
   revealStep() {
-    if (this.phase === 'wrong') this.takeBackWrong();
+    if (this.phase === 'wrong' || this.phase === 'refuted') this.backToPlay();
     if (this.phase === 'solved' && !this.revealed) return null;
     this.revealed = true;
     this.hintSquare = null;
@@ -7575,10 +7758,24 @@ class PuzzleSession {
  * Messages in:  {type: 'think', id, state, level, clock: null | {remainingMs, incMs}, seed, newGame}
  * Messages out: {type: 'move', id, move, depth, nodes, ms, score, reason}  |  {type: 'error', id, message}
  * The page ignores answers whose id is not the one it waits for (the game was taken back or replaced meanwhile).
+ *
+ * The Puzzles screen uses the same worker for the opponent's answer to a wrong move (puzzles.js puzzleRefutation):
+ * Message in:   {type: 'refute', id, puzzle, played, move}
+ * Message out:  {type: 'refutation', id, result, ms}  (result: {kind: 'none'} if the search failed)
  */
 let table = createTable();
 
 function handle(msg) {
+  if (msg && msg.type === 'refute') {
+    const t0 = performance.now();
+    let result;
+    try {
+      result = puzzleRefutation(msg.puzzle, msg.played, msg.move);
+    } catch (e) {
+      result = { kind: 'none' };
+    }
+    return { type: 'refutation', id: msg.id, result, ms: Math.round(performance.now() - t0) };
+  }
   if (!msg || msg.type !== 'think') return null;
   if (msg.newGame) table = createTable();
   try {
@@ -9988,13 +10185,14 @@ function botWorkerOrNull() {
     if (typeof Worker === 'undefined' || typeof BOT_WORKER_SOURCE !== 'string') throw new Error('no worker');
     if (!botWorkerUrl) botWorkerUrl = URL.createObjectURL(new Blob([BOT_WORKER_SOURCE], { type: 'text/javascript' }));
     botWorker = new Worker(botWorkerUrl);
-    botWorker.onmessage = (ev) => onBotAnswer(ev.data);
+    botWorker.onmessage = (ev) => (ev.data && ev.data.type === 'refutation' ? onRefuteAnswer(ev.data) : onBotAnswer(ev.data));
     botWorker.onerror = (ev) => {
       if (ev && ev.preventDefault) ev.preventDefault();
       // the worker could not run: from now on the page thinks itself, starting with this position again
       stopBotWorker();
       botNoWorker = true;
       botJob = null;
+      if (refuteJob) setTimeout(() => puzzleRefuteOnPage(refuteJob), 0); // the puzzle answer too
       if (session) render();
     };
   } catch (e) {
@@ -10090,7 +10288,13 @@ function openComputerChoice() {
 // ------------------------------------------------------------------------------------------------
 
 const PUZZLE_REPLY_MS = 450; // the defender's reply comes after this pause, so the player sees it
-const PUZZLE_WRONG_MS = 900; // a wrong move is shown this long, then taken back
+// A wrong move stays on the board and the opponent's answer (puzzles.js puzzleRefutation) is worked out in the bot's
+// worker, so the page never freezes: a waiting sign after PUZZLE_REFUTE_WAIT_MS, and after PUZZLE_REFUTE_MS the worker
+// is stopped and only Try again is offered. Without workers it runs on the page with a small node budget.
+const PUZZLE_REFUTE_WAIT_MS = 500;
+const PUZZLE_REFUTE_MS = 3000;
+const PUZZLE_REFUTE_PAGE_NODES = 200000;
+let refuteJob = null; // { id, session, startedAt, why, waitTimer, limitTimer }
 const PUZZLE_HASH = /^#puzzle\/([0-9a-f]{10})$/;
 let puzzleView = null; // { review, resetAsk, note, timer }
 let puzzleList = null; // every puzzle known to the page (embedded, then the full file)
@@ -10190,6 +10394,7 @@ function startPuzzle(p, note = '') {
   const review = puzzleReviewMode();
   leaveOnline(false);
   clearTimeout(puzzleView && puzzleView.timer);
+  cancelRefute();
   session = new PuzzleSession(p);
   puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false };
   const pr = puzzleProgressGet();
@@ -10216,6 +10421,7 @@ function startPuzzle(p, note = '') {
 function leavePuzzles() {
   if (!puzzleView) return;
   clearTimeout(puzzleView.timer);
+  cancelRefute();
   puzzleView = null;
   if (location.hash) history.replaceState(null, '', `${location.pathname}${location.search}`);
 }
@@ -10228,10 +10434,8 @@ function puzzleAfterMove(res) {
   if (!res.right) {
     pr.attempts[id] = (pr.attempts[id] || 0) + 1;
     puzzleProgressSave();
-    setNotice(t(res.why === 'unknown' ? 'pz.unknown' : 'pz.wrong'));
-    puzzleView.timer = setTimeout(() => {
-      if (session === s) s.takeBackWrong();
-    }, PUZZLE_WRONG_MS);
+    setNotice('');
+    puzzleRefuteStart(s, res.why);
     return;
   }
   if (s.solved) return puzzleSolved();
@@ -10240,6 +10444,81 @@ function puzzleAfterMove(res) {
     if (session !== s) return;
     s.playReply();
   }, PUZZLE_REPLY_MS);
+}
+
+/** Asks the worker for the opponent's answer to the wrong move on the board (session phase 'wrong'). */
+function puzzleRefuteStart(s, why) {
+  cancelRefute();
+  const job = { id: ++botSeq, session: s, startedAt: performance.now(), why, waitTimer: 0, limitTimer: 0 };
+  refuteJob = job;
+  job.waitTimer = setTimeout(() => {
+    if (refuteJob !== job || !puzzleView) return;
+    puzzleView.waiting = true;
+    render();
+  }, PUZZLE_REFUTE_WAIT_MS);
+  job.limitTimer = setTimeout(() => {
+    if (refuteJob !== job) return;
+    stopBotWorker(); // still searching: stop it (the next search makes a new worker)
+    puzzleRefuteDone(job, { kind: 'none', timeout: true });
+  }, PUZZLE_REFUTE_MS);
+  const worker = botWorkerOrNull();
+  if (worker) worker.postMessage({ type: 'refute', id: job.id, puzzle: s.puzzle, played: s.wrongMove.played, move: s.wrongMove.move });
+  else setTimeout(() => puzzleRefuteOnPage(job), 0);
+}
+
+/** Without a worker: the answer on the page itself, with a node budget small enough not to freeze it. */
+function puzzleRefuteOnPage(job) {
+  if (refuteJob !== job) return;
+  const t0 = performance.now();
+  let result;
+  try {
+    result = puzzleRefutation(job.session.puzzle, job.session.wrongMove.played, job.session.wrongMove.move, { maxNodes: PUZZLE_REFUTE_PAGE_NODES });
+  } catch (e) {
+    result = { kind: 'none' };
+  }
+  onRefuteAnswer({ type: 'refutation', id: job.id, result, ms: Math.round(performance.now() - t0) });
+}
+
+function onRefuteAnswer(msg) {
+  if (!msg || !refuteJob || msg.id !== refuteJob.id) return; // an answer for a position that is gone
+  byId('board').dataset.refuteMs = String(msg.ms); // the time the search took (read by the browser test)
+  puzzleRefuteDone(refuteJob, msg.result);
+}
+
+/** Plays the answer (or none), at least PUZZLE_REPLY_MS after the wrong move so that the move is seen first. */
+function puzzleRefuteDone(job, result) {
+  clearTimeout(job.waitTimer);
+  clearTimeout(job.limitTimer);
+  if (refuteJob === job) refuteJob = null;
+  const s = job.session;
+  if (session !== s || !puzzleView) return;
+  const r = result && result.kind === 'none' && job.why === 'unknown' ? { ...result, unknown: true } : result;
+  const wait = Math.max(0, job.startedAt + PUZZLE_REPLY_MS - performance.now());
+  clearTimeout(puzzleView.timer);
+  puzzleView.timer = setTimeout(() => {
+    if (session !== s || !puzzleView) return;
+    puzzleView.waiting = false;
+    s.refute(r);
+  }, wait);
+}
+
+/** Drops the search for an answer (Try again, another puzzle, Show solution); a search still running is stopped. */
+function cancelRefute() {
+  if (!refuteJob) return;
+  clearTimeout(refuteJob.waitTimer);
+  clearTimeout(refuteJob.limitTimer);
+  refuteJob = null;
+  if (!botNoWorker) stopBotWorker();
+  if (puzzleView) puzzleView.waiting = false;
+}
+
+/** Try again after a wrong move: the puzzle from its starting position (wrong moves and hints still count). */
+function puzzleTryAgain() {
+  cancelRefute();
+  clearTimeout(puzzleView.timer);
+  setNotice('');
+  pulsePly = -1;
+  session.restart();
 }
 
 function puzzleSolved() {
@@ -10270,6 +10549,7 @@ function puzzleSetBand(band) {
 function puzzleShowSolution() {
   const s = session;
   clearTimeout(puzzleView.timer);
+  cancelRefute();
   recordPuzzleHints(puzzleProgressGet(), s.puzzle.id, PUZZLE_HINT_STEPS.solution);
   puzzleProgressSave();
   const step = () => {
@@ -10388,16 +10668,19 @@ function renderPuzzlePanel() {
 function renderPuzzleActions() {
   const el = byId('mactions');
   const s = session;
-  const playing = s.phase === 'play' || s.phase === 'wrong' || s.phase === 'reply';
-  // one button for both hint steps: "Hint" (the goal), then "Second hint" (the tower to move)
+  const playing = s.phase === 'play' || s.phase === 'wrong' || s.phase === 'reply' || s.phase === 'refuted';
+  // one button for both hint steps: "Hint" (the goal), then "Second hint" (the tower to move; after a wrong move it
+  // first goes back to the position before it)
   const second = s.hintLevel >= 1;
-  const hintOn = second ? s.hintLevel < 2 && s.phase === 'play' : playing;
+  const hintOn = second ? s.hintLevel < 2 && (s.phase === 'play' || s.phase === 'refuted') : playing;
   el.innerHTML =
     `<button type="button" data-pz="hint"${hintOn ? '' : ' disabled'}>${t(second ? 'btn.hint2' : 'btn.hint')}</button>` +
     `<button type="button" data-pz="solution"${playing ? '' : ' disabled'}>${t('btn.solution')}</button>` +
     (s.solved || s.phase === 'shown'
       ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>`
-      : `<button type="button" data-pz="skip">${t('btn.skip')}</button>`);
+      : s.phase === 'refuted'
+        ? `<button type="button" class="primary" data-pz="again">${t('btn.retry')}</button><button type="button" data-pz="skip">${t('btn.skip')}</button>`
+        : `<button type="button" data-pz="skip">${t('btn.skip')}</button>`);
 }
 
 function renderPuzzleStatus() {
@@ -10406,8 +10689,19 @@ function renderPuzzleStatus() {
   let html;
   if (s.solved) html = `<span class="chip ${p.side}"></span><strong>${t('pz.solved')}</strong>`;
   else if (s.phase === 'shown') html = `<span class="chip ${p.side}"></span><strong>${t(s.revealMore ? 'pz.showing' : 'pz.shown')}</strong>`;
+  else if (s.phase === 'refuted') html = `<span class="chip ${p.side}"></span><strong class="pzrefuted">${t(puzzleRefutedKey(s.refutation))}</strong>`;
+  else if (s.phase === 'wrong' && puzzleView.waiting) html = `<span class="spinner" aria-hidden="true"></span><strong>${t('pz.thinking')}</strong>`;
   else html = `<span class="chip ${p.side}"></span><strong>${puzzleHeadline(p)}</strong>`;
   byId('status').innerHTML = html;
+}
+
+/** The message after a wrong move; none of them tells the puzzle's goal. */
+function puzzleRefutedKey(r) {
+  const kind = r ? r.kind : 'none';
+  if (kind === 'reply') return 'pz.refuted';
+  if (kind === 'slower') return 'pz.slower';
+  if (kind === 'over') return 'pz.endsGame';
+  return r && r.unknown ? 'pz.unknown' : 'pz.wrong';
 }
 
 function renderPuzzleBanner() {
@@ -10433,6 +10727,7 @@ function onPuzzleClick(b) {
   else if (what === 'solution') puzzleShowSolution();
   else if (what === 'skip' || what === 'next') puzzleNext();
   else if (what === 'retry') puzzleRetry();
+  else if (what === 'again') puzzleTryAgain();
   else if (what === 'reset') {
     puzzleView.resetAsk = true;
     render();
@@ -11197,7 +11492,8 @@ function defaultHint() {
   const st = session.state;
   if (puzzleView) {
     if (session.viewing) return t('hint.viewing');
-    if (session.phase === 'reply') return t('pz.replying');
+    if (session.phase === 'reply' || session.phase === 'wrong') return t('pz.replying');
+    if (session.phase === 'refuted') return t('pz.againHint');
     if (session.phase === 'solved' || session.phase === 'shown') return t('pz.hintDone');
   }
   if (replayView) return t('hint.replay');
@@ -11266,6 +11562,7 @@ function onBoardClick(e) {
     return;
   }
   if (!session.canMove(st.turn)) {
+    if (puzzleView && session.phase === 'refuted') setNotice(t('pz.againHint'));
     if (vsBot()) setNotice(errText('NOT_YOUR_TURN'));
     const me = online && session.localPlayer;
     if (me === 'r' || me === 'w') setNotice(errText(waitingForOpponent() ? 'WAITING_FOR_OPPONENT' : !session.connected ? 'OFFLINE' : session.pending ? 'PENDING' : st.turn !== me ? 'NOT_YOUR_TURN' : 'NOT_READY'));
@@ -11375,6 +11672,12 @@ function onKeyDown(e) {
     return;
   }
   if (mod || e.altKey) return;
+  // Try again after a wrong move on the Puzzles screen (unless a button or field has the keyboard focus)
+  if (k === 'Enter' && puzzleView && session.phase === 'refuted' && !/^(BUTTON|INPUT|TEXTAREA|SELECT|A)$/.test(tag || '')) {
+    e.preventDefault();
+    puzzleTryAgain();
+    return;
+  }
   if (k === 'Escape') {
     if (selection) {
       selection = null;
