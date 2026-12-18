@@ -8,7 +8,8 @@ import { PuzzlePlay } from './puzzles.js';
  * short pause, so it is seen); a wrong move is shown for a moment and then taken back (the page calls takeBackWrong).
  *
  * Extra members: puzzle, side, phase ('play' | 'reply' | 'wrong' | 'solved' | 'shown'), attempts (wrong moves in this
- * visit), hintSquare, reveal() / revealStep() (Show solution), firstTry (solved without a wrong move, hint or solution).
+ * visit), hint() (two steps: first the goal, then the tower to move), hintLevel, goalShown, hintSquare, hintSteps,
+ * revealStep() (Show solution), firstTry (solved without a wrong move, the second hint or the solution).
  * Pure: no DOM, no timers. Positions before the puzzle position are not shown: index 0 is the puzzle position.
  */
 export class PuzzleSession {
@@ -20,7 +21,7 @@ export class PuzzleSession {
     this.index = 0;
     this.phase = 'play';
     this.attempts = 0;
-    this.hintUsed = false;
+    this.hintLevel = 0; // hint steps taken: 0 none, 1 the goal is shown, 2 the tower to move was shown
     this.hintSquare = null;
     this.revealed = false;
     this._wrong = null;
@@ -79,9 +80,22 @@ export class PuzzleSession {
     return this.phase === 'solved';
   }
 
-  /** Solved with no wrong move, no hint and without showing the solution. */
+  /**
+   * Solved with no wrong move, no second hint and without showing the solution. The first hint only tells the goal,
+   * which the page used to show from the start, so it does not count against the first try.
+   */
   get firstTry() {
-    return this.solved && this.attempts === 0 && !this.hintUsed && !this.revealed;
+    return this.solved && this.attempts === 0 && this.hintLevel < 2 && !this.revealed;
+  }
+
+  /** The puzzle's goal may be shown: after the first hint, or once the puzzle is solved or its solution shown. */
+  get goalShown() {
+    return this.hintLevel >= 1 || this.phase === 'solved' || this.phase === 'shown';
+  }
+
+  /** Hint steps used, as kept in the progress (puzzles.js PUZZLE_HINT_STEPS): 0, 1 (goal), 2 (tower) or 3 (solution). */
+  get hintSteps() {
+    return this.revealed ? 3 : this.hintLevel;
   }
 
   timeLeft() {
@@ -150,10 +164,20 @@ export class PuzzleSession {
     return m;
   }
 
-  /** Highlights the tower the next solving move starts from (or says to place a disk). */
+  /**
+   * The next hint step. The first shows the goal ({goal: true}; any time before the end); the second highlights the
+   * tower the next solving move starts from ({from}) or says to place a disk ({place: true}), only when it is the
+   * player's turn. Null when there is nothing more to give now.
+   */
   hint() {
+    if (this.phase === 'solved' || this.phase === 'shown') return null;
+    if (this.hintLevel === 0) {
+      this.hintLevel = 1;
+      this._emit();
+      return { goal: true };
+    }
     if (this.phase !== 'play') return null;
-    this.hintUsed = true;
+    this.hintLevel = 2;
     this.hintSquare = this.play.hint();
     this._emit();
     return this.hintSquare;

@@ -132,5 +132,17 @@ Notes on milestone 9:
   unreviewed drafts with placeholders; no word list for names yet; the admin sees one global list (no search); "Open
   game" on a running game joins it as a spectator.
 
+Front page and dialog redesign (December 2026, after milestone 9):
+- Decided: the site opens on a front page (decorative board, five boxes: Play Classic, Play Marathon, Puzzles, Play
+  against Computer, Play Local Game) instead of the New game window; the header keeps Lobby, Settings and Rules; the
+  title and `N` return to the front page (asking during a local or computer game). One compact window per box with
+  only its own choices and time presets; each window remembers its last values (also "who can join"; link-only is
+  still the first default). Board size moved from Settings into the windows. A first-visit "Your name" window
+  (`NAME_POPUP_FIRST_VISIT_ONLY`). Arrow keys: Up = fewer disks by default (settings version 2 moved everyone).
+  Puzzles hide their goal until the first Hint; Second hint shows the tower; the hint steps used are kept per puzzle.
+- Measured: no game window is taller than the screen at 1280x720 or 1024x600 in any of the six languages (tallest:
+  Russian Play against Computer with Marathon and Custom time, 544 px at 1024x600); on a phone that window's body
+  scrolls when Custom is open.
+
 Open before public launch: rights to the name Six MaKING; Abolition font licence; review of the Privacy Policy and Terms
 of Use (drafts in src/legal.js) and the details in src/site-config.js.

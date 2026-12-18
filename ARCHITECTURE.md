@@ -5,8 +5,28 @@
 - `src/clock.js`: chess clocks, time is always passed in. First moves are free, clocks start after both players moved, base 0 starts with the increment.
 - `src/session.js`: `LocalSession` wraps engine and clock, history navigation, take-back, resign, tick. This is the interface the UI uses.
 - `src/i18n.js`: six languages, tests check all keys and placeholders. The product name is the key `app.name` ("Turrifex").
-- `src/storage.js`: saved settings under `turrifex.settings.v1`, one JSON object (language, board size, first move, repetition draw, the New game choices and, since milestone 5, `name`: the player's name for online games; since milestone 8 `opponent`, `botLevel` and `botColor`). Settings saved before the rename (`sixmaking.settings.v1`) are read once, copied to the new key and the old key is removed.
+- `src/storage.js`: saved settings under `turrifex.settings.v1`, one JSON object (language, first move, repetition draw, arrow direction, `name`: the player's name for online games, `nameSeen`, and `newGame`: each front page window's remembered values). `settingsVersion` (now 2) and `upgradeSettings()` bring older objects up to date once: version 2 sets the Up arrow to "fewer disks" for everyone and marks a typed (non-guest) name as confirmed. The old single New game window's fields (`mode`, `size`, `unlimited`, `baseMin`, `incSec`, `onlineColor`, `botLevel`, `botColor`) are read only to give the windows their first values. Settings saved before the rename (`sixmaking.settings.v1`) are read once, copied to the new key and the old key is removed.
 - `src/ui.js`, `src/style.css`, `src/index.template.html`: the browser UI. `build.mjs` inlines everything into `dist/index.html`.
+
+## Front page and game windows (December 2026)
+This replaces the single New game window that the milestone sections below still describe.
+- `src/front-page.js` (pure): `HOME_BOXES` (Play Classic, Play Marathon, Puzzles, Play against Computer, Play Local
+  Game; the two online ones are hidden in the offline file) and the first-visit name rule: `NAME_POPUP_FIRST_VISIT_ONLY`
+  and `namePopupWanted({nameSeen, deepLink, gameInProgress})`. The page calls it once at start; a deep link (`/g/<id>`,
+  `#puzzle/...`, `#puzzles`, `/admin`) or a restored game never shows it.
+- `src/new-game.js` (pure): `NEW_GAME_FIELDS` (the rows of each window, in order), `TIME_PRESETS` plus `custom`,
+  `cleanNewGame` (remembered values, cleaned), `newGameTime`, `newGameConfig` (online games leave the first move to the
+  server: red), `newGameSettings` (from saved settings, or the first time from the old New game fields).
+- `src/ui.js`: `homeView` marks the front page: a plain `LocalSession` on a non-interactive board, the class `home` on
+  `.app` hides the status line, the square line and the game panels and shows `#home`. Every way into a game or puzzle
+  goes through `leaveOnline()`, which clears `homeView`. `goHome()` (title, `N`, the result card's New game for online
+  games and replays) asks with the `leavegame` window when `localGameInProgress()`. One `newgame` window element
+  serves the four kinds (`openNewGame(kind)`): rows not in the kind are hidden and the rest re-ordered; its values live
+  in `ngForm` until Start saves them under `settings.newGame[kind]`. The `namepop` window: Enter saves through the
+  shared name rule (`checkName`); closing it any other way marks the name as seen. All windows close on Esc and a
+  click outside except Load game (a pasted text would be lost).
+- Puzzles: `PuzzleSession.hint()` has two steps (goal, then tower); `goalShown` decides whether the status line and
+  panel show the goal or only whose turn it is. `recordPuzzleHints` keeps the most steps per puzzle in the progress.
 
 ## Hosting (milestone 1: hello world on Cloudflare)
 - `wrangler.jsonc`: one Worker, `turrifex`. Everything in `dist/` is served as static files (`/` is the game,
@@ -260,7 +280,7 @@ no bot games online, no bots in the lobby, no ratings.
   worker when the computer is to move and drops the job when the position changes (new game, take-back,
   resignation); a worker still searching is terminated so the next search starts at once. The status line shows
   "Computer is thinking…". Names show as "Computer (Medium)" (translated) and exported games record them (FORMAT.md).
-  An empty lobby has a "Play against the computer" button that opens New game with the computer chosen. Saved
+  An empty lobby has a "Play against the computer" button that opens the Play against Computer window. Saved
   settings: `opponent`, `botLevel`, `botColor` (`opponentSettings` in `src/storage.js`).
 - Tests: `test/bot.test.js` (immediate win, avoiding an immediate loss on random positions, legal moves, repeatable
   with a seed, time budget, level settings, `BotSession` and take-back, saved opponent choice, computer names in game

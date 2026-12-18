@@ -19,7 +19,9 @@ export const PUZZLE_FILE_VERSION = 1;
 export const PUZZLE_BANDS = Object.freeze(['easy', 'medium', 'hard']);
 /**
  * The page's progress in the browser (localStorage, one key; PUZZLES.md, Privacy Policy): {solved: {id: true},
- * attempts: {id: wrong moves}, band, bad: {id: true} (review mode marks)}. Nothing is sent anywhere.
+ * attempts: {id: wrong moves}, hints: {id: hint steps}, band, bad: {id: true} (review mode marks)}. Nothing is sent
+ * anywhere. hints holds the most hint steps ever used on a puzzle (PUZZLE_HINT_STEPS); a puzzle solved without any
+ * hint gets 0, so a missing id means it was never finished nor helped.
  */
 export const PUZZLE_STORAGE_KEY = 'turrifex.puzzles.v1';
 /** Longest win (moves of the solver's side) and longest defence horizon (opponent moves) the puzzles use. */
@@ -281,9 +283,20 @@ export function puzzleQueue(puzzles, band, solved = {}) {
   return list.filter((p) => !solved[p.id]).concat(list.filter((p) => solved[p.id]));
 }
 
-/** Progress object read back from storage, cleaned: {solved: {id: true}, attempts: {id: n}, band, bad: {id: true}}. */
+/** Hint steps kept per puzzle in the progress: none, the goal, the tower to move, the solution shown. */
+export const PUZZLE_HINT_STEPS = { none: 0, goal: 1, tower: 2, solution: 3 };
+
+/** Records that `steps` hint steps were used on puzzle `id` (the progress keeps the most ever used). Changes `progress`. */
+export function recordPuzzleHints(progress, id, steps) {
+  if (!Number.isInteger(steps) || steps < 0 || steps > PUZZLE_HINT_STEPS.solution) return progress;
+  const was = progress.hints[id];
+  progress.hints[id] = Number.isInteger(was) ? Math.max(was, steps) : steps;
+  return progress;
+}
+
+/** Progress object read back from storage, cleaned: {solved: {id: true}, attempts: {id: n}, hints: {id: 0-3}, band, bad: {id: true}}. */
 export function puzzleProgress(raw) {
-  const out = { solved: {}, attempts: {}, band: 'easy', bad: {} };
+  const out = { solved: {}, attempts: {}, hints: {}, band: 'easy', bad: {} };
   if (!raw || typeof raw !== 'object') return out;
   if (raw.solved && typeof raw.solved === 'object') {
     for (const k of Object.keys(raw.solved)) if (/^[0-9a-f]{10}$/.test(k) && raw.solved[k]) out.solved[k] = true;
@@ -292,6 +305,12 @@ export function puzzleProgress(raw) {
     for (const k of Object.keys(raw.attempts)) {
       const v = raw.attempts[k];
       if (/^[0-9a-f]{10}$/.test(k) && Number.isInteger(v) && v > 0 && v < 1e6) out.attempts[k] = v;
+    }
+  }
+  if (raw.hints && typeof raw.hints === 'object') {
+    for (const k of Object.keys(raw.hints)) {
+      const v = raw.hints[k];
+      if (/^[0-9a-f]{10}$/.test(k) && Number.isInteger(v) && v >= 0 && v <= PUZZLE_HINT_STEPS.solution) out.hints[k] = v;
     }
   }
   if (PUZZLE_BANDS.includes(raw.band)) out.band = raw.band;

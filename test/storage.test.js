@@ -65,3 +65,18 @@ test('the player name (milestone 5) is saved with the other settings under the s
   assert.deepEqual(readStoredSettings(st), { language: 'hu', size: 4, name: 'Bálint' });
   assert.deepEqual([...st.data.keys()], [SETTINGS_KEY]);
 });
+
+test('settings version 2: Up selects fewer disks for everyone, once; a typed name counts as confirmed', async () => {
+  const { upgradeSettings, SETTINGS_VERSION } = await import('../src/storage.js');
+  assert.equal(SETTINGS_VERSION, 2);
+  assert.equal(upgradeSettings(null), null);
+  // version 1 (no settingsVersion): the arrow choice is reset to the new default
+  assert.deepEqual(upgradeSettings({ arrowUpMore: true, size: 4 }), { arrowUpMore: false, size: 4, settingsVersion: 2 });
+  assert.equal(upgradeSettings({ name: 'Bálint' }).nameSeen, true);
+  assert.equal(upgradeSettings({ name: 'Guest4821' }).nameSeen, undefined); // a generated guest name was never confirmed
+  // already version 2: a choice made since is kept
+  assert.deepEqual(upgradeSettings({ arrowUpMore: true, settingsVersion: 2 }), { arrowUpMore: true, settingsVersion: 2 });
+  const input = { arrowUpMore: true };
+  upgradeSettings(input);
+  assert.deepEqual(input, { arrowUpMore: true }); // pure: the stored object is not changed
+});

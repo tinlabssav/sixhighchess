@@ -164,7 +164,6 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
 .seg label { flex: 1; min-width: 110px; }
 .seg span { display: block; text-align: center; border: 1px solid var(--line); border-radius: var(--r); padding: 7px 10px; }
 .seg input:checked + span { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-#levelSet .seg label { min-width: 84px; }
 /* milestone 8: "Computer is thinking…" in the status line */
 .thinking { animation: thinking 1.4s ease-in-out infinite; }
 @keyframes thinking { 50% { opacity: 0.45; } }
@@ -180,8 +179,8 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 @media (max-width: 1100px) {
   .stage { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
   .rightcol { display: contents; }
-  #side-top { order: 1; } .boardcol { order: 2; } #side-bottom { order: 3; } .movespanel { order: 4; }
-  .pside, .movespanel { max-width: 760px; width: 100%; margin: 0 auto; }
+  #side-top { order: 1; } .boardcol { order: 2; } #side-bottom { order: 3; } .movespanel { order: 4; } .homepanel { order: 3; }
+  .pside, .movespanel, .homepanel { max-width: 760px; width: 100%; margin: 0 auto; }
   .boardwrap { width: min(100%, 100vw - 32px); min-width: 0; }
   .clock { font-size: 40px; }
   .app { padding: 12px 16px 20px; }
@@ -378,19 +377,60 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .pzhand .disc { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--white-edge); background: var(--white); }
 .pzhand.r .disc { background: var(--red); border-color: #6f1b25; }
 
+/* The front page: the board as decoration, five boxes in the right column (no move list, status or square line) */
+.wordmark a { color: inherit; text-decoration: none; }
+.wordmark a:hover { color: #fff; }
+.wordmark a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.app:not(.home) .homepanel { display: none; }
+.app.home .pside, .app.home .movespanel, .app.home #status, .app.home #hint { display: none; }
+.app.home #board { pointer-events: none; }
+.homepanel { display: flex; flex-direction: column; gap: 10px; }
+.homebox {
+  display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 78px; padding: 14px 18px; text-align: left;
+  border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--r); background: var(--panel); cursor: pointer;
+}
+.homebox b { font: 600 26px/1 var(--title); font-synthesis: none; letter-spacing: 0.04em; text-transform: uppercase; }
+.homebox small { color: var(--muted); font-size: 13.5px; }
+.homebox:hover { border-color: var(--muted); border-left-color: var(--accent); background: var(--panel-2); }
+.homebox:hover small { color: var(--ink); }
+
+/* Compact windows: an X to close; the game windows lay their rows out as label | control */
+.xbtn { flex: none; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); font-size: 15px; line-height: 1; cursor: pointer; }
+.xbtn:hover { border-color: var(--muted); }
+.plainbtn { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 14px; cursor: pointer; }
+.plainbtn:hover { border-color: var(--muted); }
+.card.small { width: min(420px, 100%); }
+.card h2 label { cursor: default; }
+.card.ngcard { width: min(620px, 100%); overflow: hidden; gap: 12px; padding: 18px 22px; }
+.ngbody { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 10px 16px; align-items: center; overflow-y: auto; min-height: 0; margin: 0 -4px; padding: 2px 4px; }
+.ngrow { display: contents; }
+.nglabel { font-weight: 600; font-size: 14px; max-width: 118px; line-height: 1.25; overflow-wrap: break-word; hyphens: auto; }
+.ngctl { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ngctl.field { flex-direction: row; }
+.ngbody .seg label { min-width: 0; }
+.ngbody .seg span { padding: 6px 8px; }
+.ngbody .seg.tseg { gap: 4px; }
+.ngbody .seg.tseg label { flex: 1 1 auto; }
+.ngbody .seg.tseg span { white-space: nowrap; padding: 6px 4px; }
+.ngbody p.muted.small { margin: 0; }
+.ngbody p:empty { display: none; }
+.customtime { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+@media (max-width: 560px) {
+  .ngbody { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .nglabel { margin-top: 8px; }
+}
+
 </style>
 </head>
 <body>
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1 class="wordmark" data-i18n="app.name">Turrifex</h1>
+      <h1 class="wordmark"><a href="/" id="btn-home" data-i18n="app.name">Turrifex</a></h1>
       <span class="tag" data-i18n="tag">based on Six MaKING by József Dorsonczky</span>
     </div>
     <nav class="actions">
-      <button type="button" id="btn-new" data-i18n="btn.new">New game</button>
-      <button type="button" id="btn-lobby" data-i18n="btn.playOnline" hidden>Play online</button>
-      <button type="button" id="btn-puzzles" data-i18n="btn.puzzles">Puzzles</button>
+      <button type="button" id="btn-lobby" data-i18n="btn.lobby" hidden>Lobby</button>
       <button type="button" id="btn-settings" data-i18n="btn.settings">Settings</button>
       <button type="button" id="btn-rules" data-i18n="btn.rules">Rules</button>
     </nav>
@@ -409,6 +449,13 @@ label.stacked { display: block; margin: 12px 0 6px; }
     </section>
 
     <aside class="rightcol">
+      <nav id="home" class="homepanel" data-i18n-aria="home.label">
+        <button type="button" class="homebox" data-home="classic"><b data-i18n="home.classic">Play Classic</b><small data-i18n="home.classic.sub"></small></button>
+        <button type="button" class="homebox" data-home="marathon"><b data-i18n="home.marathon">Play Marathon</b><small data-i18n="home.marathon.sub"></small></button>
+        <button type="button" class="homebox" data-home="puzzles"><b data-i18n="btn.puzzles">Puzzles</b><small data-i18n="home.puzzles.sub"></small></button>
+        <button type="button" class="homebox" data-home="computer"><b data-i18n="home.computer">Play against Computer</b><small data-i18n="home.computer.sub"></small></button>
+        <button type="button" class="homebox" data-home="local"><b data-i18n="home.local">Play Local Game</b><small data-i18n="home.local.sub"></small></button>
+      </nav>
       <div id="side-top" class="pside"></div>
       <div class="panel movespanel">
         <div class="mnav">
@@ -453,59 +500,77 @@ label.stacked { display: block; margin: 12px 0 6px; }
 </section>
 
 <div id="newgame" class="overlay" hidden>
-  <div class="card" role="dialog" aria-labelledby="newgame-title">
-    <div class="cardhead"><h2 id="newgame-title" data-i18n="ng.title">New game</h2><button type="button" id="newgame-close" data-i18n="btn.close">Close</button></div>
-    <fieldset id="whereSet" hidden>
-      <legend data-i18n="ng.where">Players</legend>
-      <label class="opt"><input type="radio" name="where" value="local" checked><span><b data-i18n="ng.local">Local game</b><small data-i18n="ng.local.desc"></small></span></label>
-      <label class="opt"><input type="radio" name="where" value="online"><span><b data-i18n="ng.online">Online game</b><small data-i18n="ng.online.desc"></small></span></label>
-    </fieldset>
-    <fieldset id="oppSet">
-      <legend data-i18n="ng.opponent">Opponent</legend>
-      <label class="opt"><input type="radio" name="opponent" value="person" checked><span><b data-i18n="ng.opp.person">Another person on this screen</b></span></label>
-      <label class="opt"><input type="radio" name="opponent" value="computer"><span><b data-i18n="ng.opp.computer">Computer</b><small data-i18n="ng.opp.computer.desc"></small></span></label>
-    </fieldset>
-    <fieldset id="levelSet" hidden>
-      <legend data-i18n="ng.level">Level</legend>
-      <div class="seg">
-        <label><input type="radio" name="botLevel" value="beginner"><span data-i18n="bot.level.beginner">Beginner</span></label>
-        <label><input type="radio" name="botLevel" value="easy" checked><span data-i18n="bot.level.easy">Easy</span></label>
-        <label><input type="radio" name="botLevel" value="medium"><span data-i18n="bot.level.medium">Medium</span></label>
-        <label><input type="radio" name="botLevel" value="hard"><span data-i18n="bot.level.hard">Hard</span></label>
-      </div>
-    </fieldset>
-    <fieldset>
-      <legend data-i18n="ng.mode">Mode</legend>
-      <label class="opt"><input type="radio" name="mode" value="basic" checked><span><b data-i18n="mode.classic">Classic</b><small data-i18n="mode.classic.desc"></small></span></label>
-      <label class="opt"><input type="radio" name="mode" value="sixth"><span><b data-i18n="mode.marathon">Marathon</b><small data-i18n="mode.marathon.desc"></small></span></label>
-    </fieldset>
-    <div id="pointsRow" class="field" hidden>
-      <label for="winPoints" data-i18n="ng.points">Points to win</label>
-      <input type="number" id="winPoints" min="1" max="12" value="6">
+  <div class="card ngcard" role="dialog" aria-labelledby="newgame-title">
+    <div class="cardhead"><h2 id="newgame-title">New game</h2><button type="button" id="newgame-close" class="xbtn" data-i18n-title="btn.close">&#x2715;</button></div>
+    <div id="ngbody" class="ngbody">
+      <div class="ngrow" data-field="mode"><span class="nglabel" id="lbl-mode" data-i18n="ng.mode">Mode</span>
+        <div class="ngctl"><div class="seg" role="radiogroup" aria-labelledby="lbl-mode">
+          <label data-i18n-title="mode.classic.desc"><input type="radio" name="mode" value="basic" checked><span data-i18n="mode.classic">Classic</span></label>
+          <label data-i18n-title="mode.marathon.desc"><input type="radio" name="mode" value="sixth"><span data-i18n="mode.marathon">Marathon</span></label>
+        </div></div></div>
+      <div class="ngrow" data-field="points"><label class="nglabel" for="winPoints" data-i18n="ng.points">Points to win</label>
+        <div class="ngctl field"><input type="number" id="winPoints" min="1" max="12" value="6"></div></div>
+      <div class="ngrow" data-field="level"><span class="nglabel" id="lbl-level" data-i18n="ng.level">Level</span>
+        <div class="ngctl"><div class="seg" role="radiogroup" aria-labelledby="lbl-level">
+          <label><input type="radio" name="botLevel" value="beginner"><span data-i18n="bot.level.beginner">Beginner</span></label>
+          <label><input type="radio" name="botLevel" value="easy" checked><span data-i18n="bot.level.easy">Easy</span></label>
+          <label><input type="radio" name="botLevel" value="medium"><span data-i18n="bot.level.medium">Medium</span></label>
+          <label><input type="radio" name="botLevel" value="hard"><span data-i18n="bot.level.hard">Hard</span></label>
+        </div></div></div>
+      <div class="ngrow" data-field="time"><span class="nglabel" id="lbl-time" data-i18n="set.time">Time control</span>
+        <div class="ngctl" id="timeSet"><div class="seg tseg" role="radiogroup" aria-labelledby="lbl-time">
+          <label><input type="radio" name="tpreset" value="unlimited" checked><span data-i18n="ng.unlimited">Unlimited</span></label>
+          <label><input type="radio" name="tpreset" value="1+0"><span>1+0</span></label>
+          <label><input type="radio" name="tpreset" value="3+2"><span>3+2</span></label>
+          <label><input type="radio" name="tpreset" value="5+3"><span>5+3</span></label>
+          <label><input type="radio" name="tpreset" value="10+0"><span>10+0</span></label>
+          <label><input type="radio" name="tpreset" value="15+10"><span>15+10</span></label>
+          <label><input type="radio" name="tpreset" value="custom"><span data-i18n="ng.custom">Custom</span></label>
+        </div>
+        <div id="customTime" class="customtime" hidden>
+          <div class="trow"><label for="baseText" data-i18n="set.base"></label><input type="range" id="baseRange" min="0" max="39" step="1" value="8"><input type="text" id="baseText" inputmode="decimal" size="4" autocomplete="off"></div>
+          <div class="trow"><label for="incText" data-i18n="set.inc"></label><input type="range" id="incRange" min="0" max="32" step="1" value="3"><input type="text" id="incText" inputmode="decimal" size="4" autocomplete="off"></div>
+          <p class="muted small" data-i18n="set.timeNote"></p>
+        </div></div></div>
+      <div class="ngrow" data-field="size"><span class="nglabel" id="lbl-size" data-i18n="set.board">Board</span>
+        <div class="ngctl"><div class="seg" role="radiogroup" aria-labelledby="lbl-size">
+          <label><input type="radio" name="size" value="5" checked><span data-i18n="set.board5"></span></label>
+          <label><input type="radio" name="size" value="4"><span data-i18n="set.board4"></span></label>
+        </div></div></div>
+      <div class="ngrow" data-field="who"><span class="nglabel" id="lbl-who" data-i18n="ng.who">Who can join</span>
+        <div class="ngctl"><div class="seg" role="radiogroup" aria-labelledby="lbl-who">
+          <label><input type="radio" name="who" value="public"><span data-i18n="ng.who.public">Anyone (listed in the lobby)</span></label>
+          <label><input type="radio" name="who" value="link" checked><span data-i18n="ng.who.link">Only people with the link</span></label>
+        </div></div></div>
+      <div class="ngrow" data-field="color"><span class="nglabel" id="lbl-color" data-i18n="ng.color">Your colour</span>
+        <div class="ngctl"><div class="seg" role="radiogroup" aria-labelledby="lbl-color">
+          <label><input type="radio" name="color" value="random" checked><span data-i18n="ng.color.random">Random</span></label>
+          <label><input type="radio" name="color" value="r"><span data-i18n="color.r">Red</span></label>
+          <label><input type="radio" name="color" value="w"><span data-i18n="color.w">White</span></label>
+        </div><p class="muted small" id="colorNote"></p></div></div>
     </div>
-    <fieldset id="timeSet">
-      <legend data-i18n="set.time">Time control</legend>
-      <label class="check"><input type="checkbox" id="unlimited" checked> <span data-i18n="set.unlimited"></span></label>
-      <div class="trow"><label for="baseText" data-i18n="set.base"></label><input type="range" id="baseRange" min="0" max="39" step="1" value="8"><input type="text" id="baseText" inputmode="decimal" size="4" autocomplete="off"></div>
-      <div class="trow"><label for="incText" data-i18n="set.inc"></label><input type="range" id="incRange" min="0" max="32" step="1" value="3"><input type="text" id="incText" inputmode="decimal" size="4" autocomplete="off"></div>
-      <p class="muted small" data-i18n="set.timeNote"></p>
-    </fieldset>
-    <fieldset id="colorSet" hidden>
-      <legend data-i18n="ng.color">Your colour</legend>
-      <div class="seg">
-        <label><input type="radio" name="color" value="random" checked><span data-i18n="ng.color.random">Random</span></label>
-        <label><input type="radio" name="color" value="r"><span data-i18n="color.r">Red</span></label>
-        <label><input type="radio" name="color" value="w"><span data-i18n="color.w">White</span></label>
-      </div>
-      <p class="muted small" id="colorNote" data-i18n="ng.color.note"></p>
-    </fieldset>
-    <fieldset id="whoSet" hidden>
-      <legend data-i18n="ng.who">Who can join</legend>
-      <label class="opt"><input type="radio" name="who" value="link" checked><span><b data-i18n="ng.who.link">Only people with the link</b></span></label>
-      <label class="opt"><input type="radio" name="who" value="public"><span><b data-i18n="ng.who.public">Anyone (listed in the lobby)</b></span></label>
-    </fieldset>
     <p id="ng-error" class="ngerror" role="alert"></p>
-    <div class="row"><button type="button" class="linkbtn quiet" id="btn-loadgame" data-i18n="btn.loadGame">Load game</button><button type="button" class="primary" id="btn-start">Start game</button></div>
+    <div class="row"><button type="button" class="linkbtn quiet" id="btn-loadgame" data-i18n="btn.loadFromText">Load game from text or file</button><button type="button" class="primary" id="btn-start">Start game</button></div>
+  </div>
+</div>
+
+<div id="namepop" class="overlay" hidden>
+  <div class="card small" role="dialog" aria-labelledby="namepop-title">
+    <div class="cardhead"><h2 id="namepop-title"><label for="popName" data-i18n="set.name">Your name</label></h2><button type="button" id="namepop-close" class="xbtn" data-i18n-title="btn.close">&#x2715;</button></div>
+    <form id="namepop-form" class="namefield" autocomplete="off" novalidate>
+      <input type="text" id="popName" maxlength="80" autocomplete="nickname" spellcheck="false" dir="auto" enterkeyhint="done" aria-describedby="popNameHint popNameMsg">
+      <p id="popNameMsg" class="namemsg" role="status"></p>
+      <p id="popNameHint" class="muted small" data-i18n="name.popHint"></p>
+      <div class="row"><button type="submit" class="primary" data-i18n="btn.save">Save</button></div>
+    </form>
+  </div>
+</div>
+
+<div id="leavegame" class="overlay" hidden>
+  <div class="card small" role="alertdialog" aria-labelledby="leavegame-title" aria-describedby="leavegame-text">
+    <div class="cardhead"><h2 id="leavegame-title" data-i18n="leave.title">Leave this game?</h2><button type="button" id="leavegame-close" class="xbtn" data-i18n-title="btn.close">&#x2715;</button></div>
+    <p id="leavegame-text" data-i18n="leave.text"></p>
+    <div class="row"><button type="button" id="leavegame-cancel" class="plainbtn" data-i18n="btn.cancel" data-autofocus>Cancel</button><button type="button" class="primary" id="btn-leavegame" data-i18n="leave.yes">Leave game</button></div>
   </div>
 </div>
 
@@ -521,7 +586,7 @@ label.stacked { display: block; margin: 12px 0 6px; }
 
 <div id="lobby" class="overlay" hidden>
   <div class="card wide" role="dialog" aria-labelledby="lobby-title">
-    <div class="cardhead"><h2 id="lobby-title" data-i18n="lobby.title">Play online</h2><button type="button" id="lobby-close" data-i18n="btn.close">Close</button></div>
+    <div class="cardhead"><h2 id="lobby-title" data-i18n="btn.lobby">Lobby</h2><button type="button" id="lobby-close" data-i18n="btn.close">Close</button></div>
     <p id="lobby-status" class="lobbystatus" role="status"></p>
     <section class="lobbysec">
       <h3 data-i18n="lobby.playNow">Play now</h3>
@@ -597,14 +662,6 @@ label.stacked { display: block; margin: 12px 0 6px; }
       <p id="nameMsg" class="namemsg" role="status"></p>
       <p id="nameHint" class="muted small" data-i18n="set.nameHint"></p>
     </fieldset>
-    <fieldset>
-      <legend data-i18n="set.board">Board</legend>
-      <div class="seg">
-        <label><input type="radio" name="size" value="5" checked><span data-i18n="set.board5"></span></label>
-        <label><input type="radio" name="size" value="4"><span data-i18n="set.board4"></span></label>
-      </div>
-    </fieldset>
-    <p class="muted small" data-i18n="set.note"></p>
     <button type="button" class="linkbtn quiet" id="btn-gamesettings" data-i18n="btn.gameSettings">Game settings</button>
   </div>
 </div>
@@ -623,8 +680,8 @@ label.stacked { display: block; margin: 12px 0 6px; }
     <fieldset>
       <legend data-i18n="gs.arrows">Up and down arrow keys</legend>
       <div class="seg">
-        <label><input type="radio" name="arrows" value="more" checked><span data-i18n="gs.upMore"></span></label>
-        <label><input type="radio" name="arrows" value="fewer"><span data-i18n="gs.upFewer"></span></label>
+        <label><input type="radio" name="arrows" value="fewer" checked><span data-i18n="gs.upFewer"></span></label>
+        <label><input type="radio" name="arrows" value="more"><span data-i18n="gs.upMore"></span></label>
       </div>
     </fieldset>
     <p class="muted small" data-i18n="set.note"></p>
@@ -1714,6 +1771,26 @@ const STRINGS = {
     // puzzles
     'btn.puzzles': 'Puzzles',
     'btn.hint': 'Hint',
+    'btn.hint2': 'Second hint',
+    'btn.lobby': 'Lobby',
+    'home.label': 'Start playing',
+    'home.classic': 'Play Classic',
+    'home.classic.sub': 'Online. The first King wins.',
+    'home.marathon': 'Play Marathon',
+    'home.marathon.sub': 'Online. Each King scores a point.',
+    'home.puzzles.sub': 'Positions from real games to solve.',
+    'home.computer': 'Play against Computer',
+    'home.computer.sub': 'Four levels, works offline too.',
+    'home.local': 'Play Local Game',
+    'home.local.sub': 'Two players on one screen.',
+    'ng.unlimited': 'Unlimited',
+    'ng.custom': 'Custom',
+    'btn.loadFromText': 'Load game from text or file',
+    'name.popHint': 'Your opponents and spectators see it. You can change it any time in Settings.',
+    'btn.save': 'Save',
+    'leave.title': 'Leave this game?',
+    'leave.text': 'The game in progress will be lost.',
+    'leave.yes': 'Leave game',
     'btn.solution': 'Show solution',
     'btn.skip': 'Skip',
     'btn.next': 'Next',
@@ -1752,7 +1829,6 @@ const STRINGS = {
     'pz.review.marked': 'Marked as bad (click to undo)',
     'pz.review.export': { one: 'Export {n} marked id', other: 'Export {n} marked ids' },
     'pz.review.exported': { one: '{n} id copied and downloaded.', other: '{n} ids copied and downloaded.' },
-    'lobby.title': 'Play online',
     'lobby.playNow': 'Play now',
     'lobby.playNowNote': 'Pick a game: you are paired with the next player who picks the same one. Colours are random.',
     'lobby.searching': 'Looking for an opponent: {game}',
@@ -1805,18 +1881,9 @@ const STRINGS = {
     'rm.declinedName': '{name} declined the rematch.',
     'online.opponentAwayName': '{name} is not connected.',
     // online play (milestone 3)
-    'ng.where': 'Players',
-    'ng.local': 'Local game',
-    'ng.local.desc': 'On this device: against another person or the computer.',
-    'ng.online': 'Online game',
-    'ng.online.desc': 'Play someone else through a link.',
     'ng.color': 'Your colour',
     'ng.color.random': 'Random',
     'ng.color.note': 'Red moves first.',
-    'ng.opponent': 'Opponent',
-    'ng.opp.person': 'Another person on this screen',
-    'ng.opp.computer': 'Computer',
-    'ng.opp.computer.desc': 'Play alone against the computer. It thinks in your browser, offline too.',
     'ng.level': 'Level',
     'bot.level.beginner': 'Beginner',
     'bot.level.easy': 'Easy',
@@ -1946,7 +2013,6 @@ const STRINGS = {
     'h.selection': 'Selection',
     'moves.start': 'Start',
     'aria.board': 'Game board',
-    'ng.title': 'New game',
     'ng.mode': 'Mode',
     'mode.classic': 'Classic',
     'mode.classic.desc': 'The first King ends the game. The colour on top wins.',
@@ -1964,7 +2030,7 @@ const STRINGS = {
     'set.board4': '4 × 4, 12 disks each',
     'set.first': 'First move',
     'set.draw3': 'Draw when the same position occurs three times',
-    'set.note': 'Board size, first move and the repetition rule apply from the next new game.',
+    'set.note': 'First move and the repetition rule apply from the next new game.',
     'color.r': 'Red',
     'color.w': 'White',
     'color.initial.r': 'R',
@@ -2031,7 +2097,6 @@ const STRINGS = {
     'err.UNREACHABLE': 'That tower cannot move there.',
     'err.KO': 'Ko rule: this would recreate the position from two moves ago.',
     'set.time': 'Time control',
-    'set.unlimited': 'Unlimited time',
     'set.base': 'Base time (minutes)',
     'set.inc': 'Increment (seconds)',
     'time.unlimited': 'unlimited',
@@ -2054,8 +2119,8 @@ const STRINGS = {
     'btn.gameSettings': 'Game settings',
     'btn.back': 'Back',
     'gs.arrows': 'Up and down arrow keys',
-    'gs.upMore': 'Up: more disks',
-    'gs.upFewer': 'Up: fewer disks',
+    'gs.upMore': 'Up: more disks, Down: fewer',
+    'gs.upFewer': 'Up: fewer disks, Down: more',
     'rules.title': 'How to play',
     'rules.goal': '<b>Goal.</b> Build a tower of six or more disks, a King, with your colour on top.',
     'rules.turn':
@@ -2078,7 +2143,7 @@ const STRINGS = {
       'A King is removed from the board, every disk in it returns to its owner\'s reserve, and the colour on top scores a point. Play continues with the opponent of the player who built it. The first to the target score wins.',
     'rules.h.controls': 'Controls',
     'rules.controls':
-      'Click an empty square to place. Click a tower to pick it up, or one of its disks to take that disk and those above it. Click a highlighted tower to move. <code>Esc</code> cancels. Keys: <code>1</code>–<code>9</code> disks to move, <code>U</code> undo, <code>R</code> redo, <code>N</code> new game, arrows step through the game. <code>↑</code>/<code>↓</code> change the number of disks; going below one puts the tower down.',
+      'Click an empty square to place. Click a tower to pick it up, or one of its disks to take that disk and those above it. Click a highlighted tower to move. <code>Esc</code> cancels. Keys: <code>1</code>–<code>9</code> disks to move, <code>U</code> undo, <code>R</code> redo, <code>N</code> front page, arrows step through the game. <code>↓</code> adds a disk and <code>↑</code> takes one away (you can swap them in Settings, Game settings); going below one puts the tower down.',
     'rules.credit': 'Turrifex is based on Six MaKING, a game by József Dorsonczky.',
     'btn.report': 'Report',
     'btn.deleteGame': 'Delete this game',
@@ -2146,6 +2211,26 @@ const STRINGS = {
     // puzzles
     'btn.puzzles': 'Feladványok',
     'btn.hint': 'Súgás',
+    'btn.hint2': 'Második súgás',
+    'btn.lobby': 'Lobbi',
+    'home.label': 'Játék indítása',
+    'home.classic': 'Klasszikus játék',
+    'home.classic.sub': 'Online. Az első király nyer.',
+    'home.marathon': 'Maraton játék',
+    'home.marathon.sub': 'Online. Minden király egy pont.',
+    'home.puzzles.sub': 'Megoldandó állások valódi játszmákból.',
+    'home.computer': 'Játék a gép ellen',
+    'home.computer.sub': 'Négy szint, internet nélkül is.',
+    'home.local': 'Helyi játék',
+    'home.local.sub': 'Két játékos egy képernyőn.',
+    'ng.unlimited': 'Korlátlan',
+    'ng.custom': 'Egyéni',
+    'btn.loadFromText': 'Játszma betöltése szövegből vagy fájlból',
+    'name.popHint': 'Az ellenfeleid és a nézők látják. A Beállításokban bármikor megváltoztathatod.',
+    'btn.save': 'Mentés',
+    'leave.title': 'Kilépsz a játszmából?',
+    'leave.text': 'A folyamatban lévő játszma elvész.',
+    'leave.yes': 'Kilépés',
     'btn.solution': 'Megoldás',
     'btn.skip': 'Kihagyás',
     'btn.next': 'Következő',
@@ -2184,7 +2269,6 @@ const STRINGS = {
     'pz.review.marked': 'Rossznak jelölve (kattints a visszavonáshoz)',
     'pz.review.export': { other: '{n} megjelölt azonosító exportálása' },
     'pz.review.exported': { other: '{n} azonosító kimásolva és letöltve.' },
-    'lobby.title': 'Játék online',
     'lobby.playNow': 'Azonnali játék',
     'lobby.playNowNote': 'Válassz egy játékot: azzal a következő játékossal kerülsz párba, aki ugyanezt választja. A színeket sorsolás dönti el.',
     'lobby.searching': 'Ellenfél keresése: {game}',
@@ -2237,18 +2321,9 @@ const STRINGS = {
     'rm.declinedName': '{name} elutasította a visszavágót.',
     'online.opponentAwayName': '{name} nincs csatlakozva.',
     // online play (milestone 3)
-    'ng.where': 'Játékosok',
-    'ng.local': 'Helyi játék',
-    'ng.local.desc': 'Ezen az eszközön: egy másik ember vagy a számítógép ellen.',
-    'ng.online': 'Online játék',
-    'ng.online.desc': 'Játék valaki mással egy link segítségével.',
     'ng.color': 'Színed',
     'ng.color.random': 'Véletlen',
     'ng.color.note': 'A piros kezd.',
-    'ng.opponent': 'Ellenfél',
-    'ng.opp.person': 'Egy másik ember ennél a képernyőnél',
-    'ng.opp.computer': 'Számítógép',
-    'ng.opp.computer.desc': 'Egyedül játszol a számítógép ellen. A böngésződben gondolkodik, internet nélkül is.',
     'ng.level': 'Szint',
     'bot.level.beginner': 'Kezdő',
     'bot.level.easy': 'Könnyű',
@@ -2378,7 +2453,6 @@ const STRINGS = {
     'h.selection': 'Kijelölés',
     'moves.start': 'Kezdés',
     'aria.board': 'Játéktábla',
-    'ng.title': 'Új játék',
     'ng.mode': 'Mód',
     'mode.classic': 'Klasszikus',
     'mode.classic.desc': 'Az első király véget vet a játéknak. Az nyer, akinek a színe van felül.',
@@ -2396,7 +2470,7 @@ const STRINGS = {
     'set.board4': '4 × 4, játékosonként 12 korong',
     'set.first': 'Első lépés',
     'set.draw3': 'Döntetlen, ha ugyanaz az állás háromszor megismétlődik',
-    'set.note': 'A tábla mérete, az első lépés és az ismétlési szabály a következő új játéktól érvényes.',
+    'set.note': 'Az első lépés és az ismétlési szabály a következő új játéktól érvényes.',
     'color.r': 'Piros',
     'color.w': 'Fehér',
     'color.initial.r': 'P',
@@ -2463,7 +2537,6 @@ const STRINGS = {
     'err.UNREACHABLE': 'Az a torony oda nem léphet.',
     'err.KO': 'Ko-szabály: ez a két lépéssel korábbi állást hozná létre újra.',
     'set.time': 'Időkorlát',
-    'set.unlimited': 'Korlátlan idő',
     'set.base': 'Alapidő (perc)',
     'set.inc': 'Növekmény (másodperc)',
     'time.unlimited': 'korlátlan',
@@ -2486,8 +2559,8 @@ const STRINGS = {
     'btn.gameSettings': 'Játékbeállítások',
     'btn.back': 'Vissza',
     'gs.arrows': 'Fel és le nyíl billentyűk',
-    'gs.upMore': 'Fel: több korong',
-    'gs.upFewer': 'Fel: kevesebb korong',
+    'gs.upMore': 'Fel: több korong, le: kevesebb',
+    'gs.upFewer': 'Fel: kevesebb korong, le: több',
     'rules.title': 'Játékszabály',
     'rules.goal': '<b>Cél.</b> Építs hat vagy több korongból álló tornyot, vagyis királyt, amelynek tetején a te színed van.',
     'rules.turn':
@@ -2510,7 +2583,7 @@ const STRINGS = {
       'A király lekerül a tábláról, minden korongja visszakerül a tulajdonosa tartalékába, a felül lévő szín pedig egy pontot kap. A játék a királyt építő játékos ellenfelével folytatódik. Az nyer, aki először eléri a célpontszámot.',
     'rules.h.controls': 'Irányítás',
     'rules.controls':
-      'Kattints egy üres mezőre a lerakáshoz. Kattints egy toronyra a felvételhez, vagy egyik korongjára, hogy az és a fölötte lévők legyenek kijelölve. Kattints egy kiemelt toronyra a lépéshez. <code>Esc</code>: mégse. Billentyűk: <code>1</code>–<code>9</code> a mozgatott korongok száma, <code>U</code> visszavonás, <code>R</code> újra, <code>N</code> új játék, nyilak: lépkedés a játszmában. <code>↑</code>/<code>↓</code>: a kijelölt korongok számának változtatása; eggyel alá lépve leteszed a tornyot.',
+      'Kattints egy üres mezőre a lerakáshoz. Kattints egy toronyra a felvételhez, vagy egyik korongjára, hogy az és a fölötte lévők legyenek kijelölve. Kattints egy kiemelt toronyra a lépéshez. <code>Esc</code>: mégse. Billentyűk: <code>1</code>–<code>9</code> a mozgatott korongok száma, <code>U</code> visszavonás, <code>R</code> újra, <code>N</code> kezdőlap, nyilak: lépkedés a játszmában. <code>↓</code> eggyel több, <code>↑</code> eggyel kevesebb korongot jelöl ki (a Beállítások, Játékbeállítások alatt megfordítható); eggyel alá lépve leteszed a tornyot.',
     'rules.credit': 'A Turrifex Dorsonczky József Six MaKING című játékán alapul.',
     'btn.report': 'Jelentés',
     'btn.deleteGame': 'Játszma törlése',
@@ -2578,6 +2651,26 @@ const STRINGS = {
     // puzzles
     'btn.puzzles': 'Rätsel',
     'btn.hint': 'Tipp',
+    'btn.hint2': 'Zweiter Tipp',
+    'btn.lobby': 'Lobby',
+    'home.label': 'Spiel starten',
+    'home.classic': 'Klassisch spielen',
+    'home.classic.sub': 'Online. Der erste König gewinnt.',
+    'home.marathon': 'Marathon spielen',
+    'home.marathon.sub': 'Online. Jeder König bringt einen Punkt.',
+    'home.puzzles.sub': 'Stellungen aus echten Partien lösen.',
+    'home.computer': 'Gegen den Computer',
+    'home.computer.sub': 'Vier Stufen, auch offline.',
+    'home.local': 'Lokal spielen',
+    'home.local.sub': 'Zwei Spieler an einem Bildschirm.',
+    'ng.unlimited': 'Unbegrenzt',
+    'ng.custom': 'Eigene',
+    'btn.loadFromText': 'Partie aus Text oder Datei laden',
+    'name.popHint': 'Deine Gegner und Zuschauer sehen ihn. Du kannst ihn jederzeit in den Einstellungen ändern.',
+    'btn.save': 'Speichern',
+    'leave.title': 'Diese Partie verlassen?',
+    'leave.text': 'Die laufende Partie geht verloren.',
+    'leave.yes': 'Partie verlassen',
     'btn.solution': 'Lösung zeigen',
     'btn.skip': 'Überspringen',
     'btn.next': 'Weiter',
@@ -2616,7 +2709,6 @@ const STRINGS = {
     'pz.review.marked': 'Als schlecht markiert (klicken zum Aufheben)',
     'pz.review.export': { one: '{n} markierte ID exportieren', other: '{n} markierte IDs exportieren' },
     'pz.review.exported': { one: '{n} ID kopiert und heruntergeladen.', other: '{n} IDs kopiert und heruntergeladen.' },
-    'lobby.title': 'Online spielen',
     'lobby.playNow': 'Sofort spielen',
     'lobby.playNowNote': 'Wähle ein Spiel: Du spielst gegen die nächste Person, die dasselbe wählt. Die Farben werden ausgelost.',
     'lobby.searching': 'Suche nach einem Gegenüber: {game}',
@@ -2669,18 +2761,9 @@ const STRINGS = {
     'rm.declinedName': '{name} hat die Revanche abgelehnt.',
     'online.opponentAwayName': '{name} ist nicht verbunden.',
     // online play (milestone 3)
-    'ng.where': 'Spieler',
-    'ng.local': 'Lokales Spiel',
-    'ng.local.desc': 'Auf diesem Gerät: gegen eine andere Person oder den Computer.',
-    'ng.online': 'Online-Spiel',
-    'ng.online.desc': 'Spiele mit jemand anderem über einen Link.',
     'ng.color': 'Deine Farbe',
     'ng.color.random': 'Zufällig',
     'ng.color.note': 'Rot beginnt.',
-    'ng.opponent': 'Gegner',
-    'ng.opp.person': 'Eine andere Person an diesem Bildschirm',
-    'ng.opp.computer': 'Computer',
-    'ng.opp.computer.desc': 'Spiele allein gegen den Computer. Er rechnet in deinem Browser, auch offline.',
     'ng.level': 'Stufe',
     'bot.level.beginner': 'Anfänger',
     'bot.level.easy': 'Leicht',
@@ -2810,7 +2893,6 @@ const STRINGS = {
     'h.selection': 'Auswahl',
     'moves.start': 'Start',
     'aria.board': 'Spielbrett',
-    'ng.title': 'Neues Spiel',
     'ng.mode': 'Modus',
     'mode.classic': 'Klassisch',
     'mode.classic.desc': 'Der erste König beendet das Spiel. Es gewinnt die Farbe, die oben liegt.',
@@ -2828,7 +2910,7 @@ const STRINGS = {
     'set.board4': '4 × 4, je 12 Scheiben',
     'set.first': 'Erster Zug',
     'set.draw3': 'Remis, wenn dieselbe Stellung dreimal auftritt',
-    'set.note': 'Brettgröße, erster Zug und Wiederholungsregel gelten ab dem nächsten neuen Spiel.',
+    'set.note': 'Erster Zug und Wiederholungsregel gelten ab dem nächsten neuen Spiel.',
     'color.r': 'Rot',
     'color.w': 'Weiß',
     'color.initial.r': 'R',
@@ -2895,7 +2977,6 @@ const STRINGS = {
     'err.UNREACHABLE': 'Dieser Stapel kann dorthin nicht ziehen.',
     'err.KO': 'Ko-Regel: Dadurch entstünde die Stellung von vor zwei Zügen erneut.',
     'set.time': 'Bedenkzeit',
-    'set.unlimited': 'Unbegrenzte Zeit',
     'set.base': 'Grundzeit (Minuten)',
     'set.inc': 'Zeitzuschlag (Sekunden)',
     'time.unlimited': 'unbegrenzt',
@@ -2918,8 +2999,8 @@ const STRINGS = {
     'btn.gameSettings': 'Spieleinstellungen',
     'btn.back': 'Zurück',
     'gs.arrows': 'Pfeiltasten hoch und runter',
-    'gs.upMore': 'Hoch: mehr Scheiben',
-    'gs.upFewer': 'Hoch: weniger Scheiben',
+    'gs.upMore': 'Hoch: mehr Scheiben, runter: weniger',
+    'gs.upFewer': 'Hoch: weniger Scheiben, runter: mehr',
     'rules.title': 'Spielregeln',
     'rules.goal': '<b>Ziel.</b> Baue einen Stapel aus sechs oder mehr Scheiben, einen König, mit deiner Farbe oben.',
     'rules.turn':
@@ -2942,7 +3023,7 @@ const STRINGS = {
       'Ein König wird vom Brett genommen, alle seine Scheiben gehen zurück in den Vorrat ihres Besitzers, und die obenliegende Farbe erhält einen Punkt. Es spielt der Gegner dessen weiter, der den König gebaut hat. Wer zuerst die Zielpunktzahl erreicht, gewinnt.',
     'rules.h.controls': 'Bedienung',
     'rules.controls':
-      'Klicke auf ein leeres Feld, um zu setzen. Klicke auf einen Stapel, um ihn aufzunehmen, oder auf eine seiner Scheiben, um diese und alle darüber zu nehmen. Klicke auf einen markierten Stapel, um zu ziehen. <code>Esc</code> bricht ab. Tasten: <code>1</code>–<code>9</code> Anzahl der Scheiben, <code>U</code> zurück, <code>R</code> wiederholen, <code>N</code> neues Spiel, Pfeile blättern durch die Partie. <code>↑</code>/<code>↓</code> ändern die Anzahl der Scheiben; unter eins wird der Stapel abgelegt.',
+      'Klicke auf ein leeres Feld, um zu setzen. Klicke auf einen Stapel, um ihn aufzunehmen, oder auf eine seiner Scheiben, um diese und alle darüber zu nehmen. Klicke auf einen markierten Stapel, um zu ziehen. <code>Esc</code> bricht ab. Tasten: <code>1</code>–<code>9</code> Anzahl der Scheiben, <code>U</code> zurück, <code>R</code> wiederholen, <code>N</code> Startseite, Pfeile blättern durch die Partie. <code>↓</code> nimmt eine Scheibe dazu, <code>↑</code> eine weg (umkehrbar unter Einstellungen, Spieleinstellungen); unter eins wird der Stapel abgelegt.',
     'rules.credit': 'Turrifex basiert auf Six MaKING, einem Spiel von József Dorsonczky.',
     'btn.report': 'Melden',
     'btn.deleteGame': 'Diese Partie löschen',
@@ -3010,6 +3091,26 @@ const STRINGS = {
     // puzzles
     'btn.puzzles': 'Problèmes',
     'btn.hint': 'Indice',
+    'btn.hint2': 'Deuxième indice',
+    'btn.lobby': 'Salon',
+    'home.label': 'Commencer une partie',
+    'home.classic': 'Jouer en Classique',
+    'home.classic.sub': 'En ligne. Le premier roi gagne.',
+    'home.marathon': 'Jouer en Marathon',
+    'home.marathon.sub': 'En ligne. Chaque roi rapporte un point.',
+    'home.puzzles.sub': 'Des positions de vraies parties à résoudre.',
+    'home.computer': 'Jouer contre l\'ordinateur',
+    'home.computer.sub': 'Quatre niveaux, même hors ligne.',
+    'home.local': 'Partie locale',
+    'home.local.sub': 'Deux joueurs sur un écran.',
+    'ng.unlimited': 'Illimité',
+    'ng.custom': 'Personnalisé',
+    'btn.loadFromText': 'Charger une partie depuis un texte ou un fichier',
+    'name.popHint': 'Vos adversaires et les spectateurs le voient. Vous pouvez le changer à tout moment dans les Paramètres.',
+    'btn.save': 'Enregistrer',
+    'leave.title': 'Quitter cette partie ?',
+    'leave.text': 'La partie en cours sera perdue.',
+    'leave.yes': 'Quitter la partie',
     'btn.solution': 'Voir la solution',
     'btn.skip': 'Passer',
     'btn.next': 'Suivant',
@@ -3048,7 +3149,6 @@ const STRINGS = {
     'pz.review.marked': 'Marqué comme mauvais (cliquer pour annuler)',
     'pz.review.export': { one: 'Exporter {n} identifiant marqué', other: 'Exporter {n} identifiants marqués' },
     'pz.review.exported': { one: '{n} identifiant copié et téléchargé.', other: '{n} identifiants copiés et téléchargés.' },
-    'lobby.title': 'Jouer en ligne',
     'lobby.playNow': 'Partie rapide',
     'lobby.playNowNote': 'Choisissez une partie : vous jouerez contre le prochain joueur qui choisit la même. Les couleurs sont tirées au sort.',
     'lobby.searching': 'Recherche d’un adversaire : {game}',
@@ -3101,18 +3201,9 @@ const STRINGS = {
     'rm.declinedName': '{name} a refusé la revanche.',
     'online.opponentAwayName': '{name} n’est pas en ligne.',
     // online play (milestone 3)
-    'ng.where': 'Joueurs',
-    'ng.local': 'Partie locale',
-    'ng.local.desc': 'Sur cet appareil : contre une autre personne ou l’ordinateur.',
-    'ng.online': 'Partie en ligne',
-    'ng.online.desc': 'Jouez avec quelqu’un d’autre grâce à un lien.',
     'ng.color': 'Votre couleur',
     'ng.color.random': 'Au hasard',
     'ng.color.note': 'Les rouges commencent.',
-    'ng.opponent': 'Adversaire',
-    'ng.opp.person': 'Une autre personne devant cet écran',
-    'ng.opp.computer': 'Ordinateur',
-    'ng.opp.computer.desc': 'Jouez seul contre l’ordinateur. Il réfléchit dans votre navigateur, même hors ligne.',
     'ng.level': 'Niveau',
     'bot.level.beginner': 'Débutant',
     'bot.level.easy': 'Facile',
@@ -3242,7 +3333,6 @@ const STRINGS = {
     'h.selection': 'Sélection',
     'moves.start': 'Début',
     'aria.board': 'Plateau de jeu',
-    'ng.title': 'Nouvelle partie',
     'ng.mode': 'Mode',
     'mode.classic': 'Classique',
     'mode.classic.desc': 'Le premier roi met fin à la partie. La couleur au sommet gagne.',
@@ -3260,7 +3350,7 @@ const STRINGS = {
     'set.board4': '4 × 4, 12 disques chacun',
     'set.first': 'Premier coup',
     'set.draw3': 'Partie nulle si la même position se répète trois fois',
-    'set.note': 'La taille du plateau, le premier coup et la règle de répétition s\'appliquent à partir de la prochaine partie.',
+    'set.note': 'Le premier coup et la règle de répétition s\'appliquent à partir de la prochaine partie.',
     'color.r': 'Rouge',
     'color.w': 'Blanc',
     'color.initial.r': 'R',
@@ -3327,7 +3417,6 @@ const STRINGS = {
     'err.UNREACHABLE': 'Cette pile ne peut pas aller là.',
     'err.KO': 'Règle du ko : cela recréerait la position d\'il y a deux coups.',
     'set.time': 'Cadence',
-    'set.unlimited': 'Temps illimité',
     'set.base': 'Temps de base (minutes)',
     'set.inc': 'Incrément (secondes)',
     'time.unlimited': 'illimité',
@@ -3350,8 +3439,8 @@ const STRINGS = {
     'btn.gameSettings': 'Paramètres de jeu',
     'btn.back': 'Retour',
     'gs.arrows': 'Flèches haut et bas',
-    'gs.upMore': 'Haut : plus de disques',
-    'gs.upFewer': 'Haut : moins de disques',
+    'gs.upMore': 'Haut : plus de disques, bas : moins',
+    'gs.upFewer': 'Haut : moins de disques, bas : plus',
     'rules.title': 'Règles du jeu',
     'rules.goal': '<b>But.</b> Construire une pile de six disques ou plus, un roi, avec votre couleur au sommet.',
     'rules.turn':
@@ -3374,7 +3463,7 @@ const STRINGS = {
       'Un roi est retiré du plateau, tous ses disques retournent dans la réserve de leur propriétaire, et la couleur du sommet marque un point. La partie continue avec l\'adversaire de celui qui a construit le roi. Le premier à atteindre le score cible gagne.',
     'rules.h.controls': 'Commandes',
     'rules.controls':
-      'Cliquez sur une case vide pour poser un disque. Cliquez sur une pile pour la prendre, ou sur l\'un de ses disques pour prendre ce disque et ceux du dessus. Cliquez sur une pile en surbrillance pour jouer. <code>Échap</code> annule. Touches : <code>1</code>–<code>9</code> nombre de disques, <code>U</code> annuler, <code>R</code> rétablir, <code>N</code> nouvelle partie, flèches pour parcourir la partie. <code>↑</code>/<code>↓</code> changent le nombre de disques ; en dessous de un, la pile est reposée.',
+      'Cliquez sur une case vide pour poser un disque. Cliquez sur une pile pour la prendre, ou sur l\'un de ses disques pour prendre ce disque et ceux du dessus. Cliquez sur une pile en surbrillance pour jouer. <code>Échap</code> annule. Touches : <code>1</code>–<code>9</code> nombre de disques, <code>U</code> annuler, <code>R</code> rétablir, <code>N</code> page d\'accueil, flèches pour parcourir la partie. <code>↓</code> ajoute un disque et <code>↑</code> en retire un (inversable dans Paramètres, Paramètres de jeu) ; en dessous de un, la pile est reposée.',
     'rules.credit': 'Turrifex est inspiré de Six MaKING, un jeu de József Dorsonczky.',
     'btn.report': 'Signaler',
     'btn.deleteGame': 'Supprimer cette partie',
@@ -3442,6 +3531,26 @@ const STRINGS = {
     // puzzles
     'btn.puzzles': 'Задачи',
     'btn.hint': 'Подсказка',
+    'btn.hint2': 'Вторая подсказка',
+    'btn.lobby': 'Лобби',
+    'home.label': 'Начать игру',
+    'home.classic': 'Играть в классику',
+    'home.classic.sub': 'Онлайн. Побеждает первый король.',
+    'home.marathon': 'Играть в марафон',
+    'home.marathon.sub': 'Онлайн. Каждый король — очко.',
+    'home.puzzles.sub': 'Позиции из настоящих партий.',
+    'home.computer': 'Против компьютера',
+    'home.computer.sub': 'Четыре уровня, работает и офлайн.',
+    'home.local': 'Игра вдвоём',
+    'home.local.sub': 'Двое игроков за одним экраном.',
+    'ng.unlimited': 'Без лимита',
+    'ng.custom': 'Свой',
+    'btn.loadFromText': 'Загрузить партию из текста или файла',
+    'name.popHint': 'Его видят соперники и зрители. Изменить его можно в любой момент в Настройках.',
+    'btn.save': 'Сохранить',
+    'leave.title': 'Покинуть партию?',
+    'leave.text': 'Текущая партия будет потеряна.',
+    'leave.yes': 'Покинуть партию',
     'btn.solution': 'Показать решение',
     'btn.skip': 'Пропустить',
     'btn.next': 'Дальше',
@@ -3480,7 +3589,6 @@ const STRINGS = {
     'pz.review.marked': 'Отмечена как плохая (нажмите, чтобы отменить)',
     'pz.review.export': { one: 'Экспортировать {n} отмеченный номер', few: 'Экспортировать {n} отмеченных номера', many: 'Экспортировать {n} отмеченных номеров', other: 'Экспортировать {n} отмеченного номера' },
     'pz.review.exported': { one: '{n} номер скопирован и скачан.', few: '{n} номера скопированы и скачаны.', many: '{n} номеров скопированы и скачаны.', other: '{n} номера скопированы и скачаны.' },
-    'lobby.title': 'Играть онлайн',
     'lobby.playNow': 'Быстрая игра',
     'lobby.playNowNote': 'Выберите игру: вашим соперником станет следующий игрок, выбравший такую же. Цвета определяются случайно.',
     'lobby.searching': 'Поиск соперника: {game}',
@@ -3533,18 +3641,9 @@ const STRINGS = {
     'rm.declinedName': 'Реванш отклонён: {name}.',
     'online.opponentAwayName': '{name} не в сети.',
     // online play (milestone 3)
-    'ng.where': 'Игроки',
-    'ng.local': 'Игра на одном экране',
-    'ng.local.desc': 'На этом устройстве: с другим человеком или с компьютером.',
-    'ng.online': 'Игра по сети',
-    'ng.online.desc': 'Играйте с другим человеком по ссылке.',
     'ng.color': 'Ваш цвет',
     'ng.color.random': 'Случайно',
     'ng.color.note': 'Красные ходят первыми.',
-    'ng.opponent': 'Соперник',
-    'ng.opp.person': 'Другой человек за этим экраном',
-    'ng.opp.computer': 'Компьютер',
-    'ng.opp.computer.desc': 'Играйте в одиночку против компьютера. Он думает в вашем браузере, даже без интернета.',
     'ng.level': 'Уровень',
     'bot.level.beginner': 'Новичок',
     'bot.level.easy': 'Лёгкий',
@@ -3674,7 +3773,6 @@ const STRINGS = {
     'h.selection': 'Выбор',
     'moves.start': 'Начало',
     'aria.board': 'Игровая доска',
-    'ng.title': 'Новая игра',
     'ng.mode': 'Режим',
     'mode.classic': 'Классика',
     'mode.classic.desc': 'Первый король завершает игру. Побеждает цвет, который сверху.',
@@ -3692,7 +3790,7 @@ const STRINGS = {
     'set.board4': '4 × 4, по 12 дисков',
     'set.first': 'Первый ход',
     'set.draw3': 'Ничья, если одна и та же позиция встречается три раза',
-    'set.note': 'Размер доски, первый ход и правило повторения действуют со следующей новой игры.',
+    'set.note': 'Первый ход и правило повторения действуют со следующей новой игры.',
     'color.r': 'Красные',
     'color.w': 'Белые',
     'color.initial.r': 'К',
@@ -3759,7 +3857,6 @@ const STRINGS = {
     'err.UNREACHABLE': 'Эта башня не может туда пойти.',
     'err.KO': 'Правило ко: так воссоздалась бы позиция двухходовой давности.',
     'set.time': 'Контроль времени',
-    'set.unlimited': 'Без ограничения времени',
     'set.base': 'Основное время (минуты)',
     'set.inc': 'Добавка (секунды)',
     'time.unlimited': 'без ограничения',
@@ -3782,8 +3879,8 @@ const STRINGS = {
     'btn.gameSettings': 'Настройки игры',
     'btn.back': 'Назад',
     'gs.arrows': 'Стрелки вверх и вниз',
-    'gs.upMore': 'Вверх: больше дисков',
-    'gs.upFewer': 'Вверх: меньше дисков',
+    'gs.upMore': 'Вверх: больше дисков, вниз: меньше',
+    'gs.upFewer': 'Вверх: меньше дисков, вниз: больше',
     'rules.title': 'Как играть',
     'rules.goal': '<b>Цель.</b> Построить башню из шести или более дисков, короля, со своим цветом сверху.',
     'rules.turn':
@@ -3806,7 +3903,7 @@ const STRINGS = {
       'Король снимается с доски, все его диски возвращаются в запас владельцев, а цвет сверху получает очко. Игра продолжается ходом соперника того, кто построил короля. Побеждает тот, кто первым наберёт нужное число очков.',
     'rules.h.controls': 'Управление',
     'rules.controls':
-      'Нажмите на пустую клетку, чтобы поставить диск. Нажмите на башню, чтобы взять её, или на один из дисков, чтобы взять этот диск и все выше. Нажмите на подсвеченную башню, чтобы сходить. <code>Esc</code> — отмена. Клавиши: <code>1</code>–<code>9</code> — число дисков, <code>U</code> — отмена хода, <code>R</code> — вернуть, <code>N</code> — новая игра, стрелки — просмотр партии. <code>↑</code>/<code>↓</code> меняют число дисков; ниже одного башня опускается.',
+      'Нажмите на пустую клетку, чтобы поставить диск. Нажмите на башню, чтобы взять её, или на один из дисков, чтобы взять этот диск и все выше. Нажмите на подсвеченную башню, чтобы сходить. <code>Esc</code> — отмена. Клавиши: <code>1</code>–<code>9</code> — число дисков, <code>U</code> — отмена хода, <code>R</code> — вернуть, <code>N</code> — главная страница, стрелки — просмотр партии. <code>↓</code> добавляет диск, <code>↑</code> убирает один (можно поменять местами в Настройках, «Настройки игры»); ниже одного башня опускается.',
     'rules.credit': 'Turrifex создан по мотивам игры Six MaKING (József Dorsonczky).',
     'btn.report': 'Пожаловаться',
     'btn.deleteGame': 'Удалить эту партию',
@@ -3874,6 +3971,26 @@ const STRINGS = {
     // puzzles
     'btn.puzzles': 'Problemas',
     'btn.hint': 'Pista',
+    'btn.hint2': 'Segunda pista',
+    'btn.lobby': 'Sala',
+    'home.label': 'Empezar a jugar',
+    'home.classic': 'Jugar Clásico',
+    'home.classic.sub': 'En línea. Gana el primer rey.',
+    'home.marathon': 'Jugar Maratón',
+    'home.marathon.sub': 'En línea. Cada rey suma un punto.',
+    'home.puzzles.sub': 'Posiciones de partidas reales para resolver.',
+    'home.computer': 'Jugar contra el ordenador',
+    'home.computer.sub': 'Cuatro niveles, también sin conexión.',
+    'home.local': 'Partida local',
+    'home.local.sub': 'Dos jugadores en una pantalla.',
+    'ng.unlimited': 'Sin límite',
+    'ng.custom': 'A medida',
+    'btn.loadFromText': 'Cargar partida desde texto o archivo',
+    'name.popHint': 'Lo ven tus rivales y los espectadores. Puedes cambiarlo cuando quieras en Ajustes.',
+    'btn.save': 'Guardar',
+    'leave.title': '¿Salir de esta partida?',
+    'leave.text': 'Se perderá la partida en curso.',
+    'leave.yes': 'Salir de la partida',
     'btn.solution': 'Ver solución',
     'btn.skip': 'Saltar',
     'btn.next': 'Siguiente',
@@ -3912,7 +4029,6 @@ const STRINGS = {
     'pz.review.marked': 'Marcado como malo (pulsa para deshacer)',
     'pz.review.export': { one: 'Exportar {n} identificador marcado', other: 'Exportar {n} identificadores marcados' },
     'pz.review.exported': { one: '{n} identificador copiado y descargado.', other: '{n} identificadores copiados y descargados.' },
-    'lobby.title': 'Jugar en línea',
     'lobby.playNow': 'Partida rápida',
     'lobby.playNowNote': 'Elige una partida: te emparejamos con el siguiente jugador que elija la misma. Los colores se sortean.',
     'lobby.searching': 'Buscando rival: {game}',
@@ -3965,18 +4081,9 @@ const STRINGS = {
     'rm.declinedName': '{name} rechazó la revancha.',
     'online.opponentAwayName': '{name} no está en línea.',
     // online play (milestone 3)
-    'ng.where': 'Jugadores',
-    'ng.local': 'Partida local',
-    'ng.local.desc': 'En este dispositivo: contra otra persona o contra el ordenador.',
-    'ng.online': 'Partida en línea',
-    'ng.online.desc': 'Juega con otra persona mediante un enlace.',
     'ng.color': 'Tu color',
     'ng.color.random': 'Al azar',
     'ng.color.note': 'Empiezan las rojas.',
-    'ng.opponent': 'Rival',
-    'ng.opp.person': 'Otra persona en esta pantalla',
-    'ng.opp.computer': 'Ordenador',
-    'ng.opp.computer.desc': 'Juega solo contra el ordenador. Piensa en tu navegador, también sin conexión.',
     'ng.level': 'Nivel',
     'bot.level.beginner': 'Principiante',
     'bot.level.easy': 'Fácil',
@@ -4106,7 +4213,6 @@ const STRINGS = {
     'h.selection': 'Selección',
     'moves.start': 'Inicio',
     'aria.board': 'Tablero de juego',
-    'ng.title': 'Nueva partida',
     'ng.mode': 'Modo',
     'mode.classic': 'Clásico',
     'mode.classic.desc': 'El primer rey termina la partida. Gana el color que queda arriba.',
@@ -4124,7 +4230,7 @@ const STRINGS = {
     'set.board4': '4 × 4, 12 discos cada uno',
     'set.first': 'Primer movimiento',
     'set.draw3': 'Tablas si la misma posición se repite tres veces',
-    'set.note': 'El tamaño del tablero, el primer movimiento y la regla de repetición se aplican desde la próxima partida.',
+    'set.note': 'El primer movimiento y la regla de repetición se aplican desde la próxima partida.',
     'color.r': 'Rojas',
     'color.w': 'Blancas',
     'color.initial.r': 'R',
@@ -4191,7 +4297,6 @@ const STRINGS = {
     'err.UNREACHABLE': 'Esa pila no puede moverse ahí.',
     'err.KO': 'Regla del ko: esto recrearía la posición de hace dos jugadas.',
     'set.time': 'Control de tiempo',
-    'set.unlimited': 'Tiempo ilimitado',
     'set.base': 'Tiempo base (minutos)',
     'set.inc': 'Incremento (segundos)',
     'time.unlimited': 'ilimitado',
@@ -4214,8 +4319,8 @@ const STRINGS = {
     'btn.gameSettings': 'Ajustes de partida',
     'btn.back': 'Volver',
     'gs.arrows': 'Flechas arriba y abajo',
-    'gs.upMore': 'Arriba: más discos',
-    'gs.upFewer': 'Arriba: menos discos',
+    'gs.upMore': 'Arriba: más discos, abajo: menos',
+    'gs.upFewer': 'Arriba: menos discos, abajo: más',
     'rules.title': 'Cómo se juega',
     'rules.goal': '<b>Objetivo.</b> Construir una pila de seis o más discos, un rey, con tu color arriba.',
     'rules.turn':
@@ -4238,7 +4343,7 @@ const STRINGS = {
       'Un rey se retira del tablero, todos sus discos vuelven a la reserva de su dueño y el color de arriba anota un punto. La partida sigue con el rival de quien construyó el rey. Gana quien primero alcance la puntuación objetivo.',
     'rules.h.controls': 'Controles',
     'rules.controls':
-      'Haz clic en una casilla vacía para colocar. Haz clic en una pila para cogerla, o en uno de sus discos para coger ese disco y los de arriba. Haz clic en una pila resaltada para mover. <code>Esc</code> cancela. Teclas: <code>1</code>–<code>9</code> discos a mover, <code>U</code> deshacer, <code>R</code> rehacer, <code>N</code> nueva partida, flechas para recorrer la partida. <code>↑</code>/<code>↓</code> cambian el número de discos; por debajo de uno se suelta la pila.',
+      'Haz clic en una casilla vacía para colocar. Haz clic en una pila para cogerla, o en uno de sus discos para coger ese disco y los de arriba. Haz clic en una pila resaltada para mover. <code>Esc</code> cancela. Teclas: <code>1</code>–<code>9</code> discos a mover, <code>U</code> deshacer, <code>R</code> rehacer, <code>N</code> página de inicio, flechas para recorrer la partida. <code>↓</code> añade un disco y <code>↑</code> quita uno (se puede invertir en Ajustes, Ajustes de partida); por debajo de uno se suelta la pila.',
     'rules.credit': 'Turrifex se basa en Six MaKING, un juego de József Dorsonczky.',
     'btn.report': 'Denunciar',
     'btn.deleteGame': 'Eliminar esta partida',
@@ -4407,6 +4512,181 @@ function opponentSettings(stored) {
     botLevel: OPPONENT_LEVELS.includes(s.botLevel) ? s.botLevel : 'easy',
     botColor: ['random', 'r', 'w'].includes(s.botColor) ? s.botColor : 'random',
   };
+}
+
+/**
+ * Version of the saved settings object (its `settingsVersion` field; missing means 1). upgradeSettings() brings older
+ * objects up to date once, and the page saves the result.
+ *   2: the Up arrow key selects fewer disks (Down more) for everyone (`arrowUpMore: false`), and `nameSeen` is set for a
+ *      name that was typed in Settings (not a generated guest name), so the first-visit name window does not ask again.
+ */
+const SETTINGS_VERSION = 2;
+
+/** A copy of the saved settings brought up to SETTINGS_VERSION (null stays null). Pure. */
+function upgradeSettings(stored) {
+  if (!stored || typeof stored !== 'object') return null;
+  const s = { ...stored };
+  const version = Number.isInteger(s.settingsVersion) ? s.settingsVersion : 1;
+  if (version < 2) {
+    s.arrowUpMore = false;
+    if (typeof s.name === 'string' && s.name && !/^Guest\d{4}$/.test(s.name)) s.nameSeen = true;
+  }
+  s.settingsVersion = Math.max(version, SETTINGS_VERSION);
+  return s;
+}
+
+// The front page's game windows: Play Classic and Play Marathon (online), Play against Computer, Play Local Game.
+// Which fields each window shows, the time control presets, defaults, and cleaning of the values each window remembers
+// (saved settings, `newGame.<kind>`). Pure: no DOM, so it is tested under plain Node.
+
+/** The four windows, in the order of the front page boxes (Puzzles, the third box, has no window). */
+const NEW_GAME_KINDS = ['classic', 'marathon', 'computer', 'local'];
+
+/** Online windows: they create a game on the server (red always moves first there). */
+const NEW_GAME_ONLINE = { classic: true, marathon: true, computer: false, local: false };
+
+/**
+ * The rows of each window, in the order shown. mode: Classic or Marathon; points: the Marathon target score (shown only
+ * while Marathon is chosen); level: the computer's; color: my colour; time: presets or custom; size: board size; who:
+ * who can join; load: the "Load game from text or file" link. Rarely used options stay in Settings, Game settings.
+ */
+const NEW_GAME_FIELDS = {
+  classic: ['time', 'size', 'who', 'color'],
+  marathon: ['points', 'time', 'size', 'who', 'color'],
+  computer: ['mode', 'points', 'level', 'color', 'time', 'size'],
+  local: ['mode', 'points', 'time', 'size', 'load'],
+};
+
+/** Time control presets (a row of buttons), then "Custom", which shows the base and increment controls. */
+const TIME_PRESETS = [
+  { id: 'unlimited', baseMin: null, incSec: null },
+  { id: '1+0', baseMin: 1, incSec: 0 },
+  { id: '3+2', baseMin: 3, incSec: 2 },
+  { id: '5+3', baseMin: 5, incSec: 3 },
+  { id: '10+0', baseMin: 10, incSec: 0 },
+  { id: '15+10', baseMin: 15, incSec: 10 },
+];
+const TIME_CUSTOM = 'custom';
+
+const NEW_GAME_LEVELS = ['beginner', 'easy', 'medium', 'hard'];
+
+/** Default values of a window (also the shape of what it remembers). */
+function newGameDefaults(kind) {
+  return {
+    mode: kind === 'marathon' ? 'sixth' : 'basic',
+    winPoints: 6,
+    size: 5,
+    time: 'unlimited',
+    baseMin: 5, // the custom time control (used when time is 'custom')
+    incSec: 3,
+    color: 'random', // my colour: 'random' | 'r' | 'w' (online and against the computer)
+    who: 'link', // online: 'link' (only people with the link) | 'public' (anyone, listed in the lobby)
+    level: 'easy', // against the computer
+  };
+}
+
+const nearestValue = (list, v) => list.reduce((best, x) => (Math.abs(x - v) < Math.abs(best - v) ? x : best), list[0]);
+
+/** The preset id for a time control (null: unlimited), or 'custom' when no preset matches. */
+function timePresetId(baseMin, incSec, unlimited = false) {
+  if (unlimited) return 'unlimited';
+  const p = TIME_PRESETS.find((x) => x.baseMin === baseMin && x.incSec === incSec);
+  return p ? p.id : TIME_CUSTOM;
+}
+
+/** A window's values, cleaned (anything missing or out of range takes the default). Mode is fixed for Classic and Marathon. */
+function cleanNewGame(kind, raw) {
+  const d = newGameDefaults(kind);
+  const v = raw && typeof raw === 'object' ? raw : {};
+  const out = { ...d };
+  if (kind === 'computer' || kind === 'local') out.mode = v.mode === 'sixth' ? 'sixth' : 'basic';
+  const wp = parseInt(v.winPoints, 10);
+  out.winPoints = Number.isInteger(wp) ? Math.max(1, Math.min(12, wp)) : d.winPoints;
+  out.size = Number(v.size) === 4 ? 4 : 5;
+  out.time = v.time === TIME_CUSTOM || TIME_PRESETS.some((p) => p.id === v.time) ? v.time : d.time;
+  if (Number.isFinite(Number(v.baseMin)) && v.baseMin !== null && v.baseMin !== '') out.baseMin = nearestValue(BASE_MINUTES, Number(v.baseMin));
+  if (Number.isFinite(Number(v.incSec)) && v.incSec !== null && v.incSec !== '') out.incSec = nearestValue(INCREMENT_SECONDS, Number(v.incSec));
+  if (out.baseMin === 0 && out.incSec === 0) out.incSec = 1; // 0 + 0 is not a time control
+  out.color = ['random', 'r', 'w'].includes(v.color) ? v.color : d.color;
+  out.who = v.who === 'public' ? 'public' : 'link';
+  out.level = NEW_GAME_LEVELS.includes(v.level) ? v.level : d.level;
+  return out;
+}
+
+/** The time control a window's values choose: null (unlimited) or {baseMin, incSec}. */
+function newGameTime(v) {
+  if (v.time === 'unlimited') return null;
+  if (v.time === TIME_CUSTOM) return { baseMin: v.baseMin, incSec: v.incSec };
+  const p = TIME_PRESETS.find((x) => x.id === v.time);
+  return p && p.baseMin !== null ? { baseMin: p.baseMin, incSec: p.incSec } : null;
+}
+
+/**
+ * The engine config for a window's values. firstPlayer and drawOnThreefold come from Settings, Game settings;
+ * online games always start with red (the server's rule), so firstPlayer is left out for them.
+ */
+function newGameConfig(kind, v, { firstPlayer = 'r', drawOnThreefold = true } = {}) {
+  const mode = kind === 'classic' ? 'basic' : kind === 'marathon' ? 'sixth' : v.mode;
+  const cfg = { mode, size: v.size, winPoints: v.winPoints, drawOnThreefold };
+  if (!NEW_GAME_ONLINE[kind]) cfg.firstPlayer = firstPlayer;
+  return cfg;
+}
+
+/**
+ * The first values of each window for settings saved before the windows existed (one New game window): the old mode,
+ * target score, board size and time control, the online colour, and the computer's level and colour carry over.
+ */
+function newGameFromLegacy(kind, old) {
+  const s = old && typeof old === 'object' ? old : {};
+  const opp = opponentSettings(s);
+  const raw = {
+    mode: s.mode,
+    winPoints: s.winPoints,
+    size: s.size,
+    baseMin: s.baseMin,
+    incSec: s.incSec,
+    level: opp.botLevel,
+    color: kind === 'computer' ? opp.botColor : s.onlineColor,
+  };
+  const v = cleanNewGame(kind, raw);
+  v.time = s.unlimited === false ? timePresetId(v.baseMin, v.incSec) : 'unlimited';
+  return v;
+}
+
+/** Every window's remembered values, from saved settings (`newGame`), or from the old settings the first time. */
+function newGameSettings(stored) {
+  const s = stored && typeof stored === 'object' ? stored : {};
+  const saved = s.newGame && typeof s.newGame === 'object' ? s.newGame : null;
+  const out = {};
+  for (const kind of NEW_GAME_KINDS) out[kind] = saved && saved[kind] ? cleanNewGame(kind, saved[kind]) : newGameFromLegacy(kind, s);
+  return out;
+}
+
+// The front page: its five boxes and the rule for the "Your name" window. Pure (no DOM), tested under plain Node.
+
+/** The front page boxes, in order. online: needs the server (left out in the offline single file). */
+const HOME_BOXES = [
+  { id: 'classic', online: true },
+  { id: 'marathon', online: true },
+  { id: 'puzzles', online: false },
+  { id: 'computer', online: false },
+  { id: 'local', online: false },
+];
+
+/**
+ * The "Your name" window on opening the front page. true: it is shown only until the browser has a confirmed name
+ * (saved in the window or in Settings, or the window dismissed once: `nameSeen` in the saved settings).
+ * false would show it on every visit to the front page.
+ */
+const NAME_POPUP_FIRST_VISIT_ONLY = true;
+
+/**
+ * Whether to show the "Your name" window now. Never when the page was opened through a link to something (a game or
+ * its replay at /g/<id>, a puzzle, the admin page) or while a game is in progress (a restored game).
+ */
+function namePopupWanted({ nameSeen = false, deepLink = false, gameInProgress = false } = {}) {
+  if (deepLink || gameInProgress) return false;
+  return NAME_POPUP_FIRST_VISIT_ONLY ? !nameSeen : true;
 }
 
 /**
@@ -6728,7 +7008,9 @@ const PUZZLE_FILE_VERSION = 1;
 const PUZZLE_BANDS = Object.freeze(['easy', 'medium', 'hard']);
 /**
  * The page's progress in the browser (localStorage, one key; PUZZLES.md, Privacy Policy): {solved: {id: true},
- * attempts: {id: wrong moves}, band, bad: {id: true} (review mode marks)}. Nothing is sent anywhere.
+ * attempts: {id: wrong moves}, hints: {id: hint steps}, band, bad: {id: true} (review mode marks)}. Nothing is sent
+ * anywhere. hints holds the most hint steps ever used on a puzzle (PUZZLE_HINT_STEPS); a puzzle solved without any
+ * hint gets 0, so a missing id means it was never finished nor helped.
  */
 const PUZZLE_STORAGE_KEY = 'turrifex.puzzles.v1';
 /** Longest win (moves of the solver's side) and longest defence horizon (opponent moves) the puzzles use. */
@@ -6990,9 +7272,20 @@ function puzzleQueue(puzzles, band, solved = {}) {
   return list.filter((p) => !solved[p.id]).concat(list.filter((p) => solved[p.id]));
 }
 
-/** Progress object read back from storage, cleaned: {solved: {id: true}, attempts: {id: n}, band, bad: {id: true}}. */
+/** Hint steps kept per puzzle in the progress: none, the goal, the tower to move, the solution shown. */
+const PUZZLE_HINT_STEPS = { none: 0, goal: 1, tower: 2, solution: 3 };
+
+/** Records that `steps` hint steps were used on puzzle `id` (the progress keeps the most ever used). Changes `progress`. */
+function recordPuzzleHints(progress, id, steps) {
+  if (!Number.isInteger(steps) || steps < 0 || steps > PUZZLE_HINT_STEPS.solution) return progress;
+  const was = progress.hints[id];
+  progress.hints[id] = Number.isInteger(was) ? Math.max(was, steps) : steps;
+  return progress;
+}
+
+/** Progress object read back from storage, cleaned: {solved: {id: true}, attempts: {id: n}, hints: {id: 0-3}, band, bad: {id: true}}. */
 function puzzleProgress(raw) {
-  const out = { solved: {}, attempts: {}, band: 'easy', bad: {} };
+  const out = { solved: {}, attempts: {}, hints: {}, band: 'easy', bad: {} };
   if (!raw || typeof raw !== 'object') return out;
   if (raw.solved && typeof raw.solved === 'object') {
     for (const k of Object.keys(raw.solved)) if (/^[0-9a-f]{10}$/.test(k) && raw.solved[k]) out.solved[k] = true;
@@ -7001,6 +7294,12 @@ function puzzleProgress(raw) {
     for (const k of Object.keys(raw.attempts)) {
       const v = raw.attempts[k];
       if (/^[0-9a-f]{10}$/.test(k) && Number.isInteger(v) && v > 0 && v < 1e6) out.attempts[k] = v;
+    }
+  }
+  if (raw.hints && typeof raw.hints === 'object') {
+    for (const k of Object.keys(raw.hints)) {
+      const v = raw.hints[k];
+      if (/^[0-9a-f]{10}$/.test(k) && Number.isInteger(v) && v >= 0 && v <= PUZZLE_HINT_STEPS.solution) out.hints[k] = v;
     }
   }
   if (PUZZLE_BANDS.includes(raw.band)) out.band = raw.band;
@@ -7018,7 +7317,8 @@ function puzzleProgress(raw) {
  * short pause, so it is seen); a wrong move is shown for a moment and then taken back (the page calls takeBackWrong).
  *
  * Extra members: puzzle, side, phase ('play' | 'reply' | 'wrong' | 'solved' | 'shown'), attempts (wrong moves in this
- * visit), hintSquare, reveal() / revealStep() (Show solution), firstTry (solved without a wrong move, hint or solution).
+ * visit), hint() (two steps: first the goal, then the tower to move), hintLevel, goalShown, hintSquare, hintSteps,
+ * revealStep() (Show solution), firstTry (solved without a wrong move, the second hint or the solution).
  * Pure: no DOM, no timers. Positions before the puzzle position are not shown: index 0 is the puzzle position.
  */
 class PuzzleSession {
@@ -7030,7 +7330,7 @@ class PuzzleSession {
     this.index = 0;
     this.phase = 'play';
     this.attempts = 0;
-    this.hintUsed = false;
+    this.hintLevel = 0; // hint steps taken: 0 none, 1 the goal is shown, 2 the tower to move was shown
     this.hintSquare = null;
     this.revealed = false;
     this._wrong = null;
@@ -7089,9 +7389,22 @@ class PuzzleSession {
     return this.phase === 'solved';
   }
 
-  /** Solved with no wrong move, no hint and without showing the solution. */
+  /**
+   * Solved with no wrong move, no second hint and without showing the solution. The first hint only tells the goal,
+   * which the page used to show from the start, so it does not count against the first try.
+   */
   get firstTry() {
-    return this.solved && this.attempts === 0 && !this.hintUsed && !this.revealed;
+    return this.solved && this.attempts === 0 && this.hintLevel < 2 && !this.revealed;
+  }
+
+  /** The puzzle's goal may be shown: after the first hint, or once the puzzle is solved or its solution shown. */
+  get goalShown() {
+    return this.hintLevel >= 1 || this.phase === 'solved' || this.phase === 'shown';
+  }
+
+  /** Hint steps used, as kept in the progress (puzzles.js PUZZLE_HINT_STEPS): 0, 1 (goal), 2 (tower) or 3 (solution). */
+  get hintSteps() {
+    return this.revealed ? 3 : this.hintLevel;
   }
 
   timeLeft() {
@@ -7160,10 +7473,20 @@ class PuzzleSession {
     return m;
   }
 
-  /** Highlights the tower the next solving move starts from (or says to place a disk). */
+  /**
+   * The next hint step. The first shows the goal ({goal: true}; any time before the end); the second highlights the
+   * tower the next solving move starts from ({from}) or says to place a disk ({place: true}), only when it is the
+   * player's turn. Null when there is nothing more to give now.
+   */
   hint() {
+    if (this.phase === 'solved' || this.phase === 'shown') return null;
+    if (this.hintLevel === 0) {
+      this.hintLevel = 1;
+      this._emit();
+      return { goal: true };
+    }
     if (this.phase !== 'play') return null;
-    this.hintUsed = true;
+    this.hintLevel = 2;
     this.hintSquare = this.play.hint();
     this._emit();
     return this.hintSquare;
@@ -8690,11 +9013,13 @@ const DISK = {
   r: { top: '#dc4a55', side: '#a52c37', edge: '#6f1b25' },
   w: { top: '#f8f5ee', side: '#c9c2af', edge: '#8c8571' },
 };
-// mode, winPoints, where, onlineColor, opponent, botLevel, botColor: chosen in "New game". size, firstPlayer, drawOnThreefold, language, name: chosen in "Settings".
-// firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
-// name: the player's name for online games (null until the first online game, which makes a guest name such as Guest4821).
-const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null, opponent: 'person', botLevel: 'easy', botColor: 'random' };
-const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal'];
+// language, name: chosen in "Settings"; firstPlayer, drawOnThreefold, arrowUpMore: in "Settings, Game settings".
+// newGame: what each game window of the front page remembers (new-game.js: mode, target score, board size, time control,
+// colour, who can join, level). firstPlayer is for local games only: online, red always moves first.
+// name: the player's name for online games (a guest name such as Guest4821 until one is chosen); nameSeen: the browser
+// has a confirmed name (saved, or the "Your name" window dismissed), so that window does not open again.
+const DEFAULT_SETTINGS = { firstPlayer: 'r', drawOnThreefold: true, language: null, arrowUpMore: false, name: null, nameSeen: false, newGame: null, settingsVersion: SETTINGS_VERSION };
+const OVERLAYS = ['newgame', 'namepop', 'leavegame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal'];
 const LIFT = 26; // how far selected disks rise above the tower
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -8715,6 +9040,7 @@ let online = null; // { id, conn, status } while an online game is open
 let lastPosition = ''; // online: selection is cleared only when the shown position changes
 let lobby = null; // while the "Play online" window is open: see openLobby()
 let replayView = null; // milestone 7: { id: game id or null, imported } while a ReplaySession is shown
+let homeView = false; // the front page is shown: the board in its starting position (decoration) and the five boxes
 let openTicket = 0; // grows whenever another game is opened, so a late answer from the server is ignored
 
 const byId = (id) => document.getElementById(id);
@@ -8747,22 +9073,18 @@ function browserStorage() {
 function loadSettings() {
   let s = { ...DEFAULT_SETTINGS };
   // Reads turrifex.settings.v1; the first time, moves settings saved under the old sixmaking.settings.v1 key.
-  const stored = readStoredSettings(browserStorage());
+  // Settings saved by an older page are upgraded once (storage.js, SETTINGS_VERSION) and saved again.
+  const raw = readStoredSettings(browserStorage());
+  const stored = upgradeSettings(raw);
   if (stored) s = { ...s, ...stored };
+  if (raw && stored.settingsVersion !== raw.settingsVersion) writeStoredSettings(browserStorage(), stored);
   if (!isSupportedLanguage(s.language)) s.language = detectLanguage(typeof navigator !== 'undefined' ? navigator.language : 'en');
-  if (s.mode !== 'basic' && s.mode !== 'sixth') s.mode = 'basic';
-  if (s.size !== 4 && s.size !== 5) s.size = 5;
   if (s.firstPlayer !== 'r' && s.firstPlayer !== 'w') s.firstPlayer = 'r';
-  s.winPoints = Math.max(1, Math.min(12, parseInt(s.winPoints, 10) || 6));
   s.drawOnThreefold = s.drawOnThreefold !== false; // default: three-fold repetition is a draw
-  s.arrowUpMore = s.arrowUpMore !== false; // default: Up selects more disks
-  s.unlimited = s.unlimited !== false; // default: no clocks
-  s.baseMin = BASE_MINUTES[nearestIndex(BASE_MINUTES, Number(s.baseMin))];
-  s.incSec = INCREMENT_SECONDS[nearestIndex(INCREMENT_SECONDS, Number(s.incSec))];
-  if (s.baseMin === 0 && s.incSec === 0) s.incSec = 1;
-  if (s.where !== 'online') s.where = 'local';
-  if (!['random', 'r', 'w'].includes(s.onlineColor)) s.onlineColor = 'random';
-  Object.assign(s, opponentSettings(s)); // opponent, botLevel, botColor (milestone 8)
+  s.arrowUpMore = s.arrowUpMore === true; // default (settings version 2): Up selects fewer disks, Down more
+  // each game window's remembered values; the first time, from the old single New game window's settings
+  s.newGame = newGameSettings(s);
+  s.nameSeen = s.nameSeen === true;
   const name = checkName(s.name);
   s.name = name.ok ? name.name : null; // a stored name that is no longer valid is replaced by a new guest name when needed
   return s;
@@ -8797,8 +9119,9 @@ function commitName() {
     return;
   }
   input.value = r.name;
-  if (r.name !== settings.name) {
+  if (r.name !== settings.name || !settings.nameSeen) {
     settings.name = r.name;
+    settings.nameSeen = true; // a confirmed name: the first-visit "Your name" window does not open
     saveSettings();
   }
   msg.textContent = t('set.nameSaved');
@@ -8837,61 +9160,82 @@ function writeForms() {
     if (el) el.checked = true;
   };
   set('lang', settings.language);
-  set('size', settings.size);
   set('first', settings.firstPlayer);
-  set('mode', settings.mode);
   set('arrows', settings.arrowUpMore ? 'more' : 'fewer');
-  set('where', settings.where);
-  set('opponent', settings.opponent);
-  set('botLevel', settings.botLevel);
-  colorContext = settings.where === 'online' ? 'online' : 'computer';
-  set('color', settings.where === 'online' ? settings.onlineColor : settings.botColor);
   byId('threefold').checked = settings.drawOnThreefold;
   byId('playerName').value = settings.name || '';
   byId('nameMsg').textContent = '';
-  byId('winPoints').value = settings.winPoints;
-  byId('pointsRow').hidden = settings.mode !== 'sixth';
-  byId('unlimited').checked = settings.unlimited;
+}
+
+// ------------------------------------------------------------------------------------------------
+// The game windows of the front page (new-game.js): Play Classic and Play Marathon (online), Play against Computer,
+// Play Local Game. One window element shows the rows of the chosen kind, in its order; each kind remembers its values.
+// ------------------------------------------------------------------------------------------------
+
+let ngKind = 'local'; // the window that is open (or was open last)
+let ngForm = cleanNewGame('local', null); // its values while it is open; saved for its kind on Start
+
+const checkRadio = (name, value) => {
+  const el = document.querySelector(`input[name="${name}"][value="${value}"]`);
+  if (el) el.checked = true;
+};
+
+/** Opens the window of `kind` with its remembered values, changed by `overrides` (the lobby's Create game: "Anyone"). */
+function openNewGame(kind, overrides = {}) {
+  ngKind = NEW_GAME_KINDS.includes(kind) ? kind : 'local';
+  ngForm = cleanNewGame(ngKind, { ...settings.newGame[ngKind], ...overrides });
+  const body = byId('ngbody');
+  const fields = NEW_GAME_FIELDS[ngKind];
+  for (const row of body.querySelectorAll('.ngrow')) row.hidden = !fields.includes(row.dataset.field);
+  for (const f of fields) {
+    const row = body.querySelector(`.ngrow[data-field="${f}"]`);
+    if (row) body.append(row); // the rows in this window's order
+  }
+  byId('btn-loadgame').hidden = !fields.includes('load');
+  checkRadio('mode', ngForm.mode);
+  checkRadio('size', ngForm.size);
+  checkRadio('who', ngForm.who);
+  checkRadio('color', ngForm.color);
+  checkRadio('botLevel', ngForm.level);
+  checkRadio('tpreset', ngForm.time);
+  byId('winPoints').value = ngForm.winPoints;
+  byId('ng-error').textContent = '';
   writeTimeFields();
+  updateNewGameForm();
+  showOverlay('newgame');
+}
+
+/** The parts of the window that follow its values: title, target score (Marathon only), custom time, notes, button. */
+function updateNewGameForm() {
+  const fields = NEW_GAME_FIELDS[ngKind];
+  byId('newgame-title').textContent = t('home.' + ngKind);
+  byId('ngbody').querySelector('.ngrow[data-field="points"]').hidden = !(fields.includes('points') && ngForm.mode === 'sixth');
+  byId('customTime').hidden = ngForm.time !== TIME_CUSTOM;
+  const isOnline = NEW_GAME_ONLINE[ngKind];
+  byId('colorNote').textContent = isOnline ? t('ng.color.note') : t('ng.color.botNote', { first: colourName(settings.firstPlayer) });
+  const btn = byId('btn-start');
+  if (!btn.disabled) btn.textContent = t(isOnline ? (ngForm.who === 'public' ? 'btn.createPublic' : 'btn.createOnline') : 'btn.start');
+}
+
+/** A choice in the window (radio buttons) changed. */
+function onNewGameChange(e) {
+  const el = e.target;
+  if (el.name === 'mode') ngForm.mode = el.value === 'sixth' ? 'sixth' : 'basic';
+  else if (el.name === 'size') ngForm.size = Number(el.value) === 4 ? 4 : 5;
+  else if (el.name === 'who') ngForm.who = el.value;
+  else if (el.name === 'color') ngForm.color = el.value;
+  else if (el.name === 'botLevel') ngForm.level = el.value;
+  else if (el.name === 'tpreset') ngForm.time = el.value;
+  else return;
   updateNewGameForm();
 }
 
-let colorContext = 'online'; // which saved colour the colour buttons show: 'online' (onlineColor) or 'computer' (botColor)
-
-/**
- * New game window: the Local / Online choice (only when served by our server), the opponent of a local game (another
- * person or the computer, with its level), the colour choice (online and against the computer), the button text.
- */
-function updateNewGameForm() {
-  const can = onlineAvailable();
-  byId('whereSet').hidden = !can;
-  byId('btn-lobby').hidden = !can;
-  const isOnline = can && checkedValue('where') === 'online';
-  const isBot = !isOnline && checkedValue('opponent') === 'computer';
-  byId('oppSet').hidden = isOnline;
-  byId('levelSet').hidden = !isBot;
-  byId('colorSet').hidden = !isOnline && !isBot;
-  const context = isOnline ? 'online' : 'computer';
-  if (context !== colorContext) {
-    // the two colour choices are remembered separately
-    colorContext = context;
-    const el = document.querySelector(`input[name="color"][value="${isOnline ? settings.onlineColor : settings.botColor}"]`);
-    if (el) el.checked = true;
-  }
-  byId('colorNote').textContent = isOnline ? t('ng.color.note') : t('ng.color.botNote', { first: colourName(settings.firstPlayer) });
-  byId('whoSet').hidden = !isOnline;
-  const isPublic = isOnline && checkedValue('who') === 'public';
-  const btn = byId('btn-start');
-  if (!btn.disabled) btn.textContent = t(isPublic ? 'btn.createPublic' : isOnline ? 'btn.createOnline' : 'btn.start');
-}
-
+/** The custom time control's sliders and fields (shown when "Custom" is chosen). */
 function writeTimeFields() {
-  byId('baseRange').value = nearestIndex(BASE_MINUTES, settings.baseMin);
-  byId('incRange').value = nearestIndex(INCREMENT_SECONDS, settings.incSec);
-  byId('baseText').value = formatBase(settings.baseMin);
-  byId('incText').value = String(settings.incSec);
-  for (const id of ['baseRange', 'incRange', 'baseText', 'incText']) byId(id).disabled = settings.unlimited;
-  byId('timeSet').classList.toggle('off', settings.unlimited);
+  byId('baseRange').value = nearestIndex(BASE_MINUTES, ngForm.baseMin);
+  byId('incRange').value = nearestIndex(INCREMENT_SECONDS, ngForm.incSec);
+  byId('baseText').value = formatBase(ngForm.baseMin);
+  byId('incText').value = String(ngForm.incSec);
 }
 
 // 0 + 0 is not allowed: the value that was not just changed gives way.
@@ -8900,25 +9244,33 @@ function setTime(baseMin, incSec, changed) {
     if (changed === 'base') incSec = 1;
     else baseMin = 0.25;
   }
-  settings.baseMin = baseMin;
-  settings.incSec = incSec;
-  saveSettings();
+  ngForm.baseMin = baseMin;
+  ngForm.incSec = incSec;
   writeTimeFields();
 }
 
-function clockOption() {
-  return settings.unlimited ? null : clockConfig(settings.baseMin, settings.incSec);
+/** Start game / Create: remembers the window's values for its kind, then starts the game (or creates it online). */
+function startNewGame() {
+  const kind = ngKind;
+  const v = cleanNewGame(kind, { ...ngForm, winPoints: byId('winPoints').value });
+  settings.newGame[kind] = v;
+  saveSettings();
+  const cfg = newGameConfig(kind, v, settings);
+  const tc = newGameTime(v);
+  const clock = tc ? clockConfig(tc.baseMin, tc.incSec) : null;
+  if (NEW_GAME_ONLINE[kind]) {
+    createAndOpen(cfg, clock, v);
+    return;
+  }
+  if (kind === 'computer') {
+    const human = v.color === 'random' ? (randomUnit() < 0.5 ? 'r' : 'w') : v.color;
+    startGame(cfg, null, clock, { human, level: v.level });
+  } else startGame(cfg, null, clock);
+  closeOverlays();
 }
 
-function gameConfig() {
-  return {
-    mode: settings.mode,
-    size: settings.size,
-    firstPlayer: settings.firstPlayer,
-    winPoints: settings.winPoints,
-    drawOnThreefold: settings.drawOnThreefold,
-  };
-}
+/** A plain local game for placeholders (behind a puzzle that is loading, after leaving a game in some cases). */
+const plainConfig = () => ({ mode: 'basic', size: 5, firstPlayer: settings.firstPlayer, winPoints: 6, drawOnThreefold: settings.drawOnThreefold });
 
 // ------------------------------------------------------------------------------------------------
 // Language
@@ -8934,6 +9286,7 @@ function applyStaticText() {
     el.title = t(el.dataset.i18nTitle);
     el.setAttribute('aria-label', el.title);
   });
+  document.querySelectorAll('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
   updateNewGameForm();
   renderRules();
 }
@@ -9022,7 +9375,7 @@ function changeLanguage(code) {
  * A local game; `clock` (default: the chosen time control) is null for "Play on from here", which is untimed.
  * `bot` ({human, level}) makes it a game against the computer (milestone 8).
  */
-function startGame(config, restore, clock = clockOption(), bot = null) {
+function startGame(config, restore, clock = null, bot = null) {
   leaveOnline();
   session = bot ? new BotSession(config, { clock, human: bot.human, level: bot.level }) : new LocalSession(config, { clock });
   if (restore && Array.isArray(restore.moves)) {
@@ -9086,9 +9439,13 @@ function goToGame(id, keepToken) {
   startOnline(id);
 }
 
-/** Closes the online game or replay, if one is open. toRoot: also change the address back to "/". */
+/**
+ * Closes the online game or replay, if one is open, the puzzle screen and the front page. toRoot: also change the
+ * address back to "/". An online game's seat stays this browser's (its token is kept), so its link leads back to it.
+ */
 function leaveOnline(toRoot = true) {
   openTicket++;
+  homeView = false;
   leavePuzzles();
   const atGame = Boolean(online || (replayView && replayView.id));
   if (online) online.conn.stop();
@@ -9292,17 +9649,19 @@ function onServerEvent(msg) {
   }
 }
 
-/** Creates an online game from the New game window (link-only: copies its link; public: listed in the lobby) and opens it. */
-async function createAndOpen() {
+/**
+ * Creates an online game from the Play Classic or Play Marathon window (link-only: copies its link; public: listed in
+ * the lobby) and opens it. cfg: the engine config, clock: the time control or null, v: the window's values.
+ */
+async function createAndOpen(cfg, clock, v) {
   const btn = byId('btn-start');
   btn.disabled = true;
   btn.textContent = t('online.creating');
   byId('ng-error').textContent = '';
-  const cfg = gameConfig();
-  const isPublic = checkedValue('who') === 'public';
+  const isPublic = v.who === 'public';
   try {
     const id = await createOnline(
-      { config: { mode: cfg.mode, winPoints: cfg.winPoints, size: cfg.size, drawOnThreefold: cfg.drawOnThreefold }, timeControl: clockOption(), color: settings.onlineColor },
+      { config: { mode: cfg.mode, winPoints: cfg.winPoints, size: cfg.size, drawOnThreefold: cfg.drawOnThreefold }, timeControl: clock, color: v.color },
       isPublic,
     );
     closeOverlays();
@@ -9470,16 +9829,9 @@ async function createInstead() {
   }
 }
 
-/** The lobby's Create game button: the New game window with Online and "Anyone" chosen. */
+/** The lobby's Create game button: the Play Classic window with "Anyone (listed in the lobby)" chosen. */
 function lobbyCreate() {
-  showOverlay('newgame');
-  const set = (name, value) => {
-    const el = document.querySelector(`input[name="${name}"][value="${value}"]`);
-    if (el) el.checked = true;
-  };
-  set('where', 'online');
-  set('who', 'public');
-  updateNewGameForm();
+  openNewGame('classic', { who: 'public' });
 }
 
 function renderLobby() {
@@ -9724,16 +10076,9 @@ function botDeliver() {
   if (!res.ok) setNotice(t('bot.error'));
 }
 
-/** "Play against the computer" in an empty lobby: the New game window with the computer chosen. */
+/** "Play against the computer" in an empty lobby: the Play against Computer window. */
 function openComputerChoice() {
-  const set = (name, value) => {
-    const el = document.querySelector(`input[name="${name}"][value="${value}"]`);
-    if (el) el.checked = true;
-  };
-  set('where', 'local');
-  set('opponent', 'computer');
-  showOverlay('newgame');
-  updateNewGameForm();
+  openNewGame('computer');
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -9810,7 +10155,8 @@ async function openPuzzles(id = null) {
   if (!puzzlesKnown().length || (id && !puzzleList.some((p) => p.id === id))) {
     const wait = puzzleLoadFull();
     if (wait) {
-      byId('status').innerHTML = `<strong>${t('pz.loading')}</strong>`;
+      if (homeView) setNotice(t('pz.loading'), true); // the front page has no status line
+      else byId('status').innerHTML = `<strong>${t('pz.loading')}</strong>`;
       await wait;
     }
   } else puzzleLoadFull();
@@ -9900,6 +10246,7 @@ function puzzleSolved() {
   const pr = puzzleProgressGet();
   if (!session.revealed) {
     pr.solved[session.puzzle.id] = true;
+    recordPuzzleHints(pr, session.puzzle.id, session.hintSteps);
     puzzleProgressSave();
   }
   setNotice('');
@@ -9923,6 +10270,8 @@ function puzzleSetBand(band) {
 function puzzleShowSolution() {
   const s = session;
   clearTimeout(puzzleView.timer);
+  recordPuzzleHints(puzzleProgressGet(), s.puzzle.id, PUZZLE_HINT_STEPS.solution);
+  puzzleProgressSave();
   const step = () => {
     if (session !== s) return;
     if (s.revealStep() !== null && s.revealMore) puzzleView.timer = setTimeout(step, PUZZLE_REPLY_MS + 250);
@@ -9930,9 +10279,18 @@ function puzzleShowSolution() {
   step();
 }
 
+/** Keeps the hint steps used on the puzzle on screen in the progress (puzzles.js PUZZLE_HINT_STEPS). */
+function puzzleRecordHints() {
+  recordPuzzleHints(puzzleProgressGet(), session.puzzle.id, session.hintSteps);
+  puzzleProgressSave();
+}
+
+/** Hint: the first press shows the goal (status line and panel), the second ("Second hint") the tower to move. */
 function puzzleHint() {
   const h = session.hint();
   if (!h) return;
+  puzzleRecordHints();
+  if (h.goal) return;
   if (h.place) setNotice(t('pz.hintPlace'), true);
   else setNotice(t('pz.hintTower', { sq: h.from }), true);
 }
@@ -9977,6 +10335,11 @@ function puzzleTaskText(p) {
   return p.type === 'win' ? t('pz.task.win.' + p.side, { n: p.n }) : t('pz.task.defend.' + p.side);
 }
 
+/** Until the first hint only whose turn it is ("Red to move"); then the goal. Review mode always shows the goal. */
+function puzzleHeadline(p) {
+  return session.goalShown || puzzleView.review ? puzzleTaskText(p) : t('status.toMove.' + p.side);
+}
+
 /** The puzzle panel (top of the right column): task, difficulty, progress; review details below in review mode. */
 function renderPuzzlePanel() {
   const top = byId('side-top');
@@ -9991,7 +10354,7 @@ function renderPuzzlePanel() {
   ).join('');
   top.className = `pside puzzlepanel ${p.side}`;
   top.innerHTML =
-    `<div class="nameline"><span class="disc"></span><b>${puzzleTaskText(p)}</b></div>` +
+    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` +
     `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>` +
     `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>` +
     (puzzleView.resetAsk
@@ -10026,8 +10389,11 @@ function renderPuzzleActions() {
   const el = byId('mactions');
   const s = session;
   const playing = s.phase === 'play' || s.phase === 'wrong' || s.phase === 'reply';
+  // one button for both hint steps: "Hint" (the goal), then "Second hint" (the tower to move)
+  const second = s.hintLevel >= 1;
+  const hintOn = second ? s.hintLevel < 2 && s.phase === 'play' : playing;
   el.innerHTML =
-    `<button type="button" data-pz="hint"${s.phase === 'play' ? '' : ' disabled'}>${t('btn.hint')}</button>` +
+    `<button type="button" data-pz="hint"${hintOn ? '' : ' disabled'}>${t(second ? 'btn.hint2' : 'btn.hint')}</button>` +
     `<button type="button" data-pz="solution"${playing ? '' : ' disabled'}>${t('btn.solution')}</button>` +
     (s.solved || s.phase === 'shown'
       ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>`
@@ -10040,7 +10406,7 @@ function renderPuzzleStatus() {
   let html;
   if (s.solved) html = `<span class="chip ${p.side}"></span><strong>${t('pz.solved')}</strong>`;
   else if (s.phase === 'shown') html = `<span class="chip ${p.side}"></span><strong>${t(s.revealMore ? 'pz.showing' : 'pz.shown')}</strong>`;
-  else html = `<span class="chip ${p.side}"></span><strong>${puzzleTaskText(p)}</strong>`;
+  else html = `<span class="chip ${p.side}"></span><strong>${puzzleHeadline(p)}</strong>`;
   byId('status').innerHTML = html;
 }
 
@@ -10079,10 +10445,102 @@ function onPuzzleClick(b) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// The front page (front-page.js): the board in its starting position as decoration and five boxes in the right column.
+// The title in the header and the key N come back here; a local game or one against the computer asks first.
+// ------------------------------------------------------------------------------------------------
+
+/** A local game or one against the computer has moves and no result: leaving it loses it. */
+const localGameInProgress = () =>
+  Boolean(session && !homeView && !online && !replayView && !puzzleView && session.moves.length > 0 && !session.finalState.result);
+
+/** Shows the front page at once (an online game is just left: its seat stays this browser's). */
+function showHome() {
+  leaveOnline();
+  session = new LocalSession(plainConfig());
+  homeView = true;
+  selection = null;
+  pulsePly = session.state.plies;
+  dismissedBannerPly = -1;
+  resignOpen = false;
+  abortOpen = false;
+  claimShown = '';
+  render();
+}
+
+/** The title or N: back to the front page, after a confirmation if a local or computer game is in progress. */
+function goHome() {
+  if (homeView) return;
+  if (localGameInProgress()) {
+    showOverlay('leavegame');
+    return;
+  }
+  closeOverlays();
+  showHome();
+}
+
+/** "New game" on a result card: the same kind of window again for a local or computer game, else the front page. */
+function newGameAgain() {
+  if (online || replayView || puzzleView) goHome();
+  else openNewGame(vsBot() ? 'computer' : 'local');
+}
+
+/** The front page boxes that need the server are left out of the offline single file, as is the Lobby button. */
+function showOnlineButtons() {
+  const can = onlineAvailable();
+  byId('btn-lobby').hidden = !can;
+  for (const box of document.querySelectorAll('[data-home]')) {
+    const def = HOME_BOXES.find((b) => b.id === box.dataset.home);
+    box.hidden = Boolean(def && def.online && !can);
+  }
+}
+
+function onHomeBox(id) {
+  if (id === 'puzzles') openPuzzles();
+  else openNewGame(id);
+}
+
+// "Your name" on the first visit (front-page.js, NAME_POPUP_FIRST_VISIT_ONLY): one field with the saved name, or a new
+// guest name. Enter (or Save) checks and saves it; X, Esc or a click outside keep the shown name. Either way the browser
+// then has a confirmed name (nameSeen) and the window does not open again; Settings still changes the name.
+
+function openNamePopup() {
+  const input = byId('popName');
+  input.value = myName(); // the saved name, or a guest name made (and saved) now
+  const msg = byId('popNameMsg');
+  msg.textContent = '';
+  msg.classList.remove('bad');
+  showOverlay('namepop');
+  input.focus();
+  input.select();
+}
+
+function markNameSeen() {
+  if (settings.nameSeen) return;
+  settings.nameSeen = true;
+  saveSettings();
+}
+
+function saveNamePopup() {
+  const msg = byId('popNameMsg');
+  const r = checkName(byId('popName').value);
+  if (!r.ok) {
+    msg.classList.add('bad');
+    msg.textContent = errText(r.code);
+    return;
+  }
+  settings.name = r.name;
+  settings.nameSeen = true;
+  saveSettings();
+  byId('playerName').value = r.name;
+  closeOverlays();
+}
+
+// ------------------------------------------------------------------------------------------------
 // Rendering
 // ------------------------------------------------------------------------------------------------
 
 function render() {
+  document.querySelector('.app').classList.toggle('home', homeView);
   renderNet();
   if (!session.state) {
     renderNotReady();
@@ -10090,6 +10548,12 @@ function render() {
   }
   computeDerived();
   renderBoard();
+  if (homeView) {
+    // the front page: the board is decoration; the status line, the square line and the game panels are hidden (CSS)
+    byId('banner').hidden = true;
+    byId('notice').textContent = noticeText;
+    return;
+  }
   if (puzzleView) renderPuzzlePanel();
   else renderPlayers();
   renderStatus();
@@ -10259,7 +10723,7 @@ function renderBoard() {
   const n = st.config.size;
   const S = n * CELL;
   const sixth = st.config.mode === 'sixth';
-  const canAct = !st.result && session.canMove(st.turn);
+  const canAct = !homeView && !st.result && session.canMove(st.turn); // the front page's board is decoration
   const canPlace = canAct && st.reserve[st.turn] > 0;
   const movable = new Set(legalNow.filter((m) => m.type === 'move').map((m) => m.from));
   const pulse = st.plies !== pulsePly;
@@ -10794,7 +11258,7 @@ function submitMove(move) {
 
 function onBoardClick(e) {
   const cellEl = e.target.closest('.cell');
-  if (!cellEl || !session) return;
+  if (!cellEl || !session || homeView) return;
   const st = session.state;
   if (st.result) return;
   if ((session.timed || online || vsBot() || puzzleView) && session.viewing) {
@@ -10844,6 +11308,7 @@ function onBoardClick(e) {
 }
 
 function onBoardHover(e) {
+  if (homeView) return;
   const cellEl = e.target.closest('.cell');
   const sq = cellEl ? cellEl.dataset.sq : null;
   if (sq === hoverSquare) return;
@@ -10873,7 +11338,8 @@ function showOverlay(id, visible = true) {
     else session.resume();
   }
   if (visible) {
-    const focusable = byId(id).querySelector('button.primary') || byId(id).querySelector('button');
+    const el = byId(id);
+    const focusable = el.querySelector('[data-autofocus]') || el.querySelector('button.primary') || el.querySelector('button');
     if (focusable) focusable.focus();
   }
 }
@@ -10881,6 +11347,7 @@ function showOverlay(id, visible = true) {
 const anyOverlayOpen = () => OVERLAYS.some((o) => !byId(o).hidden);
 const closeOverlays = () => {
   if (!byId('settings').hidden) commitName(); // a name typed but not yet confirmed (Esc or Close while in the field)
+  if (!byId('namepop').hidden) markNameSeen(); // X, Esc or a click outside: the shown (generated) name stays
   OVERLAYS.forEach((o) => (byId(o).hidden = true));
   syncLobby();
   if (session) session.resume();
@@ -10888,11 +11355,11 @@ const closeOverlays = () => {
 
 function onKeyDown(e) {
   const tag = e.target && e.target.tagName;
-  if (tag === 'INPUT' && e.target.type === 'number') return;
   if (anyOverlayOpen()) {
     if (e.key === 'Escape') closeOverlays();
     return;
   }
+  if (tag === 'INPUT' && e.target.type === 'number') return;
   if (!session) return;
   const k = e.key;
   const mod = e.ctrlKey || e.metaKey;
@@ -10915,7 +11382,7 @@ function onKeyDown(e) {
     }
   } else if (k === 'u' || k === 'U') session.undo();
   else if (k === 'r' || k === 'R') session.redo();
-  else if (k === 'n' || k === 'N') showOverlay('newgame');
+  else if (k === 'n' || k === 'N') goHome();
   else if (k === '?') showOverlay('rules');
   else if (k === 'ArrowLeft') {
     e.preventDefault();
@@ -10946,14 +11413,30 @@ function bindEvents() {
     if (session) byId('hint').textContent = defaultHint();
   });
 
-  byId('btn-new').addEventListener('click', () => {
-    showOverlay('newgame');
-    const link = document.querySelector('input[name="who"][value="link"]');
-    if (link) link.checked = true; // link-only unless chosen otherwise, every time
-    updateNewGameForm();
+  byId('btn-home').addEventListener('click', (e) => {
+    e.preventDefault(); // the link's address is "/", for a new tab; here the page changes without loading
+    goHome();
+  });
+  byId('home').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-home]');
+    if (b) onHomeBox(b.dataset.home);
   });
   byId('btn-lobby').addEventListener('click', () => showOverlay('lobby'));
-  byId('btn-puzzles').addEventListener('click', () => openPuzzles());
+  byId('namepop-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveNamePopup();
+  });
+  byId('popName').addEventListener('input', () => {
+    byId('popNameMsg').classList.remove('bad');
+    byId('popNameMsg').textContent = '';
+  });
+  byId('namepop-close').addEventListener('click', closeOverlays);
+  byId('leavegame-close').addEventListener('click', closeOverlays);
+  byId('leavegame-cancel').addEventListener('click', closeOverlays);
+  byId('btn-leavegame').addEventListener('click', () => {
+    closeOverlays();
+    showHome();
+  });
   // puzzle screen: its buttons (panel, actions, banner) and the difficulty choice
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-pz]');
@@ -11073,7 +11556,7 @@ function bindEvents() {
     if (b.id === 'bn-copy') copyLink();
     else if (b.dataset.rm) rematchClick(b.dataset.rm);
     else if (b.id === 'bn-watch' && session.next) goToGame(session.next, false);
-    else if (b.id === 'bn-new') showOverlay('newgame');
+    else if (b.id === 'bn-new') newGameAgain();
     else if (b.id === 'bn-lobby') showOverlay('lobby');
     else if (b.id === 'bn-copygame') copyGame();
     else if (b.id === 'bn-download') downloadGame();
@@ -11093,31 +11576,21 @@ function bindEvents() {
     if (b.dataset.net === 'reconnect') online.conn.reconnect();
     else if (b.dataset.net === 'claim') session.claimVictory();
     else if (b.dataset.net === 'watch' && session.next) goToGame(session.next, false);
-    else if (b.dataset.net === 'new') showOverlay('newgame');
-    else if (b.dataset.net === 'leave') {
-      startGame(gameConfig());
-      showOverlay('newgame');
-    }
+    else if (b.dataset.net === 'new' || b.dataset.net === 'leave') goHome();
   });
-  document.querySelectorAll('input[name="where"], input[name="color"], input[name="who"], input[name="opponent"]').forEach((el) => el.addEventListener('change', updateNewGameForm));
+  byId('newgame').addEventListener('change', onNewGameChange);
   window.addEventListener('popstate', () => {
     const m = GAME_PATH.exec(location.pathname);
     if (m && onlineAvailable()) {
       if ((!online || online.id !== m[1]) && !(replayView && replayView.id === m[1])) openGame(m[1]);
     } else if (online || (replayView && replayView.id)) {
       leaveOnline(false);
-      startGame(gameConfig());
+      showHome();
     }
   });
 
   // Settings: take effect immediately (language) or from the next new game (the rest) and are remembered.
   document.querySelectorAll('input[name="lang"]').forEach((el) => el.addEventListener('change', () => changeLanguage(el.value)));
-  document.querySelectorAll('input[name="size"]').forEach((el) =>
-    el.addEventListener('change', () => {
-      settings.size = Number(el.value);
-      saveSettings();
-        }),
-  );
   document.querySelectorAll('input[name="first"]').forEach((el) =>
     el.addEventListener('change', () => {
       settings.firstPlayer = el.value;
@@ -11129,56 +11602,24 @@ function bindEvents() {
     saveSettings();
     });
 
-  // Time control.
-  byId('unlimited').addEventListener('change', (e) => {
-    settings.unlimited = e.target.checked;
-    saveSettings();
-    writeTimeFields();
-    });
-  byId('baseRange').addEventListener('input', (e) => setTime(BASE_MINUTES[Number(e.target.value)], settings.incSec, 'base'));
-  byId('incRange').addEventListener('input', (e) => setTime(settings.baseMin, INCREMENT_SECONDS[Number(e.target.value)], 'inc'));
+  // The custom time control of a game window.
+  byId('baseRange').addEventListener('input', (e) => setTime(BASE_MINUTES[Number(e.target.value)], ngForm.incSec, 'base'));
+  byId('incRange').addEventListener('input', (e) => setTime(ngForm.baseMin, INCREMENT_SECONDS[Number(e.target.value)], 'inc'));
   byId('baseText').addEventListener('change', (e) => {
     const v = parseNumber(e.target.value);
-    setTime(Number.isNaN(v) ? settings.baseMin : BASE_MINUTES[nearestIndex(BASE_MINUTES, v)], settings.incSec, 'base');
+    setTime(Number.isNaN(v) ? ngForm.baseMin : BASE_MINUTES[nearestIndex(BASE_MINUTES, v)], ngForm.incSec, 'base');
   });
   byId('incText').addEventListener('change', (e) => {
     const v = parseNumber(e.target.value);
-    setTime(settings.baseMin, Number.isNaN(v) ? settings.incSec : INCREMENT_SECONDS[nearestIndex(INCREMENT_SECONDS, v)], 'inc');
+    setTime(ngForm.baseMin, Number.isNaN(v) ? ngForm.incSec : INCREMENT_SECONDS[nearestIndex(INCREMENT_SECONDS, v)], 'inc');
   });
 
-  // New game: mode and target score.
-  document.querySelectorAll('input[name="mode"]').forEach((el) =>
-    el.addEventListener('change', () => {
-      settings.mode = el.value;
-      byId('pointsRow').hidden = settings.mode !== 'sixth';
-    }),
-  );
-  byId('btn-start').addEventListener('click', () => {
-    settings.mode = checkedValue('mode') || 'basic';
-    settings.winPoints = Math.max(1, Math.min(12, parseInt(byId('winPoints').value, 10) || 6));
-    settings.where = onlineAvailable() && checkedValue('where') === 'online' ? 'online' : 'local';
-    if (settings.where === 'online') settings.onlineColor = checkedValue('color') || 'random';
-    else {
-      settings.opponent = checkedValue('opponent') === 'computer' ? 'computer' : 'person';
-      settings.botLevel = checkedValue('botLevel') || settings.botLevel;
-      if (settings.opponent === 'computer') settings.botColor = checkedValue('color') || 'random';
-    }
-    Object.assign(settings, opponentSettings(settings));
-    saveSettings();
-    if (settings.where === 'online') {
-      createAndOpen();
-      return;
-    }
-    if (settings.opponent === 'computer') {
-      const human = settings.botColor === 'random' ? (randomUnit() < 0.5 ? 'r' : 'w') : settings.botColor;
-      startGame(gameConfig(), null, clockOption(), { human, level: settings.botLevel });
-    } else startGame(gameConfig());
-    closeOverlays();
-  });
+  byId('btn-start').addEventListener('click', startNewGame);
 
   document.querySelectorAll('.overlay').forEach((ov) =>
     ov.addEventListener('mousedown', (e) => {
-      if (e.target === ov && ov.id !== 'newgame' && ov.id !== 'loadgame') closeOverlays();
+      // a click outside closes a window, except Load game (a pasted text would be lost)
+      if (e.target === ov && ov.id !== 'loadgame') closeOverlays();
     }),
   );
   document.addEventListener('keydown', onKeyDown);
@@ -11201,27 +11642,31 @@ function boot(data) {
   }, 100);
   writeForms();
   applyStaticText();
+  showOnlineButtons();
   const m = GAME_PATH.exec(location.pathname);
+  // opened through a link to something (a game or its replay, a puzzle, the admin page): no "Your name" window
+  const deepLink = Boolean((m && onlineAvailable()) || (isAdminPath(location.pathname) && onlineAvailable()) || PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles');
+  const restoring = Boolean(data && data.config && Array.isArray(data.moves));
   if (isAdminPath(location.pathname) && onlineAvailable()) {
     startAdmin(); // milestone 9: the admin page (the Worker serves /admin only when ADMIN_TOKEN is set)
   } else if (m && onlineAvailable()) {
     openGame(m[1]);
   } else if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles') {
-    startGame(gameConfig());
+    startGame(plainConfig());
     const pm = PUZZLE_HASH.exec(location.hash);
     openPuzzles(pm ? pm[1] : null);
-  } else if (data && data.config && Array.isArray(data.moves)) {
+  } else if (restoring) {
     startGame(data.config, data);
   } else {
-    startGame(gameConfig());
-    showOverlay('newgame');
+    showHome(); // the New game window no longer opens by itself
   }
+  if (namePopupWanted({ nameSeen: settings.nameSeen, deepLink, gameInProgress: restoring })) openNamePopup();
 }
 
 const hot = typeof window !== 'undefined' && window.claude && window.claude.hot;
 if (hot && hot.snapshot) {
   hot.snapshot(() =>
-    session && !online && !replayView && !puzzleView && !session.vsBot ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
+    session && !homeView && !online && !replayView && !puzzleView && !session.vsBot ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
   );
 }
 // In the computer opponent's Web Worker (milestone 8: it runs this same script) there is no page to start.
