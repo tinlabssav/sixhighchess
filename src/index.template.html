@@ -44,6 +44,9 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
       <div id="status" class="status" role="status" aria-live="polite"></div>
       <div class="boardwrap">
         <div id="board"></div>
+        <!-- analysis board (ANALYSIS.md): the engine's arrows over the board, and the estimate bar beside it -->
+        <div id="anarrows" class="anarrows" aria-hidden="true"></div>
+        <div id="evalbar" class="evalbar" hidden><div class="evfill"></div></div>
         <div id="banner" class="banner" hidden></div>
       </div>
       <!-- touch screens and narrow windows: how many disks of the selected tower move (instead of the arrow keys) -->
@@ -66,6 +69,7 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
         <button type="button" class="homebox" data-home="local"><b data-i18n="home.local">Play Local Game</b><small data-i18n="home.local.sub"></small></button>
       </nav>
       <div id="side-top" class="pside"></div>
+      <section id="enginepanel" class="panel enginepanel" data-i18n-aria="an.engineAria" hidden></section>
       <div class="panel movespanel">
         <div class="mnav">
           <button type="button" id="nav-first" data-i18n-title="nav.first"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>

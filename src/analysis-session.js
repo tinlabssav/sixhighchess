@@ -1,3 +1,4 @@
+import { parseMove } from './engine.js';
 import { AnalysisTree } from './analysis-tree.js';
 
 /**
@@ -12,7 +13,7 @@ import { AnalysisTree } from './analysis-tree.js';
  *
  * Extra members: tree, record (the game as loaded: what Copy game and Download game save; variations are never
  * saved), names, timeControl, source ('replay' | 'imported' | 'online' | 'local' | 'computer' | 'puzzle'),
- * gotoNode(id), promote(), deleteVariation(), backToGameLine(), noMoves.
+ * gotoNode(id), promote(), deleteVariation(), backToGameLine(), playLine(notations), noMoves.
  */
 export class AnalysisSession {
   /**
@@ -115,6 +116,27 @@ export class AnalysisSession {
     if (!r.ok) return { ok: false, code: r.code, error: r.code };
     this._emit();
     return { ok: true, created: r.created };
+  }
+
+  /**
+   * Plays moves given in notation (an engine line, from its first move up to the one clicked) into the tree from the
+   * position shown, as one change. Stops at the first move that does not parse or is not legal; returns how many
+   * were played.
+   */
+  playLine(notations) {
+    let played = 0;
+    for (const text of notations) {
+      let r;
+      try {
+        r = this.tree.play(parseMove(this.tree.state, text));
+      } catch (e) {
+        break;
+      }
+      if (!r.ok) break;
+      played++;
+    }
+    if (played) this._emit();
+    return played;
   }
 
   undo() {

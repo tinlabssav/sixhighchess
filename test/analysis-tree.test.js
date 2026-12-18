@@ -194,6 +194,22 @@ test('AnalysisSession has the session interface the page uses', () => {
   assert.equal(s.record, record, 'the record (what export saves) is the game as loaded');
 });
 
+test('AnalysisSession.playLine plays an engine line into the tree as one change, up to the first bad move', () => {
+  const record = gameRecordFrom({ config: { mode: 'basic', size: 5, firstPlayer: 'r', drawOnThreefold: true, winPoints: 6 }, moves: GAME, result: null });
+  const s = new AnalysisSession(record, { source: 'imported' });
+  s.goto(2);
+  let calls = 0;
+  s.subscribe(() => calls++);
+  assert.equal(s.playLine(['+a1', '+e5']), 2);
+  assert.equal(calls, 1, 'one redraw');
+  assert.equal(s.index, 4);
+  assert.deepEqual(s.moves.slice(2).map((m) => m.notation), ['+a1', '+e5']);
+  assert.equal(s.tree.variationCount, 2, 'two moves off the game line');
+  assert.equal(s.playLine(['+b5', '+a1', '+d4']), 1, 'stops at an occupied square');
+  assert.equal(s.playLine(['zz']), 0);
+  assert.equal(calls, 2);
+});
+
 test('fair-play guard: analysis only after the game or puzzle is over', () => {
   assert.equal(analysisAllowed({ kind: 'online', over: false }), false, 'live online game, player or spectator');
   assert.equal(analysisAllowed({ kind: 'online', over: true }), true);

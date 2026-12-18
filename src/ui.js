@@ -6,12 +6,13 @@ import { RemoteSession } from './remote-session.js';
 import { GAME_PATH, OnlineConnection, onlineAvailable, newToken, tokenFor, rememberToken, createOnlineGame, gameUrl, hasToken, fetchGame, reportGame, deleteGame } from './online.js';
 import { ReplaySession } from './replay-session.js';
 import { AnalysisSession } from './analysis-session.js';
-import { analysisAllowed } from './analysis-tree.js';
+import { analysisAllowed, analysisPositionKey } from './analysis-tree.js';
+import { AnalysisCache, ANALYSIS_LIMITS, analysisWinChance, analysisKingDistance } from './analysis-engine.js';
 import { exportGameText, parseGameText, gameRecordFrom, gameRecordOfSession, gameRecordDate, gameTextFileName, GAME_TEXT_MAX_LENGTH } from './game-record.js';
 import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl, nearestIndex, parseNumber } from './clock.js';
 import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage, errorKey } from './i18n.js';
 import { isAborted } from './protocol.js';
-import { readStoredSettings, writeStoredSettings, upgradeSettings, SETTINGS_VERSION } from './storage.js';
+import { readStoredSettings, writeStoredSettings, upgradeSettings, SETTINGS_VERSION, analysisSettings } from './storage.js';
 import { NEW_GAME_KINDS, NEW_GAME_FIELDS, NEW_GAME_ONLINE, TIME_CUSTOM, cleanNewGame, newGameTime, newGameConfig, newGameSettings } from './new-game.js';
 import { HOME_BOXES, namePopupWanted } from './front-page.js';
 import { checkName, guestName } from './names.js';
@@ -896,6 +897,9 @@ function analyzePuzzle() {
 function leaveAnalysis() {
   if (!analysisView) return;
   analysisView = null;
+  analysisEngineStop(true);
+  analysisStoppedKey = null;
+  analysisExpanded = false;
 }
 
 /** Back from the analysis board to the finished local or computer game it was opened from. */
@@ -973,6 +977,273 @@ function analyzeButton(where) {
   if (!canAnalyze()) return '';
   if (where === 'banner') return `<button type="button" id="bn-analyze">${t(puzzleView ? 'an.puzzle' : 'an.analyze')}</button>`;
   return `<button type="button" id="btn-analyze" title="${t('an.analyze')}" aria-label="${t('an.analyze')}">${ICON_ANALYZE}</button>`;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Analysis board, engine (ANALYSIS.md): AnalysisJob runs in the computer player's worker (src/bot-worker.js), in time
+// slices, until the user stops it, a proof is found, the search finishes, or the safety limit (60 s on a desktop,
+// 30 s on a touch device; paused while the tab is hidden). A new position stops the old job; results are kept per
+// position (AnalysisCache) for the session. Classic games only. Nothing leaves the browser.
+// ------------------------------------------------------------------------------------------------
+
+const analysisCache = new AnalysisCache(400);
+let analysisSeq = 0;
+let analysisRun = null; // the job in the worker: { id, key, posKey, lines }
+let analysisStoppedKey = null; // the user pressed Stop on this position (its key): not restarted until Analyse
+let analysisExpanded = false; // phones: the engine strip shows all lines and options
+
+/** The engine settings for this device: {engine, lines, arrows} (settings.analysis keeps only the user's choices). */
+const analysisPrefs = () => analysisSettings(settings, { touch: touchFirst() });
+
+function setAnalysisPref(name, value) {
+  settings.analysis = { ...(settings.analysis && typeof settings.analysis === 'object' ? settings.analysis : {}), [name]: value };
+  saveSettings();
+}
+
+/** Why the engine cannot run in the position shown (a translation key), or null if it can. */
+function analysisEngineBlock() {
+  if (!analysisView) return 'none';
+  if (session.config.mode !== 'basic') return 'an.classicOnly';
+  if (botNoWorker) return 'an.noWorker';
+  if (session.state.result) return 'an.overHere';
+  if (session.noMoves) return 'an.noMoves';
+  if (!analysisPrefs().engine) return 'an.engineOff';
+  return null;
+}
+
+/** The cached analysis of the position shown, or null. */
+function analysisShown() {
+  return analysisView ? analysisCache.get(analysisPositionKey(session.state)) : null;
+}
+
+/** Starts, keeps or stops the engine so that it matches the position shown. Called after every render. */
+function analysisEngineSync() {
+  const block = analysisEngineBlock();
+  const lines = analysisPrefs().lines;
+  const posKey = analysisView && session.state ? analysisPositionKey(session.state) : null;
+  const key = posKey ? `${posKey}#${lines}` : null;
+  const want = !block && key !== analysisStoppedKey && !analysisCache.isFinal(posKey, lines);
+  if (analysisRun && (!want || analysisRun.key !== key)) analysisEngineStop(false);
+  if (!want || analysisRun) return;
+  const worker = botWorkerOrNull();
+  if (!worker) return;
+  const lim = touchFirst() ? ANALYSIS_LIMITS.touch : ANALYSIS_LIMITS.desktop;
+  analysisRun = { id: ++analysisSeq, key, posKey, lines };
+  worker.postMessage({
+    type: 'analyse',
+    id: analysisRun.id,
+    state: session.state,
+    lines,
+    timeMs: lim.timeMs,
+    ttMax: lim.ttMax,
+    proofNodes: lim.proofNodes,
+    proofTableMax: lim.proofTableMax,
+  });
+  if (typeof document !== 'undefined' && document.hidden) worker.postMessage({ type: 'analysisPause' });
+}
+
+/** Stops the job in the worker; `free` also drops its table (the analysis board is left). */
+function analysisEngineStop(free) {
+  analysisRun = null;
+  if (botWorker) botWorker.postMessage({ type: 'analysisStop', free: Boolean(free) });
+}
+
+/** A message of the worker about the analysis. */
+function onAnalysisAnswer(msg) {
+  const run = analysisRun;
+  if (!run || msg.id !== run.id) return; // an old job's last report
+  if (msg.type === 'analysisError') {
+    analysisRun = null;
+    return;
+  }
+  const data = { ...msg.data, linesAsked: run.lines };
+  analysisCache.put(run.posKey, data);
+  if (data.stopped) analysisRun = null;
+  if (analysisView) renderEngine();
+}
+
+/** The tab was hidden or shown: the engine pauses (its time limit counts only searching time). */
+function analysisVisibility() {
+  if (analysisRun && botWorker) botWorker.postMessage({ type: document.hidden ? 'analysisPause' : 'analysisResume' });
+}
+
+/** A chance (0..1) as a whole percentage, "64". */
+const analysisPct = (p) => `${Math.round(p * 100)}`;
+
+/** Red's estimated winning chance (0..1) from an analysis, or null. A proof counts as certain. */
+function analysisRedChance(data, turn) {
+  if (!data) return null;
+  if (data.proof) return data.proof.side === 'r' ? 1 : 0;
+  if (!data.lines.length) return null;
+  const p = analysisWinChance(data.lines[0].score);
+  return turn === 'r' ? p : 1 - p;
+}
+
+/** The text of a line's evaluation: "Red: King in 3" for a forced King, else the side to move's chance. */
+function analysisLineEval(score, turn) {
+  const n = analysisKingDistance(score);
+  if (n) return { text: t('an.kingFor.' + (score > 0 ? turn : otherColor(turn)), { n }), side: score > 0 ? turn : otherColor(turn) };
+  return { text: `${analysisPct(analysisWinChance(score))} %`, side: turn };
+}
+
+/** Draws the engine panel, the estimate bar and the arrows. */
+function renderEngine() {
+  const panel = byId('enginepanel');
+  const bar = byId('evalbar');
+  const arrows = byId('anarrows');
+  if (!analysisView) {
+    panel.hidden = true;
+    bar.hidden = true;
+    arrows.innerHTML = '';
+    return;
+  }
+  const st = session.state;
+  const prefs = analysisPrefs();
+  const block = analysisEngineBlock();
+  const data = block ? null : analysisShown();
+  const lines = data ? (data.proof && data.proof.kind === 'win' ? [{ proof: true, score: data.lines[0] ? data.lines[0].score : 0, pv: data.proof.line }] : []).concat(data.lines) : [];
+  // a proved line replaces the search's first line when they start differently; otherwise it is the first line
+  const shownLines = [];
+  for (const l of lines) {
+    if (shownLines.length >= prefs.lines) break;
+    if (!l.proof && shownLines.length && shownLines[0].pv[0] === l.pv[0]) continue;
+    shownLines.push(l);
+  }
+  const running = Boolean(analysisRun) && analysisRun.posKey === analysisPositionKey(st);
+  const red = analysisRedChance(data, st.turn);
+
+  // the estimate bar beside the board (desktop) and in the strip (phones): Red from below, as on the board
+  bar.hidden = red === null;
+  if (red !== null) {
+    bar.firstChild.style.height = `${(red * 100).toFixed(1)}%`;
+    bar.title = t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) });
+  }
+
+  let html = `<div class="enghead"><label class="engtoggle"><input type="checkbox" id="an-engine"${prefs.engine ? ' checked' : ''}${block === 'an.classicOnly' || block === 'an.noWorker' ? ' disabled' : ''}> <span>${t('an.engine')}</span></label>`;
+  if (!block) {
+    const stopped = !running;
+    html += `<button type="button" id="an-run" class="engrun">${stopped ? t('an.start') : t('an.stop')}</button>`;
+  }
+  html += `<button type="button" id="an-expand" class="engexpand" aria-expanded="${analysisExpanded}" title="${t('an.expand')}" aria-label="${t('an.expand')}">${analysisExpanded ? '▴' : '▾'}</button></div>`;
+  if (block && block !== 'an.engineOff') html += `<p class="engmsg" id="an-block">${t(block)}</p>`;
+  if (!block) {
+    // the estimate, labelled as one; a proof says what is certain instead
+    if (red !== null) {
+      html +=
+        `<div class="engest" role="img" aria-label="${t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) })}">` +
+        `<span class="pr">${analysisPct(red)} %</span><span class="hbar"><i style="width:${(red * 100).toFixed(1)}%"></i></span><span class="pw">${analysisPct(1 - red)} %</span>` +
+        `<small class="muted">${data.proof ? '' : t('an.estimate')}</small></div>`;
+    }
+    if (data && data.proof) {
+      const key = data.proof.kind === 'win' ? 'an.forceWin.' : 'an.allLose.';
+      html += `<p class="engproof" id="an-proof">${t(key + data.proof.side, { n: data.proof.n })}</p>`;
+    }
+    const stats = data ? t('an.stats', { d: data.depth, k: Math.round(data.nps / 1000) }) : '';
+    const note = running ? t('an.searching') : data && data.stopped === 'limit' ? t('an.limitNote') : data && !data.stopped && !data.proof ? t('an.stoppedNote') : '';
+    html += `<p class="engstats muted small">${[stats, note].filter(Boolean).join(' · ')}</p>`;
+    html += `<ol class="englines" title="${t('an.lineTitle')}">`;
+    shownLines.forEach((l, i) => {
+      const ev = l.proof ? { text: t('an.kingFor.' + data.proof.side, { n: data.proof.n }), side: data.proof.side } : analysisLineEval(l.score, st.turn);
+      html += `<li class="eline l${i + 1}"><span class="eev ${ev.side}">${ev.text}</span>`;
+      l.pv.slice(0, ANALYSIS_LIMITS.pvMoves).forEach((m, j) => {
+        html += `<button type="button" class="pvm" data-line="${i}" data-i="${j}">${showNotation(m)}</button>`;
+      });
+      html += '</li>';
+    });
+    html += '</ol>';
+  }
+  if (!block || block === 'an.engineOff') {
+    html += `<div class="engopts"><span class="lab">${t('an.lines')}</span>`;
+    for (const n of [1, 2, 3]) html += `<button type="button" class="engn${n === prefs.lines ? ' on' : ''}" data-lines="${n}" aria-pressed="${n === prefs.lines}">${n}</button>`;
+    html += `<label class="engtoggle"><input type="checkbox" id="an-arrows"${prefs.arrows ? ' checked' : ''}> <span>${t('an.arrows')}</span></label></div>`;
+  }
+  panel.innerHTML = html;
+  panel.hidden = false;
+  panel.classList.toggle('open', analysisExpanded);
+  analysisLinesShown = shownLines.map((l) => l.pv.slice(0, ANALYSIS_LIMITS.pvMoves));
+  arrows.innerHTML = prefs.arrows && !block && !selection ? analysisArrowsSvg(shownLines.map((l) => l.pv[0]), st.config.size) : '';
+}
+
+let analysisLinesShown = []; // the lines in the panel (notation), for a click on one of their moves
+
+/** The board overlay: an arrow for each line's first move (the first line strongest), "+" on a placement square. */
+function analysisArrowsSvg(firstMoves, n) {
+  const S = n * CELL;
+  const centre = (sq) => {
+    const i = squareIndex(sq, n);
+    return { x: (i % n) * CELL + CELL / 2, y: (n - 1 - Math.floor(i / n)) * CELL + CELL / 2 };
+  };
+  let svg = `<svg viewBox="0 0 ${S} ${S}"><defs><marker id="anhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f0b429"/></marker></defs>`;
+  const drawn = new Set();
+  firstMoves.forEach((text, i) => {
+    if (!text || drawn.has(text)) return;
+    drawn.add(text);
+    const cls = `anarrow a${i + 1}`;
+    const place = /^\+([a-h][1-8])$/.exec(text);
+    if (place) {
+      const c = centre(place[1]);
+      svg += `<g class="${cls}" data-move="${text}"><circle cx="${c.x}" cy="${c.y}" r="24"/><path d="M${c.x - 13} ${c.y}h26M${c.x} ${c.y - 13}v26"/></g>`;
+      return;
+    }
+    const m = /^(\d+)?([a-h][1-8])-([a-h][1-8])/.exec(text);
+    if (!m) return;
+    const a = centre(m[2]);
+    const b = centre(m[3]);
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const ux = (b.x - a.x) / len;
+    const uy = (b.y - a.y) / len;
+    // from the tower's edge to just short of the target's centre, so the head does not hide the target tower
+    const x1 = a.x + ux * 18;
+    const y1 = a.y + uy * 18;
+    const x2 = b.x - ux * 22;
+    const y2 = b.y - uy * 22;
+    svg += `<g class="${cls}" data-move="${text}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#anhead)"/>`;
+    if (m[1]) {
+      // only the top disks move: how many, in a badge at the start of the arrow
+      svg += `<g class="ancount"><circle cx="${a.x}" cy="${a.y}" r="14"/><text x="${a.x}" y="${a.y + 0.5}">${m[1]}</text></g>`;
+    }
+    svg += '</g>';
+  });
+  return svg + '</svg>';
+}
+
+/** A click in the engine panel. */
+function onEngineClick(e) {
+  const b = e.target.closest('button, input');
+  if (!b || !analysisView) return;
+  if (b.id === 'an-run') {
+    const lines = analysisPrefs().lines;
+    const key = `${analysisPositionKey(session.state)}#${lines}`;
+    if (analysisRun) {
+      analysisStoppedKey = key;
+      analysisEngineStop(false);
+    } else {
+      analysisStoppedKey = null;
+      // a finished or stopped analysis of this position starts again from the beginning (deeper with the kept table)
+      if (analysisCache.isFinal(analysisPositionKey(session.state), lines)) analysisCache.map.delete(analysisPositionKey(session.state));
+    }
+    render();
+  } else if (b.id === 'an-expand') {
+    analysisExpanded = !analysisExpanded;
+    render();
+  } else if (b.dataset.lines) {
+    setAnalysisPref('lines', Number(b.dataset.lines));
+    render();
+  } else if (b.classList.contains('pvm')) {
+    const line = analysisLinesShown[Number(b.dataset.line)];
+    if (line) session.playLine(line.slice(0, Number(b.dataset.i) + 1));
+  }
+}
+
+function onEngineChange(e) {
+  if (e.target.id === 'an-engine') {
+    setAnalysisPref('engine', e.target.checked);
+    analysisStoppedKey = null;
+    render();
+  } else if (e.target.id === 'an-arrows') {
+    setAnalysisPref('arrows', e.target.checked);
+    render();
+  }
 }
 
 function onServerEvent(msg) {
@@ -1351,13 +1622,19 @@ function botWorkerOrNull() {
     if (typeof Worker === 'undefined' || typeof BOT_WORKER_SOURCE !== 'string') throw new Error('no worker');
     if (!botWorkerUrl) botWorkerUrl = URL.createObjectURL(new Blob([BOT_WORKER_SOURCE], { type: 'text/javascript' }));
     botWorker = new Worker(botWorkerUrl);
-    botWorker.onmessage = (ev) => (ev.data && ev.data.type === 'refutation' ? onRefuteAnswer(ev.data) : onBotAnswer(ev.data));
+    botWorker.onmessage = (ev) => {
+      const type = ev.data && ev.data.type;
+      if (type === 'analysis' || type === 'analysisError') onAnalysisAnswer(ev.data);
+      else if (type === 'refutation') onRefuteAnswer(ev.data);
+      else onBotAnswer(ev.data);
+    };
     botWorker.onerror = (ev) => {
       if (ev && ev.preventDefault) ev.preventDefault();
       // the worker could not run: from now on the page thinks itself, starting with this position again
       stopBotWorker();
       botNoWorker = true;
       botJob = null;
+      analysisRun = null;
       if (refuteJob) setTimeout(() => puzzleRefuteOnPage(refuteJob), 0); // the puzzle answer too
       if (session) render();
     };
@@ -1372,6 +1649,7 @@ function stopBotWorker() {
   if (botWorker) botWorker.terminate();
   botWorker = null;
   botTableFor = null;
+  analysisRun = null; // an analysis in it ends too (the next render starts it again where wanted)
 }
 
 /** Starts or drops the computer's search so that it matches the session on screen. Called after every render. */
@@ -2212,6 +2490,8 @@ function render() {
   renderMovesSheet();
   syncWakeLock();
   renderNet();
+  analysisEngineSync(); // the analysis board's engine, panel, estimate bar and arrows (hidden on every other screen)
+  renderEngine();
   if (!session.state) {
     renderNotReady();
     return;
@@ -3227,11 +3507,14 @@ function bindEvents() {
     if (document.querySelector('.top.menuopen') && !e.target.closest('#btn-menu')) setMenu(false);
   });
   byId('moves-toggle').addEventListener('click', () => setMovesSheet(!movesSheet));
+  byId('enginepanel').addEventListener('click', onEngineClick);
+  byId('enginepanel').addEventListener('change', onEngineChange);
   byId('sheetback').addEventListener('click', () => setMovesSheet(false));
   byId('step-down').addEventListener('click', () => selection && setCount(Math.max(1, selection.count - 1)));
   byId('step-up').addEventListener('click', () => selection && setCount(selection.count + 1));
   byId('step-cancel').addEventListener('click', () => setCount(0));
   document.addEventListener('visibilitychange', () => {
+    analysisVisibility();
     if (session) syncWakeLock();
   });
   board.addEventListener('mouseover', onBoardHover);
