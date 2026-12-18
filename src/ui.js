@@ -18,7 +18,7 @@ import { LobbyConnection, lobbyToken } from './lobby-client.js';
 import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
-import { puzzleProgress, recordPuzzleHints, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
+import { puzzleProgress, recordPuzzleHints, puzzleRefutation, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -1011,13 +1011,14 @@ function botWorkerOrNull() {
     if (typeof Worker === 'undefined' || typeof BOT_WORKER_SOURCE !== 'string') throw new Error('no worker');
     if (!botWorkerUrl) botWorkerUrl = URL.createObjectURL(new Blob([BOT_WORKER_SOURCE], { type: 'text/javascript' }));
     botWorker = new Worker(botWorkerUrl);
-    botWorker.onmessage = (ev) => onBotAnswer(ev.data);
+    botWorker.onmessage = (ev) => (ev.data && ev.data.type === 'refutation' ? onRefuteAnswer(ev.data) : onBotAnswer(ev.data));
     botWorker.onerror = (ev) => {
       if (ev && ev.preventDefault) ev.preventDefault();
       // the worker could not run: from now on the page thinks itself, starting with this position again
       stopBotWorker();
       botNoWorker = true;
       botJob = null;
+      if (refuteJob) setTimeout(() => puzzleRefuteOnPage(refuteJob), 0); // the puzzle answer too
       if (session) render();
     };
   } catch (e) {
@@ -1113,7 +1114,13 @@ function openComputerChoice() {
 // ------------------------------------------------------------------------------------------------
 
 const PUZZLE_REPLY_MS = 450; // the defender's reply comes after this pause, so the player sees it
-const PUZZLE_WRONG_MS = 900; // a wrong move is shown this long, then taken back
+// A wrong move stays on the board and the opponent's answer (puzzles.js puzzleRefutation) is worked out in the bot's
+// worker, so the page never freezes: a waiting sign after PUZZLE_REFUTE_WAIT_MS, and after PUZZLE_REFUTE_MS the worker
+// is stopped and only Try again is offered. Without workers it runs on the page with a small node budget.
+const PUZZLE_REFUTE_WAIT_MS = 500;
+const PUZZLE_REFUTE_MS = 3000;
+const PUZZLE_REFUTE_PAGE_NODES = 200000;
+let refuteJob = null; // { id, session, startedAt, why, waitTimer, limitTimer }
 const PUZZLE_HASH = /^#puzzle\/([0-9a-f]{10})$/;
 let puzzleView = null; // { review, resetAsk, note, timer }
 let puzzleList = null; // every puzzle known to the page (embedded, then the full file)
@@ -1213,6 +1220,7 @@ function startPuzzle(p, note = '') {
   const review = puzzleReviewMode();
   leaveOnline(false);
   clearTimeout(puzzleView && puzzleView.timer);
+  cancelRefute();
   session = new PuzzleSession(p);
   puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false };
   const pr = puzzleProgressGet();
@@ -1239,6 +1247,7 @@ function startPuzzle(p, note = '') {
 function leavePuzzles() {
   if (!puzzleView) return;
   clearTimeout(puzzleView.timer);
+  cancelRefute();
   puzzleView = null;
   if (location.hash) history.replaceState(null, '', `${location.pathname}${location.search}`);
 }
@@ -1251,10 +1260,8 @@ function puzzleAfterMove(res) {
   if (!res.right) {
     pr.attempts[id] = (pr.attempts[id] || 0) + 1;
     puzzleProgressSave();
-    setNotice(t(res.why === 'unknown' ? 'pz.unknown' : 'pz.wrong'));
-    puzzleView.timer = setTimeout(() => {
-      if (session === s) s.takeBackWrong();
-    }, PUZZLE_WRONG_MS);
+    setNotice('');
+    puzzleRefuteStart(s, res.why);
     return;
   }
   if (s.solved) return puzzleSolved();
@@ -1263,6 +1270,81 @@ function puzzleAfterMove(res) {
     if (session !== s) return;
     s.playReply();
   }, PUZZLE_REPLY_MS);
+}
+
+/** Asks the worker for the opponent's answer to the wrong move on the board (session phase 'wrong'). */
+function puzzleRefuteStart(s, why) {
+  cancelRefute();
+  const job = { id: ++botSeq, session: s, startedAt: performance.now(), why, waitTimer: 0, limitTimer: 0 };
+  refuteJob = job;
+  job.waitTimer = setTimeout(() => {
+    if (refuteJob !== job || !puzzleView) return;
+    puzzleView.waiting = true;
+    render();
+  }, PUZZLE_REFUTE_WAIT_MS);
+  job.limitTimer = setTimeout(() => {
+    if (refuteJob !== job) return;
+    stopBotWorker(); // still searching: stop it (the next search makes a new worker)
+    puzzleRefuteDone(job, { kind: 'none', timeout: true });
+  }, PUZZLE_REFUTE_MS);
+  const worker = botWorkerOrNull();
+  if (worker) worker.postMessage({ type: 'refute', id: job.id, puzzle: s.puzzle, played: s.wrongMove.played, move: s.wrongMove.move });
+  else setTimeout(() => puzzleRefuteOnPage(job), 0);
+}
+
+/** Without a worker: the answer on the page itself, with a node budget small enough not to freeze it. */
+function puzzleRefuteOnPage(job) {
+  if (refuteJob !== job) return;
+  const t0 = performance.now();
+  let result;
+  try {
+    result = puzzleRefutation(job.session.puzzle, job.session.wrongMove.played, job.session.wrongMove.move, { maxNodes: PUZZLE_REFUTE_PAGE_NODES });
+  } catch (e) {
+    result = { kind: 'none' };
+  }
+  onRefuteAnswer({ type: 'refutation', id: job.id, result, ms: Math.round(performance.now() - t0) });
+}
+
+function onRefuteAnswer(msg) {
+  if (!msg || !refuteJob || msg.id !== refuteJob.id) return; // an answer for a position that is gone
+  byId('board').dataset.refuteMs = String(msg.ms); // the time the search took (read by the browser test)
+  puzzleRefuteDone(refuteJob, msg.result);
+}
+
+/** Plays the answer (or none), at least PUZZLE_REPLY_MS after the wrong move so that the move is seen first. */
+function puzzleRefuteDone(job, result) {
+  clearTimeout(job.waitTimer);
+  clearTimeout(job.limitTimer);
+  if (refuteJob === job) refuteJob = null;
+  const s = job.session;
+  if (session !== s || !puzzleView) return;
+  const r = result && result.kind === 'none' && job.why === 'unknown' ? { ...result, unknown: true } : result;
+  const wait = Math.max(0, job.startedAt + PUZZLE_REPLY_MS - performance.now());
+  clearTimeout(puzzleView.timer);
+  puzzleView.timer = setTimeout(() => {
+    if (session !== s || !puzzleView) return;
+    puzzleView.waiting = false;
+    s.refute(r);
+  }, wait);
+}
+
+/** Drops the search for an answer (Try again, another puzzle, Show solution); a search still running is stopped. */
+function cancelRefute() {
+  if (!refuteJob) return;
+  clearTimeout(refuteJob.waitTimer);
+  clearTimeout(refuteJob.limitTimer);
+  refuteJob = null;
+  if (!botNoWorker) stopBotWorker();
+  if (puzzleView) puzzleView.waiting = false;
+}
+
+/** Try again after a wrong move: the puzzle from its starting position (wrong moves and hints still count). */
+function puzzleTryAgain() {
+  cancelRefute();
+  clearTimeout(puzzleView.timer);
+  setNotice('');
+  pulsePly = -1;
+  session.restart();
 }
 
 function puzzleSolved() {
@@ -1293,6 +1375,7 @@ function puzzleSetBand(band) {
 function puzzleShowSolution() {
   const s = session;
   clearTimeout(puzzleView.timer);
+  cancelRefute();
   recordPuzzleHints(puzzleProgressGet(), s.puzzle.id, PUZZLE_HINT_STEPS.solution);
   puzzleProgressSave();
   const step = () => {
@@ -1411,16 +1494,19 @@ function renderPuzzlePanel() {
 function renderPuzzleActions() {
   const el = byId('mactions');
   const s = session;
-  const playing = s.phase === 'play' || s.phase === 'wrong' || s.phase === 'reply';
-  // one button for both hint steps: "Hint" (the goal), then "Second hint" (the tower to move)
+  const playing = s.phase === 'play' || s.phase === 'wrong' || s.phase === 'reply' || s.phase === 'refuted';
+  // one button for both hint steps: "Hint" (the goal), then "Second hint" (the tower to move; after a wrong move it
+  // first goes back to the position before it)
   const second = s.hintLevel >= 1;
-  const hintOn = second ? s.hintLevel < 2 && s.phase === 'play' : playing;
+  const hintOn = second ? s.hintLevel < 2 && (s.phase === 'play' || s.phase === 'refuted') : playing;
   el.innerHTML =
     `<button type="button" data-pz="hint"${hintOn ? '' : ' disabled'}>${t(second ? 'btn.hint2' : 'btn.hint')}</button>` +
     `<button type="button" data-pz="solution"${playing ? '' : ' disabled'}>${t('btn.solution')}</button>` +
     (s.solved || s.phase === 'shown'
       ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>`
-      : `<button type="button" data-pz="skip">${t('btn.skip')}</button>`);
+      : s.phase === 'refuted'
+        ? `<button type="button" class="primary" data-pz="again">${t('btn.retry')}</button><button type="button" data-pz="skip">${t('btn.skip')}</button>`
+        : `<button type="button" data-pz="skip">${t('btn.skip')}</button>`);
 }
 
 function renderPuzzleStatus() {
@@ -1429,8 +1515,19 @@ function renderPuzzleStatus() {
   let html;
   if (s.solved) html = `<span class="chip ${p.side}"></span><strong>${t('pz.solved')}</strong>`;
   else if (s.phase === 'shown') html = `<span class="chip ${p.side}"></span><strong>${t(s.revealMore ? 'pz.showing' : 'pz.shown')}</strong>`;
+  else if (s.phase === 'refuted') html = `<span class="chip ${p.side}"></span><strong class="pzrefuted">${t(puzzleRefutedKey(s.refutation))}</strong>`;
+  else if (s.phase === 'wrong' && puzzleView.waiting) html = `<span class="spinner" aria-hidden="true"></span><strong>${t('pz.thinking')}</strong>`;
   else html = `<span class="chip ${p.side}"></span><strong>${puzzleHeadline(p)}</strong>`;
   byId('status').innerHTML = html;
+}
+
+/** The message after a wrong move; none of them tells the puzzle's goal. */
+function puzzleRefutedKey(r) {
+  const kind = r ? r.kind : 'none';
+  if (kind === 'reply') return 'pz.refuted';
+  if (kind === 'slower') return 'pz.slower';
+  if (kind === 'over') return 'pz.endsGame';
+  return r && r.unknown ? 'pz.unknown' : 'pz.wrong';
 }
 
 function renderPuzzleBanner() {
@@ -1456,6 +1553,7 @@ function onPuzzleClick(b) {
   else if (what === 'solution') puzzleShowSolution();
   else if (what === 'skip' || what === 'next') puzzleNext();
   else if (what === 'retry') puzzleRetry();
+  else if (what === 'again') puzzleTryAgain();
   else if (what === 'reset') {
     puzzleView.resetAsk = true;
     render();
@@ -2220,7 +2318,8 @@ function defaultHint() {
   const st = session.state;
   if (puzzleView) {
     if (session.viewing) return t('hint.viewing');
-    if (session.phase === 'reply') return t('pz.replying');
+    if (session.phase === 'reply' || session.phase === 'wrong') return t('pz.replying');
+    if (session.phase === 'refuted') return t('pz.againHint');
     if (session.phase === 'solved' || session.phase === 'shown') return t('pz.hintDone');
   }
   if (replayView) return t('hint.replay');
@@ -2289,6 +2388,7 @@ function onBoardClick(e) {
     return;
   }
   if (!session.canMove(st.turn)) {
+    if (puzzleView && session.phase === 'refuted') setNotice(t('pz.againHint'));
     if (vsBot()) setNotice(errText('NOT_YOUR_TURN'));
     const me = online && session.localPlayer;
     if (me === 'r' || me === 'w') setNotice(errText(waitingForOpponent() ? 'WAITING_FOR_OPPONENT' : !session.connected ? 'OFFLINE' : session.pending ? 'PENDING' : st.turn !== me ? 'NOT_YOUR_TURN' : 'NOT_READY'));
@@ -2398,6 +2498,12 @@ function onKeyDown(e) {
     return;
   }
   if (mod || e.altKey) return;
+  // Try again after a wrong move on the Puzzles screen (unless a button or field has the keyboard focus)
+  if (k === 'Enter' && puzzleView && session.phase === 'refuted' && !/^(BUTTON|INPUT|TEXTAREA|SELECT|A)$/.test(tag || '')) {
+    e.preventDefault();
+    puzzleTryAgain();
+    return;
+  }
   if (k === 'Escape') {
     if (selection) {
       selection = null;
