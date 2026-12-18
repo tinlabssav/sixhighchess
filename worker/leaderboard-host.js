@@ -35,7 +35,6 @@ const AWARD = 'a:';
 const TOKEN_COUNT = 't:';
 const ADDR_COUNT = 'd:';
 const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
 
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 const isHash = (h) => typeof h === 'string' && /^[0-9a-f]{32}$/.test(h);
