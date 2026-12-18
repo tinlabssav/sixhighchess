@@ -130,8 +130,8 @@ there; the horizon makes it harder, but less than finding several moves). Bands:
 "Puzzles" on the front page opens the puzzle screen on the normal board, with the normal move input.
 At first only whose turn it is is shown ("Red to move"); the goal ("build a King in 2 moves", "find the only move that
 does not lose") appears after the first **Hint**, or once the puzzle is solved or its solution shown. A right move stays and the defender's best reply follows after a short pause; after the last move, "Solved".
-A wrong move: "That is not it. Try again." (neutral: it does not give the goal away), shown for a moment and taken
-back. Hint, two steps: the first shows the goal; **Second hint** highlights the tower the solution starts from (or says
+A wrong move stays on the board and the opponent's best answer is played, with "That move has a good answer." (neutral:
+it does not give the goal away); see "Wrong moves" below. Hint, two steps: the first shows the goal; **Second hint** highlights the tower the solution starts from (or says
 to place a disk). "Solved at the first try" allows the first hint (the goal used to be shown from the start) but not
 the second hint or the solution. Show solution: plays it through; the puzzle then does not count as solved. Skip,
 Next, Try again. Difficulty choice (Easy, Medium, Hard); puzzles come easiest first, unsolved ones first.
@@ -141,6 +141,32 @@ uniqueness rule above that is the main line's move except at the last step), and
 reply is the solver's best defence. Measured: median 0.3 ms per check, slowest 176 ms (Node 22 on a loaded 4-core
 machine, every legal first move of every win puzzle); a check stops after 3 million positions and then counts as wrong
 ("could not be checked in time"), which never happened in the measurement.
+
+### Wrong moves
+A move that is not accepted is not taken back. `puzzleRefutation` (src/puzzles.js, the shared solver) finds the
+opponent's answer, which is played on the board as usual:
+- **Win puzzle** (the player has `left` moves): a reply after which the puzzle's side has no forced King within
+  `left - 1` moves. Preferred, in this order: a reply that builds the opponent's King at once; one after which the
+  opponent forces a King itself (within 2 of its moves, fewest first); one after which the puzzle's side cannot win even
+  within `left` moves (when `left + 1 <= 4`); else the first refuting reply in move order. The search first finds one
+  refuting reply (the whole budget may go to this), then spends at most a quarter of the budget on each of the better
+  choices, so a hard position still gets a good answer quickly.
+- **Defend puzzle**: the first move of the opponent's shortest forced King (within 4 of its moves).
+- A move that **wins, but not in the fewest moves** (checked when `left + 1 <= 4`): no answer; "That move wins too, but
+  not in the fewest moves."
+- A move that **ends the game** (builds the opponent's King, or a repetition draw): "That move ends the game."
+
+Then **Try again** (also Enter) starts the puzzle from its position again; the wrong move still counts in `attempts`
+and against "Solved at the first try". Hint, Second hint and Show solution stay available (the second hint and the
+solution first go back to the position before the wrong move), and the history buttons step through the moves.
+
+The page runs the search in the bot's Web Worker (message `refute`), so it never freezes: a small waiting sign after
+0.5 s; after 3 s the worker is stopped and the page shows "That is not it. Try again." with Try again. Without workers
+it runs on the page with a budget of 200,000 positions. Measured (every puzzle, about four wrong moves at each of the
+player's steps of the main line, 2,084 moves): an answer for all of them, median 0.7 ms, 99% under 110 ms, slowest 614 ms
+(Node 22, a defend puzzle of 8 plies); the same move took about 510 ms in headless Chromium. `test/puzzle-refute.test.js`
+checks a sample of answers independently (legal by the engine, refuting by a naive minimax for one move ahead, else by a
+separate solver).
 
 Progress stays in the browser: `turrifex.puzzles.v1` in localStorage, `{solved: {id: true}, attempts: {id: wrong
 moves}, hints: {id: steps}, band, bad: {id: true}}`; hints is the most hint steps ever used on the puzzle (0 none, 1 the

@@ -402,3 +402,8 @@ label.stacked { display: block; margin: 12px 0 6px; }
   .ngbody { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .nglabel { margin-top: 8px; }
 }
+
+/* Puzzles: the small waiting sign while the opponent's answer to a wrong move is worked out (over half a second) */
+.spinner { align-self: center; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted); border-top-color: transparent; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }

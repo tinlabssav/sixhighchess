@@ -267,7 +267,7 @@ no bot games online, no bots in the lobby, no ratings.
   clock (at least 20 ms). A new iteration starts only while less than 45 % of the budget is used, and the search
   stops at the budget (it reads the clock every 1024 positions). The page adds a pause so that a move appears at the
   earliest 400 ms after the request (none when the computer has less than 10 s), counted on the computer's clock.
-- `src/bot-worker.js`: the Web Worker's message handler (`think` -> `move`). In `dist/index.html` the worker runs the
+- `src/bot-worker.js`: the Web Worker's message handler (`think` -> `move`; for the Puzzles screen `refute` -> `refutation`). In `dist/index.html` the worker runs the
   page's own script, started from a Blob URL of its text (`BOT_WORKER_SOURCE`, set by `build.mjs` from
   `document.currentScript`): no second copy of the engine, and it works from `file://`. Without a document the script
   only answers worker messages. If workers are unavailable the page thinks itself with at most 300 ms.
@@ -347,11 +347,14 @@ Details, rules and the mining log: PUZZLES.md.
   page shares one script scope).
 - `src/puzzles.js`: puzzle format and helpers (pure): replay from the move list, id (cyrb53 hash of configuration and
   moves), the 8 board symmetries and the canonical key, the "obvious King in 1" filter, `PuzzlePlay` (checks a player's
-  move with the solver, the defender's reply: the stored main line, or the solver's best defence off it), order within
+  move with the solver, the defender's reply: the stored main line, or the solver's best defence off it),
+  `puzzleRefutation` (the opponent's answer to a move that is not accepted, PUZZLES.md "Wrong moves"), order within
   a band and the cleaned progress object. `PUZZLE_STORAGE_KEY` = `turrifex.puzzles.v1`.
 - `src/puzzle-session.js`: `PuzzleSession`, one puzzle with the session interface (like `ReplaySession`), so the page
-  draws it and takes moves as usual. Phases: play, reply (the page plays the reply after 450 ms), wrong (shown 900 ms,
-  then taken back), solved, shown (Show solution). No timers inside: the page drives them.
+  draws it and takes moves as usual. Phases: play, reply (the page plays the reply after 450 ms), wrong (the move stays while the
+  page works out the answer), refuted (the answer is on the board: `refute(result)`; `restart()` is Try again,
+  `backToPlay()` goes back to before the wrong move), solved, shown (Show solution). No timers inside: the page
+  drives them. The page asks the bot's worker for the answer (`src/bot-worker.js`, message `refute`), with a 3 s limit.
 - `src/ui.js`, section "Puzzles": the Puzzles button, `#puzzles` / `#puzzle/<id>` addresses, the panel in the right
   column (task, difficulty, progress, disks in hand, review tools with `?review`), the actions under the move list,
   the Solved / Solution shown card, progress in localStorage.

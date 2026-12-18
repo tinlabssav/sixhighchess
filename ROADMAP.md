@@ -143,6 +143,9 @@ Front page and dialog redesign (December 2026, after milestone 9):
 - Measured: no game window is taller than the screen at 1280x720 or 1024x600 in any of the six languages (tallest:
   Russian Play against Computer with Marathon and Custom time, 544 px at 1024x600); on a phone that window's body
   scrolls when Custom is open.
+- Decided: a wrong puzzle move is not taken back; the opponent's best answer (shared solver, in the bot's worker, 3 s
+  limit) is played, with a neutral message and Try again (Enter). A slower win gets its own message and no answer.
+  Measured: slowest answer 614 ms in Node, about 510 ms in the browser (PUZZLES.md, "Wrong moves").
 
 Open before public launch: rights to the name Six MaKING; Abolition font licence; review of the Privacy Policy and Terms
 of Use (drafts in src/legal.js) and the details in src/site-config.js.

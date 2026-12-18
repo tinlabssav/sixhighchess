@@ -5,7 +5,8 @@
 //   terminal 2:  npm run test:e2e
 // Separate browser contexts play the roles of a normal window, a private window and a spectator. Milestone 7: a
 // finished game opened in a fresh private window (replay), Copy/Download game, and Load game in the offline page.
-// Puzzles: the puzzle screen, a solved puzzle, a wrong move, hint, solution, progress after a reload, review mode.
+// Puzzles: the puzzle screen, a solved puzzle, a wrong move answered by the opponent, Try again, a slower win, hint,
+// solution, progress after a reload, review mode.
 // Front page: the first-visit "Your name" window (and that links skip it), the five boxes and their windows (rows,
 // closing by X, Esc and a click outside, remembered values, heights in German and Russian), the title and N returning
 // to the front page (with a confirmation during a local game), the puzzles' hint steps and the arrow key default.
@@ -187,10 +188,10 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   assert.match(await O.textContent('#rules-body'), /↓ adds a disk and ↑ takes one away/);
   step('old saved settings: moved to "Up: fewer disks" once, the name kept as confirmed, the old choices carried into the windows');
 
-  // Puzzles: solve one, a wrong move is taken back, hint, show solution, progress survives a reload, review mode,
+  // Puzzles: a wrong move is answered, Try again, solve it, hint, show solution, progress survives a reload, review mode,
   // and the offline page has puzzles of its own
   {
-    const { puzzleState } = await import('../src/puzzles.js');
+    const { puzzleState, puzzleRefutation } = await import('../src/puzzles.js');
     const { legalMoves, formatMove } = await import('../src/engine.js');
     const file = JSON.parse(require('node:fs').readFileSync(path.resolve(__dirname, '../puzzles/classic.json'), 'utf8'));
     const winP = file.puzzles.find((x) => x.type === 'win' && x.n >= 2) || file.puzzles.find((x) => x.type === 'win');
@@ -235,12 +236,29 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
       await P.keyboard.press('Escape');
       step('arrow keys by default: Up selects one disk fewer, Down one more');
     }
-    const wrong = legalMoves(start).map((m) => formatMove(start, m)).find((n) => n !== winP.line[0]);
+    // a wrong move (one the opponent can answer): it stays, the answer is played, the goal is still not given away
+    const wrong = legalMoves(start).map((m) => formatMove(start, m))
+      .find((n) => n !== winP.line[0] && puzzleRefutation(winP, [], n).kind === 'reply');
+    const answer = puzzleRefutation(winP, [], wrong).move;
     await playMove(P, wrong);
-    await P.waitForFunction(() => document.querySelector('#notice').textContent === 'That is not it. Try again.');
-    assert.match(await P.innerText('#status'), /^(Red|White) to move$/); // a wrong move does not give the goal away
-    await moveCount(P, 1); // shown for a moment...
-    await moveCount(P, 0); // ...then taken back
+    await P.waitForFunction(() => document.querySelector('#status').textContent === 'That move has a good answer.');
+    await moveCount(P, 2); // the wrong move and the answer stay on the board
+    assert.equal(await P.$$eval('#moves .mv', (els) => els[els.length - 1].textContent), answer.replace('#', '♚︎'));
+    assert.ok(!/King|lose/.test(await P.innerText('#status') + await P.innerText('.puzzlepanel')));
+    assert.ok(await P.isVisible('[data-pz="again"].primary'));
+    assert.equal(await P.textContent('[data-pz="again"]'), 'Try again');
+    assert.ok(!(await P.isDisabled('[data-pz="hint"]')) && !(await P.isDisabled('[data-pz="solution"]')));
+    await P.mouse.move(2, 2); // off the board (the square under the mouse is described there otherwise)
+    await P.waitForFunction(() => document.querySelector('#hint').textContent === 'Press Try again (or Enter) to start the puzzle again.');
+    const refuteMs = [Number(await P.$eval('#board', (e) => e.dataset.refuteMs))];
+    await P.keyboard.press('ArrowLeft'); // the history controls still step through the moves
+    await P.waitForFunction(() => /^Viewing an earlier position/.test(document.querySelector('#hint').textContent));
+    await P.keyboard.press('ArrowRight');
+    await P.keyboard.press('Enter'); // Try again
+    await moveCount(P, 0);
+    assert.match(await P.innerText('#status'), /^(Red|White) to move$/);
+    assert.equal(await P.evaluate((id) => JSON.parse(localStorage.getItem('turrifex.puzzles.v1')).attempts[id], winP.id), 1);
+    step(`a wrong move stays, the opponent's answer is played (${refuteMs[0]} ms), Enter (Try again) starts the puzzle again`);
     assert.equal(await P.textContent('[data-pz="hint"]'), 'Hint');
     await P.click('[data-pz="hint"]');
     await P.waitForFunction(() => /to move: build a King in \d moves?$/.test(document.querySelector('#status').textContent));
@@ -258,10 +276,74 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
     }
     await P.waitForFunction(() => document.querySelector('#status').textContent === 'Solved');
     assert.ok(await P.isVisible('#banner [data-pz="next"]'));
-    step('a puzzle: a wrong move is refused and taken back, the hint shows where to start, the right moves get replies, then "Solved"');
+    step('after Try again: the hint shows where to start, the right moves get replies, then "Solved"');
 
-    await P.reload();
+    // the slowest answer measured in Node (a defend puzzle of 8 plies): timed in the browser too, and the waiting sign
+    const slow = file.puzzles.find((x) => x.id === '45263a9ae1');
+    if (slow) {
+      await P.goto(`${BASE}/#puzzle/${slow.id}`);
+      await P.waitForFunction((id) => location.hash === '#puzzle/' + id, slow.id);
+      await P.waitForFunction(() => /to move$/.test(document.querySelector('#status').textContent));
+      const r = puzzleRefutation(slow, [], '+b1');
+      await playMove(P, '+b1');
+      await P.waitForFunction(() => document.querySelector('#status').textContent === 'That move has a good answer.');
+      await moveCount(P, 2);
+      refuteMs.push(Number(await P.$eval('#board', (e) => e.dataset.refuteMs)));
+      assert.equal(r.kind, 'reply');
+      await P.click('[data-pz="again"]');
+      await moveCount(P, 0);
+      step(`the slowest known answer took ${refuteMs[1]} ms in the browser (limit 3000 ms); Try again by button`);
+    }
+    // a worker that never answers: after 3 s the page gives up and offers Try again with a plain message
+    {
+      const Q = await page('puzzles-timeout');
+      await Q.addInitScript(() => {
+        window.Worker = class {
+          postMessage() {}
+          terminate() {}
+        };
+      });
+      await Q.goto(`${BASE}/#puzzle/${winP.id}`);
+      await Q.waitForFunction(() => /to move$/.test(document.querySelector('#status').textContent));
+      const t0 = Date.now();
+      await playMove(Q, wrong);
+      await Q.waitForFunction(() => document.querySelector('#status').textContent === 'Looking for the opponent\'s answer…');
+      assert.ok(await Q.isVisible('#status .spinner'));
+      await Q.waitForFunction(() => document.querySelector('#status').textContent === 'That is not it. Try again.', null, { timeout: 6000 });
+      const waited = Date.now() - t0;
+      assert.ok(waited >= 2900 && waited < 5000, `gave up after ${waited} ms`);
+      await moveCount(Q, 1); // the wrong move stays, no answer
+      await Q.click('[data-pz="again"]');
+      await moveCount(Q, 0);
+      await Q.close();
+      step('no answer within 3 s: a waiting sign after half a second, then a plain message and Try again');
+    }
+    // a move that wins, but not in the fewest moves: its own message, no answer, Try again
+    const slowerP = file.puzzles.filter((x) => x.type === 'win' && x.n <= 2).map((x) => {
+      const st = puzzleState(x);
+      const m = legalMoves(st).map((mv) => formatMove(st, mv)).find((n) => n !== x.line[0] && puzzleRefutation(x, [], n).kind === 'slower');
+      return m ? { p: x, m } : null;
+    }).find(Boolean);
+    if (slowerP) {
+      await P.goto(`${BASE}/#puzzle/${slowerP.p.id}`);
+      await P.waitForFunction((id) => location.hash === '#puzzle/' + id, slowerP.p.id);
+      await P.waitForFunction(() => /to move$/.test(document.querySelector('#status').textContent));
+      await playMove(P, slowerP.m);
+      await P.waitForFunction(() => document.querySelector('#status').textContent === 'That move wins too, but not in the fewest moves.');
+      await moveCount(P, 1);
+      assert.ok(await P.isVisible('[data-pz="again"]'));
+      await P.keyboard.press('Enter');
+      await moveCount(P, 0);
+      step('a slower win: its own message, no answer, Try again');
+    }
+
+    await P.goto(`${BASE}/#puzzle/${winP.id}`);
     await P.waitForFunction((id) => location.hash === '#puzzle/' + id, winP.id);
+    await P.reload();
+    await P.waitForFunction((id) => location.hash === '#puzzle/' + id, winP.id, { timeout: 5000 }).catch(async (e) => {
+      console.log('hash is', await P.evaluate(() => location.href), 'want', winP.id);
+      throw e;
+    });
     const prog = await P.evaluate(() => JSON.parse(localStorage.getItem('turrifex.puzzles.v1')));
     assert.equal(prog.solved[winP.id], true);
     assert.equal(prog.attempts[winP.id], 1);
