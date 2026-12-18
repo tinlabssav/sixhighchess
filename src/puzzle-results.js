@@ -34,7 +34,7 @@ export const PUZZLE_RESULT_LIMITS = Object.freeze({
   entryMs: RETENTION.leaderboardEntryMs,
 });
 
-/** A puzzle token: 16-64 characters of A-Z a-z 0-9 _ - (the page makes 22 from 16 random bytes). */
+/** A puzzle token: 16-64 characters of A-Z a-z 0-9 _ - (the page makes 24 with crypto.getRandomValues, src/online.js newToken). */
 export const PUZZLE_RESULT_TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
 /** A puzzle id (src/puzzles.js puzzleId). */
 export const PUZZLE_RESULT_ID = /^[0-9a-f]{10}$/;

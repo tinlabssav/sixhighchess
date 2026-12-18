@@ -174,8 +174,20 @@ separate solver).
 Progress stays in the browser: `turrifex.puzzles.v1` in localStorage, `{solved: {id: true}, attempts: {id: wrong
 moves}, hints: {id: steps}, band, bad: {id: true}}`; hints is the most hint steps ever used on the puzzle (0 none, 1 the
 goal, 2 the tower, 3 the solution shown; `PUZZLE_HINT_STEPS` in src/puzzles.js), and a solved puzzle without hints gets 0,
-for later features. "Reset progress" forgets solved puzzles, attempts and hints. No account, no server, no
-analytics. Addresses: `#puzzles` opens the screen, `#puzzle/<id>` one puzzle (works with static hosting and the
+for later features. "Reset progress" forgets solved puzzles, attempts and hints. No account, no analytics.
+Milestone 14 adds `token` (the browser's random puzzle token) and `sent` (puzzles whose result went to the server);
+Reset progress keeps both.
+
+### Who else solved it, and the leaderboard (milestone 14)
+On the site (not in the offline file) the page tells the server when a puzzle is opened and when it is finished
+(solved, or Show solution), with the moves; the server replays them through the same check the page uses and ignores
+anything else. Only after finishing does the panel show "You and N others solved this puzzle", the names of up to 10
+recent solvers (each with Report), the share who solved it without a hint and how many gave up (a number, no names).
+The Leaderboard (button in the puzzle panel and on the result card) has This week (from Monday 00:00 UTC) and All time:
+Easy 1, Medium 2, Hard 3 points, once per puzzle, for a solve with at most the first hint, and only for the browser's
+first result on the puzzle (so a puzzle whose solution was seen, or which was solved with the second hint, never gives
+points later). Settings: "Show my name in puzzle lists", "Delete my puzzle results". Server side: ARCHITECTURE.md and
+PROTOCOL.md. Addresses: `#puzzles` opens the screen, `#puzzle/<id>` one puzzle (works with static hosting and the
 offline file).
 
 ### Review mode (`?review`)

@@ -19,7 +19,7 @@ no chat at launch; server is authoritative for rules and clocks.
 | 11 | Launch prep, part 2: domain, legal review, spend alerts, name and font rights, profanity list | Safe to announce | |
 | 12 | Puzzles (Classic): miner, proof solver, Puzzles screen, review mode (PUZZLES.md) | Players can solve proved puzzles, also offline | Built; confirm on the live site |
 | 13 | Later: tournaments, Marathon puzzles, a daily puzzle | | |
-| 14 | Puzzle results: who else solved a puzzle (shown after finishing), a puzzle leaderboard (This week, All time) | Players see each other's solves and points | In progress (pull request "Puzzle results and leaderboard") |
+| 14 | Puzzle results: who else solved a puzzle (shown after finishing), a puzzle leaderboard (This week, All time) | Players see each other's solves and points | Built; confirm on the live site |
 
 Notes on milestone 1:
 - Deployed on the `turrifex` Worker (workers.dev address); the game is at `/` and the WebSocket echo test at `/echo`.
@@ -156,3 +156,18 @@ Puzzles, first batch (December 2026, milestone 12):
 
 Open before public launch: rights to the name Six MaKING; Abolition font licence; review of the Privacy Policy and Terms
 of Use (drafts in src/legal.js) and the details in src/site-config.js.
+
+Notes on milestone 14 (puzzle results and leaderboard):
+- Decided (task): one Durable Object per puzzle, one leaderboard object; one record per browser per puzzle, best result
+  kept, at most 200 per puzzle; results checked by replaying the moves; names shown only after finishing, never for
+  players who gave up; Easy 1 / Medium 2 / Hard 3 points, once per puzzle, at most the first hint, fixed at solve time;
+  This week from Monday 00:00 UTC and All time, top 50 plus your own rank; "Show my name in puzzle lists" (default on);
+  "Delete my puzzle results"; 365 days retention; Report on every shown name; nothing in the offline file.
+- My choices, to confirm: points only for the browser's first result on a puzzle (a give-up or a second-hint solve
+  first means no points later for that puzzle); Report sends at once, without a confirmation step; "gave up" means Show
+  solution (Skip is not a result); the admin's Remove entry deletes the record (puzzle) or the entry with its points
+  (leaderboard); after "Delete my puzzle results" the browser gets a new puzzle token.
+- Known gaps: without accounts a cleared browser starts as a new player (old results can only be removed by name, by
+  writing in); a player whose record was evicted from a busy puzzle (over 200) and who had given up could earn the
+  points by solving later; the per-address limit is shared by people behind one address; one leaderboard object (can
+  be split later, ARCHITECTURE.md); no profanity list yet.

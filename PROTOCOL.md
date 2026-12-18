@@ -303,7 +303,64 @@ HTTP only (no socket messages). Bodies are JSON (`Content-Type: application/json
     `404 {error: 'NO_SUCH_REPORT'}`.
   - `POST /api/admin/games/<id>/takedown`: deletes the game whatever its state (as a player's delete does, plus it is
     removed from the lobby list): `200 {ok: true, existed}`.
+  - `POST /api/admin/puzzle-entries/remove` with `{kind: 'puzzle', puzzleId, entry}` or `{kind: 'leaderboard', entry}`
+    (milestone 14): removes a reported name's record from that puzzle's list, or the entry from the leaderboard, and
+    marks its name reports `removed` and handled: `200 {ok: true, existed}`; `400 {error: 'BAD_REQUEST'}`.
+  - Name reports (milestone 14) appear in `GET /api/admin/reports` with `reason: 'puzzleName'`, `gameId: null` and
+    `{kind, puzzleId, entry, name, removed}`.
   - Anything else under `/api/admin/`: `404 {error: 'NOT_FOUND'}`; a wrong method `405 {error: 'METHOD_NOT_ALLOWED'}`.
+
+## Puzzle results and the leaderboard (milestone 14)
+HTTP only, every route `POST` with a JSON body (`Content-Type: application/json`), answers JSON with
+`Cache-Control: no-store`. Rules in `src/puzzle-results.js` (shared with the page) and `worker/puzzle-routes.js`; objects
+`PuzzleDO` (one per puzzle id, `worker/puzzle-host.js`) and `LeaderboardDO` (one, `worker/leaderboard-host.js`). Bodies
+at most 2048 bytes (16384 for `delete` and `visibility`). Not available in the offline single file.
+
+`token` is the browser's **puzzle token** (16-64 characters of `A-Z a-z 0-9 _ -`; the page makes 24 with
+`crypto.getRandomValues` and keeps it in the puzzle progress, `turrifex.puzzles.v1`). Every request first passes the
+leaderboard's gate: the token becomes a keyed hash (HMAC-SHA-256, a random key that never leaves the object) and the
+request is counted, at most 240 an hour per token hash and 1200 an hour per client address hash (the `CreateLimiter`'s
+keyed hash, as for games and reports): else `429 {error: 'TOO_MANY_REQUESTS'}` with `Retry-After`. Only the hash goes
+on to the puzzle objects; the token and the address are never stored.
+
+- `POST /api/puzzles/<id>/open` `{token}`: the puzzle was opened (the time is kept at most 24 hours, to measure the time
+  to the result). `200 {ok: true}`.
+- `POST /api/puzzles/<id>/result` `{token, outcome, hints, attempts, moves, name, show}`: a finished puzzle. `outcome`
+  `solved` or `gaveUp` (Show solution); `hints` 0-2 (the most hint steps used on this puzzle in this browser); `attempts`
+  wrong moves; `moves` (at most 16, FORMAT.md notation) the moves from the puzzle position: for `solved` the player's
+  moves and the defender's replies in order. The server replays them (`server/puzzle-check.js`): every player move
+  must be accepted by the page's own check (`PuzzlePlay.check`), every reply must be the reply `PuzzlePlay.reply`
+  gives, and the last move must finish the puzzle; for `gaveUp` the moves must be legal. Otherwise
+  `422 {error: 'RESULT_INVALID'}` and nothing is stored. `name` is checked with `src/names.js`; a refused name is
+  stored as none (counted, never shown). `show`: "Show my name in puzzle lists". Answer `200 {ok: true, stats}`.
+  One record per token hash and puzzle, the best result kept (solved before gave up, then fewer hints, fewer wrong
+  moves, less time). Points (below) only for the token's first result on the puzzle.
+- `POST /api/puzzles/<id>/stats` `{token}`: `200 {stats}` for a browser that has a result on the puzzle, else
+  `404 {error: 'NOT_FINISHED'}` (no spoilers). `stats` = `{solved, solvedOthers, gaveUp, cleanShare, names: [{entry,
+  name}], more, me: {outcome, hints, attempts, ms}}`: `names` the up to 10 most recent solvers who show their name
+  (never the asking browser, never players who gave up), `more` the other solvers not named, `cleanShare` the share
+  solved without hints (0-1). `entry` is a random public id per record, used only for reports.
+- `POST /api/puzzles/visibility` `{token, ids, show, name}`: the Settings switch, for the puzzles in `ids` (at most
+  1000) and the leaderboard entry. `200 {ok: true}`.
+- `POST /api/puzzles/delete` `{token, ids}`: deletes this token's records for those puzzles and its leaderboard entry
+  with every award key. `200 {ok: true}`.
+- `POST /api/puzzles/report` `{token, kind: 'puzzle', puzzleId, entry}` or `{token, kind: 'leaderboard', entry}`: a
+  name report (reason `puzzleName`), stored by `ReportsDO` with the name as shown, once per entry per token (salted
+  hash), the same limits as game reports. `200 {ok: true}`; `404 {error: 'NO_SUCH_ENTRY'}`; `409 ALREADY_REPORTED`;
+  `429 TOO_MANY_REPORTS`.
+- `POST /api/leaderboard` `{token?, period: 'week' | 'all'}`: `200 {period, weekStart, top: [{rank, entry, name, points,
+  solved}], me: {rank, points, solved, shown, entry} | null}`. `top`: the best 50 who show their name, by points (equal
+  points share a rank), then puzzles solved, then who got there first. `me`: the asking browser's own row, also outside
+  the top 50 or with its name hidden (its rank as if it were listed). The week starts on Monday 00:00 UTC.
+
+Points: Easy 1, Medium 2, Hard 3 (the band in the puzzle file at solve time), once per puzzle, for a solve with at most
+the first hint. The puzzle object sends them to the leaderboard after storing the result; a failed send is retried by
+its alarm (1, 2, 4 ... minutes, at most an hour apart). The leaderboard keeps `a:<hash>:<puzzle id>` for every award,
+so a repeated send never counts twice, and it counts a solve for the week of its solve time.
+
+Refusal codes: `BAD_REQUEST`, `BAD_TOKEN`, `NO_SUCH_PUZZLE`, `RESULT_INVALID`, `NOT_FINISHED`, `NO_SUCH_ENTRY`,
+`ALREADY_REPORTED`, `TOO_MANY_REQUESTS`, `TOO_MANY_REPORTS` (`PUZZLE_RESULT_ERROR_CODES`); the page shows none of them
+(a refused or unreachable request simply shows nothing).
 
 ## Rules the server enforces
 - A move is checked in this order: sender is a player (`NOT_A_PLAYER`), game not over (`GAME_OVER`), `ply` follows the
