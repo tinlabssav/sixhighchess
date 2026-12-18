@@ -87,8 +87,9 @@ Fits (k on all positions; the table is the checking half, with k from the fittin
 | 3 alone, no mean | 622 | 4,000 | 0.0063 | 0.635 | 43.3 % |
 | 4 alone, no mean | 996 | 12,000 | 0.0072 | 0.627 | 59.1 % |
 
-The curve gets flatter with depth (deeper scores are larger for the same chance), and the page usually shows depth
-8-12, so the page uses the deepest fit: **k = 0.0136** (depth 5). A depth-6 run did not finish in 100 minutes.
+The curve gets flatter with depth (deeper scores are larger for the same chance). In middlegame positions the page
+reaches depth 5-6 after 5 s and 6-7 after 20 s (measured on this machine, three lines or one alike), so it uses the
+deepest fit: **k = 0.0136** (depth 5). A depth-6 run did not finish in 100 minutes.
 
 Depth 5, checking half (1,933 positions, k = 0.0129 from the fitting half):
 
@@ -123,8 +124,9 @@ Depth 4, checking half (5,632 positions, k = 0.0196 from the fitting half):
 | 400..600 | 2 | 100.0 % | 99.0 % |
 
 Limits of this estimate: the games are computer self-play (players of equal strength, both sides played by the same
-program), so "winning chance" means "between two equal players of that strength"; the page shows deeper searches
-(often depth 8-12) than the calibration used; positions with large scores are few. It is labelled "estimate".
+program), so "winning chance" means "between two equal players of that strength"; after a long search the page shows
+depth 6-7 and more (in simpler positions much more), where the right curve is flatter still, so late estimates are a
+little too confident; positions with large scores are few. It is labelled "estimate".
 
 ## Tests
 - `test/analysis-tree.test.js`: tree operations (add, branch, promote, delete, navigate), position keys, positions
