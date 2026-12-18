@@ -529,16 +529,23 @@ function navUrl() {
   return navBase();
 }
 
-/** Runs fn now, or after the popstate of a history.back() still on its way. */
+/** Runs fn now, or after the popstate of a history.back() still on its way. A refused history call changes nothing. */
 function navRun(fn) {
   if (!navOk()) return;
+  const safe = () => {
+    try {
+      fn();
+    } catch (e) {
+      navPending = null; // e.g. a sandboxed frame without history: the page works on, without Back support
+    }
+  };
   if (navPending) {
     const before = navPending;
     navPending = () => {
       before();
-      fn();
+      safe();
     };
-  } else fn();
+  } else safe();
 }
 
 /** Goes back one entry (ours); then runs fn. */
@@ -592,7 +599,10 @@ function navOverlayClosed() {
 /** The first entry, at the end of boot: its screen by the address (a reload forgets an open window). */
 function navStart(restoring) {
   navBooting = false;
-  if (!navOk()) return;
+  navRun(() => navFirstEntry(restoring));
+}
+
+function navFirstEntry(restoring) {
   const now = history.state || {};
   const kind = restoring ? 'local' : entryKind({});
   // a screen already open (#puzzles became #puzzle/<id>) gets its address now; one still loading does it itself
@@ -3084,8 +3094,9 @@ function bindEvents() {
     'click',
     (e) => {
       if (!puzzleIntroPlaying()) return;
+      const onBoard = Boolean(e.target.closest && e.target.closest('#board')); // before the board is drawn anew
       puzzleIntroEnd();
-      if (e.target.closest && e.target.closest('#board')) {
+      if (onBoard) {
         e.stopPropagation();
         e.preventDefault();
       }
@@ -3097,6 +3108,7 @@ function bindEvents() {
     (e) => {
       if (!puzzleIntroPlaying() || ['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return;
       puzzleIntroEnd();
+      if (e.altKey || e.ctrlKey || e.metaKey) return; // a browser shortcut (Alt+Left is Back) still works
       e.stopPropagation();
       e.preventDefault();
     },
