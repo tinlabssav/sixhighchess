@@ -427,6 +427,37 @@ counts points. Details of the requests: PROTOCOL.md, "Puzzle results and the lea
   nothing secret stored or returned, wake-up, name reports and removal, the DO wrappers' methods), the policy test, and
   the browser test (two profiles).
 
+## Analysis board and engine analysis (December 2026, milestones 15 and 16)
+Details, limits, calibration and the fair-play rules: ANALYSIS.md. Everything runs in the browser; the server is not
+involved.
+
+- `src/analysis-tree.js` (pure): `AnalysisTree`, the variation tree. Nodes hold engine states; the game line (the moves
+  as loaded) is never deleted; `play` continues the current line or adds a variation; `promote`, `deleteFrom`,
+  `backToGameLine`, `listItems` (the move list with nested variations). `analysisPositionKey(state)` identifies a
+  position for the cache (board, side to move, Ko, repetition history, reserves, score). `analysisAllowed(context)`
+  is the fair-play guard.
+- `src/analysis-session.js`: `AnalysisSession`, the `LocalSession` interface over the tree, so the board, the history
+  buttons, the arrow keys and "Play on from here" work unchanged; `record` is the game as loaded (what export saves);
+  `playLine(notations)` plays an engine line into the tree.
+- `src/analysis-engine.js` (pure, time passed in as a function): `AnalysisSearch` (the computer player's `Searcher`
+  and evaluation from `src/bot.js`, iterative deepening with up to three exact lines, resumable in time slices),
+  `AnalysisProof` (`src/solver.js`: a forced King for the side to move within N moves, or a forced King for the
+  opponent against every move, N = 1..6), `AnalysisJob` (both in one time budget), `AnalysisCache`, and the estimate
+  curve `analysisWinChance`. `src/bot.js` only gained exports (`Searcher`, `MATE`, ...) and a table size parameter;
+  `test/fixtures/bot-levels-2026-12.json` checks that every playing level still chooses the same moves.
+- `src/bot-worker.js`: messages `analyse` / `analysisStop` / `analysisPause` / `analysisResume` in, `analysis`
+  (snapshots) out. The job runs in 50 ms slices (`setTimeout(0)` between them), so a stop or a new position is read
+  within one slice; a snapshot goes out when the lines change (a new depth, a proof), otherwise every 400 ms (for
+  the speed shown), and at the end.
+- `src/ui.js`: `analysisView` while the board is shown; `openAnalysis`, `analyzeCurrent`, `analyzePuzzle`;
+  `analysisEngineSync()` after every render starts, keeps or stops the job for the position shown;
+  `renderEngine()` draws the panel (`#enginepanel`), the estimate bar (`#evalbar`) and the arrows (`#anarrows`, an
+  SVG over the board with the board's coordinates). Settings: `settings.analysis` holds only the user's choices
+  (`analysisSettings` in `src/storage.js` adds the device defaults).
+- Tests: `test/analysis-tree.test.js`, `test/analysis-engine.test.js` (playing levels unchanged, lines legal, shipped
+  puzzles found and proved, proofs, cancellation, cache, settings), `test/analysis-guard.test.js` (the guard in the
+  page code), and the browser tests.
+
 ## Phone interface (December 2026, milestone 10)
 Only `src/style.css`, `src/index.template.html`, `src/ui.js`, `src/i18n.js` and the two socket clients changed; engine,
 bot, clock, server and protocol did not.
