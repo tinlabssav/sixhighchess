@@ -24,7 +24,9 @@ server/create.js         checks "create game" requests, makes game ids
 server/limits.js         limit on creating games (20 an hour per client address)
 server/lobby.js          Lobby: open public games and Play now pairing (pure, time passed in)
 src/lobby-protocol.js    lobby messages, limits and the Play now presets (shared by the lobby and the page)
-src/lobby-client.js      browser side of the lobby: WebSocket while the "Play online" window is open
+src/lobby-client.js      browser side of the lobby: WebSocket while the Lobby window is open
+src/new-game.js          the front page's game windows: rows per window, time presets, remembered values (pure)
+src/front-page.js        the front page's boxes and the first-visit "Your name" rule (NAME_POPUP_FIRST_VISIT_ONLY)
 src/clock-sync.js        estimates the server's clock so online clocks show what the server counts
 src/online.js            browser side of online play: WebSocket, reconnecting, seat token
 src/game-record.js       game records: export to text and import (FORMAT.md), replay through the engine
@@ -83,13 +85,24 @@ npm run check:launch  # lists placeholders and DRAFT markers left in the legal t
 npm run deploy      # build and publish to Cloudflare (logs you in the first time)
 ```
 
+### The front page
+Opening the site shows the board in its starting position (decoration only) and five boxes: **Play Classic**,
+**Play Marathon** (both online), **Puzzles**, **Play against Computer** and **Play Local Game**. Each game box opens a
+small window with only its own choices; time control is a row of presets (Unlimited, 1+0, 3+2, 5+3, 10+0, 15+10) and
+**Custom**, which shows the base and increment controls. Each window remembers its last values. The header has
+**Lobby**, **Settings** and **Rules**; the title **Turrifex** (or the key `N`) returns to the front page, asking first if
+a local or computer game is in progress (an online game is just left; its link puts you back in your seat).
+On the first visit a small **Your name** window offers a guest name to keep or change (Enter saves; X, Esc or a click
+outside keep the guest name). It does not appear again, nor when the page is opened through a game, replay or puzzle
+link. The offline file has no Lobby and no online boxes.
+
 ### Playing against the computer
-Choose **New game**, then under **Opponent** pick **Computer**, a level (Beginner, Easy, Medium, Hard) and your
-colour. Mode, points and time control work as usual. The computer thinks in your browser (also in the offline file);
+On the front page choose **Play against Computer**: mode, a level (Beginner, Easy, Medium, Hard), your colour, time
+control and board size (and the target score in Marathon). The computer thinks in your browser (also in the offline file);
 Hard takes up to about 3 seconds a move. Take-back removes your last move and the computer's reply.
 
 ### Puzzles
-Press **Puzzles** in the header. Each puzzle is a position from a real (computer) game: either build a King in a given
+Press **Puzzles** on the front page. Each puzzle is a position from a real (computer) game: either build a King in a given
 number of moves against every defence, or find the only move that does not lose. Pick a difficulty (Easy, Medium,
 Hard). At first only whose turn it is is shown: **Hint** reveals the goal (for example "build a King in 4 moves"),
 **Second hint** shows which tower to move, **Show solution** plays it through (the puzzle then does not count as
@@ -106,7 +119,8 @@ npm run puzzles:verify                 # re-prove every shipped puzzle (CI: a sa
 ```
 
 ### Playing online
-Choose **New game**, then **Online game**, pick your colour (red always moves first) and press **Create and copy link**.
+On the front page choose **Play Classic** or **Play Marathon**, pick time control, board size, who can join and your
+colour (red always moves first; random by default) and press **Create and copy link**.
 The game lives at `/g/<id>`; send the link to your opponent. You wait until they open it; anyone who opens the link
 after that watches. Your seat is remembered in this browser, so reloading the page or coming back later puts you back
 in your seat. Online play needs the server; the offline single file (`dist/index.html` opened directly) plays locally only.
@@ -130,10 +144,10 @@ Names (milestone 5):
   see how many are watching. Local games still say Red and White.
 
 Finding strangers (milestone 6):
-- **Play online** in the header opens the lobby: **Play now** pairs you with the next player who picks the same game
+- **Lobby** in the header opens the lobby: **Play now** pairs you with the next player who picks the same game
   (Classic or Marathon to 6 points; 3+2, 10+0, 15+10 or unlimited; colours random). Keep the window open while you
   wait; after 2 minutes you can keep waiting or create a public game instead.
-- **Open games** lists public games: press **Join**. To list your own, choose **Create game** there, or in New game
+- **Open games** lists public games: press **Join**. To list your own, choose **Create game** there, or in Play Classic or Play Marathon
   choose Online and "Who can join: Anyone". Your own game is marked and has **Cancel**. Link-only stays the default.
 
 Finished games (milestone 7):
@@ -141,7 +155,7 @@ Finished games (milestone 7):
   how it ended, mode, time control, date and the moves, with the move list's arrows and the arrow keys. The players
   see the same, plus **Offer rematch** while that is still possible. Nobody can find a game without its link.
 - **Copy game** / **Download game** (on the result card, in a replay, and as icons in the move panel of local games)
-  give the game as plain text (FORMAT.md). **New game → Load game** reads such a text back (paste it or choose the
+  give the game as plain text (FORMAT.md). **Play Local Game → Load game from text or file** reads such a text back (paste it or choose the
   file) and shows it as a replay, offline too; **Play on from here** continues it as an untimed game on one screen.
 
 #### Testing online play on your computer
@@ -196,7 +210,7 @@ the build embeds it automatically. Do not publish the page with a font file you 
 ### Controls in the game
 Click an empty square to place a disk. Click a tower to pick it up, or one of its disks to take that disk and those
 above it (keys `1`-`9` also set the number). Click a highlighted tower to move. `Esc` cancels, `U` undo, `R` redo,
-`N` new game, arrow keys step through the game, `?` rules.
+`N` front page, arrow keys step through the game, `?` rules.
 
 ## Using the engine
 
@@ -246,7 +260,8 @@ Everything after the board is optional (reserves default to disks minus disks on
 `test/i18n.test.js` checks that every key and placeholder exists. The translations are machine-written and the rules text
 should be checked by native speakers. Settings (language, your name, board size, first move, repetition draw) live in the
 Settings dialog and are saved in localStorage under `turrifex.settings.v1` (one JSON object; the name is its `name`
-field, added in milestone 5 without changing the key); the mode and the Marathon target score are chosen in New game.
+field, added in milestone 5 without changing the key); mode, target score, board size and time control are chosen in each
+front page window, which remembers its own last values (`newGame` in the same object).
 
 ## Clocks, layout and controls
 
@@ -256,4 +271,4 @@ field, added in milestone 5 without changing the key); the mode and the Marathon
   (`finish()` in the engine, reason `timeout`); resigning uses reason `resignation`.
 - In timed games history browsing is view-only and "take back" restores both clocks; clocks pause while a dialog is open.
 - Layout: selection panel on the left, board in the middle, on the right the Red/White reserve rows, clocks, names and the move list
-  (two moves per line). Controls: ↓ selects one disk more and ↑ one fewer (the default since settings version 2; Settings → Game settings swaps them), as do number keys and clicking a disk. Going below one disk, or pressing 0, puts the tower down. Settings → Game settings holds the rarely needed options (first move, repetition draw, arrow direction); time control lives in New game.
+  (two moves per line). Controls: ↓ selects one disk more and ↑ one fewer (the default since settings version 2; Settings → Game settings swaps them), as do number keys and clicking a disk. Going below one disk, or pressing 0, puts the tower down. Settings → Game settings holds the rarely needed options (first move, repetition draw, arrow direction); time control lives in the game windows.
