@@ -17,7 +17,8 @@
     "bot:scan": "node scripts/bot-scan.mjs",
     "bot:selfplay": "node scripts/bot-selfplay.mjs",
     "bot:games": "node scripts/bot-games.mjs",
-    "bot:fit": "node scripts/bot-fit.mjs"
+    "bot:fit": "node scripts/bot-fit.mjs",
+    "puzzles:mine": "node scripts/puzzles-mine.mjs"
   },
   "engines": {
     "node": ">=18"
