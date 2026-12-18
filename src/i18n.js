@@ -343,6 +343,7 @@ export const STRINGS = {
     'hint.selected': 'Click a highlighted tower to move. Click a disk to change how many move. Esc cancels.',
     // phones and touch screens (December 2026)
     'btn.menu': 'Menu',
+    'btn.home': 'Home',
     'btn.moves': 'Moves',
     'step.label': 'Disks to move',
     'step.fewer': 'One disk fewer',
@@ -840,6 +841,7 @@ export const STRINGS = {
     'hint.selected': 'Kattints egy kiemelt toronyra a lépéshez. Egy korongra kattintva változtathatod a mozgatott darabszámot. Esc: mégse.',
     // phones and touch screens (December 2026)
     'btn.menu': 'Menü',
+    'btn.home': 'Kezdőlap',
     'btn.moves': 'Lépések',
     'step.label': 'Mozgatott korongok',
     'step.fewer': 'Eggyel kevesebb korong',
@@ -1337,6 +1339,7 @@ export const STRINGS = {
     'hint.selected': 'Klicke auf einen markierten Stapel, um zu ziehen. Klicke auf eine Scheibe, um die Anzahl zu ändern. Esc bricht ab.',
     // phones and touch screens (December 2026)
     'btn.menu': 'Menü',
+    'btn.home': 'Startseite',
     'btn.moves': 'Züge',
     'step.label': 'Zu ziehende Scheiben',
     'step.fewer': 'Eine Scheibe weniger',
@@ -1834,6 +1837,7 @@ export const STRINGS = {
     'hint.selected': 'Cliquez sur une pile en surbrillance pour jouer. Cliquez sur un disque pour changer le nombre déplacé. Échap annule.',
     // phones and touch screens (December 2026)
     'btn.menu': 'Menu',
+    'btn.home': 'Accueil',
     'btn.moves': 'Coups',
     'step.label': 'Disques à déplacer',
     'step.fewer': 'Un disque de moins',
@@ -2331,6 +2335,7 @@ export const STRINGS = {
     'hint.selected': 'Нажмите на подсвеченную башню, чтобы сходить. Нажмите на диск, чтобы изменить их число. Esc — отмена.',
     // phones and touch screens (December 2026)
     'btn.menu': 'Меню',
+    'btn.home': 'Главная',
     'btn.moves': 'Ходы',
     'step.label': 'Сколько дисков переместить',
     'step.fewer': 'На один диск меньше',
@@ -2828,6 +2833,7 @@ export const STRINGS = {
     'hint.selected': 'Haz clic en una pila resaltada para mover. Haz clic en un disco para cambiar cuántos se mueven. Esc cancela.',
     // phones and touch screens (December 2026)
     'btn.menu': 'Menú',
+    'btn.home': 'Inicio',
     'btn.moves': 'Jugadas',
     'step.label': 'Discos a mover',
     'step.fewer': 'Un disco menos',

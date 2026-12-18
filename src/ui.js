@@ -2879,10 +2879,17 @@ function bindEvents() {
     if (session) byId('hint').textContent = defaultHint();
   });
 
-  byId('btn-home').addEventListener('click', (e) => {
-    e.preventDefault(); // the link's address is "/", for a new tab; here the page changes without loading
-    goHome();
-  });
+  // the title and the Home button: links to the front page ("/", or this file offline), so a middle click or Ctrl+click
+  // opens it in a new tab; a plain click changes the page here without loading it
+  for (const id of ['btn-home', 'btn-gohome']) {
+    const a = byId(id);
+    if (!onlineAvailable()) a.href = location.pathname;
+    a.addEventListener('click', (e) => {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      goHome();
+    });
+  }
   byId('home').addEventListener('click', (e) => {
     const b = e.target.closest('[data-home]');
     if (b) onHomeBox(b.dataset.home);

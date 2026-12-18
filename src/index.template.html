@@ -22,7 +22,11 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1 class="wordmark"><a href="/" id="btn-home" data-i18n="app.name">Turrifex</a></h1>
+      <div class="titlerow">
+        <h1 class="wordmark"><a href="/" id="btn-home" data-i18n="app.name">Turrifex</a></h1>
+        <!-- every screen but the front page: back to the front page, exactly like the title -->
+        <a href="/" id="btn-gohome" class="homebtn" data-i18n-title="btn.home"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></a>
+      </div>
       <span class="tag" data-i18n="tag">based on Six MaKING by József Dorsonczky</span>
     </div>
     <!-- phones: the three buttons below open from one menu button (hidden on wider screens) -->
