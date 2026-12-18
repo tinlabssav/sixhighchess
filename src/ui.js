@@ -66,6 +66,8 @@ let lobby = null; // while the "Play online" window is open: see openLobby()
 let replayView = null; // milestone 7: { id: game id or null, imported } while a ReplaySession is shown
 let homeView = false; // the front page is shown: the board in its starting position (decoration) and the five boxes
 let openTicket = 0; // grows whenever another game is opened, so a late answer from the server is ignored
+let movesSheet = false; // phones: the Moves sheet (the whole move list and every action) is open
+let lastPointer = 'mouse'; // the kind of pointer of the last press on the board: 'touch' taps ignore the disk tapped
 
 const byId = (id) => document.getElementById(id);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -80,6 +82,8 @@ const errText = (code) => {
   return key ? t(key) : t('err.generic', { code }); // the generic text only for a code this page does not know
 };
 const escapeAttr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+/** A touch screen is the main pointer ((pointer: coarse)): the texts then say "tap" and explain the stepper, not keys. */
+const touchFirst = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 // ------------------------------------------------------------------------------------------------
 // Settings (kept in localStorage when available)
@@ -328,7 +332,7 @@ function renderRules() {
     `<table class="pieces"><tr><th>${t('rules.th.height')}</th><th>${t('rules.th.moves')}</th><th>${t('rules.th.where')}</th></tr>${rows}</table>` +
     `<p>${t('rules.split')}</p><p>${t('rules.ko')}</p>` +
     `<h3>${t('rules.h.marathon')}</h3><p>${t('rules.marathon')}</p>` +
-    `<h3>${t('rules.h.controls')}</h3><p class="keys">${t('rules.controls')}</p>` +
+    `<h3>${t('rules.h.controls')}</h3><p class="keys">${t(touchFirst() ? 'rules.controlsTouch' : 'rules.controls')}</p>` +
     `<p class="credit">${t('rules.credit')}</p>`;
 }
 
@@ -978,6 +982,14 @@ function renderSeeks() {
     table.append(row);
   }
   el.append(table);
+}
+
+/** The waiting screen's Share link (Web Share API, where the browser offers it): the phone's own share menu. */
+function shareLink() {
+  if (!online || !navigator.share) return;
+  navigator.share({ title: t('app.name'), text: t('online.shareText'), url: gameUrl(online.id) }).catch(() => {
+    /* cancelled, or not allowed: the Copy link button is next to it */
+  });
 }
 
 function copyLink() {
@@ -1821,7 +1833,15 @@ function saveNamePopup() {
 // ------------------------------------------------------------------------------------------------
 
 function render() {
-  document.querySelector('.app').classList.toggle('home', homeView);
+  const app = document.querySelector('.app');
+  app.classList.toggle('home', homeView);
+  app.classList.toggle('puzzle', Boolean(puzzleView)); // phones: the puzzle screen's own order (CSS)
+  app.classList.toggle('selecting', Boolean(selection) && !homeView); // phones: the stepper replaces the control bar
+  document.documentElement.classList.toggle('ingame', !homeView); // no pull-to-refresh on a game (CSS)
+  if (homeView) movesSheet = false;
+  renderStepper();
+  renderMovesSheet();
+  syncWakeLock();
   renderNet();
   if (!session.state) {
     renderNotReady();
@@ -1845,6 +1865,91 @@ function render() {
   renderHint();
   fillNames();
   botSync();
+}
+
+/**
+ * The disk stepper under the board (touch screens and narrower windows, CSS decides where it shows): "−" and "+"
+ * change how many disks of the selected tower move, "2 / 4"; "+" is always one more (the arrow-key setting is for the
+ * keys only). Put down cancels the selection.
+ */
+function renderStepper() {
+  const bar = byId('stepbar');
+  const st = session && session.state;
+  const stack = selection && st ? st.cells[squareIndex(selection.from, st.config.size)] : null;
+  bar.hidden = !stack || homeView;
+  if (bar.hidden) return;
+  const h = stack.length;
+  byId('step-count').innerHTML = t('step.count', { n: `<b>${selection.count}</b>`, h });
+  byId('step-down').disabled = selection.count <= 1;
+  byId('step-up').disabled = selection.count >= h;
+}
+
+/** Phones: the Moves button (with the move shown) and the Moves sheet. */
+function renderMovesSheet() {
+  const open = movesSheet && !homeView && Boolean(session && session.state);
+  const panel = document.querySelector('.movespanel');
+  panel.classList.toggle('open', open);
+  byId('sheetback').hidden = !open;
+  const btn = byId('moves-toggle');
+  btn.setAttribute('aria-expanded', String(open));
+  const i = session && session.state ? session.index : 0;
+  const m = i > 0 && session.moves[i - 1];
+  byId('mcur').textContent = m ? `${Math.ceil(i / 2)}. ${showNotation(m.notation)}` : '';
+}
+
+function setMovesSheet(open) {
+  movesSheet = open;
+  renderMovesSheet();
+  if (open) {
+    const cur = byId('moves').querySelector('.cur');
+    if (cur) cur.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function setMenu(open) {
+  document.querySelector('.top').classList.toggle('menuopen', open);
+  byId('btn-menu').setAttribute('aria-expanded', String(open));
+}
+
+// ------------------------------------------------------------------------------------------------
+// Screen Wake Lock: the screen stays on while an online game or a timed game is in progress (where the browser offers
+// it; elsewhere nothing happens). Released when the game ends or is left; the browser drops it when the page is hidden,
+// so it is asked for again when the page is shown.
+// ------------------------------------------------------------------------------------------------
+
+let wakeLock = null; // the WakeLockSentinel, or a promise of it while it is asked for
+function wakeLockWanted() {
+  if (!session || !session.state || homeView || replayView || puzzleView || document.visibilityState !== 'visible') return false;
+  if (session.finalState && session.finalState.result) return false;
+  if (online) return session.ready && (session.localPlayer === 'r' || session.localPlayer === 'w');
+  return Boolean(session.timed);
+}
+
+function syncWakeLock() {
+  if (typeof navigator === 'undefined' || !navigator.wakeLock) return;
+  const want = wakeLockWanted();
+  if (want && !wakeLock) {
+    const req = navigator.wakeLock
+      .request('screen')
+      .then((lock) => {
+        if (wakeLock !== req) {
+          lock.release().catch(() => {});
+          return;
+        }
+        wakeLock = lock;
+        lock.addEventListener('release', () => {
+          if (wakeLock === lock) wakeLock = null;
+        });
+      })
+      .catch(() => {
+        if (wakeLock === req) wakeLock = null; // refused (for example battery saver): play on without it
+      });
+    wakeLock = req;
+  } else if (!want && wakeLock) {
+    const lock = wakeLock;
+    wakeLock = null;
+    if (typeof lock.release === 'function') lock.release().catch(() => {});
+  }
 }
 
 /** Online status line: your seat, the connection, the opponent's presence. */
@@ -2109,7 +2214,7 @@ function renderPlayers() {
   const st = session.state;
   const set = (id, c, top) => {
     const el = byId(id);
-    el.className = `pside ${c}${!st.result && st.turn === c ? ' active' : ''}`;
+    el.className = `pside prow ${c}${!st.result && st.turn === c ? ' active' : ''}`;
     el.innerHTML = sideHtml(c, top);
   };
   // you are at the bottom, whichever colour you play (the board itself is never turned: a1 stays bottom-left)
@@ -2322,6 +2427,12 @@ function exportButtons() {
 }
 
 function renderActions() {
+  renderActionsInner();
+  // phones: a question with its answers ("Resign?") takes the whole control bar
+  byId('mactions').parentElement.classList.toggle('asking', Boolean(byId('mactions').querySelector('.ask')));
+}
+
+function renderActionsInner() {
   if (puzzleView) return renderPuzzleActions();
   const el = byId('mactions');
   const over = Boolean(session.state.result);
@@ -2427,7 +2538,9 @@ function renderBanner() {
     el.innerHTML =
       `<div class="bcard wait"><h2>${t('online.waitTitle')}</h2><p>${t(session.listed ? 'online.waitPublic' : 'online.waitText')}</p>` +
       `<div class="linkrow"><input id="gamelink" readonly value="${escapeAttr(gameUrl(online.id))}" aria-label="${escapeAttr(t('btn.copyLink'))}">` +
-      `<button type="button" class="primary" id="bn-copy">${t('btn.copyLink')}</button></div></div>`;
+      `<button type="button" class="primary" id="bn-copy">${t('btn.copyLink')}</button>` +
+      (typeof navigator !== 'undefined' && navigator.share ? `<button type="button" id="bn-share">${t('btn.shareLink')}</button>` : '') +
+      `</div></div>`;
     return;
   }
   if (!st.result || dismissedBannerPly === st.plies) {
@@ -2489,9 +2602,9 @@ function defaultHint() {
   if (online && session.localPlayer === 'spectator') return t('hint.spectator');
   if (waitingForOpponent()) return t('online.waitTitle');
   if (online && st.turn !== session.localPlayer) return t('hint.opponentTurn');
-  if (selection) return t('hint.selected');
+  if (selection) return t(touchFirst() ? 'hint.selectedTouch' : 'hint.selected');
   if (st.reserve[st.turn] === 0) return t('hint.noDisks.' + st.turn);
-  return t('hint.default');
+  return t(touchFirst() ? 'hint.defaultTouch' : 'hint.default');
 }
 
 function towerText(sq, stack) {
@@ -2555,7 +2668,8 @@ function onBoardClick(e) {
     return;
   }
   const sq = cellEl.dataset.sq;
-  const diskEl = e.target.closest('.disk');
+  // a tap on a touch screen takes the whole tower (disks are too thin to tap one); the stepper sets the number
+  const diskEl = lastPointer === 'touch' ? null : e.target.closest('.disk');
   const level = diskEl ? Number(diskEl.dataset.level) : null;
   const stack = st.cells[squareIndex(sq, st.config.size)];
   setNotice('');
@@ -2568,7 +2682,7 @@ function onBoardClick(e) {
     const h = stack.length;
     const count = level === null ? h : h - level;
     if (selection && selection.from === sq) {
-      selection = selection.count === count ? null : { from: sq, count };
+      selection = selection.count === count || lastPointer === 'touch' ? null : { from: sq, count };
       render();
       return;
     }
@@ -2614,6 +2728,8 @@ function setCount(n) {
 }
 
 function showOverlay(id, visible = true) {
+  setMenu(false);
+  if (movesSheet) setMovesSheet(false);
   for (const o of OVERLAYS) byId(o).hidden = !(visible && o === id);
   syncLobby();
   if (session) {
@@ -2640,6 +2756,11 @@ function onKeyDown(e) {
   const tag = e.target && e.target.tagName;
   if (anyOverlayOpen()) {
     if (e.key === 'Escape') closeOverlays();
+    return;
+  }
+  if (e.key === 'Escape' && (movesSheet || document.querySelector('.top.menuopen'))) {
+    setMenu(false);
+    setMovesSheet(false);
     return;
   }
   if (tag === 'INPUT' && e.target.type === 'number') return;
@@ -2695,7 +2816,24 @@ function rematchClick(what) {
 
 function bindEvents() {
   const board = byId('board');
+  board.addEventListener('pointerdown', (e) => (lastPointer = e.pointerType || 'mouse'));
   board.addEventListener('click', onBoardClick);
+  // phones: the menu button (Lobby, Settings, Rules), the Moves sheet and the disk stepper
+  byId('btn-menu').addEventListener('click', (e) => {
+    e.stopPropagation();
+    setMenu(!document.querySelector('.top.menuopen'));
+  });
+  document.addEventListener('click', (e) => {
+    if (document.querySelector('.top.menuopen') && !e.target.closest('#btn-menu')) setMenu(false);
+  });
+  byId('moves-toggle').addEventListener('click', () => setMovesSheet(!movesSheet));
+  byId('sheetback').addEventListener('click', () => setMovesSheet(false));
+  byId('step-down').addEventListener('click', () => selection && setCount(Math.max(1, selection.count - 1)));
+  byId('step-up').addEventListener('click', () => selection && setCount(selection.count + 1));
+  byId('step-cancel').addEventListener('click', () => setCount(0));
+  document.addEventListener('visibilitychange', () => {
+    if (session) syncWakeLock();
+  });
   board.addEventListener('mouseover', onBoardHover);
   board.addEventListener('mouseleave', () => {
     hoverSquare = null;
@@ -2852,6 +2990,7 @@ function bindEvents() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.id === 'bn-copy') copyLink();
+    else if (b.id === 'bn-share') shareLink();
     else if (b.dataset.rm) rematchClick(b.dataset.rm);
     else if (b.id === 'bn-watch' && session.next) goToGame(session.next, false);
     else if (b.id === 'bn-new') newGameAgain();

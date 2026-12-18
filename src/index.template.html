@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Turrifex</title>
 <meta name="description" content="Turrifex is a two-player strategy game based on Six MaKING by József Dorsonczky: stack red and white disks into towers that move like chess pieces, and be first to build a six-disk King. Play on one screen, against the computer, or online.">
 <script>
@@ -25,7 +25,9 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
       <h1 class="wordmark"><a href="/" id="btn-home" data-i18n="app.name">Turrifex</a></h1>
       <span class="tag" data-i18n="tag">based on Six MaKING by József Dorsonczky</span>
     </div>
-    <nav class="actions">
+    <!-- phones: the three buttons below open from one menu button (hidden on wider screens) -->
+    <button type="button" id="btn-menu" class="menubtn" aria-expanded="false" aria-controls="actions" data-i18n-title="btn.menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <nav class="actions" id="actions">
       <button type="button" id="btn-lobby" data-i18n="btn.lobby" hidden>Lobby</button>
       <button type="button" id="btn-settings" data-i18n="btn.settings">Settings</button>
       <button type="button" id="btn-rules" data-i18n="btn.rules">Rules</button>
@@ -39,6 +41,13 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
       <div class="boardwrap">
         <div id="board"></div>
         <div id="banner" class="banner" hidden></div>
+      </div>
+      <!-- touch screens and narrow windows: how many disks of the selected tower move (instead of the arrow keys) -->
+      <div id="stepbar" class="stepbar" role="group" data-i18n-aria="step.label" hidden>
+        <button type="button" id="step-down" class="stepbtn" data-i18n-title="step.fewer">&#x2212;</button>
+        <output id="step-count" class="stepcount" aria-live="polite"></output>
+        <button type="button" id="step-up" class="stepbtn" data-i18n-title="step.more">+</button>
+        <button type="button" id="step-cancel" class="stepcancel" data-i18n="step.cancel">Put down</button>
       </div>
       <div id="notice" class="notice" role="alert"></div>
       <div id="hint" class="hint"></div>
@@ -57,6 +66,7 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
         <div class="mnav">
           <button type="button" id="nav-first" data-i18n-title="nav.first"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
           <button type="button" id="nav-prev" data-i18n-title="nav.prev"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M11 2v12L3 8z"/></svg></button>
+          <button type="button" id="moves-toggle" class="mtoggle" aria-expanded="false" aria-controls="moves"><span class="mlabel" data-i18n="btn.moves">Moves</span><span id="mcur" class="mcur"></span></button>
           <button type="button" id="nav-next" data-i18n-title="nav.next"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5 2v12l8-6z"/></svg></button>
           <button type="button" id="nav-last" data-i18n-title="nav.last"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
         </div>
@@ -66,6 +76,7 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
       <div id="side-bottom" class="pside"></div>
     </aside>
   </main>
+  <div id="sheetback" class="sheetback" hidden></div>
   <nav class="foot" aria-label="Legal">
     <button type="button" class="linkbtn quiet" data-legal="privacy" data-i18n="footer.privacy">Privacy</button>
     <button type="button" class="linkbtn quiet" data-legal="terms" data-i18n="footer.terms">Terms</button>
