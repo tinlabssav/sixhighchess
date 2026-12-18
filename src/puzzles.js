@@ -17,6 +17,11 @@ import { Solver, SolverError, solverKingSign, solverNotation } from './solver.js
 /** Version of the puzzle file format (puzzles/classic.json "v"). */
 export const PUZZLE_FILE_VERSION = 1;
 export const PUZZLE_BANDS = Object.freeze(['easy', 'medium', 'hard']);
+/**
+ * The page's progress in the browser (localStorage, one key; PUZZLES.md, Privacy Policy): {solved: {id: true},
+ * attempts: {id: wrong moves}, band, bad: {id: true} (review mode marks)}. Nothing is sent anywhere.
+ */
+export const PUZZLE_STORAGE_KEY = 'turrifex.puzzles.v1';
 /** Longest win (moves of the solver's side) and longest defence horizon (opponent moves) the puzzles use. */
 export const PUZZLE_MAX_N = 4;
 export const PUZZLE_MAX_K = 4;
@@ -177,10 +182,16 @@ export class PuzzlePlay {
 
   /** The square of the tower (or "+" for a disk from hand) the next solving move starts from: the hint. */
   hint() {
-    const m = this.lineMove() || (this.pendingBest && this.pendingBest.notation);
+    let m;
+    try {
+      m = this.solutionMove();
+    } catch (e) {
+      if (!(e instanceof SolverError)) throw e;
+      m = null;
+    }
     if (!m) return null;
     const mv = parseMove(this.state, m);
-    return mv.type === 'place' ? { place: true, to: null } : { from: mv.from };
+    return mv.type === 'place' ? { place: true } : { from: mv.from };
   }
 
   /**
@@ -218,6 +229,17 @@ export class PuzzlePlay {
     this.step++;
     if (this.state.result || this.step >= this.total) this.solved = true;
     return { ok: true };
+  }
+
+  /** A move of the solution for the side to move (the main line's, else the first the solver finds), or null. */
+  solutionMove() {
+    const m = this.lineMove();
+    if (m) return m;
+    if (this.puzzle.type !== 'win') return null;
+    const solver = new Solver({ maxNodes: this.maxNodes * 4 });
+    const node = solver.root(this.state);
+    const wins = solver.winningMoves(node, this.puzzle.n - this.step, 1);
+    return wins.length ? solverNotation(node, wins[0], this.state) : null;
   }
 
   /**
@@ -259,9 +281,9 @@ export function puzzleQueue(puzzles, band, solved = {}) {
   return list.filter((p) => !solved[p.id]).concat(list.filter((p) => solved[p.id]));
 }
 
-/** Progress object read back from storage, cleaned: {solved: {id: true}, attempts: {id: n}, band}. */
+/** Progress object read back from storage, cleaned: {solved: {id: true}, attempts: {id: n}, band, bad: {id: true}}. */
 export function puzzleProgress(raw) {
-  const out = { solved: {}, attempts: {}, band: 'easy' };
+  const out = { solved: {}, attempts: {}, band: 'easy', bad: {} };
   if (!raw || typeof raw !== 'object') return out;
   if (raw.solved && typeof raw.solved === 'object') {
     for (const k of Object.keys(raw.solved)) if (/^[0-9a-f]{10}$/.test(k) && raw.solved[k]) out.solved[k] = true;
@@ -273,5 +295,8 @@ export function puzzleProgress(raw) {
     }
   }
   if (PUZZLE_BANDS.includes(raw.band)) out.band = raw.band;
+  if (raw.bad && typeof raw.bad === 'object') {
+    for (const k of Object.keys(raw.bad)) if (/^[0-9a-f]{10}$/.test(k) && raw.bad[k]) out.bad[k] = true;
+  }
   return out;
 }

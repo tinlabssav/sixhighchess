@@ -358,6 +358,26 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .legalbody a { color: var(--accent); }
 #legal-close { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }
 
+/* Puzzles */
+.hintring { fill: rgba(90, 170, 255, 0.16); stroke: #5aaaff; stroke-width: 4; stroke-dasharray: 10 6; pointer-events: none; }
+.puzzlepanel { gap: 8px; }
+.puzzlepanel .nameline b { white-space: normal; line-height: 1.3; }
+.pzbands label { min-width: 70px; }
+.pzbands span { padding: 4px 8px; font-size: 13px; }
+.pzprog { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.pzprog .linkbtn { font-size: 12px; }
+.pznote { margin: 0; color: var(--muted); }
+.pzreview { gap: 6px; border: 1px dashed var(--line); border-radius: var(--r); padding: 8px; }
+.pzreview p { margin: 0; overflow-wrap: anywhere; }
+.pzreview .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.pzhands { gap: 6px; }
+.pzhand { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13.5px; }
+.pzhand.r .dots i.on { background: var(--red); border-color: #6f1b25; }
+.pzhand.w .dots i.on { background: var(--white); }
+.pzhand .rrow { flex: 1 1 100%; }
+.pzhand .disc { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--white-edge); background: var(--white); }
+.pzhand.r .disc { background: var(--red); border-color: #6f1b25; }
+
 </style>
 </head>
 <body>
@@ -370,6 +390,7 @@ label.stacked { display: block; margin: 12px 0 6px; }
     <nav class="actions">
       <button type="button" id="btn-new" data-i18n="btn.new">New game</button>
       <button type="button" id="btn-lobby" data-i18n="btn.playOnline" hidden>Play online</button>
+      <button type="button" id="btn-puzzles" data-i18n="btn.puzzles">Puzzles</button>
       <button type="button" id="btn-settings" data-i18n="btn.settings">Settings</button>
       <button type="button" id="btn-rules" data-i18n="btn.rules">Rules</button>
     </nav>
@@ -621,6 +642,8 @@ label.stacked { display: block; margin: 12px 0 6px; }
 (function () {
 'use strict';
 const BOT_WORKER_SOURCE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.textContent : null;
+const PUZZLES_EMBEDDED = {"v":1,"puzzles":[{"id":"7bc45f47e0","type":"defend","side":"w","m":2,"line":["+a3"],"band":"easy","rank":0,"moves":"+a5 +c3 +b2 +d3 +c2 +a4 +a2 +e3 +b3 b2-b3 b3-c3 +c5 a5-a4 +e2 c3-a2"},{"id":"32ec595eb6","type":"defend","side":"r","m":4,"line":["1e4-d3"],"band":"medium","rank":0,"moves":"+d5 +a5 +e5 +c5 +d4 +e4 +d3 +a4 +b5 c5-d5 e5-d5 a5-b5 +c5 +e5 c5-b5 +c5 +c3 e5-d5 b5-c3 2c3-d4 1c3-c5 d5-e4"},{"id":"c106da2d4d","type":"defend","side":"r","m":8,"line":["+c5"],"band":"hard","rank":0,"moves":"+a5 +a1 +c1 +b3 +e1 +e4 +b5 +d1 +e5 +d5 e1-d1 +e3 d1-d5 +d3 b5-a5 e4-e3 +e2 +b5 e3-e2 +c2 a5-a1 +c5 a1-b3 +c4 c5-d5 2b3-c4 e5-d5 2d5-b5"},{"id":"62f6c6e912","type":"defend","side":"r","m":2,"line":["1c2-c4"],"band":"easy","rank":1,"moves":"+a3 +c4 +b4 +b3 +d1 +a2 a3-b3 +c1 +b2 a2-b2 1b3-b2 +b1 b4-b3 1b3-b2 +c2 c1-c2"},{"id":"f4244f1c1d","type":"defend","side":"w","m":4,"line":["1a4-b3"],"band":"medium","rank":1,"moves":"+c3 +d5 +c4 +e5 +b5 +d1 +e3 +b3 +a3 +d4 +a5 b5-a5 c3-b3 +a4 +e1 d1-e1 e1-e3 +e1 +a2 +b1 a5-a4 +a5 a2-a3 e3-d5 +b4 b4-c4 1c4-a4"},{"id":"775d438e3f","type":"defend","side":"r","m":8,"line":["1c4-d2"],"band":"hard","rank":1,"moves":"+b5 +d2 +a3 +d3 +b3 +d4 +a5 +a4 +a2 +c3 b3-c3 +c4 a2-a3 c3-a3 a5-a4 1a4-c4 +b3 d4-c4"},{"id":"8547f3beb5","type":"defend","side":"w","m":2,"line":["+b4"],"band":"easy","rank":2,"moves":"+a4 +b4 +c4 +d4 +a3 b4-a4 +c3 a4-c4 +a4 +d3 a3-a4 d3-c3 1c3-c4"},{"id":"9714ca64cd","type":"defend","side":"w","m":4,"line":["1c2-b3"],"band":"medium","rank":2,"moves":"+c1 +b2 +a2 b2-a2 +b1 +c2 +b2 +a1 +a3 a1-b1 c1-b1 +a1 +c3 +c1 a3-a2 c1-b1 3b1-c2 +a4 b1-a1 +b3 b2-c2"},{"id":"28d6073412","type":"defend","side":"w","m":8,"line":["1d4-c3"],"band":"hard","rank":2,"moves":"+c2 +e1 +d4 +e2 +d2 +c3 +e4 c3-c2 +c3 +d3 d2-c2 e1-e2 c2-d4 1d4-c3 1c3-d3 +e1 e4-d4 1d4-c3 1d3-d4"},{"id":"1a8ae0e0c5","type":"defend","side":"w","m":2,"line":["+b1"],"band":"easy","rank":3,"moves":"+a3 +b3 +a1 b3-a3 +d2 a3-a1 +c1 +b4 +b1 +a3 b1-c1 +e2 +a4 +b1 b1-a1"},{"id":"627bb02597","type":"defend","side":"w","m":4,"line":["c4-a5"],"band":"medium","rank":3,"moves":"+c5 +a1 +b3 +e5 +a3 +e3 +b4 +d5 +a4 +d4 +a5 +c4 d4-c4 d5-c5 c5-c4 +e4 a4-a3 +d3 b3-b4 2c4-d3 1b4-c4 a3-a1 +b3 1c4-e5 b4-c4 +c5 1e5-c5 +b5 a1-b3"},{"id":"4128fab9d4","type":"win","side":"r","n":4,"line":["c1-a2","1c3-d1","b2-d1","+b2","+c1","1d1-c1","c1-d1#"],"band":"hard","rank":3,"moves":"+c2 +c1 +b2 +d1 +b3 +b1 +c3 b1-b2 c2-b2 +b1 +c2 +d2 b1-c1 d2-c2 1c2-c1 +a2 b3-b2 2b2-c3 c2-c1 1c1-b2"},{"id":"c0689bbae6","type":"defend","side":"r","m":2,"line":["+e4"],"band":"easy","rank":4,"moves":"+e3 +d3 +b5 +d5 +c1 +e5 +c4 +d4 +c5 d4-c4 +b4 d3-e3 b4-c4 c4-e5"},{"id":"9e44354060","type":"defend","side":"w","m":4,"line":["1a5-c3"],"band":"medium","rank":4,"moves":"+e3 +c5 +b2 +d2 +d3 +b5 +e5 +e4 +a1 +a5 +b3 +d1 e3-d3 +a3 e5-e4 +a4 b3-a3 1a3-d3 2d3-b2 b5-c5 d2-d1 1b2-a4 +b3 +c1 +c3 1a4-a3 c5-a5 +b5 1e4-a4 1a3-a1 b3-b2 +b3 c3-d3 +a2 2b2-d1 +d2 +e2 a2-a1 d2-e2 1d1-b3 1b3-b5 a4-e4 +c3 a3-b3 1d3-d1 1d1-e2 b5-a5"},{"id":"a57077fbd5","type":"defend","side":"w","m":8,"line":["1c3-b4"],"band":"hard","rank":4,"moves":"+c5 +b4 +d4 +c3 +c4 +c2 +d3 d4-d3 +b3 b3-b4 +d5 +e5 d3-c3 +c1 +e4 2c3-d5 d5-c3"},{"id":"eca75a9fa6","type":"defend","side":"w","m":2,"line":["+b2"],"band":"easy","rank":5,"moves":"+b4 +b3 b4-b3 +e1 +e2 +b1 +c1 +a1 c1-b1 1b3-b1 e2-e1 +d1 +c3 a1-b1 c3-b3"},{"id":"2ddaa30872","type":"defend","side":"r","m":4,"line":["1b2-a2"],"band":"medium","rank":5,"moves":"+b1 +b3 +a2 +e2 +b2 +d5 +b4 +c2 +d1 +a3 +d2 d2-c2 b4-b3 1b3-a3 +c5 1a3-a2 +a1 c2-e2 a3-a2 a1-b1 d5-c5 +e5 1b1-b2 b3-b2 b1-b2 +d3 +a4 +b1 +a5 +c2 +a3 +b5 c5-b5 c2-b2 1b2-b5 b1-b2"},{"id":"ac13fb68b4","type":"defend","side":"w","m":8,"line":["2b2-c3"],"band":"hard","rank":5,"moves":"+c2 +c1 +b2 +d1 +b3 +b1 +c3 b1-b2 c2-b2 +b1 +c2 +d2 b1-c1 d2-c2 1c2-c1 +a2 b3-b2"},{"id":"525d33c175","type":"defend","side":"r","m":2,"line":["1a1-c3"],"band":"easy","rank":6,"moves":"+b3 +c1 +d1 +b1 +c3 +b2 +d4 +a1 +e1 c1-d1 b1-a1 +a2 b3-c3 d1-a1 +e4 b2-a2"},{"id":"40ccd65a01","type":"defend","side":"w","m":8,"line":["1c4-c3"],"band":"medium","rank":6,"moves":"+c2 +a5 +b2 +b1 b1-b2 +c3 +d2 b2-c2 +b2 +c4 +e2 +d3 e2-d2 d3-d2 1d2-c4 +e2 +d1 e2-d2 +c1 d2-c4 2c4-c3 1c4-a5 d1-c1"},{"id":"3b1fda4c4d","type":"defend","side":"w","m":8,"line":["1a1-a4"],"band":"hard","rank":6,"moves":"+b4 +c1 +a5 +c5 +a2 +b1 +b3 +c4 +a3 +c3 +a4 +c2 +a1 b1-a1 a2-a1 +b1 b4-c4 b1-a1 1a1-c3 c5-c4 a3-a4 1a1-b3 b3-c3"},{"id":"59864a153d","type":"defend","side":"w","m":2,"line":["+e3"],"band":"easy","rank":7,"moves":"+d3 +a3 +e3 +b3 +d1 +b4 +d2 +a4 +d4 +e2 +e4 e2-d2 d1-d2 +e2 d2-e4 +e5 d3-d4 d4-b4 e3-e2"},{"id":"f831294347","type":"defend","side":"r","m":8,"line":["2d4-c5"],"band":"medium","rank":7,"moves":"+c5 +d4 +c2 +e4 +e2 +e3 +d2 +e5 +b4 +d3 d2-e2 e3-e2 +b1 e5-e4 +a2 e2-d4"},{"id":"99f698fcc9","type":"defend","side":"r","m":8,"line":["c4-b4"],"band":"hard","rank":7,"moves":"+e1 +b3 +b4 +a3 +e2 +c2 +d2 +c3 +d1 +a2 +b2 b3-b2 b2-c2 c2-a3 1a3-b4 a2-a3 1a3-b4 +a4 +c1 +b3 +c4 a4-a3 1a3-c1 b3-b4"},{"id":"8a27270f91","type":"defend","side":"r","m":2,"line":["+c3"],"band":"easy","rank":8,"moves":"+d4 +c4 +c2 +e2 +e3 +c1 d4-c4 +e1 +a5 c1-c2 +a4 +c3 +e4 +d2 e2-d2 c3-c4 1c2-c4 1d2-c2 d2-c2 1c2-e3"},{"id":"170f881be2","type":"defend","side":"w","m":8,"line":["c4-e3"],"band":"medium","rank":8,"moves":"+b5 +e2 +c4 +e3 +d4 +d2 +c5 +c2 +d5 +c3 +d3 c3-c4 +c3 d2-d3 c5-c4 +b4 c3-d3 b4-c4 d4-c4 1c4-b5 3c4-d5 2d5-c4 b5-d5"},{"id":"f2925a942e","type":"win","side":"r","n":4,"line":["e3-d1","e2-c1","2c1-d2","1c1-a1","c5-d3","1d3-d2","d2-b4#"],"band":"hard","rank":8,"moves":"+e5 +d4 +c1 +a2 +e4 +e1 +b4 +c4 +a5 c4-d4 e4-d4 +d3 +e3 d3-d4 1d4-e3 +d2 +e4 +c5 1e3-e4 +b2 +e2 +c2 +d3 c2-b2 1e4-e3 d4-e2 1e3-e4 e3-e4 +e3 1e2-d3 e5-e4 d3-e3 1b2-a2 +a1 +d1 +d3 3e4-d3 2d3-e4 e4-c5 1c5-b4"},{"id":"40494da87e","type":"defend","side":"r","m":2,"line":["+c4"],"band":"easy","rank":9,"moves":"+b1 +d4 +c1 +b2 +e4 +b5 +d3 +e2 d3-d4 +e5 +d5 +b3 +d1 +c3 +c2 b2-b1 +e1 1d4-e4 c3-c2 e5-e4 +b4 b1-b3 c1-c2 1c2-e1 b3-d4 b5-b4"},{"id":"a0a86a42b7","type":"defend","side":"w","m":8,"line":["2c4-d3"],"band":"medium","rank":9,"moves":"+c5 +a1 +b3 +e5 +a3 +e3 +b4 +d5 +a4 +d4 +a5 +c4 d4-c4 d5-c5 c5-c4 +e4 a4-a3 +d3 b3-b4"},{"id":"e609d30f63","type":"defend","side":"r","m":6,"line":["c3-d3"],"band":"hard","rank":9,"moves":"+c2 +d4 +b5 +a2 +d1 +c4 +d2 +c3 +d3 d4-d3 c3-d3 +d4 +e4 +c5 +c3 c4-c3 1c3-c5 1d3-c5 b5-c5 d4-d3"},{"id":"433ef8caa3","type":"defend","side":"r","m":2,"line":["1e3-d2"],"band":"easy","rank":10,"moves":"+c5 +c3 +d2 +d3 +e1 +c4 +d1 +b4 d1-e1 +b3 +c1 d3-d2 +b5 c5-c4 1e1-c1 c3-c4 +e3 c4-e3"},{"id":"f5d0d603fe","type":"defend","side":"r","m":8,"line":["2e1-b4"],"band":"medium","rank":10,"moves":"+c1 +d2 +d4 +e5 +d3 +c2 c1-c2 d2-c2 +b2 +c1 +c4 +b3 +d2 +d1 d2-c2 b3-b2 2c2-d1 b2-c2 2c2-d3 c1-d1 c2-c4 +e2 1d1-e2 +b4 +e3 +d2 +e4 1c4-e5 d4-d3 1d3-e2 +e1 d3-e1 e3-e2 1e2-c4 c4-e5 2e5-e4 3e1-d2 d2-e1"},{"id":"aadb0e497c","type":"win","side":"w","n":3,"line":["e5-e4","1a4-e4","1e4-b1","1e4-c5","c5-a5#"],"band":"hard","rank":10,"moves":"+c2 +a2 +d4 +b2 +a3 +c5 a2-a3 +a4 +b1 +e1 a3-a4 b2-c2 +b3 c2-c5 1a4-c5 +e5 +a5 +e4 d4-e4"},{"id":"9a77787f53","type":"defend","side":"w","m":2,"line":["1a4-c4"],"band":"easy","rank":11,"moves":"+b5 +d2 +a3 +d3 +b3 +d4 +a5 +a4 +a2 +c3 b3-c3 +c4 a2-a3 c3-a3 a5-a4"},{"id":"d42207dcff","type":"defend","side":"r","m":8,"line":["1c2-e2"],"band":"medium","rank":11,"moves":"+e4 +b1 +e1 +a3 +d4 +a1 +d3 +a2 +d2 +c3 +e2 +b2 +c2 d2-c2 e1-e2 c3-c2 1c2-d4 b2-c2 1c2-d4 +e1 e4-d4 e1-e2"},{"id":"d3deeb60be","type":"win","side":"w","n":3,"line":["1d5-d4","+c4","c4-c3","+c4","d4-c3#"],"band":"hard","rank":11,"moves":"+c1 +d1 +b4 d1-c1 +a3 +e2 +a2 +c4 +e1 c1-e1 +d1 +a1 +b1 e2-e1 b1-a1 +d2 1e1-d2 1a1-d1 +d5 +a4 1d1-a1 a1-d1 +e4 c4-b4 +d4 a4-b4 d5-d4 e4-d4 +e4 +d5 1d2-a2 1b4-d5 +c3"},{"id":"4943cead76","type":"defend","side":"r","m":2,"line":["1e3-e1"],"band":"easy","rank":12,"moves":"+a5 +b3 +a3 +e2 +d5 +e3 +c5 +d2 +d1 +c3 +a1 +d3 +a2 a2-a3 c3-b3 d2-d3 1a3-b3 1b3-c5 +e1 e2-e3 +d4 b3-d3"},{"id":"a00d2cf224","type":"defend","side":"w","m":8,"line":["d5-c5"],"band":"medium","rank":12,"moves":"+a3 +c5 +b1 +e5 +b2 +c1 +b3 +d5 +a1 +e4 +c3 c1-b1 b2-b1 +c4 b1-a3 1a3-c5 b3-c3 c4-c5 e4-e5 +b3 1c3-c5 +b4 c3-b3 +c4 +b5 1a3-b5 b4-b5"},{"id":"d6211bc78d","type":"defend","side":"r","m":6,"line":["1c2-d4"],"band":"hard","rank":12,"moves":"+b4 +e1 +b1 +b5 +e2 b5-b4 +a1 e1-e2 +d5 +d4 +a5 +d3 +c2 +b2 1b4-d4 e2-c2 1d4-d5 b2-b1 a1-b1 d5-d4"},{"id":"04ae983861","type":"defend","side":"r","m":2,"line":["1a1-b2"],"band":"easy","rank":13,"moves":"+c1 +a3 +d5 +b3 +b2 +a1 +c5 +a2 b2-b3 +b2 +c2 a3-b3 +c3 +a3 c2-c3 b3-a1 1a1-b2 a2-a1"},{"id":"bce564c2cf","type":"win","side":"r","n":4,"line":["2c3-b2","+b3","c1-c2","2c2-b3","b3-a5","+b4","a5-b4#"],"band":"medium","rank":13,"moves":"+c2 +a5 +b2 +b1 b1-b2 +c3 +d2 b2-c2 +b2 +c4 +e2 +d3 e2-d2 d3-d2 1d2-c4 +e2 +d1 e2-d2 +c1 d2-c4 2c4-c3 1c4-a5 d1-c1 c4-c3"},{"id":"3e985b81a4","type":"defend","side":"r","m":6,"line":["+c4"],"band":"hard","rank":13,"moves":"+a1 +d1 +e2 +b4 +a5 +e1 +c5 +c1 +b5 +d2 +e5 e1-e2 a5-b5 c5-b5 +e3 b4-b5 1e2-d2 d2-e2 +d3 +e1 +a2 e3-d3"},{"id":"114444f802","type":"defend","side":"w","m":2,"line":["1c1-a2"],"band":"easy","rank":14,"moves":"+a2 +d5 +a3 +d4 +b1 +c4 +b2 +c2 +d3 c2-b2 b1-b2 1b2-c4 +c2 d4-c4 1c4-b2 +d4 c2-b2 1b2-d4 +a4 1b2-c4 +c3 d3-d4 c3-c4 1c4-a2 1c4-b2 a3-a2 +c1 +c5 c4-c1"},{"id":"0526194579","type":"defend","side":"r","m":8,"line":["2c1-b3"],"band":"medium","rank":14,"moves":"+e3 +a1 +a2 +e2 a1-a2 +d1 +a4 +d4 +a1 +c5 +c2 1a2-c2 +c3 +c4 a2-a1 +a5 +b3 +e5 e2-e3 +b4 +c1 1c2-c3 c3-c2 b4-c4 2c2-e3 a1-c1"},{"id":"7d81ab1a29","type":"win","side":"w","n":3,"line":["b1-c1","1c1-d2","d2-b3","1c1-a2","b3-a2#"],"band":"hard","rank":14,"moves":"+d2 +b1 +e5 +d4 +b3 +c2 +a1 +b2 a1-b1 +e2 +c1 +e4 +c5 +a5 +a2 1b1-c1 e2-d2 b2-a2 +b2 b1-b2 1a2-b2 c2-b2 1b2-c1 +b1 e5-e4"},{"id":"d0f7e15086","type":"defend","side":"r","m":2,"line":["1a3-b4"],"band":"easy","rank":15,"moves":"+e1 +b3 +b4 +a3 +e2 +c2 +d2 +c3 +d1 +a2 +b2 b3-b2 b2-c2 c2-a3 1a3-b4 a2-a3"},{"id":"ed4ead9b8b","type":"defend","side":"r","m":8,"line":["1d2-e2"],"band":"medium","rank":15,"moves":"+d1 +e3 +a3 +e1 +c1 +b5 +e2 e1-d1 c1-d1 +e1 e2-e1 1e1-d1 +c1 +d3 +c2 2d1-c2 +d2 +e2 d2-e2 e1-e2 +e1 c2-e1 1d1-c1 +d2 3e1-d2 1d2-e1 +c2 2e2-c1 1c1-a3 d3-d2 2d2-e3 1a3-e3"},{"id":"b57eb58629","type":"win","side":"r","n":3,"line":["e4-e5","2e5-c5","e5-c4","+a1","b4-c4#"],"band":"hard","rank":15,"moves":"+c5 +b4 +d4 +c3 +c4 +c2 +d3 d4-d3 +b3 b3-b4 +d5 +e5 d3-c3 +c1 +e4 2c3-d5 d5-c3 3c3-e5"},{"id":"f3ad0bb449","type":"defend","side":"w","m":2,"line":["1b4-d2"],"band":"easy","rank":16,"moves":"+b3 +d4 +b5 +d3 +c4 +c5 +b4 c5-b5 +c5 b5-b4 c4-b4 +c1 +b5 +d2 d3-d2 3b4-c5 b3-b4 1c5-b4 b5-b4"},{"id":"13149143ab","type":"defend","side":"r","m":8,"line":["2d3-c2"],"band":"medium","rank":16,"moves":"+a5 +b3 +e4 +b2 +b5 +a3 +c3 +b1 +a4 a3-a4 +b4 b3-b4 1a4-b4 +c2 a5-a4 b1-b2 +e3 e3-e4 +d3 b4-d3"},{"id":"1dba9dd06c","type":"win","side":"w","n":3,"line":["e1-e2","d1-c1","1c1-d3","+c4","e2-d3#"],"band":"hard","rank":16,"moves":"+a1 +d1 +e2 +b4 +a5 +e1 +c5 +c1 +b5 +d2 +e5 e1-e2 a5-b5 c5-b5 +e3 b4-b5 1e2-d2 d2-e2 +d3 +e1 +a2 e3-d3 1d3-d1"},{"id":"fb0a188c19","type":"defend","side":"w","m":2,"line":["1c3-e4"],"band":"easy","rank":17,"moves":"+b4 +c4 +a2 +d3 +a3 +b3 +a4 +d4 +b2 +c3 b2-b3 1b3-b4 b4-b3 +e4 a4-a3 d3-c3 +a1 2b3-d4 a3-b3 2b3-a1 2d4-b3 1b3-d4 a2-a1 1c3-b3 3a1-c3 1c3-a1 d4-e4"},{"id":"389be05373","type":"defend","side":"r","m":8,"line":["2d2-e3"],"band":"medium","rank":17,"moves":"+d1 +e3 +a3 +e1 +c1 +b5 +e2 e1-d1 c1-d1 +e1 e2-e1 1e1-d1 +c1 +d3 +c2 2d1-c2 +d2 +e2 d2-e2 e1-e2 +e1 c2-e1 1d1-c1 +d2 3e1-d2 1d2-e1 +c2 2e2-c1 1c1-a3 d3-d2"},{"id":"86f2e44fd6","type":"win","side":"r","n":3,"line":["d5-d4","1d4-e5","d4-b5","+b3","e5-b5#"],"band":"hard","rank":17,"moves":"+d4 +a5 +c1 +d1 d1-c1 +e1 +e2 +c3 1c1-e1 +c2 c1-c2 +d1 +b2 +e5 +b5 e1-d1 2d1-c3 2c3-e2 +e4 +a1 +e1 1c2-b2 +d5 2e2-c3 +e3 c2-b2 1b2-d1 1c3-d1 e2-e1 e5-d5 1e1-d1 +e5 e4-d4 +d3 d3-e3 1d5-d4"},{"id":"f5c601d57a","type":"win","side":"w","n":1,"line":["b5-d5#"],"band":"easy","rank":18,"moves":"+a2 +e3 +b5 +a4 +e1 +d3 +e2 +a3 +b4 +a5 a2-a3 a5-b5 b4-b5 +a5 +c3 a5-b5 e2-e3 a4-a3 2b5-d3 a3-b5 d3-e1 +e2 e2-e3 +d5 +a1"},{"id":"3416d1bab1","type":"win","side":"r","n":3,"line":["a4-a3","+a2","c1-a2","+b1","a3-a2#"],"band":"medium","rank":18,"moves":"+a3 +b3 +a1 b3-a3 +d2 a3-a1 +c1 +b4 +b1 +a3 b1-c1 +e2 +a4 +b1 b1-a1 +b1 1c1-b1 b1-c1"},{"id":"929dc42099","type":"win","side":"r","n":3,"line":["b1-a1","+b1","a1-a5","1a5-c5","a5-c3#"],"band":"hard","rank":18,"moves":"+a1 +c3 +d4 +e5 +d1 +b5 +b2 +c2 +e4 +a5 +e3 +c5 d4-e4 c5-b5 +d2 1b5-a5 +b1 1e4-e3 +d3 1e3-e4 e4-e5 +d5 +e2 1a5-b5 b5-a5 c2-c3 +c2 c2-b2 e2-e3 +c5 1b2-d2 +d4 e3-d3 2d3-b2 b2-d1 1d2-d3 d2-d3 2d3-c5"},{"id":"7fa7cc1f62","type":"defend","side":"w","m":2,"line":["1c4-d5"],"band":"easy","rank":19,"moves":"+a4 +b4 +c4 +d4 +a3 b4-a4 +c3 a4-c4 +a4 +d3 a3-a4 d3-c3 1c3-c4 +b4 1a4-b4 b4-a4 +b4 +d5 a4-c3 +a4 2c3-b4"},{"id":"09ca5d9376","type":"defend","side":"r","m":6,"line":["+c3"],"band":"medium","rank":19,"moves":"+e4 +e1 +a2 +e2 +a1 +a5 +e3 +d2 +d5 +e5 e3-e4 +b3 +c4 e4-c4 c4-e5 e2-e1 1e1-a1 1a1-a2 a2-a1 a1-b3 +d3 d2-d3"},{"id":"68f94cdee3","type":"win","side":"w","n":3,"line":["b3-d2","1d2-e1","d3-d5","1d5-c4","d5-c4#"],"band":"hard","rank":19,"moves":"+b3 +b2 +d2 +d3 +a5 +c4 +d5 +d1 +c3 b2-b3 c3-b3 d1-d2 +e2 1b3-a5 +a2 +e1 +b4 +e3 b4-b3 1d2-d3 e3-e2 a5-d5 +c2"},{"id":"c544ebdc73","type":"win","side":"r","n":1,"line":["a4-a2#"],"band":"easy","rank":20,"moves":"+e2 +a1 +b4 +c3 +c5 +c2 +a3 c2-c3 +d3 +a4 +d5 +b1 +c4 d3-c3 c4-c5 1c5-c3 1c3-a1 a1-a3 a3-b1 c3-a4 b4-a4 +c1 +a2 +a1"},{"id":"949fd78970","type":"win","side":"r","n":3,"line":["b3-c3","1b4-c3","a4-b4","c3-d5","b2-b4#"],"band":"medium","rank":20,"moves":"+c1 +b4 +c3 +b5 +a5 +d1 +a4 a5-a4 +b3 d1-c1 +e4 b4-a4 1a4-c3 +b2 b3-b2 +b4 1c3-c1 +b3 1a4-b4 1b2-b3 +b1 +d1 b3-b4 +d5 b1-b2 +b3"},{"id":"6a79f63d31","type":"win","side":"r","n":3,"line":["c2-c3","2c3-a4","d2-b1","1b1-b4","b4-b1#"],"band":"hard","rank":20,"moves":"+d1 +a2 +d2 +b1 +c2 +e5 +c1 +e3 +d3 +a4 +c3 +d4 d3-d4 c2-c3 d4-d2 +d4 +c2 +a1 a1-b1 +b4 c1-b1 1d2-b1 d1-d2 2b1-a2"},{"id":"b8e55b2a69","type":"defend","side":"w","m":2,"line":["1b4-c3"],"band":"easy","rank":21,"moves":"+a3 +c4 +e4 +b5 +a4 +b4 +b3 +c3 +c5 b4-b3 c5-b5 b3-b5 +b4 c4-b4 1b5-a4 2b5-a3 1a4-b4 b5-b4 1b4-c3 +d3 a4-b4"},{"id":"1e7fb13686","type":"win","side":"r","n":3,"line":["d5-d4","1c5-d4","c4-c5","2d4-c2","e5-c5#"],"band":"medium","rank":21,"moves":"+b2 +e5 +e4 +d1 +b1 +b3 +e3 +a4 +c2 +c5 +c1 b1-b2 b2-c2 d1-c1 c2-e3 2e3-c5 +c2 +b5 +c4 2c5-e4 e4-c5 +d4 1e3-e5 +d5"},{"id":"469dbb0c4b","type":"win","side":"r","n":3,"line":["c5-a4","b4-a4","1a4-c2","a5-a4","d1-c2#"],"band":"hard","rank":21,"moves":"+d1 +b5 +c3 +a5 +d2 +b4 +c1 +b2 +c2 +a4 +e2 +c5 +e3 +c4 +e1 b2-c2 c1-c2 c4-c3 c2-e1 1c3-e3 +c2 1e1-d2 e2-e3 1e3-d1 e3-c3 d2-d1 1c3-b5 +c1 c2-c3 1c3-b5 +c2 c3-c5"},{"id":"54918eb2c6","type":"win","side":"w","n":1,"line":["a5-a1#"],"band":"easy","rank":22,"moves":"+b4 +e1 +b1 +b5 +e2 b5-b4 +a1 e1-e2 +d5 +d4 +a5 +d3 +c2 +b2 1b4-d4 e2-c2 1d4-d5 b2-b1 a1-b1 d5-d4 1c2-d4 d3-d4 3d4-b4 b4-a5 +c1 +c3 c3-c2 +a1 +d1"},{"id":"e65ce63e78","type":"win","side":"r","n":3,"line":["d2-b2","2b2-a4","b3-b2","+b1","a1-b2#"],"band":"medium","rank":22,"moves":"+a5 +c5 +d3 +a1 +b3 +a4 +c1 +e5 +d5 +d2 +c3 +e3 +c2 +a2 d3-c3 1c3-c2 d5-c5 +d3 c1-c2 +b2 c2-a1 b2-a2 a2-d2 d3-d2 2d2-e3 +b2"},{"id":"4e3d2b9ac6","type":"defend","side":"r","m":6,"line":["1c2-d3"],"band":"hard","rank":22,"moves":"+d3 +e1 +a5 +b3 +a3 +e4 a3-b3 +e3 b3-d3 +d1 +b2 +c2 e3-d3 +d2 3d3-c2 +c1 1c2-d1 d2-c2"},{"id":"f1c0247678","type":"defend","side":"w","m":2,"line":["1d2-c1"],"band":"easy","rank":23,"moves":"+b1 +d2 +e4 +b3 +d1 +e3 +b4 e3-e4 +e2 e4-b4 +b2 +d3 e2-d2 b3-b4 1d2-b2 1b2-b1 +b5 +a5 3b4-d2 2d2-b4 1b1-d1 +c4 d1-b1 +c1 2b1-d2 d3-d2 1d2-c1"},{"id":"7b6a96068d","type":"win","side":"w","n":3,"line":["1a5-c4","+d3","1b4-d3","+a1","e2-d3#"],"band":"medium","rank":23,"moves":"+c3 +b1 +c2 +b2 +e4 +c1 +a4 c2-c1 +d1 c1-c3 2c3-a4 +b4 +e5 1a4-c3 +d2 +d4 e4-d4 d4-b4 +c1 +b5 d2-d1 +e2 +a5 b5-b4 1b4-c3 b1-c1 d1-c1 1a4-b4 c3-e2 a4-a5 1b4-a5 +c4 c1-b2 2b2-e5 +b5"},{"id":"8fbbdf6207","type":"win","side":"w","n":3,"line":["1d2-d1","1d1-a4","d2-d1","+c2","b1-d1#"],"band":"hard","rank":23,"moves":"+d1 +e4 +b1 +e2 +c1 +e5 +d5 +c4 +c3 +a3 e5-d5 +a5 +a4 +b5 a5-b5 1d5-d1 +b4 c4-b4 1d1-d5 +b3 1b4-b5 +d2 1b5-a3 1a3-b3 1d5-b5 b4-a4 c1-b1 +b2 c3-b3 a3-b3 1b3-d1 b3-d2 1b1-d1 e2-d2 2d2-d5 1d2-b1 +e5"},{"id":"6367fa04f5","type":"defend","side":"r","m":2,"line":["1c2-d3"],"band":"easy","rank":24,"moves":"+b5 +a2 +b3 +e4 +d2 +b1 +a3 +b2 +d3 a2-a3 +d1 +a4 +e2 +c2 +a2 b3-a3 d2-d3 1a3-b5 +a1 +c1 +d5 +d2 1a3-a4 b2-a2 +a5 a2-a1 a3-a4 d2-e2 e2-e4 b1-c1 c1-d1 a1-c2"},{"id":"9e01f96d7d","type":"defend","side":"w","m":6,"line":["1c5-b4"],"band":"medium","rank":24,"moves":"+b3 +d4 +b5 +d3 +c4 +c5 +b4 c5-b5 +c5 b5-b4 c4-b4 +c1 +b5 +d2 d3-d2 3b4-c5 b3-b4"},{"id":"e5371aee77","type":"win","side":"r","n":3,"line":["d2-e3","1e3-c1","c1-c4","1a4-c4","c4-d5#"],"band":"hard","rank":24,"moves":"+c4 +a2 +d5 +c5 +e3 +b3 +a4 +d2 +a5 +b5 +c2 +b2 b5-c5 a5-a4 c5-c4 +b5 2c4-d2 +e5 +c1 +a3 c2-d2 a3-a2 b2-a2 e5-d5"},{"id":"7a54d6fa2d","type":"defend","side":"w","m":2,"line":["1c2-d1"],"band":"easy","rank":25,"moves":"+e4 +d3 +a1 +e5 +c2 e5-e4 +a3 +c3 +d5 d3-c3 +d1 1c3-a3 a3-c3 +a4 +c5 c3-a4 +c4 +e1 +d4 2a4-c2 1c2-d4 +d3 1a4-c4 c5-d5 +a2 1c2-a2 +c1 d4-c4 1c4-d5 e1-d1 1a2-a4 +e2 c1-d1 +d4 1a4-c4 1c4-a2 +b2 d4-c4 1c4-a2 1e4-c4 2c4-d3 1c4-a4 +c5 +d2 a4-c4 2c4-d2 +e3 1d1-e3 e3-d3 2d3-c2 b2-c2"},{"id":"c54db7e6b8","type":"defend","side":"w","m":6,"line":["2e3-d2"],"band":"medium","rank":25,"moves":"+e1 +e3 +e2 +d2 +d4 +d3 d4-d3 e3-d3 +e3 +c2 e3-d3 1d3-e2 +d4 +c3 d2-c2 c3-d3 1d3-c2 +d2 +e4 +c1 d4-d3 1d3-e2 1e2-c1 e1-e2 +e3 2c2-e3 e4-e3"},{"id":"fea1451499","type":"win","side":"r","n":3,"line":["1b2-e2","1c3-d1","2e2-c3","1c3-b2","d1-c3#"],"band":"hard","rank":25,"moves":"+d2 +e5 +b4 +c2 +d5 +b3 b3-b4 +c5 +c3 +a1 +e2 +b2 c2-d2 +c4 +d1 d2-b2 1b2-c4 c5-d5 c3-c4 +c3 1d5-d1 e5-d5 1b2-b4 d5-d1 1d1-e2 +c5 2c4-b2 1d1-b2 3b2-c3 1c3-b2"},{"id":"7799547545","type":"win","side":"r","n":1,"line":["a1-b1#"],"band":"easy","rank":26,"moves":"+e5 +b3 +e4 +e3 +b5 e5-e4 +d2 +e2 +c2 +c5 b5-c5 +c3 +b1 1c5-c3 +c1 1c3-c5 +a2 +b5 1e4-e3 +c4 +d5 c3-b3 b3-b5 1e3-e2 +a1 +b4 a2-a1 +a5 c1-c2 1c5-c4 d2-c2 2c2-a1 e2-c2 1c2-e3 e4-e3 1e3-d5 1c4-c2 1c2-e3 b1-a1 a5-b5 +d1 +b1"},{"id":"294c2765c6","type":"win","side":"r","n":3,"line":["c5-d5","1c4-b4","c4-d4","2e5-d3","b4-d4#"],"band":"medium","rank":26,"moves":"+e4 +c5 +e5 e4-e5 +d5 e5-d5 +e5 +e4 +c4 e4-e5 +b4 c5-d5 3d5-c4 c4-d5 1d5-e5 +d4 +c5 +d3 +c4 d4-d3 +d4 1d5-c4 d3-d4 +d3"},{"id":"0559bbc7da","type":"defend","side":"r","m":6,"line":["1a1-c1"],"band":"hard","rank":26,"moves":"+a2 +c1 +b1 +d3 b1-c1 +d2 +a1 +b1 a2-a1 +c2 c1-b1 b1-d2 +e2 +e3 +c1 e3-d3 3d2-c1 2c1-d2 +e3 1d3-d2 1d2-e3 +c3 e2-d2 1d2-c1 +e2 +d1 e2-d2 d1-d2 1d2-e3 2d2-c3"},{"id":"b13ee196c0","type":"win","side":"r","n":2,"line":["+d5","+b2","d1-d5#"],"band":"easy","rank":27,"moves":"+a3 +a5 +a2 +b5 +b3 +b4 +a4 a3-a4 +b2 a5-a4 +a3 +a5 b3-b4 1b4-b2 b2-b4 +c5 a3-a4 b5-a5 1a5-c5 +d1 a4-d1 +e3 +d5 d5-c5"},{"id":"ea82d67744","type":"defend","side":"r","m":6,"line":["1d5-c4"],"band":"medium","rank":27,"moves":"+e3 +b5 +e2 +d5 +a4 +c5 b5-c5 c5-d5 +a1 +d2 +d1 e2-e3 +e1 1d5-e3 d1-e1 +e4 +b4 +d4 +b5 e1-a1 2e3-d5 +c4 +c2 e4-d4 1d5-c4 1d4-d5 1c4-b4 d4-c4"},{"id":"a3c350d970","type":"win","side":"w","n":3,"line":["e1-e2","e3-e2","d3-d5","1d5-a2","a2-e2#"],"band":"hard","rank":27,"moves":"+b1 +a3 +d5 +c5 +d3 +c4 +a4 +b5 +a2 c5-d5 +e4 1d5-d3 +a1 +b4 +e1 +e5 +c5 a1-a2 b4-c4 e5-d5 1d5-d3 a3-a4 1d3-e1 +e3 b5-c5 c5-c4 1c4-d3 e3-d3 2d3-e4 +c1 1a2-a4 +d1 +e2 +e3 2c4-e3 e2-e3 3e3-c1 e3-e4 1e4-d5 +d4 +e2 c4-d4 +e3 d4-d3 2d3-b1"},{"id":"6dba792c3b","type":"win","side":"w","n":2,"line":["d3-e4","+a1","e4-a4#"],"band":"easy","rank":28,"moves":"+a4 +c2 +e4 +d2 +a2 +c3 +d4 +e3 d4-e4 e3-e4 +d3 d3-d2 +c1 c2-d2 1d2-e4 +e5 1d2-a2 +d3 +b4 d2-d3 1d3-c3 e5-e4 2e4-b4 2e4-c3 b4-d3"},{"id":"1d0baa1f55","type":"win","side":"w","n":3,"line":["2c5-d4","1d5-b3","c5-d5","1d5-d4","d5-b3#"],"band":"medium","rank":28,"moves":"+a1 +a4 +b5 +d4 +d1 +a3 +b3 +e3 a4-a3 +c3 b3-c3 +b1 a1-b1 +d5 +a2 +e5 c3-a3 +c5 3a3-c5 +b4 2c5-b4 b4-d5 b5-c5 +a4 +b3 e5-d5 1d5-c5"},{"id":"6094ac26f2","type":"defend","side":"w","m":6,"line":["b3-c5"],"band":"hard","rank":28,"moves":"+e2 +c1 +b5 +b2 +d5 +a1 +b4 +c5 b4-b5 +c3 +a2 +c4 d5-c5 +b3 a2-b2 +a4 +e1 +d1 b5-b3 1b3-a1 b2-b3 1b3-a4 a1-a4"},{"id":"797fea3c60","type":"win","side":"w","n":2,"line":["b1-a1","1a1-c3","c3-a2#"],"band":"easy","rank":29,"moves":"+a1 +d4 +b2 +c4 +b1 +d5 +c2 +b3 +c1 b3-b2 b2-b1 +c3 +b4 +b2 b4-c4 d4-c4 c1-b1 +a2 3b1-a2 1a2-b1 1b1-b2 +a3 c2-c3 2a2-c3 b2-a2 a3-a2 1a2-b1 3c3-a1 1a1-c3"},{"id":"e67e732e75","type":"win","side":"r","n":3,"line":["a3-b3","1a2-b3","a4-a2","1a2-d2","d2-a2#"],"band":"medium","rank":29,"moves":"+a5 +c3 +b2 +d3 +c2 +a4 +a2 +e3 +b3 b2-b3 b3-c3 +c5 a5-a4 +e2 c3-a2 +a3 +b2 +d4 c2-b2 b2-e2 +b3 +d2"},{"id":"fbe09099dd","type":"defend","side":"r","m":6,"line":["3c2-a4"],"band":"hard","rank":29,"moves":"+b2 +a1 +d5 +d2 +a4 +a3 a4-a3 +c4 +a4 +a2 +b5 +e2 +c5 +d3 a2-b2 +b3 c5-b5 e2-d2 +c2 b3-a3 1b5-b2 a3-c2"},{"id":"a7596133e0","type":"win","side":"w","n":2,"line":["1d3-b2","+a1","b2-a2#"],"band":"easy","rank":30,"moves":"+d1 +b2 +c1 +c5 +c4 +d3 +a3 +e4 +e3 +c2 +d4 c2-c1 d1-c1 +a2 c1-a2 d4-e4 c5-c4 c4-e4 1e4-d3 1d3-a3 a3-d3"},{"id":"2488df16de","type":"defend","side":"w","m":6,"line":["2b2-e5"],"band":"medium","rank":30,"moves":"+a2 +a5 +a3 +a4 +b1 a3-a4 +d5 +b5 +b3 +d2 a4-a5 +d3 +a4 +a1 +e1 a1-a2 1a2-d2 a5-b3 3b3-a4 1a4-b5 +a3 1d2-a2 +b4 +a5 +d1 +e5 +c1 +b2 b3-b4 a5-b5 1b4-b5 1b5-d3 a3-a2 2a4-b2 b4-b5 1b5-a4 b1-b2"},{"id":"600176f409","type":"defend","side":"w","m":6,"line":["3b3-c4"],"band":"hard","rank":30,"moves":"+b2 +a4 +d2 +b3 +a1 +c4 +d1 +d5 +c3 +d3 b2-b3 +b4 +b2 b4-b3 b2-b3 +a2 d2-d3 3b3-a4 a4-b3 1b3-a2 a2-a1"},{"id":"977ee1b28c","type":"defend","side":"w","m":4,"line":["1e2-c4"],"band":"easy","rank":31,"moves":"+b5 +c5 +d1 +b3 +a3 +a4 a3-b3 +d5 +b4 +d2 b4-b5 1b5-b3 +b4 c5-b5 2b3-d2 d2-b3 1b3-a4 +e2 +c1 +c4 b4-b5 1b3-c1 +a3 c1-d1 1b3-a3 +d4 a4-a3 2b5-d4 d4-e2"},{"id":"02fc1d8f7a","type":"win","side":"w","n":3,"line":["a1-b3","1c4-e4","b2-c4","2c4-d5","b3-c4#"],"band":"medium","rank":31,"moves":"+b3 +a4 +c4 +a1 +e4 +c1 +d3 +e2 +b1 a1-b1 +a1 +e1 +b4 +b2 1b1-a1 +d2 +d5 +c3 a4-b4 d2-e2 +e3 c1-b1 1b4-c4 e2-b2 1b1-a1"},{"id":"d3929bcc42","type":"win","side":"r","n":3,"line":["c4-d4","2d4-e2","e3-d4","2d4-d1","e2-d4#"],"band":"hard","rank":31,"moves":"+a3 +c2 +a1 +a4 a4-a3 +c4 +d2 +b3 +e2 +a2 a3-a2 +a3 +d1 d2-c2 +c5 1c2-c4 +c3 +e1 a1-a2 +e3 3a2-b3 1b3-c2 c3-b3 a3-b3 3b3-e3 2e3-c5 b3-e3 +d4 +b2 +e5"},{"id":"b81c9bf65b","type":"win","side":"r","n":2,"line":["2b2-c3","1c3-e4","b2-b5#"],"band":"easy","rank":32,"moves":"+c5 +a3 +a2 a3-a2 +c2 +e4 +b2 a2-b2 +a2 +e2 a2-b2 +a2 +b1 +b5 +b3 +d1 c5-b5 +c3 b3-c3 1b2-c3 c2-b2 2c3-b5"},{"id":"7cab903e42","type":"defend","side":"r","m":6,"line":["a5-d5"],"band":"medium","rank":32,"moves":"+b2 +e5 +a5 +b1 +a2 +d4 +a3 +e4 +b3 +d5 +b4 b1-b2 b3-b2 +b1 +b3 +a1 +c1 b1-b2 3b2-a1 +c4 +b1 c4-b4 a3-a2 a2-a5 +a2 b4-d4 +c3 e5-d5 1a5-b3 1b3-b2 b2-a2 e4-d4"},{"id":"c2674be51d","type":"win","side":"r","n":3,"line":["d4-b3","1d2-e4","e4-e1","+a1","e1-d2#"],"band":"hard","rank":32,"moves":"+d2 +d3 +d1 +e4 +e5 +b5 +c1 +b3 +e2 +b1 +c2 +e1 e5-e4 1e4-e2 d1-e1 +c4 e2-e1 +d4 c1-b1 2e1-d2 b1-b3 2b3-d4"},{"id":"c3a82be07f","type":"win","side":"w","n":2,"line":["2d4-a1","1a1-b3","b3-b4#"],"band":"easy","rank":33,"moves":"+a2 +d1 +a3 a2-a3 +b5 +d2 +d4 +d3 d1-d2 +a2 d3-d2 +b3 +a1 a2-a3 1d2-b3 +d3 d3-d4 d2-d4 1a3-b5 a3-b3 +b4"},{"id":"e8b1241842","type":"win","side":"w","n":3,"line":["d1-e1","1e1-d2","e3-e1","2d2-b3","e1-d2#"],"band":"medium","rank":33,"moves":"+d5 +d2 +a5 +d1 +c4 +b3 +d3 +c1 +a4 +c2 +e1 a4-a5 +e3 +b2 c1-d1 +c3 +e4 d3-d2 d2-d1 e4-e3 c3-b3 +d2 1e3-e1 2d1-c2 2c2-e3 1e3-d5 1b3-b2 b2-b3 +c3 d5-a5 1b3-d2"},{"id":"d151894dae","type":"defend","side":"w","m":6,"line":["1a5-b4"],"band":"hard","rank":33,"moves":"+a1 +a3 +b1 +c3 +d5 +d3 +b5 +d1 +c1 +e3 +a5 d3-e3 +c2 a1-b1 c2-c3 1c3-a3 1a3-a5 1b1-c1 +a2 +e2 a2-a3 1a3-a5 +c5 +d2 c5-b5 +b4 +c4 b5-b4 1c1-b1 b1-c1 1b4-d5 1e3-c3 1d5-a5"},{"id":"012905eb79","type":"win","side":"r","n":2,"line":["c3-b2","+d1","b2-c1#"],"band":"easy","rank":34,"moves":"+c5 +b4 +c3 +b2 +a3 +e4 +a2 a3-a2 a2-b2 +e1 +b3 +c1 c3-b3 +a4 b4-a4 1b3-b2 +c3 +e3 +b5 +d3 b3-b2 2b2-b5 2b2-a4 b5-c3"},{"id":"1f93107ad9","type":"win","side":"w","n":3,"line":["d3-b4","1b4-c3","1c4-b4","1c3-e3","b5-b4#"],"band":"medium","rank":34,"moves":"+b5 +d1 +e5 +d5 +b3 +b4 +a2 +c1 d5-e5 +d3 +e4 +e2 +d2 +c4 +e1 d1-d2 +e3 +c5 c5-b5 +b1 d2-e2 d3-e3 +a1 +d4 1e2-d4 1e2-a2 e1-e2 e5-e4 +c3 +c2 +d3 1e3-e4 1d4-c4 d4-d3 1e4-d3"},{"id":"edc267d6f3","type":"win","side":"w","n":3,"line":["d5-d2","d2-e4","c4-e3","3e4-c2","e3-e4#"],"band":"hard","rank":34,"moves":"+e3 +b5 +e2 +d5 +a4 +c5 b5-c5 c5-d5 +a1 +d2 +d1 e2-e3 +e1 1d5-e3 d1-e1 +e4 +b4 +d4 +b5 e1-a1 2e3-d5 +c4 +c2 e4-d4 1d5-c4 1d4-d5 1c4-b4 d4-c4 1d5-c4 1d5-e3 +e4"},{"id":"230b324290","type":"win","side":"r","n":2,"line":["b2-d3","+a1","c3-d3#"],"band":"easy","rank":35,"moves":"+e2 +b5 +e3 +c2 +e4 +b2 +d4 +e1 +d5 +c3 +d2 +a2 e3-e2 +b4 e2-e4 c2-d2 +d3 +e5 d5-e5 1e4-c3 d4-e4 b5-b4 e4-d2 2d2-b2"},{"id":"d2996c7a91","type":"defend","side":"w","m":4,"line":["1c4-c3"],"band":"medium","rank":35,"moves":"+b4 +c4 +e3 +c5 +d4 +c3 +d3 +d5 d3-c3 +b3 c3-b3 +c3 d4-c4 c3-b3 1b3-c4 +c3 b4-c4 3c4-d5 +e5 +b5 c5-c4"},{"id":"cb52ba33c7","type":"win","side":"w","n":3,"line":["d3-b4","b3-b4","1b4-a4","+b1","b4-c5#"],"band":"hard","rank":35,"moves":"+a2 +b1 +d3 +e5 +e3 +a5 +c1 +d1 +a3 +d4 +c4 +e2 +c2 +e4 b1-c1 +a4 +a1 a4-a3 e3-e4 e5-e4 a2-a3 +a4 2a3-c4 d4-c4 +d4 a5-a4 a3-a4 d1-c1 1c4-d3 c1-e2 1e2-d3 1e2-d4 +d5 +c5 d5-c5 +b4 +b3"},{"id":"37fb176ce3","type":"defend","side":"w","m":4,"line":["1b5-e2"],"band":"easy","rank":36,"moves":"+e4 +a2 +b1 +a3 +a5 +b2 b1-b2 +c3 +e2 +d4 +c2 c2-b2 +c2 +b5 e4-d4 +b1 +a4 1d4-a4 a2-a3 a4-a5 c2-b2 a3-a5 3a5-b5"},{"id":"7fdac51a57","type":"defend","side":"r","m":4,"line":["3d5-c4"],"band":"medium","rank":36,"moves":"+e4 +c5 +e5 e4-e5 +d5 e5-d5 +e5 +e4 +c4 e4-e5 +b4 c5-d5"},{"id":"ce70a90fbd","type":"win","side":"r","n":3,"line":["a1-a2","1a2-b3","a4-a2","1a2-c2","c2-a2#"],"band":"hard","rank":36,"moves":"+b2 +d4 +a1 +e1 +e2 +c2 +a2 e2-e1 +a3 1e1-a1 b2-a2 1a1-a2 +e2 +b3 +b4 +a4 b4-b3 +d3 1b3-d3 a3-b3 +a3 +e3 +d5 +d1 d5-d4 1d3-d1 1b3-d3 +c4 a3-a4 1d3-d4"},{"id":"a0289ede3d","type":"defend","side":"w","m":4,"line":["a4-a5"],"band":"easy","rank":37,"moves":"+c3 +b1 +c2 +b2 +e4 +c1 +a4 c2-c1 +d1 c1-c3 2c3-a4 +b4 +e5 1a4-c3 +d2 +d4 e4-d4 d4-b4 +c1 +b5 d2-d1 +e2 +a5 b5-b4 1b4-c3 b1-c1 d1-c1 1a4-b4 c3-e2"},{"id":"22de12757b","type":"defend","side":"r","m":4,"line":["2e2-e3"],"band":"medium","rank":37,"moves":"+a5 +b3 +a3 +e2 +d5 +e3 +c5 +d2 +d1 +c3 +a1 +d3 +a2 a2-a3 c3-b3 d2-d3 1a3-b3 1b3-c5 +e1 e2-e3 +d4 b3-d3 1e3-e1 +e2 d1-e1 d3-e2"},{"id":"42416a4ebe","type":"win","side":"w","n":3,"line":["e4-e3","1e3-d1","d1-d2","2c4-e5","d2-e3#"],"band":"hard","rank":37,"moves":"+a2 +b5 +a1 +a4 +d2 +b2 +b3 +c2 +c4 +b4 b3-b4 b5-b4 1b4-a2 +c5 +e3 1b4-c4 1a2-b2 +e5 a2-a1 +e4 1c4-c5 b4-c4 1a1-a4 c2-d2 +c3 1a4-a1 +a5 +d5 +d1 +a2 c3-c4 1c4-e3 a5-a4 d5-c5 b2-a2 c5-a4 1a4-c4"},{"id":"3371c5a75c","type":"win","side":"r","n":2,"line":["b3-c1","+b2","c5-c1#"],"band":"easy","rank":38,"moves":"+b4 +d1 +a5 +c5 +a3 +e2 +b5 +c1 +b3 d1-c1 +b2 +a4 +c2 b2-b3 a5-a4 +e4 b4-b3 1c1-c2 b5-c5 1c5-c2 c2-a3 1a3-c5"},{"id":"3137707885","type":"defend","side":"w","m":4,"line":["2c5-a5"],"band":"medium","rank":38,"moves":"+d4 +a2 +e1 +a5 +d5 +c1 +e4 +c5 +c4 c4-d4 +d3 d5-d4 +c3 +d1 +d5 +b2 d5-d4 e1-d1 d1-d3 1d3-c1 d4-c5"},{"id":"17c946f467","type":"win","side":"w","n":3,"line":["e4-c3","2c3-b2","e3-c3","1c3-b4","a2-c3#"],"band":"hard","rank":38,"moves":"+a1 +b1 +c4 +d4 +d2 +b4 +e3 +a4 +d1 d4-c4 +d4 +c2 c4-c2 +e5 1c2-d4 +c3 d4-d2 c3-c2 1c2-e3 +e2 +d5 d2-b1 1c2-e2 +b2 +e4 1e2-c2 1c2-b2 1b2-b4 +a2 1b4-e4 +c3 e5-e4 2b1-a2"},{"id":"52a6190a70","type":"win","side":"w","n":2,"line":["c3-b5","1a3-c4","b5-c4#"],"band":"easy","rank":39,"moves":"+e1 +a1 +e2 +b2 e2-e1 +c2 +e3 +c1 +b3 +b1 +a4 e1-c1 +e5 a1-b1 1b1-b2 +a3 a4-a3 b3-b2 +b5 +c3 +c4 c3-c2 +c3 b1-b2 1b2-a3 c2-b2 2b2-c3"},{"id":"6026674685","type":"defend","side":"w","m":4,"line":["1b1-a2"],"band":"medium","rank":39,"moves":"+b1 +e2 +a2 +e3 +c2 +d2 +a1 +d3 +c1 +b2 c2-d2 e2-d2 1d2-b1 d3-d2 1d2-b1 +c2 d2-c2 b2-b1 a1-b1"},{"id":"cdd0f17669","type":"win","side":"w","n":3,"line":["d5-d1","1d1-a4","a4-a1","+b1","a1-b2#"],"band":"hard","rank":39,"moves":"+d3 +a4 +d1 +c4 +c2 +d4 +b2 c2-b2 +b1 +c3 +c5 +c1 b1-c1 +e5 +d5 +a1 d3-c3 1c1-d1 1c3-c1 +e4 d4-d5 +e1 c5-d5 1c1-a1 +c2 c1-d1 e1-d1 +c1 1a1-c1 1c1-c2 c2-c3 1c3-a4 1a4-a1 +e2 +c5 c4-c5 1c3-c5 1d5-c3 3d1-e2 e2-d1 2d1-c1"},{"id":"95055dec58","type":"win","side":"r","n":2,"line":["c5-d3","1d3-d2","d2-b4#"],"band":"easy","rank":40,"moves":"+e5 +d4 +c1 +a2 +e4 +e1 +b4 +c4 +a5 c4-d4 e4-d4 +d3 +e3 d3-d4 1d4-e3 +d2 +e4 +c5 1e3-e4 +b2 +e2 +c2 +d3 c2-b2 1e4-e3 d4-e2 1e3-e4 e3-e4 +e3 1e2-d3 e5-e4 d3-e3 1b2-a2 +a1 +d1 +d3 3e4-d3 2d3-e4 e4-c5 1c5-b4 e3-d1 e2-c1 2c1-d2 c1-a1"},{"id":"d023c5757b","type":"win","side":"w","n":3,"line":["d2-d1","1e2-d1","e3-e2","1d1-b2","e2-d1#"],"band":"hard","rank":40,"moves":"+e4 +d5 +c1 +a4 +d1 +a2 +c5 +a1 a2-a1 c5-d5 +d4 +b2 +b1 +e2 +a3 +e3 b1-a1 +c3 d5-d4 1d4-e2 c1-d1 +c1 +e1 1d4-e4 1d1-c1 a4-a3 +b1 b2-b1 c1-b1 1b1-e4 +b4 1e2-e1 2b1-a3 +b2 e1-e2 e3-e2 +d2 +e3 +a5 +a2 +e1 3a3-b2 2b2-a3"},{"id":"cf2ba65550","type":"win","side":"w","n":2,"line":["d3-d2","+d3","d2-e2#"],"band":"easy","rank":41,"moves":"+c4 +d1 +d2 +c5 +d4 +e1 +a5 +e2 +b4 c5-c4 +a3 c4-d4 +b5 d1-d2 +b2 d4-e2 d2-b2 +d3 +d2 b2-d3 3d3-b5"},{"id":"1e5c2fbab9","type":"win","side":"r","n":3,"line":["d2-e2","1e2-c4","1e2-c3","+d2","c3-c2#"],"band":"hard","rank":41,"moves":"+d4 +e3 +c1 +d5 +a5 +c4 +c5 +a1 +b5 +b4 +d2 +b2 +e1 +e2 +a2 +d1 b2-a2 +a3 +a4 +e5 +c2 d1-e1 +b3 a4-a3 c1-c2 1c2-d2 c5-b5 1a3-a5 1b5-d5 1d5-e5 e1-e2 +c5 1e5-e3 2e2-d4 d4-b5 2b5-c4 1d2-e2 2c4-e5 d2-c2 1e3-e2 1b5-c5 a2-c2 +c3 +d2 b3-c3 1c3-e3"},{"id":"3270ea98dc","type":"win","side":"w","n":2,"line":["c4-e3","+d4","d3-e3#"],"band":"easy","rank":42,"moves":"+d4 +c4 +c2 +e2 +e3 +c1 d4-c4 +e1 +a5 c1-c2 +a4 +c3 +e4 +d2 e2-d2 c3-c4 1c2-c4 1d2-c2 d2-c2 1c2-e3 +c3 1c2-c3 c3-e3 +d3 +c5 1c4-d3 3e3-c5"},{"id":"d21e98424c","type":"win","side":"r","n":3,"line":["e5-d5","1e4-e1","b3-d2","2d2-c3","c3-d2#"],"band":"hard","rank":42,"moves":"+e4 +a2 +d2 +a3 +d5 +b3 a3-b3 +e2 +e1 +c5 +a3 +b4 +c3 c3-b3 +d4 c5-d5 d4-d5 e2-e1 2d5-b4 +b1 +a4 +b2 +e5 +b5 +c3 b5-b4 a4-b4 1b4-c3 1b4-a3 +c4 b4-d5 1d5-e4"},{"id":"e7bba55dbd","type":"win","side":"r","n":2,"line":["e4-c4","1d2-c4","c2-c4#"],"band":"easy","rank":43,"moves":"+e5 +d2 +d4 +c2 +c5 +d5 e5-d5 1d5-d4 c5-d5 d5-d4 +c5 1d4-c5 +d5 d5-c5 +e4 c2-d2 +d5 +c4 2c5-e4 +c2 1e4-d2 +b5 d5-d4 3d4-c5 d4-e4 1d2-e4 1e4-c2 1e4-d2"},{"id":"0ccdeb203f","type":"win","side":"r","n":3,"line":["a1-c2","1c2-d1","d1-d2","b2-b1","b3-b1#"],"band":"hard","rank":43,"moves":"+e3 +a4 +e2 +b3 +d3 +a5 +c2 +b1 +e1 +a3 +c1 +a1 +d2 +b2 +a2 +b5 a2-a3 +a2 a3-b3 1b3-c1 c1-e1 2e1-d3 d3-e1 +d1 +c3 2e1-d2 1e1-d1 1d1-b1 e1-d1 a5-b5 c3-b3 2b3-a1 1d1-b1 1d2-b3"},{"id":"3181b42a6a","type":"defend","side":"r","m":4,"line":["1c1-e3"],"band":"easy","rank":44,"moves":"+c3 +b3 +d4 +b4 +c4 b3-b4 b4-c4 +d1 +e1 +e3 +b1 c4-e3 3e3-d4 1d4-e3 +e5 1e3-e1 +a4 +e2 1e1-e2 +c1 +b5 +c2 1d4-b5 b5-b1 d4-a4 1e2-e3 e3-e5 e2-e1 +e3 e1-d1 1d1-c3 d1-c1 1c3-e3 c2-c1"},{"id":"897a5beb36","type":"win","side":"r","n":3,"line":["d2-d1","1d1-e2","1b1-d1","1d1-e2","e2-d4#"],"band":"hard","rank":44,"moves":"+a2 +b3 +c5 +d4 +b1 +d1 +b4 +a3 +b5 +d3 +c2 +c3 +a1 +c1 +a4 a4-b4 +d2 b4-d4 +a4 d3-c3 a1-a2 +d3 1a2-a3 2d4-c2 +a1 1c3-c2 1c2-b3 c3-c2 1c2-d1 c1-c2 1c2-d1 2c2-a3 1b3-d3 +c4 b5-c5 1c5-c4 +c1 +e4 +e2 d3-d4 c1-b1 1c4-c2"},{"id":"3277909223","type":"defend","side":"w","m":4,"line":["1c4-d3"],"band":"easy","rank":45,"moves":"+e4 +c4 +d4 +a4 +e3 +b4 +b3 b4-b3 +d3 +b4 d4-c4 b4-c4 +c3 b3-c3 +d4 +a3 d4-c4 +c5 e3-d3"},{"id":"25a3b59fd6","type":"win","side":"r","n":3,"line":["e3-c3","3c3-e5","e5-c3","3c3-b2","b2-c3#"],"band":"hard","rank":45,"moves":"+c5 +d4 +e3 +d2 +b5 +e5 +e4 b5-c5 e4-d4 +b4 +a4 +b1 +b2 +e1 +a1 +d5 +c3 d5-c5 1c5-a4 1c5-c3 +e2 +b5 d4-d2 1c3-e3 c5-b5 +c4 1a4-b4 b4-b5 3b5-c4 2d2-b1 +a2 1c4-a2 a1-a2 1a2-c3"},{"id":"b142f8d790","type":"win","side":"r","n":2,"line":["b2-c2","+c3","c2-d2#"],"band":"easy","rank":46,"moves":"+d1 +b1 +c2 +a5 +c3 +c1 +b3 +c4 +b2 c1-c2 +d2 +c1 d1-c1 c2-c1 c3-c4 +c3 b3-c3 c1-d2 1d2-c3 2c3-b1 1b1-c3 c3-c4 +c2 +e2"},{"id":"fc60a62989","type":"win","side":"w","n":3,"line":["e1-e2","1d4-b5","d3-d4","2d4-a1","a1-d4#"],"band":"hard","rank":46,"moves":"+c5 +d3 +d4 +e1 +d5 +b5 +b4 +c3 +a1 +b3 d5-d4 +c1 +c4 +d2 c3-c4 1c4-b4 1b4-b5 +e2 +d1 +d5 d2-d3 c1-d1 +a2 d5-d4 1d1-e1 a2-a1 +d5 1b5-b4 +a2 b4-b3 1b3-c5"},{"id":"9db903dc43","type":"defend","side":"w","m":4,"line":["1b2-c1"],"band":"easy","rank":47,"moves":"+c3 +c2 +e3 +e4 +e2 +c5 +a5 +b4 +d3 +c1 e3-d3 +c4 +b3 c3-b3 b4-c4 +d1 +b2 +b4 d3-b3 1c4-c5 1b3-c2 b3-a5 3a5-b4 c5-c4 2c4-a5 c4-b4 3b4-b2"},{"id":"72ea4a6756","type":"win","side":"w","n":4,"line":["b2-a2","+b3","b3-a3","+b3","1a2-b3","+a1","b3-a3#"],"band":"hard","rank":47,"moves":"+d1 +b2 +c5 +b3 +b4 +a4 +b5 +a2 +d5 +a3 +c4 a4-b4 b5-b4 b3-b4 c5-c4 b4-a3 2a3-a2"},{"id":"6662e5cecd","type":"win","side":"w","n":2,"line":["1c4-e4","+b1","e4-d3#"],"band":"easy","rank":48,"moves":"+e2 +d3 +b1 +e1 +e4 +b5 +b2 +d4 +c2 +c5 +e3 +a4 b1-b2 1b2-c2 +a5 1c2-e2 +b4 d3-e3 e2-e3 d4-e4 1e3-c5 b5-c5 1c5-a4 a4-b4 +c1 +a1 +c4 +d3 2e3-c4 b4-d3 2d3-c2 1c4-b2 e3-e4 c2-a1 1a1-b2"},{"id":"9fff846f07","type":"win","side":"r","n":4,"line":["+c3","+b2","a2-c3","+b1","2a1-b2","1b2-a4","c3-b2#"],"band":"hard","rank":48,"moves":"+a4 +d5 +c1 +b5 +b1 +a1 +a3 +b2 b1-b2 +d1 +c2 c1-d1 d1-a1 +a2 +b3 2a1-c2 c2-a1 b2-a2"},{"id":"2ba81f3912","type":"win","side":"r","n":2,"line":["2d5-c3","c1-d1","c4-c3#"],"band":"easy","rank":49,"moves":"+b5 +b4 +b3 +c1 +a3 b4-b5 +d5 +e2 +e4 b5-d5 +a4 +a2 +c3 a3-a2 +c5 +d1 +e5 1a2-e2 e4-e5 1e2-a2 +c4 b3-c3 c5-d5 1d5-c4 e5-d5 2d5-d1"},{"id":"7dfa27024c","type":"defend","side":"w","m":8,"line":["b2-b3"],"band":"hard","rank":49,"moves":"+c5 +d5 +a4 d5-c5 +d5 +c3 +b3 +d3 +b2 +e1 +a1 +c4 d5-c5 b2-b3 +b5 1c5-b3 c3-c4 +b2 c4-c5"},{"id":"2c6e64a20b","type":"win","side":"r","n":2,"line":["c3-c2","+a1","d3-c2#"],"band":"easy","rank":50,"moves":"+e4 +e3 +a5 +d1 +a2 +c2 +b1 +b4 +c1 +c5 c1-c2 +d5 +a4 b4-a4 +d3 +d4 +a1 a4-d4 1c2-a2 +b4 1a2-a1 +a4 e4-d4 3d4-c5 2c5-d4 +e4 e4-e3 1e3-d3 c5-c2 1c2-e3 e3-d3 1c2-a2 a1-a2 +c3 a2-b1 2b1-d1"},{"id":"4ec2859c29","type":"win","side":"w","n":4,"line":["+d3","1e2-d3","e1-e2","1d3-a3","e2-d3","2d3-b5","b2-d3#"],"band":"hard","rank":50,"moves":"+c4 +d1 +d2 +c5 +d4 +e1 +a5 +e2 +b4 c5-c4 +a3 c4-d4 +b5 d1-d2 +b2 d4-e2 d2-b2"},{"id":"45a738e074","type":"win","side":"r","n":2,"line":["a3-c1","1c1-c4","c4-c1#"],"band":"easy","rank":51,"moves":"+d4 +c5 +e4 +a2 +e5 +c1 +e3 +c4 +e2 +d5 +d3 +b5 +d2 +a3 c5-d5 e4-d4 e5-d5 +b4 d2-d3 a2-a3 d3-e3 1d5-b4 b4-c4 2c4-a3"},{"id":"ea78d8fa5d","type":"win","side":"r","n":4,"line":["1b2-b1","1b1-d3","d3-d1","1d1-d5","d1-a4","+a3","a4-a3#"],"band":"hard","rank":51,"moves":"+b3 +d5 +b1 +d1 +b2 +e1 +a1 +c1 +a4 b2-b1 +c3 c1-b1 +d3 +b2 b3-b2 +a2 a1-b1 1b1-d3 +c1 +d2 c1-b1 1b1-d3 c3-d3 d2-d3 3d3-d5 1d3-d1 2d5-a2 e1-d1"},{"id":"30248456b0","type":"win","side":"w","n":2,"line":["b3-d5","d3-c3","d5-e4#"],"band":"easy","rank":52,"moves":"+b3 +a4 +c4 +a1 +e4 +c1 +d3 +e2 +b1 a1-b1 +a1 +e1 +b4 +b2 1b1-a1 +d2 +d5 +c3 a4-b4 d2-e2 +e3 c1-b1 1b4-c4 e2-b2 1b1-a1 a1-b3 c4-c3"},{"id":"4b23759aba","type":"win","side":"r","n":4,"line":["a4-d1","1b4-a2","+d2","2d1-d2","a2-d2","1d2-d1","d2-b4#"],"band":"hard","rank":52,"moves":"+a3 +a5 +a2 +b5 +b3 +b4 +a4 a3-a4 +b2 a5-a4 +a3 +a5 b3-b4 1b4-b2 b2-b4 +c5 a3-a4 b5-a5 1a5-c5 +d1"},{"id":"e38f9efe0a","type":"win","side":"w","n":2,"line":["d3-d2","2e1-c2","e2-d2#"],"band":"easy","rank":53,"moves":"+b3 +b2 +d2 +d3 +a5 +c4 +d5 +d1 +c3 b2-b3 c3-b3 d1-d2 +e2 1b3-a5 +a2 +e1 +b4 +e3 b4-b3 1d2-d3 e3-e2 a5-d5 +c2 b3-d2 2d2-e1"},{"id":"54fe9cb739","type":"defend","side":"w","m":8,"line":["+b4"],"band":"hard","rank":53,"moves":"+a3 +c5 +b1 +e5 +b2 +c1 +b3 +d5 +a1 +e4 +c3 c1-b1 b2-b1 +c4 b1-a3 1a3-c5 b3-c3 c4-c5 e4-e5 +b3 1c3-c5"},{"id":"c745245dee","type":"defend","side":"w","m":4,"line":["1a3-b2"],"band":"easy","rank":54,"moves":"+b4 +c2 +c3 +d1 +a3 +c1 +a4 +d2 +b3 +b2 +d4 b2-b3 b4-b3 2b3-d2 c3-c2 1c2-d2 d1-c1 c1-c2 c2-a3 +b2 +c1 2d2-c1 a4-a3"},{"id":"6e9118a1ed","type":"win","side":"w","n":4,"line":["d2-d3","d3-c1","e4-b1","2b1-b5","1b1-c3","+c2","b1-c1#"],"band":"hard","rank":54,"moves":"+c3 +e5 +c1 +d5 d5-e5 +e4 +a5 +e3 +b1 +d4 +b5 e5-e4 +d2 e3-e4 +d3 d4-d3 1d3-d2"},{"id":"a6ade84832","type":"defend","side":"r","m":4,"line":["2c2-b1"],"band":"easy","rank":55,"moves":"+d2 +c3 +e2 +d1 d1-d2 +a4 +d3 +b4 1d2-d3 +b5 1d3-c3 c3-d3 +c5 1d3-b4 b4-b5 +b1 +a1 +c2 +e3 +d4 d2-d3 b5-d4 3d4-c5 c5-d4 3d4-a4 a4-c2"},{"id":"1f744d177c","type":"defend","side":"w","m":8,"line":["2e2-d3"],"band":"hard","rank":55,"moves":"+c2 +e1 +d4 +e2 +d2 +c3 +e4 c3-c2 +c3 +d3 d2-c2 e1-e2 c2-d4 1d4-c3 1c3-d3 +e1 e4-d4 1d4-c3 1d3-d4 1d4-c3 2d4-e2"},{"id":"de1cc1f4d2","type":"win","side":"w","n":2,"line":["e5-e4","1e4-b4","b4-e4#"],"band":"easy","rank":56,"moves":"+b3 +e4 +c2 +d4 +b4 +d5 +c4 +e5 +b2 +c3 c2-c3 1c3-c4 c4-c3 +d3 b2-b3 +e3 +a4 c3-e4 b3-d3 d4-e4 1e4-d5 e3-e4 1e4-d5"},{"id":"39d36f9fe4","type":"win","side":"w","n":4,"line":["c2-b2","2b2-b4","+d3","+c2","c1-d3","2d3-c2","b4-c2#"],"band":"hard","rank":56,"moves":"+d2 +b2 +d3 +d1 +e2 +c1 +c2 +e1 e2-e1 +e2 c2-c1 e2-e1 d2-d1 +c2 d1-e1 1e1-c1 +e2 +b4 e2-e1 1e1-b4 +c3 c2-c3 1c3-d3 d3-c3 +d2 e1-d2 2d2-b2 +c2 1b4-b2"},{"id":"b65775476d","type":"win","side":"w","n":2,"line":["a1-c2","1a3-b5","c2-b1#"],"band":"easy","rank":57,"moves":"+a3 +e2 +c2 +b2 +c4 +a1 +d5 +e1 +e5 +b1 e2-e1 e1-b1 +d4 b1-a3 +b1 a1-b1 +b5 b2-b1 1b1-a3 +a1 2a3-a1"},{"id":"8316c8b2a4","type":"win","side":"w","n":4,"line":["e3-e4","1e4-d5","d5-d3","2d3-c4","e1-e4","1e4-c4","c4-d3#"],"band":"hard","rank":57,"moves":"+b1 +a3 +d5 +c5 +d3 +c4 +a4 +b5 +a2 c5-d5 +e4 1d5-d3 +a1 +b4 +e1 +e5 +c5 a1-a2 b4-c4 e5-d5 1d5-d3 a3-a4 1d3-e1 +e3 b5-c5 c5-c4 1c4-d3 e3-d3 2d3-e4 +c1 1a2-a4 +d1 +e2 +e3 2c4-e3 e2-e3 3e3-c1"},{"id":"edb55009c3","type":"defend","side":"r","m":4,"line":["2a1-e1"],"band":"easy","rank":58,"moves":"+d4 +d1 +c3 +c2 +e4 +a3 +c5 +e1 +c4 e4-d4 +d5 +a1 +d2 +b1 +b3 1d4-d2 c4-c3 1c3-c5 1d2-c2 1c5-d5 d1-e1 +a2 d2-c2 2c2-a3 b3-a3 c5-d5 +b4 a2-a3 3a3-a1 1a3-c3 c3-a3 b1-a1"},{"id":"faff74c8a9","type":"win","side":"w","n":4,"line":["c1-c4","1c4-a3","d5-e5","2e5-c5","a3-b3","1b3-c5","c4-c5#"],"band":"hard","rank":58,"moves":"+d5 +e5 +b5 +c1 +c4 +c2 +a2 +b1 +c3 +a3 c2-c1 c3-c4 +a5 1c1-c4 2c4-e5 b1-c1 d5-e5 +d5 a5-b5 +c5 +b3"},{"id":"435adf7d33","type":"win","side":"w","n":2,"line":["c5-a3","1a3-c1","a3-c1#"],"band":"easy","rank":59,"moves":"+b4 +e3 +c3 +e4 +c5 +e1 +a1 e3-e4 +b3 +c1 +e3 +d1 e3-e4 c3-b3 e4-c5 +d5 +c3 +c4 +a3 c4-c5 1c5-b4 1c5-b4 +a2 d5-c5 2b4-a2 1b3-b4 b4-b3"},{"id":"33fdb18c10","type":"defend","side":"w","m":8,"line":["c4-e4"],"band":"hard","rank":59,"moves":"+d1 +b2 +c1 +c5 +c4 +d3 +a3 +e4 +e3 +c2 +d4 c2-c1 d1-c1 +a2 c1-a2 d4-e4 c5-c4"},{"id":"55f82cbb83","type":"defend","side":"r","m":4,"line":["1c4-a2"],"band":"easy","rank":60,"moves":"+e4 +d3 +a1 +e5 +c2 e5-e4 +a3 +c3 +d5 d3-c3 +d1 1c3-a3 a3-c3 +a4 +c5 c3-a4 +c4 +e1 +d4 2a4-c2 1c2-d4 +d3 1a4-c4 c5-d5 +a2 1c2-a2 +c1 d4-c4 1c4-d5 e1-d1 1a2-a4 +e2 c1-d1 +d4 1a4-c4 1c4-a2 +b2 d4-c4"},{"id":"d5d340e416","type":"win","side":"r","n":4,"line":["a3-d3","2d3-e5","d5-e5","+a1","e4-d3","+c1","d3-c2#"],"band":"hard","rank":60,"moves":"+e2 +a5 +d1 +c5 +e5 +a2 +e1 +c2 +d4 +e4 +e3 +a3 +d3 d1-e1 e3-e2 e2-e1 d4-e4 2e1-a5 a2-a3 +b1 e1-e4 +d5"},{"id":"c26720af91","type":"win","side":"r","n":2,"line":["c3-c2","1c2-c4","c4-c2#"],"band":"easy","rank":61,"moves":"+d4 +e3 +c1 +d5 +a5 +c4 +c5 +a1 +b5 +b4 +d2 +b2 +e1 +e2 +a2 +d1 b2-a2 +a3 +a4 +e5 +c2 d1-e1 +b3 a4-a3 c1-c2 1c2-d2 c5-b5 1a3-a5 1b5-d5 1d5-e5 e1-e2 +c5 1e5-e3 2e2-d4 d4-b5 2b5-c4 1d2-e2 2c4-e5 d2-c2 1e3-e2 1b5-c5 a2-c2 +c3 +d2 b3-c3 1c3-e3 d2-e2 1e3-e5"},{"id":"e81b726173","type":"win","side":"r","n":4,"line":["d4-e2","2d3-e5","1e5-d3","1e2-d3","1e5-e2","2d3-e5","e5-c4#"],"band":"hard","rank":61,"moves":"+a2 +c5 +d5 c5-d5 +b4 +c3 +c4 +b5 +d4 b4-c4 +e3 +d2 +a5 c3-c4 1c4-d2 b5-a5 d2-d4 +e5 1d5-d4 2d4-e3 d5-d4 +d3 +e2 1e3-c4 1c4-a5 e3-e5 2e5-d3 1a5-c4"},{"id":"ea23600011","type":"win","side":"r","n":2,"line":["c1-d1","1d1-c3","b2-c3#"],"band":"easy","rank":62,"moves":"+b4 +b3 b4-b3 +e1 +e2 +b1 +c1 +a1 c1-b1 1b3-b1 e2-e1 +d1 +c3 a1-b1 c3-b3 +b2 1b3-b2 b2-b3 +b2 +c1 1e1-d1 +c2 2b1-c2 c1-c2 1c2-b1 1d1-e1 b2-c2 2c2-d1 +b2 +e2 +c1 +c3 c2-b2 1d1-b2"},{"id":"c6dd0aba61","type":"win","side":"r","n":4,"line":["c2-d2","1d2-a2","d3-e4","c4-c5","+a4","+a1","e4-a4#"],"band":"hard","rank":62,"moves":"+c2 +d4 +b5 +a2 +d1 +c4 +d2 +c3 +d3 d4-d3 c3-d3 +d4 +e4 +c5 +c3 c4-c3 1c3-c5 1d3-c5 b5-c5 d4-d3 c3-d3 +c4"},{"id":"19a2da775f","type":"win","side":"w","n":2,"line":["b2-c3","2c3-e3","a2-c3#"],"band":"easy","rank":63,"moves":"+a1 +b1 +c4 +d4 +d2 +b4 +e3 +a4 +d1 d4-c4 +d4 +c2 c4-c2 +e5 1c2-d4 +c3 d4-d2 c3-c2 1c2-e3 +e2 +d5 d2-b1 1c2-e2 +b2 +e4 1e2-c2 1c2-b2 1b2-b4 +a2 1b4-e4 +c3 e5-e4 2b1-a2 e4-c3 3c3-b2"},{"id":"0b34aba635","type":"win","side":"w","n":4,"line":["+d5","c2-c3","1c3-a1","+b3","c4-d5","3d5-b3","b3-d5#"],"band":"hard","rank":63,"moves":"+d4 +c2 +c1 +e5 +d3 +c3 +e2 +a2 +a3 +b2 a3-a2 c2-c3 +b3 1a2-b2 d3-c3 2c3-a2 b2-e2 1e2-c3 2a2-c3 +a1 e2-e5 1c3-d4 +c4 c4-d4 +c2 +c4 b3-c3 1c3-a1 e5-c4"},{"id":"17d3f4c26b","type":"win","side":"r","n":2,"line":["1a4-c2","b4-a4","d1-c2#"],"band":"easy","rank":64,"moves":"+d1 +b5 +c3 +a5 +d2 +b4 +c1 +b2 +c2 +a4 +e2 +c5 +e3 +c4 +e1 b2-c2 c1-c2 c4-c3 c2-e1 1c3-e3 +c2 1e1-d2 e2-e3 1e3-d1 e3-c3 d2-d1 1c3-b5 +c1 c2-c3 1c3-b5 +c2 c3-c5 c5-a4 a5-a4"},{"id":"f83a3517b4","type":"win","side":"w","n":4,"line":["1b1-d2","+c5","b1-a1","2a1-a4","d2-e2","1d3-c5","e2-d3#"],"band":"hard","rank":64,"moves":"+d2 +c3 +e2 +d1 d1-d2 +a4 +d3 +b4 1d2-d3 +b5 1d3-c3 c3-d3 +c5 1d3-b4 b4-b5 +b1 +a1 +c2 +e3 +d4 d2-d3 b5-d4 3d4-c5 c5-d4 3d4-a4 a4-c2 2c2-b1 c2-d4 2d4-a1 +c3 +c4 +c2 c2-c3 1c3-d3 1d3-e2 +e4 +a4 +d2 c4-d4 2d4-e3 +c4 d4-e4 c4-c3"},{"id":"bf1fdf91f7","type":"win","side":"r","n":2,"line":["a3-b3","2b3-d5","d5-b3#"],"band":"easy","rank":65,"moves":"+a3 +e1 +a4 +b2 +e2 +d2 +c3 +d5 +b3 b2-b3 +b2 +e5 +d4 e2-e1 +c2 +a2 +a1 d2-c2 b2-b3 +b2 a4-a3 +c1 d4-d5 a2-a3 1a3-c2 +d2 e1-c1 1b3-a1"},{"id":"4059187f44","type":"win","side":"r","n":4,"line":["1c2-d2","2e3-c2","1c2-e3","1d2-e3","d3-d2","1e3-c2","d2-e3#"],"band":"hard","rank":65,"moves":"+c5 +a5 +a4 +b3 +a3 b3-a3 +d2 a5-a4 +e3 +d4 +c3 +b5 +e4 +b4 a4-b4 +a2 c5-b5 d4-e4 1b4-a2 1b4-b5 +a1 +a4 a1-a2 a3-a2 2a2-d2 +e5 e4-e3 b4-b5 2b5-a4 +c2 +d3 +e4 c3-c2 +d5"},{"id":"97a3bfad59","type":"win","side":"w","n":2,"line":["c2-c5","2b3-a5","c5-b4#"],"band":"easy","rank":66,"moves":"+d4 +d3 +b3 +c4 +c2 +b2 +a3 +d1 d4-c4 +d4 d4-d3 b2-c2 +a5 +b2 +e1 +d2 +c5 1d3-b3 +b4 1c4-c5 +a4 d2-d3 +a2 d3-b3 3b3-a4 c4-b4 2a4-b3"},{"id":"45263a9ae1","type":"defend","side":"w","m":8,"line":["b2-c4"],"band":"hard","rank":66,"moves":"+c1 +a3 +d5 +b3 +b2 +a1 +c5 +a2 b2-b3 +b2 +c2 a3-b3 +c3 +a3 c2-c3 b3-a1 1a1-b2 a2-a1 1a1-b2 +a2 1c3-a3 +c4 +c2 c5-d5 +b3 2a1-c2 b3-b2 1b2-a1 a3-a2"},{"id":"523455e56d","type":"defend","side":"w","m":4,"line":["2d2-b3"],"band":"easy","rank":67,"moves":"+b3 +c1 +a2 +e2 +b1 +d5 +b4 +a3 a3-b3 +b5 b3-b1 +e4 +d3 +c5 +a4 +d1 d5-c5 +d2 +a1 b1-d2 1d2-c1 e2-d2 2d2-b4 1c5-c1 +e5 e4-e5 a2-a1 b5-b4 2b4-c5 +b3 +c4 +b5 1a1-c1 d1-c1 1c1-d2"},{"id":"5f84668e3d","type":"win","side":"w","n":4,"line":["1c5-d4","2d4-b3","1b3-d1","c3-b3","1b3-d1","1b3-d4","c5-d4#"],"band":"hard","rank":67,"moves":"+d3 +e2 +d1 +c4 +d5 +e3 +d4 +c5 d5-c5 c4-d4 +c3 e3-d3 d4-d3 +d4 1d3-e2 d4-d3 1d3-e2 +d4 +c4 e2-d4 1d4-c3 c3-d3 2d3-c4 +b3 +c3 1d4-b3 d3-c5"},{"id":"2371791f89","type":"win","side":"w","n":2,"line":["d1-d2","1d2-e1","c4-d2#"],"band":"easy","rank":68,"moves":"+b5 +c1 +e4 +e1 +d2 +c4 +c5 c4-c5 +d5 +d3 +e5 +b4 e5-e4 +b3 +d4 1c5-d5 1d5-d4 1d4-b4 1b4-b3 +a2 1e4-e1 d5-c5 1b3-b4 +e5 +d1 1b4-b3 1c5-c1 b4-b5 +a1 +c4 c5-c4 c1-a1 e4-e5 a2-a1 +b1 1c4-d4 1d4-d3 1b3-b1 1a1-d4 1d3-d2 1b1-d1 d3-d2 +a2 d4-c4 1d2-b3"},{"id":"134e077a8e","type":"defend","side":"r","m":8,"line":["2c1-a3"],"band":"hard","rank":68,"moves":"+b4 +e3 +d5 +e5 +b3 +d3 +c1 b4-b3 +c5 1b3-d3 c5-d5 d3-b3 +a3 +a1 +c5 1b3-a1 e5-d5 +e1 +e2 +d2 a3-b3 1b3-c1 e2-d2 d5-e3 1e3-c5 +a3 +b1 c5-c1"},{"id":"710a7be469","type":"win","side":"r","n":2,"line":["b1-d3","2d3-e3","b4-d3#"],"band":"easy","rank":69,"moves":"+d3 +e5 +c3 +e3 +e2 e3-e2 +b4 +a1 +e3 +b5 d3-e3 e3-e5 b4-b5 +d5 +c1 +d1 +c2 +b4 +e3 +c5 1e2-c2 +d4 +c4 c2-c3 c4-c3 +a4 +b1 +d3 b5-b4 1c3-d4 e5-d3 3d3-b1"},{"id":"97bf7db1ad","type":"win","side":"r","n":4,"line":["c1-c2","3c2-d1","2d1-c2","1d1-e1","d1-d2","1d2-c2","b2-c2#"],"band":"hard","rank":69,"moves":"+d4 +d5 d4-d5 +c4 +c3 +d2 d5-d2 +d3 +c1 c4-c3 +d1 +e1 +c2 +b2 c2-b2 +c2 c3-c2 d3-d2"},{"id":"c8abcaad58","type":"win","side":"w","n":2,"line":["c3-e5","2e5-d5","d3-e5#"],"band":"easy","rank":70,"moves":"+e4 +c2 +b4 +d2 +e2 +c5 +e1 +b5 e1-e2 +c1 +a3 +d5 +c3 d5-c5 +a2 d2-e2 +a5 +d5 2e2-c1 +d4 +d3 +e5 1c1-a2 +a4 a2-c2 d4-e4 1c2-a3 a4-a5 +e3 1c2-c3 1a5-a3 c5-c3 +c4 a3-c4 2c4-d3"},{"id":"2981da998e","type":"win","side":"w","n":4,"line":["b2-b3","2a3-c1","d3-c3","2c1-b3","2b3-a2","2a2-c1","b3-c3#"],"band":"hard","rank":70,"moves":"+b4 +d2 +c3 +e3 +b3 +e2 +a3 +c2 +a4 +d3 +e4 c2-c3 +c2 d2-c2 1c2-e2 e2-c2 b4-a4 +c1 c2-a3 a4-e4 1e4-c3 +b2 +a2"},{"id":"0c471a4698","type":"defend","side":"w","m":6,"line":["1b4-c3"],"band":"easy","rank":71,"moves":"+c1 +b4 +c3 +b5 +a5 +d1 +a4 a5-a4 +b3 d1-c1 +e4 b4-a4 1a4-c3 +b2 b3-b2 +b4 1c3-c1 +b3 1a4-b4 1b2-b3 +b1 +d1 b3-b4 +d5 b1-b2"},{"id":"610fc1fa41","type":"defend","side":"w","m":8,"line":["3c2-d3"],"band":"hard","rank":71,"moves":"+d2 +c2 +a4 d2-c2 +b5 +b2 +a2 +b1 +b4 b2-c2 +b2 +d2 a2-b2 b1-b2 1b2-a4 +a3 1a4-a3 +d3 +c1 2c2-a3 1a3-b4 b4-b2 2b2-c1 +b3 a3-c2"},{"id":"440c34a391","type":"win","side":"r","n":3,"line":["c5-b5","2b5-b3","e2-c1","1b3-c1","c1-c2#"],"band":"easy","rank":72,"moves":"+a5 +a1 +c1 +b3 +e1 +e4 +b5 +d1 +e5 +d5 e1-d1 +e3 d1-d5 +d3 b5-a5 e4-e3 +e2 +b5 e3-e2 +c2 a5-a1 +c5 a1-b3 +c4 c5-d5 2b3-c4 e5-d5 2d5-b5 +c5 1b3-b5"},{"id":"70d2067f9e","type":"defend","side":"w","m":8,"line":["2d5-a5"],"band":"hard","rank":72,"moves":"+c3 +d5 +c4 +e5 +b5 +d1 +e3 +b3 +a3 +d4 +a5 b5-a5 c3-b3 +a4 +e1 d1-e1 e1-e3 +e1 +a2 +b1 a5-a4 +a5 a2-a3 e3-d5 +b4 b4-c4 1c4-a4 1a4-b3 1a3-a4 b3-d4 c4-d4 2d4-e5 +c5 +e4 c5-d5"},{"id":"7248f6e776","type":"defend","side":"w","m":6,"line":["2a2-c1"],"band":"easy","rank":73,"moves":"+a1 +a5 +e5 +a2 +b3 +c3 +b1 c3-b3 +c1 +b2 1b3-b2 b2-b3 +c3 +b2 a1-a2 b2-a2 c3-b3"},{"id":"5894fa562e","type":"win","side":"r","n":4,"line":["c5-c4","1c4-b5","e5-b5","2b5-b3","b5-a3","1c4-b2","a3-b2#"],"band":"hard","rank":73,"moves":"+b5 +d4 +e5 +b1 +e4 +b3 +c4 d4-c4 +a5 +a3 +c5 +a2 +d4 e4-e5 d4-c4 +d1 a5-b5 +b2"},{"id":"332fd4e98c","type":"win","side":"w","n":3,"line":["d4-e4","2c5-b4","e4-c5","b4-d3","c5-c2#"],"band":"easy","rank":74,"moves":"+c5 +d4 +c2 +e4 +e2 +e3 +d2 +e5 +b4 +d3 d2-e2 e3-e2 +b1 e5-e4 +a2 e2-d4 3d4-c5"},{"id":"3c3d8d1bb0","type":"defend","side":"w","m":8,"line":["1d3-e2"],"band":"hard","rank":74,"moves":"+e1 +e3 +e2 +d2 +d4 +d3 d4-d3 e3-d3 +e3 +c2 e3-d3 1d3-e2 +d4 +c3 d2-c2 c3-d3 1d3-c2 +d2 +e4 +c1 d4-d3"},{"id":"f86b250815","type":"win","side":"r","n":3,"line":["2c2-d3","1c2-a2","1d3-e5","+a1","d3-d2#"],"band":"easy","rank":75,"moves":"+c5 +a5 +a4 +b3 +a3 b3-a3 +d2 a5-a4 +e3 +d4 +c3 +b5 +e4 +b4 a4-b4 +a2 c5-b5 d4-e4 1b4-a2 1b4-b5 +a1 +a4 a1-a2 a3-a2 2a2-d2 +e5 e4-e3 b4-b5 2b5-a4 +c2 +d3 +e4 c3-c2 +d5 1c2-d2 e3-c2"},{"id":"42f0ab6e2f","type":"defend","side":"r","m":8,"line":["3a3-a1"],"band":"hard","rank":75,"moves":"+d4 +d1 +c3 +c2 +e4 +a3 +c5 +e1 +c4 e4-d4 +d5 +a1 +d2 +b1 +b3 1d4-d2 c4-c3 1c3-c5 1d2-c2 1c5-d5 d1-e1 +a2 d2-c2 2c2-a3 b3-a3 c5-d5 +b4 a2-a3"},{"id":"79d095479d","type":"defend","side":"w","m":6,"line":["d1-d2"],"band":"easy","rank":76,"moves":"+b4 +c2 +c3 +d1 +a3 +c1 +a4 +d2 +b3 +b2 +d4 b2-b3 b4-b3 2b3-d2 c3-c2 1c2-d2 d1-c1 c1-c2 c2-a3 +b2 +c1 2d2-c1 a4-a3 1a3-b2 1b2-d2 +d1 c1-b3"},{"id":"c6211313c8","type":"win","side":"w","n":4,"line":["c2-e1","1d1-b1","d1-e1","1e1-b1","b2-b1","+c1","a1-b1#"],"band":"hard","rank":76,"moves":"+c5 +a2 +b5 +b3 +c3 +e1 +b4 b5-b4 +a1 a2-a1 +b2 b3-c3 +b1 +d1 +c2 +d2 1c3-c5 +c1 +d4 c1-c2 1c2-d2 1d2-d1 b4-d4 d2-c2 c3-c2"},{"id":"b16677ce3b","type":"defend","side":"r","m":6,"line":["d4-e4"],"band":"easy","rank":77,"moves":"+e3 +d3 +b5 +d5 +c1 +e5 +c4 +d4 +c5 d4-c4 +b4 d3-e3 b4-c4 c4-e5 +e4 1e3-e4 e4-e3 +e4 c5-d5 1d5-b5 +d4 +c4 e3-d5 1d5-e4"},{"id":"e88bc57280","type":"defend","side":"w","m":8,"line":["1d3-e2"],"band":"hard","rank":77,"moves":"+c1 +d2 +d4 +e5 +d3 +c2 c1-c2 d2-c2 +b2 +c1 +c4 +b3 +d2 +d1 d2-c2 b3-b2 2c2-d1 b2-c2 2c2-d3 c1-d1 c2-c4 +e2 1d1-e2 +b4 +e3 +d2 +e4 1c4-e5 d4-d3"},{"id":"d22b767ac7","type":"win","side":"r","n":3,"line":["a2-c3","+b2","2a1-b2","1b2-a4","c3-b2#"],"band":"easy","rank":78,"moves":"+a4 +d5 +c1 +b5 +b1 +a1 +a3 +b2 b1-b2 +d1 +c2 c1-d1 d1-a1 +a2 +b3 2a1-c2 c2-a1 b2-a2 +c3 +c2"},{"id":"26f9aebdd7","type":"win","side":"r","n":4,"line":["3b3-e3","2e3-c5","c4-c2","1c2-d1","c2-e1","+a1","d1-e1#"],"band":"hard","rank":78,"moves":"+a3 +c2 +a1 +a4 a4-a3 +c4 +d2 +b3 +e2 +a2 a3-a2 +a3 +d1 d2-c2 +c5 1c2-c4 +c3 +e1 a1-a2 +e3 3a2-b3 1b3-c2 c3-b3 a3-b3"},{"id":"75baa06557","type":"win","side":"w","n":3,"line":["e1-d2","2d2-e2","d3-d2","1d2-b2","b2-d2#"],"band":"easy","rank":79,"moves":"+d1 +d2 +c1 +c2 c1-c2 +e2 +e1 +b2 +e5 d2-c2 +b1 c2-e1 +e4 b2-b1 +c1 b1-c1 +d4 +d3 1c1-d3 +d2 d4-d3 1d3-e5 +a4 c1-d1 +b2"},{"id":"2c14b4efb9","type":"defend","side":"r","m":8,"line":["1c4-c1"],"band":"hard","rank":79,"moves":"+d5 +e5 +b5 +c1 +c4 +c2 +a2 +b1 +c3 +a3 c2-c1 c3-c4 +a5 1c1-c4 2c4-e5 b1-c1 d5-e5 +d5 a5-b5 +c5 +b3 +e4 +b1 e4-e5 3e5-d5 d5-c4"},{"id":"ac6eebc8e8","type":"defend","side":"w","m":6,"line":["2c4-e2"],"band":"easy","rank":80,"moves":"+e2 +e3 +a4 +c2 +e5 +e1 +d5 +d2 e2-d2 +e2 d2-d5 d5-e3 +e4 +d5 +d4 e1-e2 2e3-d4 e4-e3 2d4-e2 +d2 1e3-c2 e3-e5 +c4 d5-e5 +b5 2e5-d4 3e2-c4 2d4-c2 2c2-a4 d2-c2 1e5-b5 1c4-b5 +b4 +a5 d4-c4"},{"id":"9c17f7daca","type":"defend","side":"r","m":8,"line":["1b2-b5"],"band":"hard","rank":80,"moves":"+b1 +b3 +a2 +e2 +b2 +d5 +b4 +c2 +d1 +a3 +d2 d2-c2 b4-b3 1b3-a3 +c5 1a3-a2 +a1 c2-e2 a3-a2 a1-b1 d5-c5 +e5 1b1-b2 b3-b2 b1-b2 +d3 +a4 +b1 +a5 +c2 +a3 +b5 c5-b5 c2-b2"},{"id":"16789b0a91","type":"defend","side":"w","m":6,"line":["1c2-a2"],"band":"easy","rank":81,"moves":"+e4 +e3 +a5 +d1 +a2 +c2 +b1 +b4 +c1 +c5 c1-c2 +d5 +a4 b4-a4 +d3 +d4 +a1 a4-d4 1c2-a2 +b4 1a2-a1 +a4 e4-d4 3d4-c5 2c5-d4 +e4 e4-e3 1e3-d3 c5-c2 1c2-e3 e3-d3"},{"id":"00a0383a9f","type":"defend","side":"w","m":8,"line":["c3-b5"],"band":"hard","rank":92,"moves":"+c2 +b5 +d2 +e1 +b3 c2-d2 +c3 +a1 +c2 +a3 d2-c2 b3-a3 +b1 a3-c3 c2-a1"}]};
+const PUZZLES_URL = '/puzzles/classic.json?v=09cad8c7580a';
 /**
  * Turrifex rules engine: the rules of Six MaKING, József Dorsonczky's game, as agreed.
  *
@@ -1688,6 +1711,47 @@ const STRINGS = {
     'app.name': 'Turrifex',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Play online',
+    // puzzles
+    'btn.puzzles': 'Puzzles',
+    'btn.hint': 'Hint',
+    'btn.solution': 'Show solution',
+    'btn.skip': 'Skip',
+    'btn.next': 'Next',
+    'btn.retry': 'Try again',
+    'btn.resetProgress': 'Reset progress',
+    'pz.task.win.r': { one: 'Red to move: build a King in {n} move', other: 'Red to move: build a King in {n} moves' },
+    'pz.task.win.w': { one: 'White to move: build a King in {n} move', other: 'White to move: build a King in {n} moves' },
+    'pz.task.defend.r': 'Red to move: find the only move that does not lose',
+    'pz.task.defend.w': 'White to move: find the only move that does not lose',
+    'pz.band': 'Difficulty',
+    'pz.band.easy': 'Easy',
+    'pz.band.medium': 'Medium',
+    'pz.band.hard': 'Hard',
+    'pz.progress': '{solved} of {total} solved',
+    'pz.resetAsk': 'Forget which puzzles you solved?',
+    'pz.right': 'Right. Keep going.',
+    'pz.wrong': 'That is not it. Try again.',
+    'pz.unknown': 'That move could not be checked in time. Try another one.',
+    'pz.replying': 'The opponent answers…',
+    'pz.hintTower': 'Hint: move the tower on {sq}.',
+    'pz.hintPlace': 'Hint: place a disk from your hand.',
+    'pz.hintDone': 'Choose Next for another puzzle.',
+    'pz.solved': 'Solved',
+    'pz.solvedFirst': 'Solved at the first try.',
+    'pz.solvedSub': 'Well done.',
+    'pz.showing': 'Showing the solution…',
+    'pz.shown': 'Solution shown',
+    'pz.shownSub': 'This puzzle does not count as solved. Try it again later, or go on to the next one.',
+    'pz.allSolved': 'You have solved every puzzle of this difficulty; they come round again.',
+    'pz.loading': 'Loading puzzles…',
+    'pz.none': 'No puzzles are available.',
+    'pz.notFound': 'That puzzle was not found; here is another one.',
+    'pz.review': 'Review mode',
+    'pz.review.solution': 'Solution:',
+    'pz.review.mark': 'Mark as bad',
+    'pz.review.marked': 'Marked as bad (click to undo)',
+    'pz.review.export': { one: 'Export {n} marked id', other: 'Export {n} marked ids' },
+    'pz.review.exported': { one: '{n} id copied and downloaded.', other: '{n} ids copied and downloaded.' },
     'lobby.title': 'Play online',
     'lobby.playNow': 'Play now',
     'lobby.playNowNote': 'Pick a game: you are paired with the next player who picks the same one. Colours are random.',
@@ -2079,6 +2143,47 @@ const STRINGS = {
     'app.name': 'Turrifex',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Játék online',
+    // puzzles
+    'btn.puzzles': 'Feladványok',
+    'btn.hint': 'Súgás',
+    'btn.solution': 'Megoldás',
+    'btn.skip': 'Kihagyás',
+    'btn.next': 'Következő',
+    'btn.retry': 'Újra',
+    'btn.resetProgress': 'Haladás törlése',
+    'pz.task.win.r': { other: 'Piros lép: építs Királyt {n} lépésben' },
+    'pz.task.win.w': { other: 'Fehér lép: építs Királyt {n} lépésben' },
+    'pz.task.defend.r': 'Piros lép: találd meg az egyetlen lépést, amely nem veszít',
+    'pz.task.defend.w': 'Fehér lép: találd meg az egyetlen lépést, amely nem veszít',
+    'pz.band': 'Nehézség',
+    'pz.band.easy': 'Könnyű',
+    'pz.band.medium': 'Közepes',
+    'pz.band.hard': 'Nehéz',
+    'pz.progress': '{total} feladványból {solved} megoldva',
+    'pz.resetAsk': 'Elfelejtsük, mely feladványokat oldottad meg?',
+    'pz.right': 'Jó. Folytasd.',
+    'pz.wrong': 'Nem ez az. Próbáld újra.',
+    'pz.unknown': 'Ezt a lépést nem sikerült időben ellenőrizni. Próbálj másikat.',
+    'pz.replying': 'Az ellenfél válaszol…',
+    'pz.hintTower': 'Súgás: lépj a toronnyal erről a mezőről: {sq}.',
+    'pz.hintPlace': 'Súgás: tegyél le egy korongot a kezedből.',
+    'pz.hintDone': 'Új feladványhoz válaszd a Következőt.',
+    'pz.solved': 'Megoldva',
+    'pz.solvedFirst': 'Elsőre megoldva.',
+    'pz.solvedSub': 'Szép munka.',
+    'pz.showing': 'A megoldás lejátszása…',
+    'pz.shown': 'Megoldás megmutatva',
+    'pz.shownSub': 'Ez a feladvány nem számít megoldottnak. Próbáld meg később újra, vagy lépj tovább a következőre.',
+    'pz.allSolved': 'Ennek a nehézségnek minden feladványát megoldottad; most elölről jönnek.',
+    'pz.loading': 'Feladványok betöltése…',
+    'pz.none': 'Nincs elérhető feladvány.',
+    'pz.notFound': 'Ez a feladvány nem található; itt egy másik.',
+    'pz.review': 'Ellenőrző mód',
+    'pz.review.solution': 'Megoldás:',
+    'pz.review.mark': 'Megjelölés rossznak',
+    'pz.review.marked': 'Rossznak jelölve (kattints a visszavonáshoz)',
+    'pz.review.export': { other: '{n} megjelölt azonosító exportálása' },
+    'pz.review.exported': { other: '{n} azonosító kimásolva és letöltve.' },
     'lobby.title': 'Játék online',
     'lobby.playNow': 'Azonnali játék',
     'lobby.playNowNote': 'Válassz egy játékot: azzal a következő játékossal kerülsz párba, aki ugyanezt választja. A színeket sorsolás dönti el.',
@@ -2470,6 +2575,47 @@ const STRINGS = {
     'app.name': 'Turrifex',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Online spielen',
+    // puzzles
+    'btn.puzzles': 'Rätsel',
+    'btn.hint': 'Tipp',
+    'btn.solution': 'Lösung zeigen',
+    'btn.skip': 'Überspringen',
+    'btn.next': 'Weiter',
+    'btn.retry': 'Noch einmal',
+    'btn.resetProgress': 'Fortschritt zurücksetzen',
+    'pz.task.win.r': { one: 'Rot ist am Zug: baue einen König in {n} Zug', other: 'Rot ist am Zug: baue einen König in {n} Zügen' },
+    'pz.task.win.w': { one: 'Weiß ist am Zug: baue einen König in {n} Zug', other: 'Weiß ist am Zug: baue einen König in {n} Zügen' },
+    'pz.task.defend.r': 'Rot ist am Zug: finde den einzigen Zug, der nicht verliert',
+    'pz.task.defend.w': 'Weiß ist am Zug: finde den einzigen Zug, der nicht verliert',
+    'pz.band': 'Schwierigkeit',
+    'pz.band.easy': 'Leicht',
+    'pz.band.medium': 'Mittel',
+    'pz.band.hard': 'Schwer',
+    'pz.progress': '{solved} von {total} gelöst',
+    'pz.resetAsk': 'Vergessen, welche Rätsel du gelöst hast?',
+    'pz.right': 'Richtig. Weiter so.',
+    'pz.wrong': 'Das ist es nicht. Versuch es noch einmal.',
+    'pz.unknown': 'Dieser Zug konnte nicht rechtzeitig geprüft werden. Versuch einen anderen.',
+    'pz.replying': 'Der Gegner antwortet …',
+    'pz.hintTower': 'Tipp: Ziehe den Turm auf {sq}.',
+    'pz.hintPlace': 'Tipp: Setze eine Scheibe aus deinem Vorrat.',
+    'pz.hintDone': 'Wähle „Weiter“ für ein neues Rätsel.',
+    'pz.solved': 'Gelöst',
+    'pz.solvedFirst': 'Beim ersten Versuch gelöst.',
+    'pz.solvedSub': 'Gut gemacht.',
+    'pz.showing': 'Die Lösung wird gezeigt …',
+    'pz.shown': 'Lösung gezeigt',
+    'pz.shownSub': 'Dieses Rätsel zählt nicht als gelöst. Versuche es später noch einmal oder gehe zum nächsten.',
+    'pz.allSolved': 'Du hast alle Rätsel dieser Schwierigkeit gelöst; sie kommen jetzt von vorn.',
+    'pz.loading': 'Rätsel werden geladen …',
+    'pz.none': 'Es sind keine Rätsel verfügbar.',
+    'pz.notFound': 'Dieses Rätsel wurde nicht gefunden; hier ist ein anderes.',
+    'pz.review': 'Prüfmodus',
+    'pz.review.solution': 'Lösung:',
+    'pz.review.mark': 'Als schlecht markieren',
+    'pz.review.marked': 'Als schlecht markiert (klicken zum Aufheben)',
+    'pz.review.export': { one: '{n} markierte ID exportieren', other: '{n} markierte IDs exportieren' },
+    'pz.review.exported': { one: '{n} ID kopiert und heruntergeladen.', other: '{n} IDs kopiert und heruntergeladen.' },
     'lobby.title': 'Online spielen',
     'lobby.playNow': 'Sofort spielen',
     'lobby.playNowNote': 'Wähle ein Spiel: Du spielst gegen die nächste Person, die dasselbe wählt. Die Farben werden ausgelost.',
@@ -2861,6 +3007,47 @@ const STRINGS = {
     'app.name': 'Turrifex',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Jouer en ligne',
+    // puzzles
+    'btn.puzzles': 'Problèmes',
+    'btn.hint': 'Indice',
+    'btn.solution': 'Voir la solution',
+    'btn.skip': 'Passer',
+    'btn.next': 'Suivant',
+    'btn.retry': 'Réessayer',
+    'btn.resetProgress': 'Effacer la progression',
+    'pz.task.win.r': { one: 'Rouge à jouer : construisez un Roi en {n} coup', other: 'Rouge à jouer : construisez un Roi en {n} coups' },
+    'pz.task.win.w': { one: 'Blanc à jouer : construisez un Roi en {n} coup', other: 'Blanc à jouer : construisez un Roi en {n} coups' },
+    'pz.task.defend.r': 'Rouge à jouer : trouvez le seul coup qui ne perd pas',
+    'pz.task.defend.w': 'Blanc à jouer : trouvez le seul coup qui ne perd pas',
+    'pz.band': 'Difficulté',
+    'pz.band.easy': 'Facile',
+    'pz.band.medium': 'Moyen',
+    'pz.band.hard': 'Difficile',
+    'pz.progress': '{solved} sur {total} résolus',
+    'pz.resetAsk': 'Oublier les problèmes que vous avez résolus ?',
+    'pz.right': 'Juste. Continuez.',
+    'pz.wrong': 'Ce n’est pas ça. Réessayez.',
+    'pz.unknown': 'Ce coup n’a pas pu être vérifié à temps. Essayez-en un autre.',
+    'pz.replying': 'L’adversaire répond…',
+    'pz.hintTower': 'Indice : jouez la tour en {sq}.',
+    'pz.hintPlace': 'Indice : posez un disque de votre réserve.',
+    'pz.hintDone': 'Choisissez « Suivant » pour un autre problème.',
+    'pz.solved': 'Résolu',
+    'pz.solvedFirst': 'Résolu du premier coup.',
+    'pz.solvedSub': 'Bravo.',
+    'pz.showing': 'La solution est jouée…',
+    'pz.shown': 'Solution montrée',
+    'pz.shownSub': 'Ce problème ne compte pas comme résolu. Réessayez plus tard ou passez au suivant.',
+    'pz.allSolved': 'Vous avez résolu tous les problèmes de cette difficulté ; ils recommencent.',
+    'pz.loading': 'Chargement des problèmes…',
+    'pz.none': 'Aucun problème n’est disponible.',
+    'pz.notFound': 'Ce problème est introuvable ; en voici un autre.',
+    'pz.review': 'Mode de relecture',
+    'pz.review.solution': 'Solution :',
+    'pz.review.mark': 'Marquer comme mauvais',
+    'pz.review.marked': 'Marqué comme mauvais (cliquer pour annuler)',
+    'pz.review.export': { one: 'Exporter {n} identifiant marqué', other: 'Exporter {n} identifiants marqués' },
+    'pz.review.exported': { one: '{n} identifiant copié et téléchargé.', other: '{n} identifiants copiés et téléchargés.' },
     'lobby.title': 'Jouer en ligne',
     'lobby.playNow': 'Partie rapide',
     'lobby.playNowNote': 'Choisissez une partie : vous jouerez contre le prochain joueur qui choisit la même. Les couleurs sont tirées au sort.',
@@ -3252,6 +3439,47 @@ const STRINGS = {
     'app.name': 'Turrifex',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Играть онлайн',
+    // puzzles
+    'btn.puzzles': 'Задачи',
+    'btn.hint': 'Подсказка',
+    'btn.solution': 'Показать решение',
+    'btn.skip': 'Пропустить',
+    'btn.next': 'Дальше',
+    'btn.retry': 'Ещё раз',
+    'btn.resetProgress': 'Сбросить прогресс',
+    'pz.task.win.r': { one: 'Ход красных: постройте Короля за {n} ход', few: 'Ход красных: постройте Короля за {n} хода', many: 'Ход красных: постройте Короля за {n} ходов', other: 'Ход красных: постройте Короля за {n} хода' },
+    'pz.task.win.w': { one: 'Ход белых: постройте Короля за {n} ход', few: 'Ход белых: постройте Короля за {n} хода', many: 'Ход белых: постройте Короля за {n} ходов', other: 'Ход белых: постройте Короля за {n} хода' },
+    'pz.task.defend.r': 'Ход красных: найдите единственный ход, который не проигрывает',
+    'pz.task.defend.w': 'Ход белых: найдите единственный ход, который не проигрывает',
+    'pz.band': 'Сложность',
+    'pz.band.easy': 'Лёгкие',
+    'pz.band.medium': 'Средние',
+    'pz.band.hard': 'Трудные',
+    'pz.progress': 'Решено {solved} из {total}',
+    'pz.resetAsk': 'Забыть, какие задачи вы решили?',
+    'pz.right': 'Верно. Продолжайте.',
+    'pz.wrong': 'Не то. Попробуйте ещё раз.',
+    'pz.unknown': 'Этот ход не удалось проверить вовремя. Попробуйте другой.',
+    'pz.replying': 'Соперник отвечает…',
+    'pz.hintTower': 'Подсказка: ходите башней с поля {sq}.',
+    'pz.hintPlace': 'Подсказка: поставьте диск из запаса.',
+    'pz.hintDone': 'Нажмите «Дальше», чтобы перейти к другой задаче.',
+    'pz.solved': 'Решено',
+    'pz.solvedFirst': 'Решено с первой попытки.',
+    'pz.solvedSub': 'Отлично.',
+    'pz.showing': 'Показываем решение…',
+    'pz.shown': 'Решение показано',
+    'pz.shownSub': 'Эта задача не засчитана как решённая. Попробуйте её позже или переходите к следующей.',
+    'pz.allSolved': 'Вы решили все задачи этой сложности; они пойдут по второму кругу.',
+    'pz.loading': 'Загрузка задач…',
+    'pz.none': 'Задач нет.',
+    'pz.notFound': 'Эта задача не найдена; вот другая.',
+    'pz.review': 'Режим проверки',
+    'pz.review.solution': 'Решение:',
+    'pz.review.mark': 'Отметить как плохую',
+    'pz.review.marked': 'Отмечена как плохая (нажмите, чтобы отменить)',
+    'pz.review.export': { one: 'Экспортировать {n} отмеченный номер', few: 'Экспортировать {n} отмеченных номера', many: 'Экспортировать {n} отмеченных номеров', other: 'Экспортировать {n} отмеченного номера' },
+    'pz.review.exported': { one: '{n} номер скопирован и скачан.', few: '{n} номера скопированы и скачаны.', many: '{n} номеров скопированы и скачаны.', other: '{n} номера скопированы и скачаны.' },
     'lobby.title': 'Играть онлайн',
     'lobby.playNow': 'Быстрая игра',
     'lobby.playNowNote': 'Выберите игру: вашим соперником станет следующий игрок, выбравший такую же. Цвета определяются случайно.',
@@ -3643,6 +3871,47 @@ const STRINGS = {
     'app.name': 'Turrifex',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Jugar en línea',
+    // puzzles
+    'btn.puzzles': 'Problemas',
+    'btn.hint': 'Pista',
+    'btn.solution': 'Ver solución',
+    'btn.skip': 'Saltar',
+    'btn.next': 'Siguiente',
+    'btn.retry': 'Reintentar',
+    'btn.resetProgress': 'Borrar el progreso',
+    'pz.task.win.r': { one: 'Juegan las rojas: construye un Rey en {n} jugada', other: 'Juegan las rojas: construye un Rey en {n} jugadas' },
+    'pz.task.win.w': { one: 'Juegan las blancas: construye un Rey en {n} jugada', other: 'Juegan las blancas: construye un Rey en {n} jugadas' },
+    'pz.task.defend.r': 'Juegan las rojas: encuentra la única jugada que no pierde',
+    'pz.task.defend.w': 'Juegan las blancas: encuentra la única jugada que no pierde',
+    'pz.band': 'Dificultad',
+    'pz.band.easy': 'Fácil',
+    'pz.band.medium': 'Media',
+    'pz.band.hard': 'Difícil',
+    'pz.progress': '{solved} de {total} resueltos',
+    'pz.resetAsk': '¿Olvidar qué problemas has resuelto?',
+    'pz.right': 'Correcto. Sigue.',
+    'pz.wrong': 'No es eso. Inténtalo de nuevo.',
+    'pz.unknown': 'No se pudo comprobar esa jugada a tiempo. Prueba otra.',
+    'pz.replying': 'El rival responde…',
+    'pz.hintTower': 'Pista: mueve la torre de {sq}.',
+    'pz.hintPlace': 'Pista: coloca un disco de tu reserva.',
+    'pz.hintDone': 'Elige «Siguiente» para otro problema.',
+    'pz.solved': 'Resuelto',
+    'pz.solvedFirst': 'Resuelto al primer intento.',
+    'pz.solvedSub': 'Bien hecho.',
+    'pz.showing': 'Mostrando la solución…',
+    'pz.shown': 'Solución mostrada',
+    'pz.shownSub': 'Este problema no cuenta como resuelto. Vuelve a intentarlo más tarde o pasa al siguiente.',
+    'pz.allSolved': 'Has resuelto todos los problemas de esta dificultad; vuelven a empezar.',
+    'pz.loading': 'Cargando problemas…',
+    'pz.none': 'No hay problemas disponibles.',
+    'pz.notFound': 'No se encontró ese problema; aquí tienes otro.',
+    'pz.review': 'Modo de revisión',
+    'pz.review.solution': 'Solución:',
+    'pz.review.mark': 'Marcar como malo',
+    'pz.review.marked': 'Marcado como malo (pulsa para deshacer)',
+    'pz.review.export': { one: 'Exportar {n} identificador marcado', other: 'Exportar {n} identificadores marcados' },
+    'pz.review.exported': { one: '{n} identificador copiado y descargado.', other: '{n} identificadores copiados y descargados.' },
     'lobby.title': 'Jugar en línea',
     'lobby.playNow': 'Partida rápida',
     'lobby.playNowNote': 'Elige una partida: te emparejamos con el siguiente jugador que elija la misma. Los colores se sortean.',
@@ -6014,6 +6283,935 @@ function chooseMove(state, options) {
 
 
 /**
+ * Puzzle proof search (Classic only). Pure: no DOM, no timers, no randomness. Shared by the miner
+ * (scripts/puzzles-mine.mjs), the verifier (scripts/puzzles-verify.mjs) and the Puzzles screen (src/puzzles.js, ui.js).
+ *
+ * This is not the bot: there is no evaluation and no pruning that could be wrong. It is an exhaustive AND-OR search over
+ * legal moves (the engine's search interface, so the same rules as the game): at the attacker's nodes one move that
+ * works is enough, at the defender's nodes every legal move must fail. A transposition table only speeds it up.
+ *
+ * "Win in n": the attacker (the side to move at the root of the question) builds a King with its own colour on top
+ * within n of its own moves, whatever the defender does. A King with the other colour on top wins for the other side
+ * (Classic rule), a repetition draw is not a win, so both end a line without a win for the attacker.
+ *
+ * Two kinds of history handling:
+ *  - 'strict' (default): the real rules. Ko and the threefold repetition draw are applied exactly as in a game, with
+ *    the history of the game the position came from. The table key includes the previous position (Ko), and a result is
+ *    stored or read only where no position of the line (game history included) has occurred twice, so a repetition
+ *    can never make a stored result wrong (see PUZZLES.md, "Proof search").
+ *  - 'free': the same rules without Ko and without the repetition draw. A puzzle is accepted only if both give the same
+ *    answer along its solution, which is how "the solution does not involve Ko or repetition" is checked.
+ *
+ * A position where the side to move has no legal move (a pending rules question, BOT.md) is never judged: the search
+ * stops with SolverError code 'NO_MOVES' when it meets one, and callers drop the puzzle (or the move being checked).
+ * With maxNodes set, the search stops with code 'BUDGET' when it has visited that many positions.
+ */
+
+const SOLVER_VERSION = 1;
+
+class SolverError extends Error {
+  /** @param {'NO_MOVES'|'BUDGET'|'MODE'} code */
+  constructor(code, message) {
+    super(message || code);
+    this.name = 'SolverError';
+    this.code = code;
+  }
+}
+
+/** Does this move code build a King? +1: with the mover's colour on top, -1: the other colour's, 0: no King. */
+function solverKingSign(node, code) {
+  const k = code & 7;
+  if (k === 0) return 0;
+  const to = (code >> 3) & 63;
+  if (node.cells[to].length + k < KING_HEIGHT) return 0;
+  const src = node.cells[code >> 9];
+  return src[src.length - 1] === node.turn ? 1 : -1;
+}
+
+/** Can a tower with `colour` on top build a King now? (King moves are never refused by Ko.) */
+function solverHasKingMove(node, colour) {
+  const { cells } = node;
+  const size = node.config.size;
+  for (let i = 0; i < cells.length; i++) {
+    const h = cells[i].length;
+    if (h === 0 || h > 5 || cells[i][h - 1] !== colour) continue;
+    const t = reachTargets(cells, size, i);
+    for (let j = 0; j < t.length; j++) if (cells[t[j]].length + h >= KING_HEIGHT) return true;
+  }
+  return false;
+}
+
+class Solver {
+  /**
+   * @param {object} [o]
+   * @param {'strict'|'free'} [o.history] see above
+   * @param {number} [o.maxNodes] stop with SolverError('BUDGET') after this many positions (default: no limit)
+   */
+  constructor({ history = 'strict', maxNodes = Infinity } = {}) {
+    this.history = history;
+    this.maxNodes = maxNodes;
+    this.nodes = 0;
+    this.tables = { r: new Map(), w: new Map() }; // per attacker colour: key -> {lo, hi}
+    this.sawDirty = false;
+    this.killers = [];
+  }
+
+  /** A search node for an engine state (the game's history included in 'strict'). */
+  root(state) {
+    if (state.config.mode !== 'basic') throw new SolverError('MODE', 'The puzzle solver handles Classic only.');
+    const node = searchRoot(state);
+    if (this.history === 'free') {
+      node.config = { ...node.config, drawOnThreefold: false };
+      node.prevCells = null;
+      node.prevTurn = null;
+      node.rootSeen = {};
+      node.pk = '';
+      node.hc = true;
+    } else {
+      node.pk = state.prevKey || '';
+      let clean = true;
+      for (const k in node.rootSeen) if (node.rootSeen[k] > 1) clean = false;
+      node.hc = clean;
+    }
+    return node;
+  }
+
+  /** The child node after a move code. */
+  child(node, code) {
+    if (++this.nodes > this.maxNodes) throw new SolverError('BUDGET');
+    const c = searchApply(node, code);
+    if (this.history === 'free') {
+      c.prevCells = null;
+      c.prevTurn = null;
+      c.parent = null;
+      c.pk = '';
+      c.hc = true;
+    } else {
+      c.pk = node.key;
+      c.hc = node.hc && searchSeenCount(c) === 1;
+      if (!c.hc) this.sawDirty = true;
+    }
+    return c;
+  }
+
+  moves(node) {
+    const m = searchMoves(node);
+    if (m.length === 0 && !node.result) throw new SolverError('NO_MOVES', 'A position with no legal move was reached.');
+    return m;
+  }
+
+  key(node) {
+    return this.history === 'free' ? node.key : `${node.key}/${node.pk}`;
+  }
+
+  probe(attacker, node) {
+    if (!node.hc) return null;
+    return this.tables[attacker].get(this.key(node)) || null;
+  }
+
+  store(attacker, node, n, win) {
+    if (!node.hc) return;
+    const t = this.tables[attacker];
+    const k = this.key(node);
+    let e = t.get(k);
+    if (!e) t.set(k, (e = { lo: 0, hi: Infinity }));
+    if (win) e.hi = Math.min(e.hi, n);
+    else e.lo = Math.max(e.lo, n);
+  }
+
+  /**
+   * True if the side to move (the attacker) at `node` forces a King within n of its moves. n >= 1.
+   * The node must not be over.
+   */
+  attackerWins(node, n) {
+    const a = node.turn;
+    if (solverHasKingMove(node, a)) return true;
+    const e = this.probe(a, node);
+    if (e) {
+      if (e.hi <= n) return true;
+      if (e.lo >= n) return false;
+    }
+    const moves = this.moves(node);
+    if (n === 1) return false;
+    const saved = this.sawDirty;
+    this.sawDirty = false;
+    let win = false;
+    const ordered = this.orderAttack(node, moves, n);
+    for (let i = 0; i < ordered.length && !win; i++) {
+      const m = ordered[i];
+      if (solverKingSign(node, m) !== 0) continue; // own King: handled above; the other colour's King loses at once
+      const c = this.child(node, m);
+      if (c.result) continue; // repetition draw
+      if (this.defenderLoses(c, n - 1, a)) {
+        win = true;
+        this.killers[n * 2] = m;
+      }
+    }
+    if (!this.sawDirty) this.store(a, node, n, win);
+    this.sawDirty = saved || this.sawDirty;
+    return win;
+  }
+
+  /**
+   * True if `attacker` (not to move) forces a King within n of its moves, whatever the side to move does. n >= 1.
+   */
+  defenderLoses(node, n, attacker) {
+    const d = node.turn;
+    if (solverHasKingMove(node, d)) return false;
+    const moves = this.moves(node);
+    const e = this.probe(attacker, node);
+    if (e) {
+      if (e.hi <= n) return true;
+      if (e.lo >= n) return false;
+    }
+    const saved = this.sawDirty;
+    this.sawDirty = false;
+    let loses = true;
+    const killer = this.killers[n * 2 + 1];
+    if (killer !== undefined) {
+      const i = moves.indexOf(killer);
+      if (i > 0) {
+        moves[i] = moves[0];
+        moves[0] = killer;
+      }
+    }
+    for (let i = 0; i < moves.length && loses; i++) {
+      const m = moves[i];
+      if (solverKingSign(node, m) < 0) continue; // the defender builds a King with the attacker's colour on top: loses
+      const c = this.child(node, m);
+      if (c.result) loses = false; // repetition draw
+      else if (n === 1 ? !solverHasKingMove(c, attacker) : !this.attackerWins(c, n)) loses = false;
+      if (!loses) this.killers[n * 2 + 1] = m;
+    }
+    if (!this.sawDirty) this.store(attacker, node, n, loses);
+    this.sawDirty = saved || this.sawDirty;
+    return loses;
+  }
+
+  /** Attacker's move order: the move that won last time at this depth first (a cheap, exact-safe ordering). */
+  orderAttack(node, moves, n) {
+    const killer = this.killers[n * 2];
+    if (killer === undefined) return moves;
+    const i = moves.indexOf(killer);
+    if (i <= 0) return moves;
+    const out = moves.slice();
+    out[i] = out[0];
+    out[0] = killer;
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Questions about one position (all relative to the side to move)
+  // ---------------------------------------------------------------------------------------------
+
+  /** The fewest moves in which the side to move forces a King (1..maxN), or Infinity if not within maxN. */
+  minWin(node, maxN) {
+    if (node.result) return Infinity;
+    for (let n = 1; n <= maxN; n++) if (this.attackerWins(node, n)) return n;
+    return Infinity;
+  }
+
+  /** Does move `code` (of the side to move) force a King within n moves (the move itself counts as one)? */
+  moveWins(node, code, n) {
+    const ks = solverKingSign(node, code);
+    if (ks > 0) return true;
+    if (ks < 0 || n <= 1) return false;
+    const c = this.child(node, code);
+    if (c.result) return false;
+    return this.defenderLoses(c, n - 1, node.turn);
+  }
+
+  /** Every move of the side to move that forces a King within n moves (at most `limit` of them). */
+  winningMoves(node, n, limit = Infinity) {
+    const out = [];
+    for (const m of this.moves(node)) {
+      if (this.moveWins(node, m, n)) out.push(m);
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  /**
+   * The side to move is the defender: for each of its moves, in how many moves the opponent then forces a King.
+   * 0: the move itself builds a King for the opponent; -1: the move builds the mover's own King (it wins);
+   * Infinity: no forced King within maxK. Returns [{code, k}].
+   */
+  defenceTable(node, maxK) {
+    return this.moves(node).map((code) => {
+      const ks = solverKingSign(node, code);
+      if (ks > 0) return { code, k: -1 };
+      if (ks < 0) return { code, k: 0 };
+      const c = this.child(node, code);
+      if (c.result) return { code, k: Infinity };
+      return { code, k: this.minWin(c, maxK) };
+    });
+  }
+
+  /**
+   * The defender's best reply when the opponent forces a King within n (the side to move is the defender): the reply
+   * after which the opponent needs the most moves; among those, the one leaving the opponent the fewest winning moves;
+   * then the first in move order. Returns {code, k, wins} (k: the opponent's moves still needed), or null if the
+   * defender is not losing within n.
+   */
+  bestDefence(node, n) {
+    const table = this.defenceTable(node, n);
+    if (table.some((x) => x.k === -1 || x.k === Infinity)) return null;
+    const kmax = Math.max(...table.map((x) => x.k));
+    let best = null;
+    for (const x of table) {
+      if (x.k !== kmax) continue;
+      if (kmax === 0) return { code: x.code, k: 0, wins: 0 };
+      const c = this.child(node, x.code);
+      const wins = this.winningMoves(c, kmax).length;
+      if (!best || wins < best.wins) best = { code: x.code, k: kmax, wins };
+    }
+    return best;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Puzzle analysis (used by the miner and the verifier)
+// ---------------------------------------------------------------------------------------------
+
+const solverNotation = (node, code, state) => formatMove({ config: state.config, cells: node.cells }, searchMoveObject(node, code));
+
+/**
+ * Analyses a "win" puzzle: the side to move forces a King in N moves (N = the fewest, 1..maxN).
+ * Returns null if there is no forced King within maxN, else
+ *   {n, unique, line: [notation...] (2N-1 plies, best defence), steps: [{ply, wins}], ok, why}
+ * `ok` is true when every step of the solver's side along the line has exactly one winning move (the last step too
+ * when `strictLast`), else `why` says what failed. With `stopEarly`, the analysis stops at the first failed step. Throws SolverError (NO_MOVES, BUDGET, MODE).
+ */
+function solverAnalyzeWin(state, { maxN = 4, history = 'strict', maxNodes = Infinity, strictLast = true, stopEarly = false } = {}) {
+  const s = new Solver({ history, maxNodes });
+  let node = s.root(state);
+  if (node.result) return null;
+  const n = s.minWin(node, maxN);
+  if (n === Infinity) return null;
+  const line = [];
+  const codes = [];
+  const steps = [];
+  let ok = true;
+  let why = null;
+  for (let r = n; r >= 1; r--) {
+    const wins = s.winningMoves(node, r, stopEarly && (r > 1 || strictLast) ? 2 : Infinity);
+    steps.push({ ply: line.length, wins: wins.length });
+    if (wins.length !== 1 && (r > 1 || strictLast)) {
+      ok = false;
+      why = why || `step ${n - r + 1}: ${wins.length} winning moves`;
+      if (stopEarly) return { n, line, codes, steps, ok, why, nodes: s.nodes };
+    }
+    const m = wins[0];
+    line.push(solverNotation(node, m, state));
+    codes.push(m);
+    if (r === 1) break;
+    node = s.child(node, m);
+    const def = s.bestDefence(node, r - 1);
+    if (!def || def.k !== r - 1) {
+      // cannot happen when n is the fewest (kept as a safety check)
+      ok = false;
+      why = why || `step ${n - r + 1}: defence does not take ${r - 1} moves`;
+      break;
+    }
+    line.push(solverNotation(node, def.code, state));
+    codes.push(def.code);
+    node = s.child(node, def.code);
+  }
+  return { n, line, codes, steps, ok, why, nodes: s.nodes };
+}
+
+/**
+ * Analyses a "defend" puzzle: the side to move must find the only move that does not lose by force.
+ * Returns null unless exactly one move avoids a forced King of the opponent within maxK opponent moves and every other
+ * move loses within maxK; else {m (plies within which every other move loses, the defender's move included), save
+ * (notation), code, losers: number of losing moves, moves: number of legal moves}.
+ * Positions where the side to move can build a King itself, or has a forced King within maxWin, are not defend puzzles.
+ */
+function solverAnalyzeDefend(state, { maxK = 4, maxWin = 4, history = 'strict', maxNodes = Infinity } = {}) {
+  const s = new Solver({ history, maxNodes });
+  const node = s.root(state);
+  if (node.result) return null;
+  if (solverHasKingMove(node, node.turn)) return null; // it wins at once: not a defence
+  const moves = s.moves(node);
+  const kOf = new Map(); // move -> the opponent's moves to a forced King (0: the move builds the opponent's King)
+  const children = new Map();
+  let open = [];
+  for (const code of moves) {
+    if (solverKingSign(node, code) < 0) kOf.set(code, 0);
+    else {
+      const c = s.child(node, code);
+      if (c.result) return null; // a repetition draw: the line involves repetition
+      children.set(code, c);
+      open.push(code);
+    }
+  }
+  // Deepen one opponent move at a time: a move that loses within k is settled; the rest stay open. Most positions
+  // have several safe moves, so the cheap small k drop them before the expensive last step.
+  for (let k = 1; k <= maxK && open.length; k++) {
+    const still = [];
+    for (const code of open) {
+      if (k === maxK && still.length >= 2) {
+        still.push(code); // already two moves that hold: not a puzzle, no need to finish
+        continue;
+      }
+      if (s.attackerWins(children.get(code), k)) kOf.set(code, k);
+      else still.push(code);
+    }
+    open = still;
+    if (open.length === 0) return null; // every move loses: the position is lost, not a puzzle
+    if (k === maxK && open.length !== 1) return null;
+  }
+  if (open.length !== 1) return null;
+  const saver = open[0];
+  let worst = 0;
+  for (const v of kOf.values()) worst = Math.max(worst, v === 0 ? 0.5 : v);
+  // the saving move must not be a forced King of the defender's own: then it is a win puzzle, not a defence
+  if (s.moveWins(node, saver, maxWin)) return null;
+  return {
+    m: Math.round(worst * 2),
+    save: solverNotation(node, saver, state),
+    code: saver,
+    moves: moves.length,
+    nodes: s.nodes,
+  };
+}
+
+
+/**
+ * Puzzles (Classic): the shared, pure part. Used by the miner, the build and verify scripts and the Puzzles screen.
+ * No DOM, no timers, no storage. The page puts every source file into one scope, so every top-level name here starts
+ * with `puzzle` or `PUZZLE_`.
+ *
+ * A puzzle (puzzles/classic.json, PUZZLES.md):
+ *   {id, type: 'win' | 'defend', side: 'r' | 'w', n (win: King in n moves) | m (defend: every other move loses within
+ *    m plies), line: [notation...] (the main solution: the solver's moves and the defender's best replies),
+ *    band: 'easy' | 'medium' | 'hard', rank (order within the band, easiest first), level (lowest bot level that solved
+ *    it, or null), config: {size, firstPlayer, drawOnThreefold}, moves: 'move move ...' (from the start of the game up to
+ *    the puzzle position, FORMAT.md notation), source: stored game id and ply, engine: engine version}
+ */
+
+/** Version of the puzzle file format (puzzles/classic.json "v"). */
+const PUZZLE_FILE_VERSION = 1;
+const PUZZLE_BANDS = Object.freeze(['easy', 'medium', 'hard']);
+/**
+ * The page's progress in the browser (localStorage, one key; PUZZLES.md, Privacy Policy): {solved: {id: true},
+ * attempts: {id: wrong moves}, band, bad: {id: true} (review mode marks)}. Nothing is sent anywhere.
+ */
+const PUZZLE_STORAGE_KEY = 'turrifex.puzzles.v1';
+/** Longest win (moves of the solver's side) and longest defence horizon (opponent moves) the puzzles use. */
+const PUZZLE_MAX_N = 4;
+const PUZZLE_MAX_K = 4;
+
+/** The engine config of a puzzle (always Classic). */
+function puzzleConfig(p) {
+  const c = p.config || {};
+  return { mode: 'basic', size: c.size || 5, firstPlayer: c.firstPlayer || 'r', drawOnThreefold: c.drawOnThreefold !== false };
+}
+
+/** The move list of a puzzle (notation strings). */
+function puzzleMoves(p) {
+  return p.moves ? p.moves.split(' ').filter(Boolean) : [];
+}
+
+/** The engine state at the puzzle position (the whole game replayed, so Ko and repetition are right). */
+function puzzleState(p) {
+  let s = newGame(puzzleConfig(p));
+  for (const m of puzzleMoves(p)) s = applyMove(s, m);
+  return s;
+}
+
+/** A short stable id: 10 hex digits of a 53-bit hash (cyrb53) of the configuration and the moves. */
+function puzzleId(config, moves) {
+  const c = puzzleConfig({ config });
+  const text = `${c.size}|${c.firstPlayer}|${c.drawOnThreefold ? 1 : 0}|${Array.isArray(moves) ? moves.join(' ') : moves}`;
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  const n = 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  return n.toString(16).padStart(14, '0').slice(-10);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Symmetries of the board (rotations and reflections)
+// ---------------------------------------------------------------------------------------------
+
+/** The 8 symmetries of a size x size board, each as a function from (file, rank) to (file, rank). */
+function puzzleSymmetries(size) {
+  const n = size - 1;
+  return [
+    (f, r) => [f, r],
+    (f, r) => [n - r, f],
+    (f, r) => [n - f, n - r],
+    (f, r) => [r, n - f],
+    (f, r) => [n - f, r],
+    (f, r) => [f, n - r],
+    (f, r) => [r, f],
+    (f, r) => [n - r, n - f],
+  ];
+}
+
+/** A square name mapped by a symmetry. */
+function puzzleMapSquare(name, size, sym) {
+  const i = squareIndex(name, size);
+  const [f, r] = sym(i % size, Math.floor(i / size));
+  return squareName(r * size + f, size);
+}
+
+/** A move object mapped by a symmetry. */
+function puzzleMapMove(move, size, sym) {
+  if (move.type === 'place') return { type: 'place', to: puzzleMapSquare(move.to, size, sym) };
+  return { type: 'move', from: puzzleMapSquare(move.from, size, sym), to: puzzleMapSquare(move.to, size, sym), count: move.count };
+}
+
+/** The board cells mapped by a symmetry. */
+function puzzleMapCells(cells, size, sym) {
+  const out = new Array(cells.length);
+  for (let i = 0; i < cells.length; i++) {
+    const [f, r] = sym(i % size, Math.floor(i / size));
+    out[r * size + f] = cells[i];
+  }
+  return out;
+}
+
+/**
+ * The same position under every symmetry gets the same key: the smallest of the 8 mapped "turn:cells" keys. (In
+ * Classic the disks in hand follow from the board.) Used to remove duplicates; test/solver.test.js checks that the
+ * rules are symmetric, which is what makes this valid.
+ */
+function puzzleCanonicalKey(state) {
+  const { size } = state.config;
+  let best = null;
+  for (const sym of puzzleSymmetries(size)) {
+    const k = `${state.turn}:${puzzleMapCells(state.cells, size, sym).join('|')}`;
+    if (best === null || k < best) best = k;
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Beginner filter for "King in 1"
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Is the only winning move of a "King in 1" obvious? Simple heuristics: it is obvious unless another move also makes a
+ * tower of six or more (with the opponent's colour on top: a trap that loses at once), or the winning tower moves as a
+ * knight (a jump) or slides over two squares or more. Obvious ones are not shipped (definition 1).
+ */
+function puzzleObviousKingInOne(state, winning) {
+  const node = { cells: state.cells, turn: state.turn, config: state.config };
+  const { size } = state.config;
+  let traps = 0;
+  for (const m of legalMoves(state)) {
+    if (m.type !== 'move') continue;
+    const code = (squareIndex(m.from, size) << 9) | (squareIndex(m.to, size) << 3) | m.count;
+    if (solverKingSign(node, code) < 0) traps++;
+  }
+  if (traps > 0) return false;
+  const mv = parseMove(state, winning);
+  const from = squareIndex(mv.from, size);
+  const to = squareIndex(mv.to, size);
+  const h = state.cells[from].length;
+  if (h === 3) return false;
+  const dist = Math.max(Math.abs((from % size) - (to % size)), Math.abs(Math.floor(from / size) - Math.floor(to / size)));
+  return dist < 2;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Playing a puzzle (the page): check a move, the defender's reply
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * A puzzle being played. `state` is the current engine state; `step` counts the solver's moves made so far.
+ * Win puzzles: the player has `n - step` moves left. A move is right if the shared solver proves that it still forces a
+ * King within the moves left (so any other winning move is accepted too); the reply is the main line's when the
+ * position is the main line's, else the solver's best defence.
+ * Defend puzzles: the one saving move (proved unique by the solver when the puzzle was made and by npm run
+ * puzzles:verify) is right.
+ */
+class PuzzlePlay {
+  constructor(puzzle, { maxNodes = 3000000 } = {}) {
+    this.puzzle = puzzle;
+    this.start = puzzleState(puzzle);
+    this.state = this.start;
+    this.step = 0;
+    this.played = []; // notation of the moves made on the puzzle board (both sides)
+    this.onLine = true; // still on the stored main line
+    this.maxNodes = maxNodes;
+    this.solved = false;
+  }
+
+  /** Moves of the solver's side the puzzle needs in total. */
+  get total() {
+    return this.puzzle.type === 'win' ? this.puzzle.n : 1;
+  }
+
+  /** The main line's next move (notation) for the side to move, if still on the main line. */
+  lineMove() {
+    return this.onLine ? this.puzzle.line[this.played.length] || null : null;
+  }
+
+  /** The square of the tower (or "+" for a disk from hand) the next solving move starts from: the hint. */
+  hint() {
+    let m;
+    try {
+      m = this.solutionMove();
+    } catch (e) {
+      if (!(e instanceof SolverError)) throw e;
+      m = null;
+    }
+    if (!m) return null;
+    const mv = parseMove(this.state, m);
+    return mv.type === 'place' ? { place: true } : { from: mv.from };
+  }
+
+  /**
+   * Checks the player's move (a move object or notation). Returns {ok, why?}; ok: the move is applied (state updated),
+   * and solved is set after the last one. Not ok: nothing changes ('wrong', or 'unknown' if the check ran out of its
+   * budget or met a position with no legal move; also treated as wrong).
+   */
+  check(move) {
+    const mv = typeof move === 'string' ? parseMove(this.state, move) : move;
+    const notation = formatMove(this.state, mv);
+    const p = this.puzzle;
+    let ok = false;
+    let why = 'wrong';
+    if (p.type === 'defend') {
+      ok = notation === p.line[0];
+    } else {
+      const left = p.n - this.step;
+      if (this.lineMove() === notation && this.onLine) ok = true;
+      else {
+        try {
+          const solver = new Solver({ maxNodes: this.maxNodes });
+          const node = solver.root(this.state);
+          const code = puzzleCode(node, mv);
+          ok = code !== null && solver.moveWins(node, code, left);
+        } catch (e) {
+          if (!(e instanceof SolverError)) throw e;
+          why = 'unknown';
+        }
+      }
+    }
+    if (!ok) return { ok: false, why };
+    if (this.lineMove() !== notation) this.onLine = false;
+    this.state = applyMove(this.state, mv);
+    this.played.push(notation);
+    this.step++;
+    if (this.state.result || this.step >= this.total) this.solved = true;
+    return { ok: true };
+  }
+
+  /** A move of the solution for the side to move (the main line's, else the first the solver finds), or null. */
+  solutionMove() {
+    const m = this.lineMove();
+    if (m) return m;
+    if (this.puzzle.type !== 'win') return null;
+    const solver = new Solver({ maxNodes: this.maxNodes * 4 });
+    const node = solver.root(this.state);
+    const wins = solver.winningMoves(node, this.puzzle.n - this.step, 1);
+    return wins.length ? solverNotation(node, wins[0], this.state) : null;
+  }
+
+  /**
+   * The defender's reply after a right move (notation), or null when the puzzle is solved. On the main line it is the
+   * stored reply; off it, the solver's best defence (the reply after which the player needs the most moves).
+   */
+  reply() {
+    if (this.solved || this.state.result) return null;
+    let m = this.lineMove();
+    if (!m) {
+      const left = this.puzzle.n - this.step;
+      const solver = new Solver({ maxNodes: this.maxNodes * 4 });
+      const node = solver.root(this.state);
+      const best = solver.bestDefence(node, left);
+      m = best ? solverNotation(node, best.code, this.state) : formatMove(this.state, legalMoves(this.state)[0]);
+    }
+    const mv = parseMove(this.state, m);
+    this.state = applyMove(this.state, mv);
+    this.played.push(m);
+    return m;
+  }
+}
+
+/** The move code of a move object at a search node, or null if it is not legal there. */
+function puzzleCode(node, mv) {
+  const size = node.config.size;
+  const to = squareIndex(mv.to, size);
+  const code = mv.type === 'place' ? to << 3 : (squareIndex(mv.from, size) << 9) | (to << 3) | mv.count;
+  return new Solver().moves(node).includes(code) ? code : null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Order and progress (the page keeps progress in localStorage; this is the pure part)
+// ---------------------------------------------------------------------------------------------
+
+/** Puzzles of a band, easiest first (by rank), unsolved ones first and solved ones after. */
+function puzzleQueue(puzzles, band, solved = {}) {
+  const list = puzzles.filter((p) => p.band === band).sort((a, b) => a.rank - b.rank);
+  return list.filter((p) => !solved[p.id]).concat(list.filter((p) => solved[p.id]));
+}
+
+/** Progress object read back from storage, cleaned: {solved: {id: true}, attempts: {id: n}, band, bad: {id: true}}. */
+function puzzleProgress(raw) {
+  const out = { solved: {}, attempts: {}, band: 'easy', bad: {} };
+  if (!raw || typeof raw !== 'object') return out;
+  if (raw.solved && typeof raw.solved === 'object') {
+    for (const k of Object.keys(raw.solved)) if (/^[0-9a-f]{10}$/.test(k) && raw.solved[k]) out.solved[k] = true;
+  }
+  if (raw.attempts && typeof raw.attempts === 'object') {
+    for (const k of Object.keys(raw.attempts)) {
+      const v = raw.attempts[k];
+      if (/^[0-9a-f]{10}$/.test(k) && Number.isInteger(v) && v > 0 && v < 1e6) out.attempts[k] = v;
+    }
+  }
+  if (PUZZLE_BANDS.includes(raw.band)) out.band = raw.band;
+  if (raw.bad && typeof raw.bad === 'object') {
+    for (const k of Object.keys(raw.bad)) if (/^[0-9a-f]{10}$/.test(k) && raw.bad[k]) out.bad[k] = true;
+  }
+  return out;
+}
+
+
+/**
+ * PuzzleSession: one puzzle on the board, with the same interface as LocalSession (see session.js), so the page draws
+ * it and takes moves the same way. The player moves the puzzle's side only. A right move (checked by the shared solver,
+ * src/puzzles.js PuzzlePlay) stays on the board and the defender's reply follows (the page calls playReply after a
+ * short pause, so it is seen); a wrong move is shown for a moment and then taken back (the page calls takeBackWrong).
+ *
+ * Extra members: puzzle, side, phase ('play' | 'reply' | 'wrong' | 'solved' | 'shown'), attempts (wrong moves in this
+ * visit), hintSquare, reveal() / revealStep() (Show solution), firstTry (solved without a wrong move, hint or solution).
+ * Pure: no DOM, no timers. Positions before the puzzle position are not shown: index 0 is the puzzle position.
+ */
+class PuzzleSession {
+  constructor(puzzle) {
+    this.puzzle = puzzle;
+    this.play = new PuzzlePlay(puzzle);
+    this.side = puzzle.side;
+    this.states = [this.play.start];
+    this.index = 0;
+    this.phase = 'play';
+    this.attempts = 0;
+    this.hintUsed = false;
+    this.hintSquare = null;
+    this.revealed = false;
+    this._wrong = null;
+    this._subs = new Set();
+  }
+
+  get state() {
+    return this.states[this.index];
+  }
+
+  get finalState() {
+    return this.states[this.states.length - 1];
+  }
+
+  get config() {
+    return this.states[0].config;
+  }
+
+  get localPlayer() {
+    return this.side;
+  }
+
+  get ready() {
+    return true;
+  }
+
+  get timed() {
+    return false;
+  }
+
+  get clock() {
+    return null;
+  }
+
+  get timeControl() {
+    return null;
+  }
+
+  get viewing() {
+    return this.index !== this.states.length - 1;
+  }
+
+  get moves() {
+    return this.states.slice(1).map((s) => s.last);
+  }
+
+  get canUndo() {
+    return false;
+  }
+
+  get canRedo() {
+    return false;
+  }
+
+  get solved() {
+    return this.phase === 'solved';
+  }
+
+  /** Solved with no wrong move, no hint and without showing the solution. */
+  get firstTry() {
+    return this.solved && this.attempts === 0 && !this.hintUsed && !this.revealed;
+  }
+
+  timeLeft() {
+    return null;
+  }
+
+  canMove(color) {
+    return this.phase === 'play' && !this.viewing && color === this.side && !this.state.result;
+  }
+
+  legalMoves() {
+    return this.canMove(this.state.turn) ? legalMoves(this.state) : [];
+  }
+
+  /**
+   * The player's move. {ok: true, right: true}: it is right (the reply is due: phase 'reply', or the puzzle is solved);
+   * {ok: true, right: false}: it is wrong, shown until takeBackWrong(); {ok: false, code}: not a legal move now.
+   */
+  submit(input) {
+    if (!this.canMove(this.state.turn)) return { ok: false, code: 'NOT_YOUR_TURN', error: 'Not now.' };
+    let move;
+    let next;
+    try {
+      move = typeof input === 'string' ? parseMove(this.state, input) : input;
+      next = applyMove(this.state, move);
+    } catch (e) {
+      return { ok: false, code: e.code || 'MALFORMED', error: e.message };
+    }
+    const res = this.play.check(move);
+    this.hintSquare = null;
+    if (!res.ok) {
+      this.attempts++;
+      this._wrong = next;
+      this.states.push(next);
+      this.index = this.states.length - 1;
+      this.phase = 'wrong';
+      this._emit();
+      return { ok: true, right: false, why: res.why };
+    }
+    this.states.push(this.play.state);
+    this.index = this.states.length - 1;
+    this.phase = this.play.solved ? 'solved' : 'reply';
+    this._emit();
+    return { ok: true, right: true };
+  }
+
+  /** Takes a wrong move back (the page calls this after showing it). */
+  takeBackWrong() {
+    if (this.phase !== 'wrong') return;
+    this.states.pop();
+    this._wrong = null;
+    this.index = this.states.length - 1;
+    this.phase = 'play';
+    this._emit();
+  }
+
+  /** Plays the defender's reply (best defence: the main line's, or the solver's off it). */
+  playReply() {
+    if (this.phase !== 'reply') return null;
+    const m = this.play.reply();
+    if (m === null) return null;
+    this.states.push(this.play.state);
+    this.index = this.states.length - 1;
+    if (this.phase === 'reply') this.phase = 'play';
+    this._emit();
+    return m;
+  }
+
+  /** Highlights the tower the next solving move starts from (or says to place a disk). */
+  hint() {
+    if (this.phase !== 'play') return null;
+    this.hintUsed = true;
+    this.hintSquare = this.play.hint();
+    this._emit();
+    return this.hintSquare;
+  }
+
+  /**
+   * Show solution: from now on the puzzle counts as not solved. Each call plays the next move of the solution (the
+   * solver's move, then the defender's reply); returns the move, or null at the end.
+   */
+  revealStep() {
+    if (this.phase === 'wrong') this.takeBackWrong();
+    if (this.phase === 'solved' && !this.revealed) return null;
+    this.revealed = true;
+    this.hintSquare = null;
+    this.index = this.states.length - 1;
+    if (this.play.solved || this.state.result) {
+      this.phase = 'shown';
+      this._emit();
+      return null;
+    }
+    this.phase = 'shown';
+    const st = this.play.state;
+    if (st.turn === this.side) {
+      const notation = this.play.lineMove() || this.play.solutionMove();
+      if (!notation) return null;
+      const r = this.play.check(notation);
+      if (!r.ok) return null;
+    } else {
+      this.play.reply();
+    }
+    this.states.push(this.play.state);
+    this.index = this.states.length - 1;
+    this._emit();
+    return this.state.last.notation;
+  }
+
+  /** True while Show solution has more moves to play. */
+  get revealMore() {
+    return this.revealed && !this.play.solved && !this.state.result;
+  }
+
+  undo() {
+    return false;
+  }
+
+  redo() {
+    return false;
+  }
+
+  tick() {
+    return false;
+  }
+
+  resign() {
+    return false;
+  }
+
+  pause() {}
+
+  resume() {}
+
+  goto(i) {
+    if (this.phase === 'wrong' || this.phase === 'reply') return;
+    const j = Math.max(0, Math.min(this.states.length - 1, i));
+    if (j === this.index) return;
+    this.index = j;
+    this._emit();
+  }
+
+  subscribe(fn) {
+    this._subs.add(fn);
+    return () => this._subs.delete(fn);
+  }
+
+  _emit() {
+    for (const fn of this._subs) fn(this);
+  }
+}
+
+
+/**
  * The computer opponent's Web Worker (milestone 8): it runs the search off the page's main thread, so the page never
  * freezes. In dist/index.html this file, bot.js and engine.js are inlined as one script and started from a Blob URL
  * (build.mjs), so it also works when the page is opened from disk.
@@ -6667,7 +7865,8 @@ const LEGAL_TEXTS = {
       ['ul', [
         'your settings, including the language and the name you chose (or a guest name such as Guest4821);',
         'a random seat code for each online game you join. It lets you return to your seat, and shows that you played the game when you report or delete it;',
-        'a random code that lets the list of open games (“Play online”) recognise your own game.',
+        'a random code that lets the list of open games (“Play online”) recognise your own game;',
+        'your puzzle progress (which puzzles you solved, how many tries they took, the difficulty you chose) and, if you use the review mode, the puzzles you marked. It is never sent anywhere.',
       ]],
       ['p', 'The page sends your name and these codes to the server only when you play online or use “Play online”. You can remove all of it by clearing this site’s data in your browser.'],
       ['h', 'What the server stores'],
@@ -6709,7 +7908,8 @@ const LEGAL_TEXTS = {
       ['ul', [
         'a beállításaidat, köztük a nyelvet és a választott nevedet (vagy egy vendégnevet, például Guest4821);',
         'minden online játszmához, amelybe beléptél, egy véletlen helykódot. Ezzel tudsz visszatérni a helyedre, és ez igazolja, hogy te játszottad a játszmát, amikor jelented vagy törlöd;',
-        'egy véletlen kódot, amelyből a nyitott játszmák listája („Játék online”) felismeri a saját játszmádat.',
+        'egy véletlen kódot, amelyből a nyitott játszmák listája („Játék online”) felismeri a saját játszmádat;',
+        'a feladványokban elért haladásodat (mely feladványokat oldottad meg, hány próbálkozással, melyik nehézséget választottad), és ha az ellenőrző módot használod, a megjelölt feladványokat. Ezt az oldal sehova sem küldi el.',
       ]],
       ['p', 'Az oldal a nevedet és ezeket a kódokat csak akkor küldi el a szervernek, ha online játszol vagy a „Játék online” részt használod. Mindent törölhetsz, ha a böngésződben törlöd ennek az oldalnak az adatait.'],
       ['h', 'Mit tárol a szerver'],
@@ -6751,7 +7951,8 @@ const LEGAL_TEXTS = {
       ['ul', [
         'deine Einstellungen, darunter die Sprache und den gewählten Namen (oder einen Gastnamen wie Guest4821);',
         'für jede Online-Partie, der du beitrittst, einen zufälligen Platzcode. Damit kommst du an deinen Platz zurück, und er zeigt, dass du die Partie gespielt hast, wenn du sie meldest oder löschst;',
-        'einen zufälligen Code, an dem die Liste offener Partien („Online spielen“) deine eigene Partie erkennt.',
+        'einen zufälligen Code, an dem die Liste offener Partien („Online spielen“) deine eigene Partie erkennt;',
+        'deinen Fortschritt bei den Rätseln (welche Rätsel du gelöst hast, wie viele Versuche du gebraucht hast, welche Schwierigkeit du gewählt hast) und, wenn du den Prüfmodus benutzt, die Rätsel, die du markiert hast. Das wird nirgendwohin gesendet.',
       ]],
       ['p', 'Die Seite schickt deinen Namen und diese Codes nur an den Server, wenn du online spielst oder „Online spielen“ benutzt. Du kannst alles entfernen, indem du die Daten dieser Website in deinem Browser löschst.'],
       ['h', 'Was der Server speichert'],
@@ -6793,7 +7994,8 @@ const LEGAL_TEXTS = {
       ['ul', [
         'vos réglages, dont la langue et le nom choisi (ou un nom d’invité comme Guest4821) ;',
         'un code de place aléatoire pour chaque partie en ligne que vous rejoignez. Il vous permet de retrouver votre place et montre que vous avez joué la partie quand vous la signalez ou la supprimez ;',
-        'un code aléatoire qui permet à la liste des parties ouvertes (« Jouer en ligne ») de reconnaître votre propre partie.',
+        'un code aléatoire qui permet à la liste des parties ouvertes (« Jouer en ligne ») de reconnaître votre propre partie ;',
+        'votre progression dans les problèmes (ceux que vous avez résolus, le nombre d’essais, la difficulté choisie) et, si vous utilisez le mode de relecture, les problèmes que vous avez marqués. Rien de cela n’est envoyé.',
       ]],
       ['p', 'La page n’envoie votre nom et ces codes au serveur que lorsque vous jouez en ligne ou utilisez « Jouer en ligne ». Vous pouvez tout effacer en supprimant les données de ce site dans votre navigateur.'],
       ['h', 'Ce que le serveur enregistre'],
@@ -6835,7 +8037,8 @@ const LEGAL_TEXTS = {
       ['ul', [
         'ваши настройки, в том числе язык и выбранное имя (или гостевое имя, например Guest4821);',
         'случайный код места для каждой онлайн-партии, к которой вы присоединились. Он позволяет вернуться на своё место и подтверждает, что вы играли в партии, когда вы жалуетесь на неё или удаляете её;',
-        'случайный код, по которому список открытых партий («Играть онлайн») узнаёт вашу собственную партию.',
+        'случайный код, по которому список открытых партий («Играть онлайн») узнаёт вашу собственную партию;',
+        'ваш прогресс в задачах (какие задачи вы решили, сколько попыток понадобилось, какую сложность вы выбрали) и, если вы пользуетесь режимом проверки, отмеченные вами задачи. Это никуда не отправляется.',
       ]],
       ['p', 'Страница отправляет ваше имя и эти коды на сервер, только когда вы играете онлайн или пользуетесь разделом «Играть онлайн». Всё это можно удалить, очистив данные этого сайта в браузере.'],
       ['h', 'Что хранит сервер'],
@@ -6877,7 +8080,8 @@ const LEGAL_TEXTS = {
       ['ul', [
         'tus ajustes, incluidos el idioma y el nombre que elegiste (o un nombre de invitado como Guest4821);',
         'un código de asiento aleatorio por cada partida en línea en la que entras. Te permite volver a tu sitio y demuestra que jugaste la partida cuando la denuncias o la eliminas;',
-        'un código aleatorio con el que la lista de partidas abiertas («Jugar en línea») reconoce tu propia partida.',
+        'un código aleatorio con el que la lista de partidas abiertas («Jugar en línea») reconoce tu propia partida;',
+        'tu progreso en los problemas (cuáles resolviste, cuántos intentos necesitaste y la dificultad que elegiste) y, si usas el modo de revisión, los problemas que marcaste. No se envía a ningún sitio.',
       ]],
       ['p', 'La página envía tu nombre y estos códigos al servidor solo cuando juegas en línea o usas «Jugar en línea». Puedes borrarlo todo eliminando los datos de este sitio en tu navegador.'],
       ['h', 'Qué guarda el servidor'],
@@ -7852,6 +9056,7 @@ function goToGame(id, keepToken) {
 /** Closes the online game or replay, if one is open. toRoot: also change the address back to "/". */
 function leaveOnline(toRoot = true) {
   openTicket++;
+  leavePuzzles();
   const atGame = Boolean(online || (replayView && replayView.id));
   if (online) online.conn.stop();
   online = null;
@@ -8499,6 +9704,348 @@ function openComputerChoice() {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Puzzles (Classic): puzzles mined from bot games and proved by the shared solver (PUZZLES.md). A PuzzleSession is on
+// the board; `puzzleView` is set while the puzzle screen is shown. Progress stays in this browser only
+// (PUZZLE_STORAGE_KEY). The single-file page carries the easiest puzzles (PUZZLES_EMBEDDED, written by build.mjs); the
+// site loads the full set from PUZZLES_URL (a version query, so an update is never hidden by a cached old file).
+// Addresses: #puzzles opens the screen, #puzzle/<id> one puzzle; ?review adds the review tools (PUZZLES.md).
+// ------------------------------------------------------------------------------------------------
+
+const PUZZLE_REPLY_MS = 450; // the defender's reply comes after this pause, so the player sees it
+const PUZZLE_WRONG_MS = 900; // a wrong move is shown this long, then taken back
+const PUZZLE_HASH = /^#puzzle\/([0-9a-f]{10})$/;
+let puzzleView = null; // { review, resetAsk, note, timer }
+let puzzleList = null; // every puzzle known to the page (embedded, then the full file)
+let puzzleFull = false; // the full file was loaded
+let puzzleLoading = null;
+let puzzleProgressState = null;
+
+const puzzleReviewMode = () => typeof location !== 'undefined' && new URLSearchParams(location.search).has('review');
+
+function puzzleProgressGet() {
+  if (puzzleProgressState) return puzzleProgressState;
+  let raw = null;
+  try {
+    const st = browserStorage();
+    raw = st ? JSON.parse(st.getItem(PUZZLE_STORAGE_KEY) || 'null') : null;
+  } catch (e) {
+    raw = null;
+  }
+  puzzleProgressState = puzzleProgress(raw);
+  return puzzleProgressState;
+}
+
+function puzzleProgressSave() {
+  try {
+    const st = browserStorage();
+    if (st) st.setItem(PUZZLE_STORAGE_KEY, JSON.stringify(puzzleProgressState));
+  } catch (e) {
+    /* storage full or blocked: progress lasts for this visit only */
+  }
+}
+
+function puzzleEmbedded() {
+  return typeof PUZZLES_EMBEDDED !== 'undefined' && PUZZLES_EMBEDDED && Array.isArray(PUZZLES_EMBEDDED.puzzles) ? PUZZLES_EMBEDDED.puzzles : [];
+}
+
+/** Loads the full puzzle file from the site (once); the embedded puzzles are used until then, and offline. */
+function puzzleLoadFull() {
+  if (puzzleFull || puzzleLoading) return puzzleLoading;
+  if (typeof PUZZLES_URL === 'undefined' || !(location.protocol === 'https:' || location.protocol === 'http:')) return null;
+  puzzleLoading = fetch(PUZZLES_URL)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (data && data.v === PUZZLE_FILE_VERSION && Array.isArray(data.puzzles) && data.puzzles.length) {
+        puzzleList = data.puzzles;
+        puzzleFull = true;
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      puzzleLoading = null;
+    });
+  return puzzleLoading;
+}
+
+function puzzlesKnown() {
+  if (!puzzleList) puzzleList = puzzleEmbedded();
+  return puzzleList;
+}
+
+/** Opens the puzzle screen: puzzle `id` if given (and known), else the next one of the chosen band. */
+async function openPuzzles(id = null) {
+  if (!puzzlesKnown().length || (id && !puzzleList.some((p) => p.id === id))) {
+    const wait = puzzleLoadFull();
+    if (wait) {
+      byId('status').innerHTML = `<strong>${t('pz.loading')}</strong>`;
+      await wait;
+    }
+  } else puzzleLoadFull();
+  const list = puzzlesKnown();
+  if (!list.length) {
+    setNotice(t('pz.none'));
+    return;
+  }
+  let p = id ? list.find((x) => x.id === id) : null;
+  let note = '';
+  if (id && !p) note = t('pz.notFound');
+  if (!p) p = puzzlePick(puzzleProgressGet().band, null);
+  startPuzzle(p, note);
+}
+
+/** The next puzzle of a band after `current` (easiest first), skipping solved ones while there are unsolved ones. */
+function puzzlePick(band, current) {
+  const pr = puzzleProgressGet();
+  const list = puzzlesKnown().filter((p) => p.band === band).sort((a, b) => a.rank - b.rank);
+  if (!list.length) return puzzlesKnown()[0];
+  const at = current ? list.findIndex((p) => p.id === current.id) : -1;
+  for (let k = 1; k <= list.length; k++) {
+    const p = list[(at + k + list.length) % list.length];
+    if (!pr.solved[p.id] && (!current || p.id !== current.id)) return p;
+  }
+  puzzleView && (puzzleView.allSolved = true);
+  return list[(at + 1) % list.length];
+}
+
+function startPuzzle(p, note = '') {
+  const review = puzzleReviewMode();
+  leaveOnline(false);
+  clearTimeout(puzzleView && puzzleView.timer);
+  session = new PuzzleSession(p);
+  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false };
+  const pr = puzzleProgressGet();
+  if (pr.band !== p.band) {
+    pr.band = p.band;
+    puzzleProgressSave();
+  }
+  if (location.hash !== `#puzzle/${p.id}`) history.replaceState(null, '', `${location.pathname}${location.search}#puzzle/${p.id}`);
+  session.subscribe(() => {
+    selection = null;
+    render();
+  });
+  selection = null;
+  pulsePly = session.state.plies;
+  dismissedBannerPly = -1;
+  setNotice('');
+  resignOpen = false;
+  abortOpen = false;
+  closeOverlays();
+  render();
+}
+
+/** Leaves the puzzle screen (another game was opened); the address loses its #puzzle part. */
+function leavePuzzles() {
+  if (!puzzleView) return;
+  clearTimeout(puzzleView.timer);
+  puzzleView = null;
+  if (location.hash) history.replaceState(null, '', `${location.pathname}${location.search}`);
+}
+
+/** After the player's move on the puzzle board. */
+function puzzleAfterMove(res) {
+  const s = session;
+  const id = s.puzzle.id;
+  const pr = puzzleProgressGet();
+  if (!res.right) {
+    pr.attempts[id] = (pr.attempts[id] || 0) + 1;
+    puzzleProgressSave();
+    setNotice(t(res.why === 'unknown' ? 'pz.unknown' : 'pz.wrong'));
+    puzzleView.timer = setTimeout(() => {
+      if (session === s) s.takeBackWrong();
+    }, PUZZLE_WRONG_MS);
+    return;
+  }
+  if (s.solved) return puzzleSolved();
+  setNotice(t('pz.right'), true);
+  puzzleView.timer = setTimeout(() => {
+    if (session !== s) return;
+    s.playReply();
+  }, PUZZLE_REPLY_MS);
+}
+
+function puzzleSolved() {
+  const pr = puzzleProgressGet();
+  if (!session.revealed) {
+    pr.solved[session.puzzle.id] = true;
+    puzzleProgressSave();
+  }
+  setNotice('');
+  render();
+}
+
+function puzzleNext() {
+  const cur = session.puzzle;
+  startPuzzle(puzzlePick(puzzleProgressGet().band, cur));
+}
+
+function puzzleSetBand(band) {
+  if (!PUZZLE_BANDS.includes(band)) return;
+  const pr = puzzleProgressGet();
+  pr.band = band;
+  puzzleProgressSave();
+  startPuzzle(puzzlePick(band, null));
+}
+
+/** Show solution: plays the solution through, one move after another. */
+function puzzleShowSolution() {
+  const s = session;
+  clearTimeout(puzzleView.timer);
+  const step = () => {
+    if (session !== s) return;
+    if (s.revealStep() !== null && s.revealMore) puzzleView.timer = setTimeout(step, PUZZLE_REPLY_MS + 250);
+  };
+  step();
+}
+
+function puzzleHint() {
+  const h = session.hint();
+  if (!h) return;
+  if (h.place) setNotice(t('pz.hintPlace'), true);
+  else setNotice(t('pz.hintTower', { sq: h.from }), true);
+}
+
+function puzzleRetry() {
+  startPuzzle(session.puzzle);
+}
+
+function puzzleResetProgress() {
+  const band = puzzleProgressGet().band;
+  puzzleProgressState = puzzleProgress({ band, bad: puzzleProgressGet().bad });
+  puzzleProgressSave();
+  puzzleView.resetAsk = false;
+  startPuzzle(puzzlePick(band, null));
+}
+
+function puzzleToggleBad() {
+  const pr = puzzleProgressGet();
+  const id = session.puzzle.id;
+  if (pr.bad[id]) delete pr.bad[id];
+  else pr.bad[id] = true;
+  puzzleProgressSave();
+  render();
+}
+
+/** Review mode: the marked ids, as the JSON list puzzles/blocklist.json takes; copied and downloaded. */
+function puzzleExportMarks() {
+  const ids = Object.keys(puzzleProgressGet().bad).sort();
+  const text = JSON.stringify({ ids }, null, 2) + '\n';
+  copyQuietly(text);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = 'turrifex-puzzle-marks.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setNotice(t('pz.review.exported', { n: ids.length }), true);
+}
+
+function puzzleTaskText(p) {
+  return p.type === 'win' ? t('pz.task.win.' + p.side, { n: p.n }) : t('pz.task.defend.' + p.side);
+}
+
+/** The puzzle panel (top of the right column): task, difficulty, progress; review details below in review mode. */
+function renderPuzzlePanel() {
+  const top = byId('side-top');
+  const bottom = byId('side-bottom');
+  const p = session.puzzle;
+  const pr = puzzleProgressGet();
+  const list = puzzlesKnown();
+  const inBand = list.filter((x) => x.band === pr.band);
+  const solvedInBand = inBand.filter((x) => pr.solved[x.id]).length;
+  const bands = PUZZLE_BANDS.map(
+    (b) => `<label><input type="radio" name="pzband" value="${b}"${b === pr.band ? ' checked' : ''}><span>${t('pz.band.' + b)}</span></label>`,
+  ).join('');
+  top.className = `pside puzzlepanel ${p.side}`;
+  top.innerHTML =
+    `<div class="nameline"><span class="disc"></span><b>${puzzleTaskText(p)}</b></div>` +
+    `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>` +
+    `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>` +
+    (puzzleView.resetAsk
+      ? `<span class="ask">${t('pz.resetAsk')}</span><button type="button" class="linkbtn" data-pz="reset-yes">${t('btn.resetProgress')}</button>` +
+        `<button type="button" class="linkbtn quiet" data-pz="reset-no">${t('btn.cancel')}</button>`
+      : `<button type="button" class="linkbtn quiet" data-pz="reset">${t('btn.resetProgress')}</button>`) +
+    `</div>` +
+    (puzzleView.note ? `<p class="pznote small">${puzzleView.note}</p>` : '') +
+    (puzzleView.allSolved ? `<p class="pznote small">${t('pz.allSolved')}</p>` : '');
+  // the disks in hand of both colours (whether a disk can be placed matters), the puzzle's side first
+  const hands = [p.side, otherColor(p.side)]
+    .map((c) => `<div class="pzhand ${c}"><span class="disc"></span><b>${colourName(c)}</b>${reserveHtml(c)}</div>`)
+    .join('');
+  if (!puzzleView.review) {
+    bottom.className = 'pside pzhands';
+    bottom.innerHTML = hands;
+    return;
+  }
+  const bad = Boolean(pr.bad[p.id]);
+  const nBad = Object.keys(pr.bad).length;
+  const kind = p.type === 'win' ? `win ${p.n}` : `defend ${p.m}`;
+  bottom.className = 'pside pzhands';
+  bottom.innerHTML = hands +
+    `<div class="pzreview"><div class="nameline"><b>${t('pz.review')}</b><small class="stag">${escapeAttr(p.id)}</small></div>` +
+    `<p class="small">${t('pz.review.solution')} <code>${p.line.map((m) => escapeAttr(showNotation(m))).join(' ')}</code></p>` +
+    `<p class="small muted">${escapeAttr(kind)} · ${t('pz.band.' + p.band)} · level ${p.level === null || p.level === undefined ? '-' : p.level} · ${escapeAttr(p.source || '')}</p>` +
+    `<div class="row"><button type="button" data-pz="bad"${bad ? ' class="primary"' : ''}>${t(bad ? 'pz.review.marked' : 'pz.review.mark')}</button>` +
+    `<button type="button" data-pz="export">${t('pz.review.export', { n: nBad })}</button></div></div>`;
+}
+
+function renderPuzzleActions() {
+  const el = byId('mactions');
+  const s = session;
+  const playing = s.phase === 'play' || s.phase === 'wrong' || s.phase === 'reply';
+  el.innerHTML =
+    `<button type="button" data-pz="hint"${s.phase === 'play' ? '' : ' disabled'}>${t('btn.hint')}</button>` +
+    `<button type="button" data-pz="solution"${playing ? '' : ' disabled'}>${t('btn.solution')}</button>` +
+    (s.solved || s.phase === 'shown'
+      ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>`
+      : `<button type="button" data-pz="skip">${t('btn.skip')}</button>`);
+}
+
+function renderPuzzleStatus() {
+  const s = session;
+  const p = s.puzzle;
+  let html;
+  if (s.solved) html = `<span class="chip ${p.side}"></span><strong>${t('pz.solved')}</strong>`;
+  else if (s.phase === 'shown') html = `<span class="chip ${p.side}"></span><strong>${t(s.revealMore ? 'pz.showing' : 'pz.shown')}</strong>`;
+  else html = `<span class="chip ${p.side}"></span><strong>${puzzleTaskText(p)}</strong>`;
+  byId('status').innerHTML = html;
+}
+
+function renderPuzzleBanner() {
+  const el = byId('banner');
+  const s = session;
+  if (!(s.solved || (s.phase === 'shown' && !s.revealMore)) || dismissedBannerPly === s.state.plies) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  const title = s.solved ? t('pz.solved') : t('pz.shown');
+  const sub = s.solved ? t(s.firstTry ? 'pz.solvedFirst' : 'pz.solvedSub') : t('pz.shownSub');
+  el.innerHTML =
+    `<div class="bcard ${s.solved ? s.puzzle.side : 'draw'}"><h2>${title}</h2><p>${sub}</p>` +
+    `<div class="brow"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
+    `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
+}
+
+function onPuzzleClick(b) {
+  const what = b.dataset.pz;
+  if (!puzzleView || !(session instanceof PuzzleSession)) return;
+  if (what === 'hint') puzzleHint();
+  else if (what === 'solution') puzzleShowSolution();
+  else if (what === 'skip' || what === 'next') puzzleNext();
+  else if (what === 'retry') puzzleRetry();
+  else if (what === 'reset') {
+    puzzleView.resetAsk = true;
+    render();
+  } else if (what === 'reset-no') {
+    puzzleView.resetAsk = false;
+    render();
+  } else if (what === 'reset-yes') puzzleResetProgress();
+  else if (what === 'bad') puzzleToggleBad();
+  else if (what === 'export') puzzleExportMarks();
+}
+
+// ------------------------------------------------------------------------------------------------
 // Rendering
 // ------------------------------------------------------------------------------------------------
 
@@ -8510,7 +10057,8 @@ function render() {
   }
   computeDerived();
   renderBoard();
-  renderPlayers();
+  if (puzzleView) renderPuzzlePanel();
+  else renderPlayers();
   renderStatus();
   renderMoves();
   renderActions();
@@ -8685,6 +10233,7 @@ function renderBoard() {
   pulsePly = st.plies;
   const last = st.last;
   const lastSquares = new Set(last ? (last.move.type === 'place' ? [last.move.to] : [last.move.from, last.move.to]) : []);
+  const hintSq = puzzleView && session.hintSquare && session.hintSquare.from ? session.hintSquare.from : null; // Hint: the tower to move
 
   let svg = `<svg class="board" viewBox="0 0 ${S} ${S}" role="application" aria-label="${t('aria.board')}">`;
   let darkSquares = '';
@@ -8718,6 +10267,7 @@ function renderBoard() {
       if (f === 0) svg += `<text class="coord ${tone}" x="${x + 6}" y="${y + 15}">${r + 1}</text>`;
       if (r === 0) svg += `<text class="coord ${tone}" x="${x + CELL - 7}" y="${y + CELL - 7}" text-anchor="end">${'abcdefgh'[f]}</text>`;
       if (isSel) svg += `<rect class="selring" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
+      else if (hintSq === sq) svg += `<rect class="hintring" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
 
       if (stack) {
         const liftFrom = isSel ? stack.length - selection.count : null;
@@ -8747,7 +10297,8 @@ function renderBoard() {
   byId('board').innerHTML = svg;
 }
 
-function sideHtml(c, top) {
+/** The disks in hand of colour c (dots and a number), and the score in Marathon. */
+function reserveHtml(c) {
   const st = session.state;
   const cfg = st.config;
   let dots = '';
@@ -8756,7 +10307,12 @@ function sideHtml(c, top) {
   if (cfg.mode === 'sixth') {
     pts = `<span class="rpts">${t('players.points', { s: st.score[c], w: cfg.winPoints })}</span>`;
   }
-  const reserve = `<div class="rrow"><span class="dots" aria-hidden="true">${dots}</span><span class="rnum">${t('players.reserveHtml', { n: st.reserve[c] })}</span>${pts}</div>`;
+  return `<div class="rrow"><span class="dots" aria-hidden="true">${dots}</span><span class="rnum">${t('players.reserveHtml', { n: st.reserve[c] })}</span>${pts}</div>`;
+}
+
+function sideHtml(c, top) {
+  const st = session.state;
+  const reserve = reserveHtml(c);
   const clock = session.timed ? `<div class="clock" data-c="${c}"><span class="cd"></span><small class="ct"></small></div>` : '';
   let tags = '';
   if (vsBot() && session.human === c) tags += `<small class="stag you">${t('players.you')}</small>`;
@@ -8825,6 +10381,7 @@ function resultText(st) {
 }
 
 function renderStatus() {
+  if (puzzleView) return renderPuzzleStatus();
   const st = session.state;
   let html;
   if (st.result) {
@@ -8987,6 +10544,7 @@ function exportButtons() {
 }
 
 function renderActions() {
+  if (puzzleView) return renderPuzzleActions();
   const el = byId('mactions');
   const over = Boolean(session.state.result);
   if (replayView) {
@@ -9083,6 +10641,7 @@ function renderNav() {
 }
 
 function renderBanner() {
+  if (puzzleView) return renderPuzzleBanner();
   const el = byId('banner');
   const st = session.state;
   if (waitingForOpponent()) {
@@ -9139,6 +10698,11 @@ function renderBanner() {
 
 function defaultHint() {
   const st = session.state;
+  if (puzzleView) {
+    if (session.viewing) return t('hint.viewing');
+    if (session.phase === 'reply') return t('pz.replying');
+    if (session.phase === 'solved' || session.phase === 'shown') return t('pz.hintDone');
+  }
   if (replayView) return t('hint.replay');
   if (st.result) return t('hint.over');
   if ((session.timed || online || vsBot()) && session.viewing) return t('hint.viewing');
@@ -9187,6 +10751,7 @@ function setNotice(text, ok = false) {
 
 function submitMove(move) {
   const res = session.submit(move);
+  if (res.ok && puzzleView) puzzleAfterMove(res);
   if (!res.ok) {
     setNotice(errText(res.code));
     selection = null;
@@ -9199,7 +10764,7 @@ function onBoardClick(e) {
   if (!cellEl || !session) return;
   const st = session.state;
   if (st.result) return;
-  if ((session.timed || online || vsBot()) && session.viewing) {
+  if ((session.timed || online || vsBot() || puzzleView) && session.viewing) {
     setNotice(t('err.VIEWING'));
     return;
   }
@@ -9355,6 +10920,20 @@ function bindEvents() {
     updateNewGameForm();
   });
   byId('btn-lobby').addEventListener('click', () => showOverlay('lobby'));
+  byId('btn-puzzles').addEventListener('click', () => openPuzzles());
+  // puzzle screen: its buttons (panel, actions, banner) and the difficulty choice
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pz]');
+    if (b && !b.disabled) onPuzzleClick(b);
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.name === 'pzband' && puzzleView) puzzleSetBand(e.target.value);
+  });
+  window.addEventListener('hashchange', () => {
+    const m = PUZZLE_HASH.exec(location.hash);
+    if (m && !(puzzleView && session.puzzle.id === m[1])) openPuzzles(m[1]);
+    else if (location.hash === '#puzzles' && !puzzleView) openPuzzles();
+  });
   byId('lobby-close').addEventListener('click', closeOverlays);
   byId('lobby-create').addEventListener('click', lobbyCreate);
   byId('quick').addEventListener('click', (e) => {
@@ -9594,6 +11173,10 @@ function boot(data) {
     startAdmin(); // milestone 9: the admin page (the Worker serves /admin only when ADMIN_TOKEN is set)
   } else if (m && onlineAvailable()) {
     openGame(m[1]);
+  } else if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles') {
+    startGame(gameConfig());
+    const pm = PUZZLE_HASH.exec(location.hash);
+    openPuzzles(pm ? pm[1] : null);
   } else if (data && data.config && Array.isArray(data.moves)) {
     startGame(data.config, data);
   } else {
@@ -9605,7 +11188,7 @@ function boot(data) {
 const hot = typeof window !== 'undefined' && window.claude && window.claude.hot;
 if (hot && hot.snapshot) {
   hot.snapshot(() =>
-    session && !online && !replayView && !session.vsBot ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
+    session && !online && !replayView && !puzzleView && !session.vsBot ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
   );
 }
 // In the computer opponent's Web Worker (milestone 8: it runs this same script) there is no page to start.

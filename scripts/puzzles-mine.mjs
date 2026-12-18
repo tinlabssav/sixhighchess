@@ -10,7 +10,7 @@
 // per question, default 400000 positions), --label NAME, --files a,b (only these stored files, by name part).
 // The last step of a win may have several King moves here (steps[] records how many); the build decides (PUZZLES.md).
 // See PUZZLES.md ("How puzzles are mined") for what is accepted.
-import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,7 +20,8 @@ import { puzzleCanonicalKey, puzzleObviousKingInOne, PUZZLE_MAX_N, PUZZLE_MAX_K 
 import { parseGameText } from '../src/game-record.js';
 import { searchMoves, legalMoves } from '../src/engine.js';
 
-export const MINED_DIR = path.join(ROOT, 'data', 'puzzles');
+export { MINED_DIR } from './puzzles-build.mjs';
+import { MINED_DIR } from './puzzles-build.mjs';
 
 /** Did the previous mover have a move that does not allow the forced King? (win puzzles; free history, budgeted) */
 function afterMistake(prev, n, maxNodes) {
@@ -115,7 +116,7 @@ export function mineGame(line, { window = 24, maxNodes = 400000 } = {}) {
   return { candidates: out, stats };
 }
 
-if (!isMainThread) {
+if (!isMainThread && workerData === 'mine') {
   parentPort.on('message', (job) => {
     if (job === 'done') process.exit(0);
     const t = Date.now();
@@ -176,7 +177,7 @@ if (isMainThread && process.argv[1] && new URL(import.meta.url).pathname === pro
   await new Promise((resolve) => {
     let running = 0;
     for (let t = 0; t < Math.max(1, Math.min(threads, total)); t++) {
-      const worker = new Worker(new URL(import.meta.url));
+      const worker = new Worker(new URL(import.meta.url), { workerData: 'mine' });
       running++;
       const feed = () => {
         if (next < total && Date.now() < deadline) {

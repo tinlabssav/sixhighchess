@@ -18,7 +18,9 @@
     "bot:selfplay": "node scripts/bot-selfplay.mjs",
     "bot:games": "node scripts/bot-games.mjs",
     "bot:fit": "node scripts/bot-fit.mjs",
-    "puzzles:mine": "node scripts/puzzles-mine.mjs"
+    "puzzles:mine": "node scripts/puzzles-mine.mjs",
+    "puzzles:build": "node scripts/puzzles-build.mjs",
+    "puzzles:verify": "node scripts/puzzles-verify.mjs"
   },
   "engines": {
     "node": ">=18"

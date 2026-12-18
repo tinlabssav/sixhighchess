@@ -367,7 +367,7 @@ test('puzzle order: easiest first within the band, solved ones last; progress is
     { id: 'a000000004', band: 'easy', rank: 2 },
   ];
   assert.deepEqual(puzzleQueue(ps, 'easy', { a000000002: true }).map((p) => p.id), ['a000000004', 'a000000001', 'a000000002']);
-  const pr = puzzleProgress({ solved: { a000000001: true, bad: true }, attempts: { a000000001: 2, a000000002: -1 }, band: 'hard', x: 1 });
-  assert.deepEqual(pr, { solved: { a000000001: true }, attempts: { a000000001: 2 }, band: 'hard' });
-  assert.deepEqual(puzzleProgress('nonsense'), { solved: {}, attempts: {}, band: 'easy' });
+  const pr = puzzleProgress({ solved: { a000000001: true, bad: true }, attempts: { a000000001: 2, a000000002: -1 }, band: 'hard', x: 1, bad: { a000000003: true, '<b>': true } });
+  assert.deepEqual(pr, { solved: { a000000001: true }, attempts: { a000000001: 2 }, band: 'hard', bad: { a000000003: true } });
+  assert.deepEqual(puzzleProgress('nonsense'), { solved: {}, attempts: {}, band: 'easy', bad: {} });
 });

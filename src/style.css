@@ -340,3 +340,23 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .legalbody ul { padding-left: 20px; }
 .legalbody a { color: var(--accent); }
 #legal-close { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }
+
+/* Puzzles */
+.hintring { fill: rgba(90, 170, 255, 0.16); stroke: #5aaaff; stroke-width: 4; stroke-dasharray: 10 6; pointer-events: none; }
+.puzzlepanel { gap: 8px; }
+.puzzlepanel .nameline b { white-space: normal; line-height: 1.3; }
+.pzbands label { min-width: 70px; }
+.pzbands span { padding: 4px 8px; font-size: 13px; }
+.pzprog { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.pzprog .linkbtn { font-size: 12px; }
+.pznote { margin: 0; color: var(--muted); }
+.pzreview { gap: 6px; border: 1px dashed var(--line); border-radius: var(--r); padding: 8px; }
+.pzreview p { margin: 0; overflow-wrap: anywhere; }
+.pzreview .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.pzhands { gap: 6px; }
+.pzhand { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13.5px; }
+.pzhand.r .dots i.on { background: var(--red); border-color: #6f1b25; }
+.pzhand.w .dots i.on { background: var(--white); }
+.pzhand .rrow { flex: 1 1 100%; }
+.pzhand .disc { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--white-edge); background: var(--white); }
+.pzhand.r .disc { background: var(--red); border-color: #6f1b25; }

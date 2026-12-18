@@ -1,0 +1,234 @@
+import { legalMoves, applyMove, parseMove } from './engine.js';
+import { PuzzlePlay } from './puzzles.js';
+
+/**
+ * PuzzleSession: one puzzle on the board, with the same interface as LocalSession (see session.js), so the page draws
+ * it and takes moves the same way. The player moves the puzzle's side only. A right move (checked by the shared solver,
+ * src/puzzles.js PuzzlePlay) stays on the board and the defender's reply follows (the page calls playReply after a
+ * short pause, so it is seen); a wrong move is shown for a moment and then taken back (the page calls takeBackWrong).
+ *
+ * Extra members: puzzle, side, phase ('play' | 'reply' | 'wrong' | 'solved' | 'shown'), attempts (wrong moves in this
+ * visit), hintSquare, reveal() / revealStep() (Show solution), firstTry (solved without a wrong move, hint or solution).
+ * Pure: no DOM, no timers. Positions before the puzzle position are not shown: index 0 is the puzzle position.
+ */
+export class PuzzleSession {
+  constructor(puzzle) {
+    this.puzzle = puzzle;
+    this.play = new PuzzlePlay(puzzle);
+    this.side = puzzle.side;
+    this.states = [this.play.start];
+    this.index = 0;
+    this.phase = 'play';
+    this.attempts = 0;
+    this.hintUsed = false;
+    this.hintSquare = null;
+    this.revealed = false;
+    this._wrong = null;
+    this._subs = new Set();
+  }
+
+  get state() {
+    return this.states[this.index];
+  }
+
+  get finalState() {
+    return this.states[this.states.length - 1];
+  }
+
+  get config() {
+    return this.states[0].config;
+  }
+
+  get localPlayer() {
+    return this.side;
+  }
+
+  get ready() {
+    return true;
+  }
+
+  get timed() {
+    return false;
+  }
+
+  get clock() {
+    return null;
+  }
+
+  get timeControl() {
+    return null;
+  }
+
+  get viewing() {
+    return this.index !== this.states.length - 1;
+  }
+
+  get moves() {
+    return this.states.slice(1).map((s) => s.last);
+  }
+
+  get canUndo() {
+    return false;
+  }
+
+  get canRedo() {
+    return false;
+  }
+
+  get solved() {
+    return this.phase === 'solved';
+  }
+
+  /** Solved with no wrong move, no hint and without showing the solution. */
+  get firstTry() {
+    return this.solved && this.attempts === 0 && !this.hintUsed && !this.revealed;
+  }
+
+  timeLeft() {
+    return null;
+  }
+
+  canMove(color) {
+    return this.phase === 'play' && !this.viewing && color === this.side && !this.state.result;
+  }
+
+  legalMoves() {
+    return this.canMove(this.state.turn) ? legalMoves(this.state) : [];
+  }
+
+  /**
+   * The player's move. {ok: true, right: true}: it is right (the reply is due: phase 'reply', or the puzzle is solved);
+   * {ok: true, right: false}: it is wrong, shown until takeBackWrong(); {ok: false, code}: not a legal move now.
+   */
+  submit(input) {
+    if (!this.canMove(this.state.turn)) return { ok: false, code: 'NOT_YOUR_TURN', error: 'Not now.' };
+    let move;
+    let next;
+    try {
+      move = typeof input === 'string' ? parseMove(this.state, input) : input;
+      next = applyMove(this.state, move);
+    } catch (e) {
+      return { ok: false, code: e.code || 'MALFORMED', error: e.message };
+    }
+    const res = this.play.check(move);
+    this.hintSquare = null;
+    if (!res.ok) {
+      this.attempts++;
+      this._wrong = next;
+      this.states.push(next);
+      this.index = this.states.length - 1;
+      this.phase = 'wrong';
+      this._emit();
+      return { ok: true, right: false, why: res.why };
+    }
+    this.states.push(this.play.state);
+    this.index = this.states.length - 1;
+    this.phase = this.play.solved ? 'solved' : 'reply';
+    this._emit();
+    return { ok: true, right: true };
+  }
+
+  /** Takes a wrong move back (the page calls this after showing it). */
+  takeBackWrong() {
+    if (this.phase !== 'wrong') return;
+    this.states.pop();
+    this._wrong = null;
+    this.index = this.states.length - 1;
+    this.phase = 'play';
+    this._emit();
+  }
+
+  /** Plays the defender's reply (best defence: the main line's, or the solver's off it). */
+  playReply() {
+    if (this.phase !== 'reply') return null;
+    const m = this.play.reply();
+    if (m === null) return null;
+    this.states.push(this.play.state);
+    this.index = this.states.length - 1;
+    if (this.phase === 'reply') this.phase = 'play';
+    this._emit();
+    return m;
+  }
+
+  /** Highlights the tower the next solving move starts from (or says to place a disk). */
+  hint() {
+    if (this.phase !== 'play') return null;
+    this.hintUsed = true;
+    this.hintSquare = this.play.hint();
+    this._emit();
+    return this.hintSquare;
+  }
+
+  /**
+   * Show solution: from now on the puzzle counts as not solved. Each call plays the next move of the solution (the
+   * solver's move, then the defender's reply); returns the move, or null at the end.
+   */
+  revealStep() {
+    if (this.phase === 'wrong') this.takeBackWrong();
+    if (this.phase === 'solved' && !this.revealed) return null;
+    this.revealed = true;
+    this.hintSquare = null;
+    this.index = this.states.length - 1;
+    if (this.play.solved || this.state.result) {
+      this.phase = 'shown';
+      this._emit();
+      return null;
+    }
+    this.phase = 'shown';
+    const st = this.play.state;
+    if (st.turn === this.side) {
+      const notation = this.play.lineMove() || this.play.solutionMove();
+      if (!notation) return null;
+      const r = this.play.check(notation);
+      if (!r.ok) return null;
+    } else {
+      this.play.reply();
+    }
+    this.states.push(this.play.state);
+    this.index = this.states.length - 1;
+    this._emit();
+    return this.state.last.notation;
+  }
+
+  /** True while Show solution has more moves to play. */
+  get revealMore() {
+    return this.revealed && !this.play.solved && !this.state.result;
+  }
+
+  undo() {
+    return false;
+  }
+
+  redo() {
+    return false;
+  }
+
+  tick() {
+    return false;
+  }
+
+  resign() {
+    return false;
+  }
+
+  pause() {}
+
+  resume() {}
+
+  goto(i) {
+    if (this.phase === 'wrong' || this.phase === 'reply') return;
+    const j = Math.max(0, Math.min(this.states.length - 1, i));
+    if (j === this.index) return;
+    this.index = j;
+    this._emit();
+  }
+
+  subscribe(fn) {
+    this._subs.add(fn);
+    return () => this._subs.delete(fn);
+  }
+
+  _emit() {
+    for (const fn of this._subs) fn(this);
+  }
+}
