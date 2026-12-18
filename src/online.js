@@ -10,6 +10,8 @@ const PING_EVERY_MS = 20000; // keep-alive; the server answers without waking th
 const SILENCE_MS = 45000; // nothing heard for this long: treat the connection as dead and reconnect
 const MEASURE_AT_MS = [300, 1300, 2300]; // after connecting: pings that measure the round trip and the server clock
 const MEASURE_EVERY_MS = 60000; // and one a minute while the game is running
+const WAKE_STALE_MS = 25000; // page shown again: a socket silent this long (a missed keep-alive) is replaced at once
+const WAKE_PROBE_MS = 3000; // otherwise a ping must be answered within this time
 
 /** True when the page is served by our Worker (not opened as a file), so online games are possible. */
 export function onlineAvailable() {
@@ -172,8 +174,20 @@ export class OnlineConnection {
     this.pingTimer = 0;
     this.measureTimers = [];
     this.lastHeard = 0;
-    this._wake = () => {
-      if (this.status === 'reconnecting') this._connectNow();
+    this.probeTimer = 0;
+    // A phone that slept, or whose network came back: the page is shown again or the browser is online again.
+    // Reconnect at once instead of waiting for the back-off timer; an open socket that may have died silently while
+    // asleep is replaced if nothing was heard for a while, or else probed with a ping and replaced if no answer comes.
+    // Every new connection joins again and the server's snapshot brings the game and clocks up to date.
+    this._wake = (e) => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (this.status === 'reconnecting') {
+        this.attempt = 0;
+        this._connectNow();
+      } else if (this.status === 'open') {
+        if (Date.now() - this.lastHeard > WAKE_STALE_MS || (e && e.type === 'online')) this._reopen();
+        else this._probe();
+      }
     };
   }
 
@@ -255,6 +269,26 @@ export class OnlineConnection {
     this.retryTimer = setTimeout(() => this._open(), delay);
   }
 
+  /** Drops the socket and opens a new one at once (status 'reconnecting' until it is open). */
+  _reopen() {
+    this._drop();
+    this.session.setConnected(false);
+    this.attempt = 0;
+    this._setStatus('reconnecting');
+    this._open();
+  }
+
+  /** Sends a ping; if nothing at all is heard within WAKE_PROBE_MS, the socket is taken as dead and replaced. */
+  _probe() {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return this._reopen();
+    const sent = Date.now();
+    clearTimeout(this.probeTimer);
+    this.ws.send('{"type":"ping"}');
+    this.probeTimer = setTimeout(() => {
+      if (this.status === 'open' && this.lastHeard < sent) this._reopen();
+    }, WAKE_PROBE_MS);
+  }
+
   _connectNow() {
     clearTimeout(this.retryTimer);
     if (!this.ws) this._open();
@@ -307,6 +341,7 @@ export class OnlineConnection {
 
   _drop() {
     this._clearMeasure();
+    clearTimeout(this.probeTimer);
     clearInterval(this.pingTimer);
     clearTimeout(this.retryTimer);
     const ws = this.ws;
