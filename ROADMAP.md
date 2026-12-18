@@ -15,7 +15,7 @@ no chat at launch; server is authoritative for rules and clocks.
 | 7 | Persistence and replay: stored finished games with links, export and import | Permanent game pages | Built; confirm on the live site |
 | 8 | Computer opponent: a local game against the computer in the browser, four levels, works offline | One person can play alone | Done |
 | 9 | Launch prep, part 1: reports and admin page, game deletion, draft legal pages, self-hosted font, security headers, logs | Problems can be reported and removed; no third-party requests | Built; confirm on the live site |
-| 10 | Mobile layout | Comfortable on a phone | |
+| 10 | Mobile layout | Comfortable on a phone | Built; confirm on a real phone |
 | 11 | Launch prep, part 2: domain, legal review, spend alerts, name and font rights, profanity list | Safe to announce | |
 | 12 | Puzzles (Classic): miner, proof solver, Puzzles screen, review mode (PUZZLES.md) | Players can solve proved puzzles, also offline | Built; confirm on the live site |
 | 13 | Later: tournaments, Marathon puzzles, a daily puzzle | | |
@@ -147,6 +147,16 @@ Front page and dialog redesign (December 2026, after milestone 9):
 - Decided: a wrong puzzle move is not taken back; the opponent's best answer (shared solver, in the bot's worker, 3 s
   limit) is played, with a neutral message and Try again (Enter). A slower win gets its own message and no answer.
   Measured: slowest answer 614 ms in Node, about 510 ms in the browser (PUZZLES.md, "Wrong moves").
+
+Phone interface (December 2026, milestone 10):
+- Built: phone layout below 700 px and for phones held sideways, touch stepper, Moves sheet, menu, bottom-sheet windows,
+  lobby cards, screen wake lock, immediate reconnect on wake, Share link (ARCHITECTURE.md, "Phone interface").
+- Cause of the sideways scroll on phones: the online waiting card (up to 52 px too wide at 320–360 px, Russian worst),
+  the Marathon reserve row (1–8 px at 320 px in German, French, Spanish) and the lobby table (de, hu, ru). Fixed at
+  each place; desktop from 1100 px pixel-identical.
+- Not tested: real phones, Safari/WebKit (could not be installed here), real GPU speed. To confirm: the decisions listed
+  in the pull request (stepper replaces the control bar while a tower is selected, a tap takes the whole tower, reserve
+  dots hidden below 420 px, wood texture kept).
 
 Puzzles, first batch (December 2026, milestone 12):
 - Done: two mining rounds (4069 stored bot games, 2 h 12 min on 4 threads), 9972 candidates, 300 shipped puzzles, 50 of

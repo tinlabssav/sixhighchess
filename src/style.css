@@ -106,6 +106,9 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 
 .banner { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.62); border-radius: var(--r); padding: 16px; }
 .bcard { background: var(--panel); border: 1px solid var(--line); border-top: 5px solid var(--muted); border-radius: var(--r); padding: 18px 22px; max-width: 360px; text-align: center; }
+/* the card may never be wider than the board it sits on (it is a grid item: without these its longest word or the link
+   row would set its width; that made phones scroll sideways on the waiting screen) */
+.bcard { min-width: 0; overflow-wrap: anywhere; }
 .bcard.r { border-top-color: var(--red); }
 .bcard.w { border-top-color: var(--white); }
 .bcard h2 { margin: 0 0 4px; font: 600 26px var(--title); letter-spacing: 0.04em; text-transform: uppercase; font-synthesis: none; }
@@ -197,7 +200,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .mactions .ask { color: var(--muted); }
 
 .pside { display: flex; flex-direction: column; gap: 4px; }
-.rrow { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: 13px; color: var(--muted); }
+.rrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 22px; font-size: 13px; color: var(--muted); } /* wraps rather than overflow (Marathon score on narrow screens) */
 .rrow .dots { flex-wrap: nowrap; gap: 2px; }
 .rrow .dots i { width: 7px; height: 7px; }
 .pside.r .dots i.on { background: var(--red); border-color: #6f1b25; }
@@ -238,8 +241,8 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .nameline .stag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 9px; padding: 0 7px; }
 .nameline .stag.you { color: var(--ink); border-color: var(--muted); }
 .bcard.wait { border-top-color: var(--accent); max-width: 420px; }
-.linkrow { display: flex; gap: 8px; }
-.linkrow input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: 13px var(--mono); }
+.linkrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.linkrow input { flex: 1 1 140px; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: 13px var(--mono); }
 .notice.ok { color: var(--good); }
 .ngerror { min-height: 0; margin: 0; color: var(--bad); font-size: 14px; }
 .ngerror:empty { display: none; }
@@ -283,7 +286,20 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 @media (max-width: 520px) {
   .quick .qrow { grid-template-columns: repeat(4, 1fr); }
   .quick .qmode { grid-column: 1 / -1; }
-  .seeks th.time, .seeks td.time { display: none; }
+}
+/* Phones: each open game is a card (name and Join on the first line, mode, time and colour below); a table was wider
+   than the window in German, Hungarian and Russian */
+@media (max-width: 699.98px) {
+  .seeks table, .seeks tbody { display: block; }
+  .seeks tr.head { display: none; }
+  .seeks tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: var(--r); }
+  .seeks td { display: block; padding: 0; border: 0; min-width: 0; }
+  .seeks td.who { grid-column: 1; grid-row: 1; font-weight: 600; }
+  .seeks td.act { grid-column: 2; grid-row: 1 / span 3; text-align: right; }
+  .seeks td.mode, .seeks td.time, .seeks td.color { grid-column: 1; color: var(--muted); }
+  .seeks td.color::before { content: attr(data-label) ': '; }
+  .seeks tr.mine td { background: none; }
+  .seeks tr.mine { background: rgba(255, 255, 255, 0.04); }
 }
 
 /* Replays, export and import (milestone 7) */
@@ -424,3 +440,215 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .lbtable tr.me td { color: var(--accent); font-weight: 600; }
 .lbname { overflow-wrap: anywhere; }
 .pzsettings .pzdelask { margin: 6px 0; }
+
+/* ================================================================================================================
+   Phones and touch screens (December 2026). Widths of 1100 px and more keep the desktop layout exactly: everything
+   below is either hidden there (.menubtn, .stepbar, .mtoggle, .sheetback) or inside a media query that does not
+   match it. "Compact" = a phone in portrait (narrower than 700 px) or a phone in landscape (at most 500 px high and
+   narrower than 1100 px). Portrait is one column; landscape puts the board on the left, sized by the height.
+   ================================================================================================================ */
+html { touch-action: manipulation; } /* no double-tap zoom delay; pinch zoom stays */
+html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling down does not reload a running game */
+.board { -webkit-tap-highlight-color: transparent; }
+.menubtn, .stepbar, .mnav .mtoggle, .sheetback { display: none; }
+@media (hover: none) {
+  .cell.actionable:hover .sq { fill: rgba(0, 0, 0, 0); }
+  .cell.empty.actionable:hover .ghost { opacity: 0; }
+}
+
+/* the disk stepper: under the board when a tower is selected, on touch screens and narrower windows */
+@media (max-width: 1099.98px), (pointer: coarse) {
+  .stepbar:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; max-width: 760px; margin: 0 auto; }
+}
+.stepbar .stepbtn { width: 64px; height: 48px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2); font: 600 28px/1 var(--body); cursor: pointer; }
+.stepbar .stepcount { min-width: 92px; text-align: center; font: 600 16px var(--body); color: var(--muted); }
+.stepbar .stepcount b { font: 700 24px var(--mono); color: var(--ink); }
+.stepbar .stepcancel { min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); cursor: pointer; }
+
+@media (max-width: 699.98px), (orientation: landscape) and (max-height: 499.98px) and (max-width: 1099.98px) {
+  body { font-size: 15px; }
+  .app {
+    min-height: 100dvh; gap: 6px;
+    padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+
+  /* header: title and credit line, one menu button for Lobby, Settings and Rules */
+  .top { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; position: relative; }
+  .brand { flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; }
+  .wordmark { font-size: 32px; }
+  .wordmark a { display: inline-block; min-height: 44px; line-height: 44px; }
+  .tag { font-size: 14px; margin-top: -6px; }
+  .menubtn { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); cursor: pointer; }
+  .menubtn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .actions {
+    display: none; position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; flex-direction: column; gap: 0; min-width: 200px;
+    padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 12px 30px -10px #000;
+  }
+  .top.menuopen .actions { display: flex; }
+  .actions button { min-height: 48px; text-align: left; padding: 0 14px; border: 0; background: none; font-size: 16px; }
+
+  /* one column: status, top player, board, stepper, bottom player, control bar, hint */
+  .stage { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .boardcol, .rightcol { display: contents; }
+  #netbar, #status { order: 0; }
+  #side-top { order: 1; }
+  .boardwrap { order: 2; }
+  .stepbar { order: 3; }
+  #side-bottom { order: 4; }
+  .movespanel { order: 5; }
+  #hint { order: 6; }
+  .homepanel { order: 1; }
+  .boardwrap { justify-self: center; min-width: 0; width: min(100%, max(220px, calc(100vh - 296px))); width: min(100%, max(220px, calc(100dvh - 296px))); }
+  .status { min-height: 24px; font-size: 16px; line-height: 1.3; }
+  .status strong { font-size: 16px; }
+  .status .evt { font-size: 14px; }
+  .hint { font-size: 14px; }
+  .netbar { font-size: 14px; }
+
+  /* error and confirmation notices float over the bottom of the screen, so they are seen */
+  #notice {
+    position: fixed; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 30; width: auto; min-height: 0; padding: 10px 14px; background: #2b1716; border: 1px solid var(--bad); border-radius: var(--r);
+    font-size: 15px; pointer-events: none; box-shadow: 0 10px 30px -8px #000;
+  }
+  #notice.ok { background: #11261d; border-color: var(--good); }
+  #notice:empty { display: none; }
+
+  /* player rows: colour dot and name, the clock big on the right, disks in hand (and points) below the name */
+  .pside, .movespanel, .homepanel { max-width: none; }
+  .pside.prow {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name clock' 'res clock'; align-items: center;
+    column-gap: 10px; padding: 4px 6px 4px 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
+  }
+  .pside.prow .nameline { grid-area: name; padding: 2px 0 2px 10px; background: none; min-width: 0; }
+  .pside.prow .rrow { grid-area: res; padding-left: 13px; font-size: 14px; flex-wrap: nowrap; min-width: 0; }
+  .pside.prow .rrow .rpts { margin-left: 4px; }
+  .pside.prow .clock { grid-area: clock; font-size: 30px; padding: 7px 10px; }
+  .pside.prow .clock small { font-size: 18px; }
+  .pside.prow.active { border-color: #4d7a26; background: #17210f; }
+  .nameline .stag { font-size: 13px; }
+
+  /* the control bar under the bottom player: previous, Moves (with the move shown), next, then the game's actions.
+     Copy and Download live in the Moves sheet. While a tower is selected (portrait) the stepper takes its place. */
+  .panel.movespanel { display: flex; align-items: center; padding: 0; overflow: visible; }
+  .mnav { flex: none; border-bottom: 0; }
+  .mnav #nav-first, .mnav #nav-last { display: none; }
+  .mnav button { flex: none; width: 44px; height: 48px; }
+  .mnav button svg { width: 18px; height: 18px; }
+  .mnav .mtoggle {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; width: auto; min-width: 70px; max-width: 120px;
+    padding: 0 6px; line-height: 1.15; color: var(--ink);
+  }
+  .mtoggle .mlabel { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .mtoggle .mcur { font: 500 14px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .mtoggle .mcur:empty::before { content: '–'; }
+  #moves { display: none; }
+  .mactions { flex: 1; flex-wrap: wrap; justify-content: flex-end; gap: 0; min-height: 48px; padding: 0 2px; border-top: 0; border-left: 1px solid var(--line); font-size: 14px; }
+  .mactions button { min-width: 44px; min-height: 44px; padding: 0 10px; justify-content: center; }
+  .mactions svg { width: 22px; height: 22px; }
+  .mactions .ask { padding: 0 6px; color: var(--ink); }
+  .movespanel:not(.open) #btn-copygame, .movespanel:not(.open) #btn-download { display: none; }
+  .movespanel.asking:not(.open) .mnav { display: none; }
+  .movespanel.asking .mactions { border-left: 0; justify-content: center; }
+
+  /* the Moves sheet: the whole move list, all four arrows and every action of the game */
+  .sheetback:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 8; background: rgba(0, 0, 0, 0.55); }
+  .panel.movespanel.open {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; flex-direction: column; align-items: stretch; max-height: min(75dvh, 560px);
+    padding-bottom: env(safe-area-inset-bottom); border-bottom: 0; box-shadow: 0 -16px 40px -12px #000;
+  }
+  .movespanel.open .mnav { border-bottom: 1px solid var(--line); }
+  .movespanel.open .mnav button { flex: 1; width: auto; }
+  .movespanel.open .mnav #nav-first, .movespanel.open .mnav #nav-last { display: grid; }
+  .movespanel.open #moves { display: block; height: auto; flex: 1 1 auto; min-height: 88px; }
+  .movespanel.open .mactions { flex: none; justify-content: space-around; border-left: 0; border-top: 1px solid var(--line); }
+  .mrow { height: 44px; }
+  .mrow .n { color: #8f8f8f; font-size: 14px; }
+  .mv { font-size: 15px; }
+
+  /* result card and the waiting screen: a sheet at the bottom of the screen over the dimmed page */
+  .banner { position: fixed; inset: 0; z-index: 8; place-items: end stretch; padding: 0; border-radius: 0; background: rgba(0, 0, 0, 0.55); }
+  .bcard, .bcard.wait {
+    max-width: none; width: 100%; max-height: 88dvh; overflow-y: auto; border-bottom: 0;
+    padding: 18px max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .brow button, .linkrow button { min-height: 44px; }
+
+  /* windows: full-width sheets from the bottom; their body scrolls, the title row stays */
+  .overlay { place-items: end stretch; padding: max(10px, env(safe-area-inset-top)) 0 0; }
+  .card, .card.wide, .card.small, .card.ngcard {
+    width: 100%; max-height: calc(100dvh - max(10px, env(safe-area-inset-top))); gap: 12px; border-bottom: 0;
+    padding: 0 max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .card > :first-child { margin-top: 0; }
+  .cardhead { position: sticky; top: 0; z-index: 2; background: var(--panel); padding: 10px 0 6px; }
+  .card h2 { font-size: 27px; }
+  .card.ngcard { padding-top: 0; }
+  .ngbody { padding-bottom: 4px; }
+  .legalbody, .lbbody { max-height: none; overflow: visible; }
+  .xbtn { width: 44px; height: 44px; }
+
+  /* tap targets of at least 44 x 44 CSS px; text at least 14 px; 16 px in fields (iOS does not zoom in) */
+  button { min-height: 44px; min-width: 44px; }
+  .linkbtn { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; }
+  .seg span { display: flex; align-items: center; justify-content: center; min-height: 44px; }
+  .ngbody .seg.tseg label { min-width: 44px; }
+  .opt span { min-height: 48px; }
+  .check { min-height: 44px; }
+  .check input { width: 22px; height: 22px; }
+  .filebtn { min-height: 44px; }
+  input[type='range'] { height: 44px; }
+  input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea { font-size: 16px; min-height: 44px; }
+  .tag, .muted, .muted.small, .summary, .opt small, .homebox small, .quick button small, .seeks .minetag, .lbtable, .pzhand,
+  .pzprog .linkbtn, .pzreport, .count, .netbar button, .credit, .lobbystatus, .ngerror, .pzstats, .linkbtn.quiet, .foot .linkbtn.quiet { font-size: 14px; }
+  .nglabel { font-size: 15px; max-width: none; }
+  .mrow .n { min-width: 0; }
+
+  /* front page: the five boxes, no decorative board */
+  .app.home .boardwrap { display: none; }
+  .homepanel { gap: 8px; }
+  .homebox { min-height: 72px; padding: 12px 16px; }
+  .homebox b { font-size: 25px; }
+  .foot { gap: 4px 10px; padding-top: 10px; }
+
+  /* lobby: Play now as a two-column grid */
+  .quick .qrow { grid-template-columns: 1fr 1fr; }
+  .quick .qmode { grid-column: 1 / -1; margin-top: 4px; }
+  .quick button { min-height: 52px; }
+
+  /* puzzles: the task is in the status line; difficulty and progress go below the board and its buttons */
+  .app.puzzle #side-top { display: contents; }
+  .app.puzzle .puzzlepanel .nameline { display: none; }
+  .app.puzzle .pzbands { order: 7; }
+  .app.puzzle .pzprog, .app.puzzle .pznote { order: 8; }
+  .app.puzzle #side-bottom { order: 6; }
+  .app.puzzle #hint { order: 9; }
+  .app.puzzle .mnav { display: none; }
+  .app.puzzle .mactions { border-left: 0; justify-content: stretch; gap: 6px; padding: 2px; }
+  .app.puzzle .mactions button { flex: 1 1 auto; border: 1px solid var(--line); color: var(--ink); }
+  .app.puzzle .mactions button.primary { background: var(--ink); color: var(--bg); }
+  .app.puzzle .movespanel:not(.open) #btn-copygame { display: none; }
+}
+
+/* portrait phones: the stepper replaces the control bar while a tower is selected; the 16 reserve dots go below 420 px */
+@media (max-width: 699.98px) and (min-height: 500px) {
+  .app.selecting .movespanel:not(.open) { display: none; }
+}
+@media (max-width: 419.98px) {
+  .pside.prow .rrow .dots { display: none; }
+}
+
+/* landscape phones: the board on the left as tall as the screen allows, everything else beside it */
+@media (orientation: landscape) and (max-height: 499.98px) and (max-width: 1099.98px) {
+  .app { gap: 4px; padding-top: max(2px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .brand { flex-direction: row; align-items: baseline; gap: 12px; }
+  .wordmark { font-size: 28px; }
+  .tag { margin-top: 0; }
+  .stage { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; row-gap: 6px; align-items: start; align-content: start; }
+  .stage > * , .boardcol > *, .rightcol > * { grid-column: 2; }
+  .boardwrap { grid-column: 1; grid-row: 1 / span 9; align-self: start; width: max(200px, calc(100vh - 66px)); width: max(200px, calc(100dvh - 66px)); }
+  .app.home .homepanel { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
+  .app.home .stage { grid-template-columns: minmax(0, 1fr); }
+  .stepbar { justify-content: flex-start; }
+  .app.puzzle .pzbands, .app.puzzle .pzprog { grid-column: 2; }
+}

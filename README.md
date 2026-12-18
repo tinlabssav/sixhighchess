@@ -51,6 +51,8 @@ worker/create-limiter.js counts game creations per client without storing addres
 worker/lobby-host.js     what the lobby's Durable Object does (storage, alarm, sockets), testable without Cloudflare
 worker/create-flow.js    the steps of creating a game (limits, the lobby listing), testable without Cloudflare
 scripts/e2e-online.cjs   browser test of online play (npm run test:e2e, with npm run dev:e2e running)
+scripts/e2e-mobile.cjs   browser test of the phone interface (npm run test:e2e:mobile, with npm run dev:e2e running)
+scripts/mobile-shots.cjs contact sheets of the phone screens: docs/mobile/contact-<language>.jpg
 server/reports.js        milestone 9: the rules for a report and for deleting a game (pure)
 server/admin-auth.js     milestone 9: the admin token check (constant-time comparison)
 worker/reports-host.js   milestone 9: what the reports Durable Object does (storage, limits, 90-day cleanup)
@@ -214,6 +216,35 @@ Click an empty square to place a disk. Click a tower to pick it up, or one of it
 above it (keys `1`-`9` also set the number). Click a highlighted tower to move. `Esc` cancels, `U` undo, `R` redo,
 `N` front page, arrow keys step through the game, `?` rules.
 
+On a touch screen: tap an empty square to place a disk, tap a tower to pick it all up, then **−** and **+** under the
+board choose how many of its top disks move ("2 / 4": the top 2 of 4; **+** always means one more, whatever the arrow
+key setting). Tap a highlighted tower to move; **Put down** or tapping the tower again cancels. Rules → Controls shows
+this text on touch screens.
+
+### Playing on a phone
+Below 700 px width (and on phones held sideways) the page switches to a phone layout: a compact header with a menu
+button for Lobby, Settings and Rules; the board as wide as the screen with a player row above and below (name, clock,
+reserve); a control bar under the board (last move, history arrows, take back, resign, report, abort) whose
+**Moves** button opens the whole game as a sheet from the bottom. Windows and the result card open as bottom sheets.
+Sideways the board fills the height on the left and everything else is on the right. Between 700 and 1100 px the
+stacked layout stays, with the − / + buttons under the board. From 1100 px up nothing changed.
+
+During an online game, or a timed game on this device, the screen is kept awake (Screen Wake Lock, where the browser
+has it). When the phone wakes up or the network comes back, an online game reconnects at once. The waiting screen of
+an online game has **Share link** where the phone offers sharing.
+
+To try it on your phone:
+- After a pull request is merged, open the site (its workers.dev address) on the phone. Reload once to get the new page.
+- Before merging, on the same Wi-Fi: `npm run dev -- --ip 0.0.0.0`, find your computer's address (Windows: `ipconfig`,
+  Mac: System Settings → Wi-Fi → Details) and open `http://<that address>:8787` on the phone. Screen wake and Share
+  link need https, so they only appear on the real site.
+- On the computer, Chrome's device toolbar (F12, then Ctrl+Shift+M) shows phone sizes; this is how the layout was built.
+- Browser test: with `npm run dev:e2e` running, `npm run test:e2e:mobile` (Pixel 5 and iPhone 13 sizes, 360x640 in
+  Russian, German and Hungarian, a phone held sideways). The iPhone profile needs WebKit
+  (`npx playwright install webkit`); without it that profile is skipped. `PROFILES=pixel5 npm run test:e2e:mobile`
+  runs one profile. `node scripts/mobile-shots.cjs` (also with the server running) remakes the contact sheets in
+  docs/mobile/.
+
 ## Using the engine
 
 ```js
@@ -272,5 +303,5 @@ front page window, which remembers its own last values (`newGame` in the same ob
   players' first moves, first moves are free, base 0 starts with the increment, 0+0 is refused. Running out of time ends the game
   (`finish()` in the engine, reason `timeout`); resigning uses reason `resignation`.
 - In timed games history browsing is view-only and "take back" restores both clocks; clocks pause while a dialog is open.
-- Layout: selection panel on the left, board in the middle, on the right the Red/White reserve rows, clocks, names and the move list
+- Layout (desktop, 1100 px and wider; phones: "Playing on a phone" above): selection panel on the left, board in the middle, on the right the Red/White reserve rows, clocks, names and the move list
   (two moves per line). Controls: ↓ selects one disk more and ↑ one fewer (the default since settings version 2; Settings → Game settings swaps them), as do number keys and clicking a disk. Going below one disk, or pressing 0, puts the tower down. Settings → Game settings holds the rarely needed options (first move, repetition draw, arrow direction); time control lives in the game windows.

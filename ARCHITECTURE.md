@@ -408,6 +408,49 @@ counts points. Details of the requests: PROTOCOL.md, "Puzzle results and the lea
   nothing secret stored or returned, wake-up, name reports and removal, the DO wrappers' methods), the policy test, and
   the browser test (two profiles).
 
+## Phone interface (December 2026, milestone 10)
+Only `src/style.css`, `src/index.template.html`, `src/ui.js`, `src/i18n.js` and the two socket clients changed; engine,
+bot, clock, server and protocol did not.
+
+- Widths. From 1100 px up the desktop layout is untouched (proved by pixel-identical screenshots at 1100, 1280 and
+  1600 px, English and Hungarian, nine screens each). 700–1100 px keeps the older stacked layout. The phone layout
+  ("compact") applies to `(max-width: 699.98px)` and to phones held sideways, `(orientation: landscape) and
+  (max-height: 499.98px) and (max-width: 1099.98px)`; a second block for the sideways case puts the board in the left
+  column, sized by the height.
+- Layout without new markup: `.boardcol` and `.rightcol` become `display: contents`, so the header, the two player rows
+  (`.pside.prow`), the board, the stepper and the move panel are grid items placed with `order`. The board width is
+  `min(100%, 100dvh − the rows around it)` so at 360x640 both clocks and reserves fit without scrolling.
+- The move panel (`#moves`) has two states: closed it is the control bar (last move as the **Moves** button, history
+  arrows, the action buttons); `.open` turns it into a bottom sheet with the full list, Copy and Download, over a
+  backdrop (`#sheetback`). Overlays (windows, result card) are bottom sheets with a sticky title row, the body scrolls.
+- Stepper (`#stepbar`): − / count / + / Put down under the board, shown below 1100 px and on coarse pointers whenever a
+  tower is selected; it calls the same `setCount` as the keys. In portrait phones it replaces the control bar while a
+  tower is selected (`.app.selecting`). A touch tap on a tower takes the whole tower (the disk tapped is ignored, fingers
+  are too wide for it); tapping the selected tower again puts it down. `touchFirst()` (`pointer: coarse`) picks the
+  touch texts for the hint line and Rules → Controls.
+- Header: `#btn-menu` shows Lobby, Settings and Rules as a dropdown (`.top.menuopen`); Esc and an outside tap close it.
+- Lobby: below 700 px the open games table becomes cards (`tr` as a grid; the Colour cell labels itself with
+  `data-label`); the eight Play now buttons are a two-column grid.
+- No `overflow-x: hidden` on the page: the overflow seen on phones had three causes, each fixed where it was (the waiting
+  card's link row now wraps, the Marathon reserve row wraps, the lobby table becomes cards). `html` has
+  `touch-action: manipulation` (no double-tap zoom delay; pinch zoom stays), `html.ingame` stops pull-to-refresh with
+  `overscroll-behavior-y: contain`, tap targets are at least 44 px and inputs 16 px in the compact layout, the viewport
+  tag has `viewport-fit=cover` for `env(safe-area-inset-*)` padding.
+- Screen Wake Lock (`syncWakeLock` in ui.js): held while this browser plays an unfinished online game, or a timed local
+  or computer game, and the page is visible; released otherwise. Missing API or a refusal is ignored silently.
+- Waking up: `RemoteSession` and `LobbyClient` listen to `visibilitychange` and `online`. A socket waiting to reconnect
+  tries at once; an open socket silent for 25 s (or after `online`) is reopened, otherwise it is probed with a ping
+  and reopened if nothing comes back within 3 s. Reopening sends the usual join, and the server answers with the full state.
+- Share link (`#bn-share` on the waiting card) only when `navigator.share` exists; otherwise only Copy.
+- Performance: the wood texture (SVG filters) kept. Measured in Chromium with Pixel 5 emulation and 4x CPU slow-down:
+  no dropped frames while selecting and moving (longest frame gap 17 ms), a tap shows its result in about 30 ms. CPU
+  slow-down does not slow the GPU, so a real cheap phone may differ.
+- Tests: `test/mobile.test.js` (quick source checks in `npm test`) and `scripts/e2e-mobile.cjs` (`npm run
+  test:e2e:mobile`): no sideways overflow on every screen and window, windows no taller than 360x640, tap targets,
+  a full move by touch with the stepper, the Moves sheet, a game against the computer, a puzzle solved by touch, the
+  lobby, an online game with Share link, going offline and back, the wake lock, the name window's 16 px input.
+  Contact sheets: `docs/mobile/contact-{en,hu,de,ru}.jpg` (`scripts/mobile-shots.cjs`).
+
 ## Retention
 Every period is in `src/retention.js` (`RETENTION`), the one place the privacy policy should quote:
 

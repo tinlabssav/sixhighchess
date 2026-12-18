@@ -6,6 +6,7 @@ const LOBBY_TOKEN_KEY = 'turrifex.lobby';
 const LOBBY_RETRY_MS = [500, 1000, 2000, 4000, 8000, 15000];
 const LOBBY_PING_MS = 20000;
 const LOBBY_SILENCE_MS = 45000;
+const LOBBY_WAKE_STALE_MS = 25000; // page shown again or back online: a socket silent this long is replaced at once
 
 /**
  * This browser's lobby token: made once, kept in localStorage, sent only in `hello` and when creating a public game.
@@ -49,15 +50,29 @@ export class LobbyConnection {
     this.retryTimer = 0;
     this.pingTimer = 0;
     this.lastHeard = 0;
+    // a phone that slept with the lobby open: reconnect at once rather than after the back-off or the silence timer
+    this._wake = (e) => {
+      if (document.visibilityState === 'hidden') return;
+      const stale = this.status === 'open' && (Date.now() - this.lastHeard > LOBBY_WAKE_STALE_MS || (e && e.type === 'online'));
+      if (this.status !== 'reconnecting' && !stale) return;
+      this._drop();
+      this.attempt = 0;
+      this._set('reconnecting');
+      this._open();
+    };
   }
 
   start() {
+    window.addEventListener('online', this._wake);
+    document.addEventListener('visibilitychange', this._wake);
     this.attempt = 0;
     this._set('connecting');
     this._open();
   }
 
   stop() {
+    window.removeEventListener('online', this._wake);
+    document.removeEventListener('visibilitychange', this._wake);
     this._set('stopped');
     this._drop();
   }
