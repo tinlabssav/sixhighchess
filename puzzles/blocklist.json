@@ -1,0 +1,4 @@
+{
+  "about": "Puzzle ids to leave out of puzzles/classic.json (applied by npm run puzzles:build). Add ids exported from the review mode (?review on the puzzle page). See PUZZLES.md.",
+  "ids": []
+}

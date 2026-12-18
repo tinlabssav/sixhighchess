@@ -2,6 +2,7 @@
 // A single file opens by double-click (browsers block ES-module imports from file://) and is easy to host anywhere.
 //   node build.mjs
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { headersFile, robotsFile } from './worker/headers.js';
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -21,7 +22,41 @@ const stripModule = (src) =>
 // does not start the page.
 const workerPrelude = "const BOT_WORKER_SOURCE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.textContent : null;";
 
-const js = [workerPrelude].concat(['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/storage.js', './src/names.js', './src/protocol.js', './src/retention.js', './src/lobby-protocol.js', './src/clock-sync.js', './src/remote-session.js', './src/game-record.js', './src/replay-session.js', './src/bot.js', './src/bot-worker.js', './src/bot-session.js', './src/online.js', './src/lobby-client.js', './src/site-config.js', './src/legal.js', './src/admin.js', './src/ui.js'].map((f) => stripModule(read(f)))).join('\n');
+// Puzzles (PUZZLES.md): the full set is served as a static file, dist/puzzles/classic.json, asked for with a version
+// query (the file's hash), so a browser never keeps an old copy after an update. This page carries the easiest
+// puzzles of each band (at most PUZZLE_EMBED_BYTES of JSON) so that the puzzle screen works offline too.
+const PUZZLE_EMBED_BYTES = 50 * 1024;
+const puzzleFileUrl = new URL('./puzzles/classic.json', import.meta.url);
+let puzzlePrelude = 'const PUZZLES_EMBEDDED = null;\nconst PUZZLES_URL = undefined;';
+let puzzleText = null;
+if (fs.existsSync(puzzleFileUrl)) {
+  puzzleText = fs.readFileSync(puzzleFileUrl, 'utf8');
+  const file = JSON.parse(puzzleText);
+  const isDefault = (c) => !c || (c.size === 5 && c.firstPlayer === 'r' && c.drawOnThreefold === true);
+  const compact = (p) => {
+    const { id, type, side, n, m, line, band, rank, config, moves } = p;
+    return { id, type, side, ...(type === 'win' ? { n } : { m }), line, band, rank, ...(isDefault(config) ? {} : { config }), moves };
+  };
+  // the easiest first, taking one band after another in turn, until the size limit
+  const bands = ['easy', 'medium', 'hard'].map((b) => file.puzzles.filter((p) => p.band === b).sort((a, b2) => a.rank - b2.rank));
+  const chosen = [];
+  let bytes = 0;
+  for (let i = 0; bands.some((b) => i < b.length); i++) {
+    for (const b of bands) {
+      if (i >= b.length) continue;
+      const size = JSON.stringify(compact(b[i])).length + 1;
+      if (bytes + size > PUZZLE_EMBED_BYTES) continue;
+      chosen.push(compact(b[i]));
+      bytes += size;
+    }
+  }
+  const embedded = JSON.stringify({ v: file.v, puzzles: chosen });
+  const hash = crypto.createHash('sha256').update(puzzleText).digest('hex').slice(0, 12);
+  puzzlePrelude = `const PUZZLES_EMBEDDED = ${embedded};\nconst PUZZLES_URL = '/puzzles/classic.json?v=${hash}';`;
+  console.log(`puzzles: ${chosen.length} of ${file.puzzles.length} embedded (${(embedded.length / 1024).toFixed(1)} KB)`);
+}
+
+const js = [workerPrelude, puzzlePrelude].concat(['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/storage.js', './src/names.js', './src/protocol.js', './src/retention.js', './src/lobby-protocol.js', './src/clock-sync.js', './src/remote-session.js', './src/game-record.js', './src/replay-session.js', './src/bot.js', './src/solver.js', './src/puzzles.js', './src/puzzle-session.js', './src/bot-worker.js', './src/bot-session.js', './src/online.js', './src/lobby-client.js', './src/site-config.js', './src/legal.js', './src/admin.js', './src/ui.js'].map((f) => stripModule(read(f)))).join('\n');
 const script = `(function () {\n'use strict';\n${js}\n})();`;
 if (script.includes('</script>')) throw new Error('script contains </script>');
 
@@ -66,5 +101,10 @@ for (const f of fs.readdirSync(new URL('./static/fonts/', import.meta.url))) {
   fs.copyFileSync(new URL(`./static/fonts/${f}`, import.meta.url), new URL(`./dist/fonts/${f}`, import.meta.url));
 }
 fs.writeFileSync(new URL('./dist/_headers', import.meta.url), headersFile());
+fs.mkdirSync(new URL('./dist/puzzles/', import.meta.url), { recursive: true });
+if (puzzleText !== null) {
+  fs.writeFileSync(new URL('./dist/puzzles/classic.json', import.meta.url), puzzleText);
+  console.log('dist/puzzles/classic.json copied');
+}
 fs.writeFileSync(new URL('./dist/robots.txt', import.meta.url), robotsFile());
 console.log('dist/fonts, dist/_headers and dist/robots.txt written');

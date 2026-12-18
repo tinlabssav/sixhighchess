@@ -15,6 +15,8 @@ import { LOBBY_PRESETS, lobbyPreset } from './lobby-protocol.js';
 import { LobbyConnection, lobbyToken } from './lobby-client.js';
 import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
+import { PuzzleSession } from './puzzle-session.js';
+import { puzzleProgress, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -431,6 +433,7 @@ function goToGame(id, keepToken) {
 /** Closes the online game or replay, if one is open. toRoot: also change the address back to "/". */
 function leaveOnline(toRoot = true) {
   openTicket++;
+  leavePuzzles();
   const atGame = Boolean(online || (replayView && replayView.id));
   if (online) online.conn.stop();
   online = null;
@@ -1078,6 +1081,348 @@ function openComputerChoice() {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Puzzles (Classic): puzzles mined from bot games and proved by the shared solver (PUZZLES.md). A PuzzleSession is on
+// the board; `puzzleView` is set while the puzzle screen is shown. Progress stays in this browser only
+// (PUZZLE_STORAGE_KEY). The single-file page carries the easiest puzzles (PUZZLES_EMBEDDED, written by build.mjs); the
+// site loads the full set from PUZZLES_URL (a version query, so an update is never hidden by a cached old file).
+// Addresses: #puzzles opens the screen, #puzzle/<id> one puzzle; ?review adds the review tools (PUZZLES.md).
+// ------------------------------------------------------------------------------------------------
+
+const PUZZLE_REPLY_MS = 450; // the defender's reply comes after this pause, so the player sees it
+const PUZZLE_WRONG_MS = 900; // a wrong move is shown this long, then taken back
+const PUZZLE_HASH = /^#puzzle\/([0-9a-f]{10})$/;
+let puzzleView = null; // { review, resetAsk, note, timer }
+let puzzleList = null; // every puzzle known to the page (embedded, then the full file)
+let puzzleFull = false; // the full file was loaded
+let puzzleLoading = null;
+let puzzleProgressState = null;
+
+const puzzleReviewMode = () => typeof location !== 'undefined' && new URLSearchParams(location.search).has('review');
+
+function puzzleProgressGet() {
+  if (puzzleProgressState) return puzzleProgressState;
+  let raw = null;
+  try {
+    const st = browserStorage();
+    raw = st ? JSON.parse(st.getItem(PUZZLE_STORAGE_KEY) || 'null') : null;
+  } catch (e) {
+    raw = null;
+  }
+  puzzleProgressState = puzzleProgress(raw);
+  return puzzleProgressState;
+}
+
+function puzzleProgressSave() {
+  try {
+    const st = browserStorage();
+    if (st) st.setItem(PUZZLE_STORAGE_KEY, JSON.stringify(puzzleProgressState));
+  } catch (e) {
+    /* storage full or blocked: progress lasts for this visit only */
+  }
+}
+
+function puzzleEmbedded() {
+  return typeof PUZZLES_EMBEDDED !== 'undefined' && PUZZLES_EMBEDDED && Array.isArray(PUZZLES_EMBEDDED.puzzles) ? PUZZLES_EMBEDDED.puzzles : [];
+}
+
+/** Loads the full puzzle file from the site (once); the embedded puzzles are used until then, and offline. */
+function puzzleLoadFull() {
+  if (puzzleFull || puzzleLoading) return puzzleLoading;
+  if (typeof PUZZLES_URL === 'undefined' || !(location.protocol === 'https:' || location.protocol === 'http:')) return null;
+  puzzleLoading = fetch(PUZZLES_URL)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (data && data.v === PUZZLE_FILE_VERSION && Array.isArray(data.puzzles) && data.puzzles.length) {
+        puzzleList = data.puzzles;
+        puzzleFull = true;
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      puzzleLoading = null;
+    });
+  return puzzleLoading;
+}
+
+function puzzlesKnown() {
+  if (!puzzleList) puzzleList = puzzleEmbedded();
+  return puzzleList;
+}
+
+/** Opens the puzzle screen: puzzle `id` if given (and known), else the next one of the chosen band. */
+async function openPuzzles(id = null) {
+  if (!puzzlesKnown().length || (id && !puzzleList.some((p) => p.id === id))) {
+    const wait = puzzleLoadFull();
+    if (wait) {
+      byId('status').innerHTML = `<strong>${t('pz.loading')}</strong>`;
+      await wait;
+    }
+  } else puzzleLoadFull();
+  const list = puzzlesKnown();
+  if (!list.length) {
+    setNotice(t('pz.none'));
+    return;
+  }
+  let p = id ? list.find((x) => x.id === id) : null;
+  let note = '';
+  if (id && !p) note = t('pz.notFound');
+  if (!p) p = puzzlePick(puzzleProgressGet().band, null);
+  startPuzzle(p, note);
+}
+
+/** The next puzzle of a band after `current` (easiest first), skipping solved ones while there are unsolved ones. */
+function puzzlePick(band, current) {
+  const pr = puzzleProgressGet();
+  const list = puzzlesKnown().filter((p) => p.band === band).sort((a, b) => a.rank - b.rank);
+  if (!list.length) return puzzlesKnown()[0];
+  const at = current ? list.findIndex((p) => p.id === current.id) : -1;
+  for (let k = 1; k <= list.length; k++) {
+    const p = list[(at + k + list.length) % list.length];
+    if (!pr.solved[p.id] && (!current || p.id !== current.id)) return p;
+  }
+  puzzleView && (puzzleView.allSolved = true);
+  return list[(at + 1) % list.length];
+}
+
+function startPuzzle(p, note = '') {
+  const review = puzzleReviewMode();
+  leaveOnline(false);
+  clearTimeout(puzzleView && puzzleView.timer);
+  session = new PuzzleSession(p);
+  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false };
+  const pr = puzzleProgressGet();
+  if (pr.band !== p.band) {
+    pr.band = p.band;
+    puzzleProgressSave();
+  }
+  if (location.hash !== `#puzzle/${p.id}`) history.replaceState(null, '', `${location.pathname}${location.search}#puzzle/${p.id}`);
+  session.subscribe(() => {
+    selection = null;
+    render();
+  });
+  selection = null;
+  pulsePly = session.state.plies;
+  dismissedBannerPly = -1;
+  setNotice('');
+  resignOpen = false;
+  abortOpen = false;
+  closeOverlays();
+  render();
+}
+
+/** Leaves the puzzle screen (another game was opened); the address loses its #puzzle part. */
+function leavePuzzles() {
+  if (!puzzleView) return;
+  clearTimeout(puzzleView.timer);
+  puzzleView = null;
+  if (location.hash) history.replaceState(null, '', `${location.pathname}${location.search}`);
+}
+
+/** After the player's move on the puzzle board. */
+function puzzleAfterMove(res) {
+  const s = session;
+  const id = s.puzzle.id;
+  const pr = puzzleProgressGet();
+  if (!res.right) {
+    pr.attempts[id] = (pr.attempts[id] || 0) + 1;
+    puzzleProgressSave();
+    setNotice(t(res.why === 'unknown' ? 'pz.unknown' : 'pz.wrong'));
+    puzzleView.timer = setTimeout(() => {
+      if (session === s) s.takeBackWrong();
+    }, PUZZLE_WRONG_MS);
+    return;
+  }
+  if (s.solved) return puzzleSolved();
+  setNotice(t('pz.right'), true);
+  puzzleView.timer = setTimeout(() => {
+    if (session !== s) return;
+    s.playReply();
+  }, PUZZLE_REPLY_MS);
+}
+
+function puzzleSolved() {
+  const pr = puzzleProgressGet();
+  if (!session.revealed) {
+    pr.solved[session.puzzle.id] = true;
+    puzzleProgressSave();
+  }
+  setNotice('');
+  render();
+}
+
+function puzzleNext() {
+  const cur = session.puzzle;
+  startPuzzle(puzzlePick(puzzleProgressGet().band, cur));
+}
+
+function puzzleSetBand(band) {
+  if (!PUZZLE_BANDS.includes(band)) return;
+  const pr = puzzleProgressGet();
+  pr.band = band;
+  puzzleProgressSave();
+  startPuzzle(puzzlePick(band, null));
+}
+
+/** Show solution: plays the solution through, one move after another. */
+function puzzleShowSolution() {
+  const s = session;
+  clearTimeout(puzzleView.timer);
+  const step = () => {
+    if (session !== s) return;
+    if (s.revealStep() !== null && s.revealMore) puzzleView.timer = setTimeout(step, PUZZLE_REPLY_MS + 250);
+  };
+  step();
+}
+
+function puzzleHint() {
+  const h = session.hint();
+  if (!h) return;
+  if (h.place) setNotice(t('pz.hintPlace'), true);
+  else setNotice(t('pz.hintTower', { sq: h.from }), true);
+}
+
+function puzzleRetry() {
+  startPuzzle(session.puzzle);
+}
+
+function puzzleResetProgress() {
+  const band = puzzleProgressGet().band;
+  puzzleProgressState = puzzleProgress({ band, bad: puzzleProgressGet().bad });
+  puzzleProgressSave();
+  puzzleView.resetAsk = false;
+  startPuzzle(puzzlePick(band, null));
+}
+
+function puzzleToggleBad() {
+  const pr = puzzleProgressGet();
+  const id = session.puzzle.id;
+  if (pr.bad[id]) delete pr.bad[id];
+  else pr.bad[id] = true;
+  puzzleProgressSave();
+  render();
+}
+
+/** Review mode: the marked ids, as the JSON list puzzles/blocklist.json takes; copied and downloaded. */
+function puzzleExportMarks() {
+  const ids = Object.keys(puzzleProgressGet().bad).sort();
+  const text = JSON.stringify({ ids }, null, 2) + '\n';
+  copyQuietly(text);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = 'turrifex-puzzle-marks.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setNotice(t('pz.review.exported', { n: ids.length }), true);
+}
+
+function puzzleTaskText(p) {
+  return p.type === 'win' ? t('pz.task.win.' + p.side, { n: p.n }) : t('pz.task.defend.' + p.side);
+}
+
+/** The puzzle panel (top of the right column): task, difficulty, progress; review details below in review mode. */
+function renderPuzzlePanel() {
+  const top = byId('side-top');
+  const bottom = byId('side-bottom');
+  const p = session.puzzle;
+  const pr = puzzleProgressGet();
+  const list = puzzlesKnown();
+  const inBand = list.filter((x) => x.band === pr.band);
+  const solvedInBand = inBand.filter((x) => pr.solved[x.id]).length;
+  const bands = PUZZLE_BANDS.map(
+    (b) => `<label><input type="radio" name="pzband" value="${b}"${b === pr.band ? ' checked' : ''}><span>${t('pz.band.' + b)}</span></label>`,
+  ).join('');
+  top.className = `pside puzzlepanel ${p.side}`;
+  top.innerHTML =
+    `<div class="nameline"><span class="disc"></span><b>${puzzleTaskText(p)}</b></div>` +
+    `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>` +
+    `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>` +
+    (puzzleView.resetAsk
+      ? `<span class="ask">${t('pz.resetAsk')}</span><button type="button" class="linkbtn" data-pz="reset-yes">${t('btn.resetProgress')}</button>` +
+        `<button type="button" class="linkbtn quiet" data-pz="reset-no">${t('btn.cancel')}</button>`
+      : `<button type="button" class="linkbtn quiet" data-pz="reset">${t('btn.resetProgress')}</button>`) +
+    `</div>` +
+    (puzzleView.note ? `<p class="pznote small">${puzzleView.note}</p>` : '') +
+    (puzzleView.allSolved ? `<p class="pznote small">${t('pz.allSolved')}</p>` : '');
+  // the disks in hand of both colours (whether a disk can be placed matters), the puzzle's side first
+  const hands = [p.side, otherColor(p.side)]
+    .map((c) => `<div class="pzhand ${c}"><span class="disc"></span><b>${colourName(c)}</b>${reserveHtml(c)}</div>`)
+    .join('');
+  if (!puzzleView.review) {
+    bottom.className = 'pside pzhands';
+    bottom.innerHTML = hands;
+    return;
+  }
+  const bad = Boolean(pr.bad[p.id]);
+  const nBad = Object.keys(pr.bad).length;
+  const kind = p.type === 'win' ? `win ${p.n}` : `defend ${p.m}`;
+  bottom.className = 'pside pzhands';
+  bottom.innerHTML = hands +
+    `<div class="pzreview"><div class="nameline"><b>${t('pz.review')}</b><small class="stag">${escapeAttr(p.id)}</small></div>` +
+    `<p class="small">${t('pz.review.solution')} <code>${p.line.map((m) => escapeAttr(showNotation(m))).join(' ')}</code></p>` +
+    `<p class="small muted">${escapeAttr(kind)} · ${t('pz.band.' + p.band)} · level ${p.level === null || p.level === undefined ? '-' : p.level} · ${escapeAttr(p.source || '')}</p>` +
+    `<div class="row"><button type="button" data-pz="bad"${bad ? ' class="primary"' : ''}>${t(bad ? 'pz.review.marked' : 'pz.review.mark')}</button>` +
+    `<button type="button" data-pz="export">${t('pz.review.export', { n: nBad })}</button></div></div>`;
+}
+
+function renderPuzzleActions() {
+  const el = byId('mactions');
+  const s = session;
+  const playing = s.phase === 'play' || s.phase === 'wrong' || s.phase === 'reply';
+  el.innerHTML =
+    `<button type="button" data-pz="hint"${s.phase === 'play' ? '' : ' disabled'}>${t('btn.hint')}</button>` +
+    `<button type="button" data-pz="solution"${playing ? '' : ' disabled'}>${t('btn.solution')}</button>` +
+    (s.solved || s.phase === 'shown'
+      ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>`
+      : `<button type="button" data-pz="skip">${t('btn.skip')}</button>`);
+}
+
+function renderPuzzleStatus() {
+  const s = session;
+  const p = s.puzzle;
+  let html;
+  if (s.solved) html = `<span class="chip ${p.side}"></span><strong>${t('pz.solved')}</strong>`;
+  else if (s.phase === 'shown') html = `<span class="chip ${p.side}"></span><strong>${t(s.revealMore ? 'pz.showing' : 'pz.shown')}</strong>`;
+  else html = `<span class="chip ${p.side}"></span><strong>${puzzleTaskText(p)}</strong>`;
+  byId('status').innerHTML = html;
+}
+
+function renderPuzzleBanner() {
+  const el = byId('banner');
+  const s = session;
+  if (!(s.solved || (s.phase === 'shown' && !s.revealMore)) || dismissedBannerPly === s.state.plies) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  const title = s.solved ? t('pz.solved') : t('pz.shown');
+  const sub = s.solved ? t(s.firstTry ? 'pz.solvedFirst' : 'pz.solvedSub') : t('pz.shownSub');
+  el.innerHTML =
+    `<div class="bcard ${s.solved ? s.puzzle.side : 'draw'}"><h2>${title}</h2><p>${sub}</p>` +
+    `<div class="brow"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
+    `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div></div>`;
+}
+
+function onPuzzleClick(b) {
+  const what = b.dataset.pz;
+  if (!puzzleView || !(session instanceof PuzzleSession)) return;
+  if (what === 'hint') puzzleHint();
+  else if (what === 'solution') puzzleShowSolution();
+  else if (what === 'skip' || what === 'next') puzzleNext();
+  else if (what === 'retry') puzzleRetry();
+  else if (what === 'reset') {
+    puzzleView.resetAsk = true;
+    render();
+  } else if (what === 'reset-no') {
+    puzzleView.resetAsk = false;
+    render();
+  } else if (what === 'reset-yes') puzzleResetProgress();
+  else if (what === 'bad') puzzleToggleBad();
+  else if (what === 'export') puzzleExportMarks();
+}
+
+// ------------------------------------------------------------------------------------------------
 // Rendering
 // ------------------------------------------------------------------------------------------------
 
@@ -1089,7 +1434,8 @@ function render() {
   }
   computeDerived();
   renderBoard();
-  renderPlayers();
+  if (puzzleView) renderPuzzlePanel();
+  else renderPlayers();
   renderStatus();
   renderMoves();
   renderActions();
@@ -1264,6 +1610,7 @@ function renderBoard() {
   pulsePly = st.plies;
   const last = st.last;
   const lastSquares = new Set(last ? (last.move.type === 'place' ? [last.move.to] : [last.move.from, last.move.to]) : []);
+  const hintSq = puzzleView && session.hintSquare && session.hintSquare.from ? session.hintSquare.from : null; // Hint: the tower to move
 
   let svg = `<svg class="board" viewBox="0 0 ${S} ${S}" role="application" aria-label="${t('aria.board')}">`;
   let darkSquares = '';
@@ -1297,6 +1644,7 @@ function renderBoard() {
       if (f === 0) svg += `<text class="coord ${tone}" x="${x + 6}" y="${y + 15}">${r + 1}</text>`;
       if (r === 0) svg += `<text class="coord ${tone}" x="${x + CELL - 7}" y="${y + CELL - 7}" text-anchor="end">${'abcdefgh'[f]}</text>`;
       if (isSel) svg += `<rect class="selring" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
+      else if (hintSq === sq) svg += `<rect class="hintring" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
 
       if (stack) {
         const liftFrom = isSel ? stack.length - selection.count : null;
@@ -1326,7 +1674,8 @@ function renderBoard() {
   byId('board').innerHTML = svg;
 }
 
-function sideHtml(c, top) {
+/** The disks in hand of colour c (dots and a number), and the score in Marathon. */
+function reserveHtml(c) {
   const st = session.state;
   const cfg = st.config;
   let dots = '';
@@ -1335,7 +1684,12 @@ function sideHtml(c, top) {
   if (cfg.mode === 'sixth') {
     pts = `<span class="rpts">${t('players.points', { s: st.score[c], w: cfg.winPoints })}</span>`;
   }
-  const reserve = `<div class="rrow"><span class="dots" aria-hidden="true">${dots}</span><span class="rnum">${t('players.reserveHtml', { n: st.reserve[c] })}</span>${pts}</div>`;
+  return `<div class="rrow"><span class="dots" aria-hidden="true">${dots}</span><span class="rnum">${t('players.reserveHtml', { n: st.reserve[c] })}</span>${pts}</div>`;
+}
+
+function sideHtml(c, top) {
+  const st = session.state;
+  const reserve = reserveHtml(c);
   const clock = session.timed ? `<div class="clock" data-c="${c}"><span class="cd"></span><small class="ct"></small></div>` : '';
   let tags = '';
   if (vsBot() && session.human === c) tags += `<small class="stag you">${t('players.you')}</small>`;
@@ -1404,6 +1758,7 @@ function resultText(st) {
 }
 
 function renderStatus() {
+  if (puzzleView) return renderPuzzleStatus();
   const st = session.state;
   let html;
   if (st.result) {
@@ -1566,6 +1921,7 @@ function exportButtons() {
 }
 
 function renderActions() {
+  if (puzzleView) return renderPuzzleActions();
   const el = byId('mactions');
   const over = Boolean(session.state.result);
   if (replayView) {
@@ -1662,6 +2018,7 @@ function renderNav() {
 }
 
 function renderBanner() {
+  if (puzzleView) return renderPuzzleBanner();
   const el = byId('banner');
   const st = session.state;
   if (waitingForOpponent()) {
@@ -1718,6 +2075,11 @@ function renderBanner() {
 
 function defaultHint() {
   const st = session.state;
+  if (puzzleView) {
+    if (session.viewing) return t('hint.viewing');
+    if (session.phase === 'reply') return t('pz.replying');
+    if (session.phase === 'solved' || session.phase === 'shown') return t('pz.hintDone');
+  }
   if (replayView) return t('hint.replay');
   if (st.result) return t('hint.over');
   if ((session.timed || online || vsBot()) && session.viewing) return t('hint.viewing');
@@ -1766,6 +2128,7 @@ function setNotice(text, ok = false) {
 
 function submitMove(move) {
   const res = session.submit(move);
+  if (res.ok && puzzleView) puzzleAfterMove(res);
   if (!res.ok) {
     setNotice(errText(res.code));
     selection = null;
@@ -1778,7 +2141,7 @@ function onBoardClick(e) {
   if (!cellEl || !session) return;
   const st = session.state;
   if (st.result) return;
-  if ((session.timed || online || vsBot()) && session.viewing) {
+  if ((session.timed || online || vsBot() || puzzleView) && session.viewing) {
     setNotice(t('err.VIEWING'));
     return;
   }
@@ -1934,6 +2297,20 @@ function bindEvents() {
     updateNewGameForm();
   });
   byId('btn-lobby').addEventListener('click', () => showOverlay('lobby'));
+  byId('btn-puzzles').addEventListener('click', () => openPuzzles());
+  // puzzle screen: its buttons (panel, actions, banner) and the difficulty choice
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pz]');
+    if (b && !b.disabled) onPuzzleClick(b);
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.name === 'pzband' && puzzleView) puzzleSetBand(e.target.value);
+  });
+  window.addEventListener('hashchange', () => {
+    const m = PUZZLE_HASH.exec(location.hash);
+    if (m && !(puzzleView && session.puzzle.id === m[1])) openPuzzles(m[1]);
+    else if (location.hash === '#puzzles' && !puzzleView) openPuzzles();
+  });
   byId('lobby-close').addEventListener('click', closeOverlays);
   byId('lobby-create').addEventListener('click', lobbyCreate);
   byId('quick').addEventListener('click', (e) => {
@@ -2173,6 +2550,10 @@ function boot(data) {
     startAdmin(); // milestone 9: the admin page (the Worker serves /admin only when ADMIN_TOKEN is set)
   } else if (m && onlineAvailable()) {
     openGame(m[1]);
+  } else if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles') {
+    startGame(gameConfig());
+    const pm = PUZZLE_HASH.exec(location.hash);
+    openPuzzles(pm ? pm[1] : null);
   } else if (data && data.config && Array.isArray(data.moves)) {
     startGame(data.config, data);
   } else {
@@ -2184,7 +2565,7 @@ function boot(data) {
 const hot = typeof window !== 'undefined' && window.claude && window.claude.hot;
 if (hot && hot.snapshot) {
   hot.snapshot(() =>
-    session && !online && !replayView && !session.vsBot ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
+    session && !online && !replayView && !puzzleView && !session.vsBot ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
   );
 }
 // In the computer opponent's Web Worker (milestone 8: it runs this same script) there is no page to start.

@@ -60,9 +60,10 @@ test('the privacy policy quotes the retention periods from src/retention.js in e
 test('the privacy policy describes what the code really keeps', () => {
   const en = legalBlocks('privacy', 'en').map(([, c]) => [c].flat().join(' ')).join(' ');
   // in the browser: settings (incl. name), the per-game seat codes, the lobby code; no cookies, no analytics
-  for (const key of ['turrifex.settings.v1', 'turrifex.token.', 'turrifex.lobby']) {
-    assert.ok(fs.readFileSync('src/storage.js', 'utf8').includes(key) || fs.readFileSync('src/online.js', 'utf8').includes(key) || fs.readFileSync('src/lobby-client.js', 'utf8').includes(key), key);
+  for (const key of ['turrifex.settings.v1', 'turrifex.token.', 'turrifex.lobby', 'turrifex.puzzles.v1']) {
+    assert.ok(['storage.js', 'online.js', 'lobby-client.js', 'puzzles.js'].some((f) => fs.readFileSync(`src/${f}`, 'utf8').includes(key)), key);
   }
+  assert.match(en, /puzzle progress/);
   assert.match(en, /settings, including the language and the name/);
   assert.match(en, /seat code for each online game/);
   assert.match(en, /no accounts, no cookies, no analytics and no advertising/);

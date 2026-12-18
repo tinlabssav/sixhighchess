@@ -33,7 +33,8 @@ export const LEGAL_TEXTS = {
       ['ul', [
         'your settings, including the language and the name you chose (or a guest name such as Guest4821);',
         'a random seat code for each online game you join. It lets you return to your seat, and shows that you played the game when you report or delete it;',
-        'a random code that lets the list of open games (“Play online”) recognise your own game.',
+        'a random code that lets the list of open games (“Play online”) recognise your own game;',
+        'your puzzle progress (which puzzles you solved, how many tries they took, the difficulty you chose) and, if you use the review mode, the puzzles you marked. It is never sent anywhere.',
       ]],
       ['p', 'The page sends your name and these codes to the server only when you play online or use “Play online”. You can remove all of it by clearing this site’s data in your browser.'],
       ['h', 'What the server stores'],
@@ -75,7 +76,8 @@ export const LEGAL_TEXTS = {
       ['ul', [
         'a beállításaidat, köztük a nyelvet és a választott nevedet (vagy egy vendégnevet, például Guest4821);',
         'minden online játszmához, amelybe beléptél, egy véletlen helykódot. Ezzel tudsz visszatérni a helyedre, és ez igazolja, hogy te játszottad a játszmát, amikor jelented vagy törlöd;',
-        'egy véletlen kódot, amelyből a nyitott játszmák listája („Játék online”) felismeri a saját játszmádat.',
+        'egy véletlen kódot, amelyből a nyitott játszmák listája („Játék online”) felismeri a saját játszmádat;',
+        'a feladványokban elért haladásodat (mely feladványokat oldottad meg, hány próbálkozással, melyik nehézséget választottad), és ha az ellenőrző módot használod, a megjelölt feladványokat. Ezt az oldal sehova sem küldi el.',
       ]],
       ['p', 'Az oldal a nevedet és ezeket a kódokat csak akkor küldi el a szervernek, ha online játszol vagy a „Játék online” részt használod. Mindent törölhetsz, ha a böngésződben törlöd ennek az oldalnak az adatait.'],
       ['h', 'Mit tárol a szerver'],
@@ -117,7 +119,8 @@ export const LEGAL_TEXTS = {
       ['ul', [
         'deine Einstellungen, darunter die Sprache und den gewählten Namen (oder einen Gastnamen wie Guest4821);',
         'für jede Online-Partie, der du beitrittst, einen zufälligen Platzcode. Damit kommst du an deinen Platz zurück, und er zeigt, dass du die Partie gespielt hast, wenn du sie meldest oder löschst;',
-        'einen zufälligen Code, an dem die Liste offener Partien („Online spielen“) deine eigene Partie erkennt.',
+        'einen zufälligen Code, an dem die Liste offener Partien („Online spielen“) deine eigene Partie erkennt;',
+        'deinen Fortschritt bei den Rätseln (welche Rätsel du gelöst hast, wie viele Versuche du gebraucht hast, welche Schwierigkeit du gewählt hast) und, wenn du den Prüfmodus benutzt, die Rätsel, die du markiert hast. Das wird nirgendwohin gesendet.',
       ]],
       ['p', 'Die Seite schickt deinen Namen und diese Codes nur an den Server, wenn du online spielst oder „Online spielen“ benutzt. Du kannst alles entfernen, indem du die Daten dieser Website in deinem Browser löschst.'],
       ['h', 'Was der Server speichert'],
@@ -159,7 +162,8 @@ export const LEGAL_TEXTS = {
       ['ul', [
         'vos réglages, dont la langue et le nom choisi (ou un nom d’invité comme Guest4821) ;',
         'un code de place aléatoire pour chaque partie en ligne que vous rejoignez. Il vous permet de retrouver votre place et montre que vous avez joué la partie quand vous la signalez ou la supprimez ;',
-        'un code aléatoire qui permet à la liste des parties ouvertes (« Jouer en ligne ») de reconnaître votre propre partie.',
+        'un code aléatoire qui permet à la liste des parties ouvertes (« Jouer en ligne ») de reconnaître votre propre partie ;',
+        'votre progression dans les problèmes (ceux que vous avez résolus, le nombre d’essais, la difficulté choisie) et, si vous utilisez le mode de relecture, les problèmes que vous avez marqués. Rien de cela n’est envoyé.',
       ]],
       ['p', 'La page n’envoie votre nom et ces codes au serveur que lorsque vous jouez en ligne ou utilisez « Jouer en ligne ». Vous pouvez tout effacer en supprimant les données de ce site dans votre navigateur.'],
       ['h', 'Ce que le serveur enregistre'],
@@ -201,7 +205,8 @@ export const LEGAL_TEXTS = {
       ['ul', [
         'ваши настройки, в том числе язык и выбранное имя (или гостевое имя, например Guest4821);',
         'случайный код места для каждой онлайн-партии, к которой вы присоединились. Он позволяет вернуться на своё место и подтверждает, что вы играли в партии, когда вы жалуетесь на неё или удаляете её;',
-        'случайный код, по которому список открытых партий («Играть онлайн») узнаёт вашу собственную партию.',
+        'случайный код, по которому список открытых партий («Играть онлайн») узнаёт вашу собственную партию;',
+        'ваш прогресс в задачах (какие задачи вы решили, сколько попыток понадобилось, какую сложность вы выбрали) и, если вы пользуетесь режимом проверки, отмеченные вами задачи. Это никуда не отправляется.',
       ]],
       ['p', 'Страница отправляет ваше имя и эти коды на сервер, только когда вы играете онлайн или пользуетесь разделом «Играть онлайн». Всё это можно удалить, очистив данные этого сайта в браузере.'],
       ['h', 'Что хранит сервер'],
@@ -243,7 +248,8 @@ export const LEGAL_TEXTS = {
       ['ul', [
         'tus ajustes, incluidos el idioma y el nombre que elegiste (o un nombre de invitado como Guest4821);',
         'un código de asiento aleatorio por cada partida en línea en la que entras. Te permite volver a tu sitio y demuestra que jugaste la partida cuando la denuncias o la eliminas;',
-        'un código aleatorio con el que la lista de partidas abiertas («Jugar en línea») reconoce tu propia partida.',
+        'un código aleatorio con el que la lista de partidas abiertas («Jugar en línea») reconoce tu propia partida;',
+        'tu progreso en los problemas (cuáles resolviste, cuántos intentos necesitaste y la dificultad que elegiste) y, si usas el modo de revisión, los problemas que marcaste. No se envía a ningún sitio.',
       ]],
       ['p', 'La página envía tu nombre y estos códigos al servidor solo cuando juegas en línea o usas «Jugar en línea». Puedes borrarlo todo eliminando los datos de este sitio en tu navegador.'],
       ['h', 'Qué guarda el servidor'],
