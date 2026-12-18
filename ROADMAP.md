@@ -147,5 +147,11 @@ Front page and dialog redesign (December 2026, after milestone 9):
   limit) is played, with a neutral message and Try again (Enter). A slower win gets its own message and no answer.
   Measured: slowest answer 614 ms in Node, about 510 ms in the browser (PUZZLES.md, "Wrong moves").
 
+Puzzles, first batch (December 2026, milestone 12):
+- Done: two mining rounds (4069 stored bot games, 2 h 12 min on 4 threads), 9972 candidates, 300 shipped puzzles, 50 of
+  each type (win, defend) in each band (Easy, Medium, Hard); every one re-proved by `npm run puzzles:verify`. Numbers
+  and the decisions to confirm: PUZZLES.md ("Mining log", "Decisions to confirm").
+- Next: review the puzzles with `?review` and block bad ones; more games give more Medium wins (the scarcest kind).
+
 Open before public launch: rights to the name Six MaKING; Abolition font licence; review of the Privacy Policy and Terms
 of Use (drafts in src/legal.js) and the details in src/site-config.js.

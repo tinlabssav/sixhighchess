@@ -79,9 +79,12 @@ Rounds skip games an earlier round looked at (`<run>.games.txt`). Options: `--mi
 3. One forced sequence gives one puzzle: a candidate lying on the main line of an earlier candidate of the same game
    is dropped; at most 2 puzzles per game (`--per-game`), preferring those after a mistake, then the longer ones.
 4. Remove duplicates up to symmetry (preferring the one after a mistake).
-5. Rate the difficulty (below); cached in `data/puzzles/ratings.json`.
+5. Rate the difficulty (below); cached in `data/puzzles/ratings.json`. Rating is quick (all 3811 candidates of the first
+   batch took under a minute on 4 threads: the lower levels search only 1, 2 or 4 moves deep); `--rate-max N` rates
+   only N of them, the same number from each type and length.
 6. Bands and order (below), choose `--target` puzzles (default 300): a third per band, alternating the two types
-   within a band as far as the data allows, those after a mistake first.
+   within a band as far as the data allows, and within a type taking the lengths in turn (N = 1, 2, 3, ... or
+   M = 2, 4, 6, ...), those after a mistake first.
 7. Write `puzzles/classic.json`.
 
 Then `node build.mjs` copies the file to `dist/puzzles/classic.json` and embeds the easiest puzzles of each band in
@@ -187,6 +190,26 @@ Candidates are in `data/puzzles/<run>.jsonl.gz`, the games each round looked at 
 | Round | Wall clock | Games | Candidates (win / defend) | After a mistake (win / defend) | Notes |
 |---|---|---|---|---|---|
 | 1 | 32 min, 4 threads | 946 | 2182 (1480 / 702) | 312 / 59 | Stopped early by a container restart; everything written was kept. Win N = 1/2/3/4: 444/437/367/232; defend M = 2/4/6/8: 155/164/205/178. Per 100 positions: about 6 win and 3 defend candidates; 5 not unique, 2 obvious, 1.5 differing with history, 14 over budget. |
+| 2 | 100 min, 4 threads | 3123 | 7790 (5227 / 2563) | | The same rates as round 1 (no stuck position met). |
+
+**First batch** (built from rounds 1 and 2, 9972 candidates, 4069 games). The build dropped 4407 wins whose last step
+had two King moves, 1052 lying on an earlier candidate's line, 636 over 2 per game and 66 symmetric duplicates: 3811
+left. Their lowest solving bot level (0 beginner .. 3 hard, 4 none): 1824 / 436 / 1097 / 371 / 83. Pool per band:
+Easy 522 win, 1347 defend; Medium 134 win, 547 defend; Hard 772 win, 489 defend.
+
+Shipped: **300 puzzles, 50 of each type in each band**, 226 of them right after a mistake in the game.
+
+| Band | Win | Defend |
+|---|---|---|
+| Easy | 50 (N = 1: 17, 2: 17, 3: 16) | 50 (M = 2: 13, 4: 13, 6: 12, 8: 12) |
+| Medium | 50 (N = 3: 40, 4: 10) | 50 (M = 4: 17, 6: 17, 8: 16) |
+| Hard | 50 (N = 3: 25, 4: 25) | 50 (M = 6: 25, 8: 25) |
+
+Longest solution: 7 plies (a win in 4). The beginner bot solved every win in 1 or 2, so those are all Easy, and Medium
+wins are wins in 3 and 4. Only 19 wins in 1 survived the "not obvious" rule and the build (17 are shipped).
+`npm run puzzles:verify` re-proved all 300 in 78 s (slowest 1.4 s). The page's check of a
+player's move, measured on every legal first move of every puzzle (10 872 checks): median under 0.1 ms, 99 % under
+19 ms, worst 201 ms (a wrong move in a win in 4), on this container's CPU.
 
 ## Decisions to confirm
 These were my choices where the task left room; each is easy to change.

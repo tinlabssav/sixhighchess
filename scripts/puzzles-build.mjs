@@ -222,15 +222,47 @@ async function rateAll(list, threads, log) {
   for (const c of list) c.level = cache[c.id].level;
 }
 
+/**
+ * At most `max` candidates to rate (rating every candidate takes long): those already rated, then in turn one from each
+ * group of the same type and length (after a mistake first, then by id), so every type and length is represented.
+ */
+export function rateSubset(list, max) {
+  const cache = fs.existsSync(RATINGS_FILE) ? JSON.parse(fs.readFileSync(RATINGS_FILE, 'utf8')) : {};
+  const out = list.filter((c) => cache[c.id] && cache[c.id].v === RATE_VERSION).slice(0, max);
+  const groups = new Map();
+  for (const c of list) {
+    if (out.includes(c)) continue;
+    const k = `${c.type}${lengthOf(c)}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(c);
+  }
+  for (const g of groups.values()) g.sort((a, b) => (b.mistake === true) - (a.mistake === true) || (a.id < b.id ? -1 : 1));
+  while (out.length < max && [...groups.values()].some((g) => g.length)) {
+    for (const g of groups.values()) if (g.length && out.length < max) out.push(g.shift());
+  }
+  return out;
+}
+
 /** Chooses about `target` puzzles: balanced between bands, and between types within a band as far as the data allows. */
 export function choose(list, target) {
   const perBand = Math.ceil(target / PUZZLE_BANDS.length);
   const out = [];
   const pick = (pool, n) => {
-    // alternate types; within a type, easiest first is not wanted here (variety): take those after a mistake first
+    // alternate types; within a type, take the lengths in turn (variety, not easiest first), after a mistake first
     const byType = { win: [], defend: [] };
     for (const c of pool) byType[c.type].push(c);
-    for (const k of Object.keys(byType)) byType[k].sort((a, b) => (b.mistake === true) - (a.mistake === true) || (a.id < b.id ? -1 : 1));
+    const order = (a, b) => (b.mistake === true) - (a.mistake === true) || (a.id < b.id ? -1 : 1);
+    for (const k of Object.keys(byType)) {
+      const groups = new Map();
+      for (const c of byType[k].sort(order)) {
+        if (!groups.has(lengthOf(c))) groups.set(lengthOf(c), []);
+        groups.get(lengthOf(c)).push(c);
+      }
+      const lists = [...groups.keys()].sort((a, b) => a - b).map((len) => groups.get(len));
+      const turns = [];
+      while (lists.some((g) => g.length)) for (const g of lists) if (g.length) turns.push(g.shift());
+      byType[k] = turns;
+    }
     const res = [];
     let turn = 0;
     while (res.length < n && (byType.win.length || byType.defend.length)) {
@@ -265,6 +297,12 @@ if (isMainThread && process.argv[1] && new URL(import.meta.url).pathname === pro
   const blocklist = readBlocklist();
   const { candidates, read, drop } = selectCandidates({ anyLast, perGame: Number(arg('per-game', 2)), blocklist });
   log(`${read} candidates read; dropped ${JSON.stringify(drop)}; ${candidates.length} left\n`);
+  const rateMax = Number(arg('rate-max', 0));
+  if (rateMax && candidates.length > rateMax) {
+    const kept = rateSubset(candidates, rateMax);
+    log(`rating only ${kept.length} of ${candidates.length} (--rate-max): the same number from each type and length\n`);
+    candidates.splice(0, candidates.length, ...kept);
+  }
   await rateAll(candidates, threads, log);
   for (const c of candidates) {
     c.score = difficulty(c);
