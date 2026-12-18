@@ -19,6 +19,7 @@ no chat at launch; server is authoritative for rules and clocks.
 | 11 | Launch prep, part 2: domain, legal review, spend alerts, name and font rights, profanity list | Safe to announce | |
 | 12 | Puzzles (Classic): miner, proof solver, Puzzles screen, review mode (PUZZLES.md) | Players can solve proved puzzles, also offline | Built; confirm on the live site |
 | 13 | Later: tournaments, Marathon puzzles, a daily puzzle | | |
+| 14 | Puzzle results: who else solved a puzzle (shown after finishing), a puzzle leaderboard (This week, All time) | Players see each other's solves and points | In progress (pull request "Puzzle results and leaderboard") |
 
 Notes on milestone 1:
 - Deployed on the `turrifex` Worker (workers.dev address); the game is at `/` and the WebSocket echo test at `/echo`.
