@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Turrifex</title>
 <meta name="description" content="Turrifex is a two-player strategy game based on Six MaKING by József Dorsonczky: stack red and white disks into towers that move like chess pieces, and be first to build a six-disk King. Play on one screen, against the computer, or online.">
 <script>
@@ -458,6 +458,218 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .lbname { overflow-wrap: anywhere; }
 .pzsettings .pzdelask { margin: 6px 0; }
 
+/* ================================================================================================================
+   Phones and touch screens (December 2026). Widths of 1100 px and more keep the desktop layout exactly: everything
+   below is either hidden there (.menubtn, .stepbar, .mtoggle, .sheetback) or inside a media query that does not
+   match it. "Compact" = a phone in portrait (narrower than 700 px) or a phone in landscape (at most 500 px high and
+   narrower than 1100 px). Portrait is one column; landscape puts the board on the left, sized by the height.
+   ================================================================================================================ */
+html { touch-action: manipulation; } /* no double-tap zoom delay; pinch zoom stays */
+html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling down does not reload a running game */
+.board { -webkit-tap-highlight-color: transparent; }
+.menubtn, .stepbar, .mnav .mtoggle, .sheetback { display: none; }
+@media (hover: none) {
+  .cell.actionable:hover .sq { fill: rgba(0, 0, 0, 0); }
+  .cell.empty.actionable:hover .ghost { opacity: 0; }
+}
+
+/* the disk stepper: under the board when a tower is selected, on touch screens and narrower windows */
+@media (max-width: 1099.98px), (pointer: coarse) {
+  .stepbar:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; max-width: 760px; margin: 0 auto; }
+}
+.stepbar .stepbtn { width: 64px; height: 48px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2); font: 600 28px/1 var(--body); cursor: pointer; }
+.stepbar .stepcount { min-width: 92px; text-align: center; font: 600 16px var(--body); color: var(--muted); }
+.stepbar .stepcount b { font: 700 24px var(--mono); color: var(--ink); }
+.stepbar .stepcancel { min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); cursor: pointer; }
+
+@media (max-width: 699.98px), (orientation: landscape) and (max-height: 499.98px) and (max-width: 1099.98px) {
+  body { font-size: 15px; }
+  .app {
+    min-height: 100dvh; gap: 6px;
+    padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+
+  /* header: title and credit line, one menu button for Lobby, Settings and Rules */
+  .top { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; position: relative; }
+  .brand { flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; }
+  .wordmark { font-size: 32px; }
+  .wordmark a { display: inline-block; min-height: 44px; line-height: 44px; }
+  .tag { font-size: 14px; margin-top: -6px; }
+  .menubtn { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); cursor: pointer; }
+  .menubtn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .actions {
+    display: none; position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; flex-direction: column; gap: 0; min-width: 200px;
+    padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 12px 30px -10px #000;
+  }
+  .top.menuopen .actions { display: flex; }
+  .actions button { min-height: 48px; text-align: left; padding: 0 14px; border: 0; background: none; font-size: 16px; }
+
+  /* one column: status, top player, board, stepper, bottom player, control bar, hint */
+  .stage { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .boardcol, .rightcol { display: contents; }
+  #netbar, #status { order: 0; }
+  #side-top { order: 1; }
+  .boardwrap { order: 2; }
+  .stepbar { order: 3; }
+  #side-bottom { order: 4; }
+  .movespanel { order: 5; }
+  #hint { order: 6; }
+  .homepanel { order: 1; }
+  .boardwrap { justify-self: center; min-width: 0; width: min(100%, max(220px, calc(100vh - 296px))); width: min(100%, max(220px, calc(100dvh - 296px))); }
+  .status { min-height: 24px; font-size: 16px; line-height: 1.3; }
+  .status strong { font-size: 16px; }
+  .status .evt { font-size: 14px; }
+  .hint { font-size: 14px; }
+  .netbar { font-size: 14px; }
+
+  /* error and confirmation notices float over the bottom of the screen, so they are seen */
+  #notice {
+    position: fixed; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 30; width: auto; min-height: 0; padding: 10px 14px; background: #2b1716; border: 1px solid var(--bad); border-radius: var(--r);
+    font-size: 15px; pointer-events: none; box-shadow: 0 10px 30px -8px #000;
+  }
+  #notice.ok { background: #11261d; border-color: var(--good); }
+  #notice:empty { display: none; }
+
+  /* player rows: colour dot and name, the clock big on the right, disks in hand (and points) below the name */
+  .pside, .movespanel, .homepanel { max-width: none; }
+  .pside.prow {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name clock' 'res clock'; align-items: center;
+    column-gap: 10px; padding: 4px 6px 4px 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
+  }
+  .pside.prow .nameline { grid-area: name; padding: 2px 0 2px 10px; background: none; min-width: 0; }
+  .pside.prow .rrow { grid-area: res; padding-left: 13px; font-size: 14px; flex-wrap: nowrap; min-width: 0; }
+  .pside.prow .rrow .rpts { margin-left: 4px; }
+  .pside.prow .clock { grid-area: clock; font-size: 30px; padding: 7px 10px; }
+  .pside.prow .clock small { font-size: 18px; }
+  .pside.prow.active { border-color: #4d7a26; background: #17210f; }
+  .nameline .stag { font-size: 13px; }
+
+  /* the control bar under the bottom player: previous, Moves (with the move shown), next, then the game's actions.
+     Copy and Download live in the Moves sheet. While a tower is selected (portrait) the stepper takes its place. */
+  .panel.movespanel { display: flex; align-items: center; padding: 0; overflow: visible; }
+  .mnav { flex: none; border-bottom: 0; }
+  .mnav #nav-first, .mnav #nav-last { display: none; }
+  .mnav button { flex: none; width: 44px; height: 48px; }
+  .mnav button svg { width: 18px; height: 18px; }
+  .mnav .mtoggle {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; width: auto; min-width: 70px; max-width: 120px;
+    padding: 0 6px; line-height: 1.15; color: var(--ink);
+  }
+  .mtoggle .mlabel { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .mtoggle .mcur { font: 500 14px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .mtoggle .mcur:empty::before { content: '–'; }
+  #moves { display: none; }
+  .mactions { flex: 1; flex-wrap: wrap; justify-content: flex-end; gap: 0; min-height: 48px; padding: 0 2px; border-top: 0; border-left: 1px solid var(--line); font-size: 14px; }
+  .mactions button { min-width: 44px; min-height: 44px; padding: 0 10px; justify-content: center; }
+  .mactions svg { width: 22px; height: 22px; }
+  .mactions .ask { padding: 0 6px; color: var(--ink); }
+  .movespanel:not(.open) #btn-copygame, .movespanel:not(.open) #btn-download { display: none; }
+  .movespanel.asking:not(.open) .mnav { display: none; }
+  .movespanel.asking .mactions { border-left: 0; justify-content: center; }
+
+  /* the Moves sheet: the whole move list, all four arrows and every action of the game */
+  .sheetback:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 8; background: rgba(0, 0, 0, 0.55); }
+  .panel.movespanel.open {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; flex-direction: column; align-items: stretch; max-height: min(75dvh, 560px);
+    padding-bottom: env(safe-area-inset-bottom); border-bottom: 0; box-shadow: 0 -16px 40px -12px #000;
+  }
+  .movespanel.open .mnav { border-bottom: 1px solid var(--line); }
+  .movespanel.open .mnav button { flex: 1; width: auto; }
+  .movespanel.open .mnav #nav-first, .movespanel.open .mnav #nav-last { display: grid; }
+  .movespanel.open #moves { display: block; height: auto; flex: 1 1 auto; min-height: 88px; }
+  .movespanel.open .mactions { flex: none; justify-content: space-around; border-left: 0; border-top: 1px solid var(--line); }
+  .mrow { height: 44px; }
+  .mrow .n { color: #8f8f8f; font-size: 14px; }
+  .mv { font-size: 15px; }
+
+  /* result card and the waiting screen: a sheet at the bottom of the screen over the dimmed page */
+  .banner { position: fixed; inset: 0; z-index: 8; place-items: end stretch; padding: 0; border-radius: 0; background: rgba(0, 0, 0, 0.55); }
+  .bcard, .bcard.wait {
+    max-width: none; width: 100%; max-height: 88dvh; overflow-y: auto; border-bottom: 0;
+    padding: 18px max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .brow button, .linkrow button { min-height: 44px; }
+
+  /* windows: full-width sheets from the bottom; their body scrolls, the title row stays */
+  .overlay { place-items: end stretch; padding: max(10px, env(safe-area-inset-top)) 0 0; }
+  .card, .card.wide, .card.small, .card.ngcard {
+    width: 100%; max-height: calc(100dvh - max(10px, env(safe-area-inset-top))); gap: 12px; border-bottom: 0;
+    padding: 0 max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .card > :first-child { margin-top: 0; }
+  .cardhead { position: sticky; top: 0; z-index: 2; background: var(--panel); padding: 10px 0 6px; }
+  .card h2 { font-size: 27px; }
+  .card.ngcard { padding-top: 0; }
+  .ngbody { padding-bottom: 4px; }
+  .legalbody, .lbbody { max-height: none; overflow: visible; }
+  .xbtn { width: 44px; height: 44px; }
+
+  /* tap targets of at least 44 x 44 CSS px; text at least 14 px; 16 px in fields (iOS does not zoom in) */
+  button { min-height: 44px; min-width: 44px; }
+  .linkbtn { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; }
+  .seg span { display: flex; align-items: center; justify-content: center; min-height: 44px; }
+  .seg label, .ngbody .seg.tseg label { min-width: 44px; }
+  .opt span { min-height: 48px; }
+  .check { min-height: 44px; }
+  .check input { width: 22px; height: 22px; }
+  .filebtn { min-height: 44px; }
+  input[type='range'] { height: 44px; }
+  input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea { font-size: 16px; min-height: 44px; }
+  .tag, .muted, .muted.small, .summary, .opt small, .homebox small, .quick button small, .seeks .minetag, .lbtable, .pzhand,
+  .pzprog .linkbtn, .pzreport, .count, .netbar button, .credit, .lobbystatus, .ngerror, .pzstats, .linkbtn.quiet, .foot .linkbtn.quiet { font-size: 14px; }
+  .nglabel { font-size: 15px; max-width: none; }
+  .mrow .n { min-width: 0; }
+
+  /* front page: the five boxes, no decorative board */
+  .app.home .boardwrap { display: none; }
+  .homepanel { gap: 8px; }
+  .homebox { min-height: 72px; padding: 12px 16px; }
+  .homebox b { font-size: 25px; }
+  .foot { gap: 4px 10px; padding-top: 10px; }
+
+  /* lobby: Play now as a two-column grid */
+  .quick .qrow { grid-template-columns: 1fr 1fr; }
+  .quick .qmode { grid-column: 1 / -1; margin-top: 4px; }
+  .quick button { min-height: 52px; }
+
+  /* puzzles: the task is in the status line; difficulty and progress go below the board and its buttons */
+  .app.puzzle #side-top { display: contents; }
+  .app.puzzle .puzzlepanel .nameline { display: none; }
+  .app.puzzle .pzbands { order: 7; }
+  .app.puzzle .pzprog, .app.puzzle .pznote { order: 8; }
+  .app.puzzle #side-bottom { order: 6; }
+  .app.puzzle #hint { order: 9; }
+  .app.puzzle .mnav { display: none; }
+  .app.puzzle .mactions { border-left: 0; justify-content: stretch; gap: 6px; padding: 2px; }
+  .app.puzzle .mactions button { flex: 1 1 auto; border: 1px solid var(--line); color: var(--ink); }
+  .app.puzzle .mactions button.primary { background: var(--ink); color: var(--bg); }
+  .app.puzzle .movespanel:not(.open) #btn-copygame { display: none; }
+}
+
+/* portrait phones: the stepper replaces the control bar while a tower is selected; the 16 reserve dots go below 420 px */
+@media (max-width: 699.98px) and (min-height: 500px) {
+  .app.selecting .movespanel:not(.open) { display: none; }
+}
+@media (max-width: 419.98px) {
+  .pside.prow .rrow .dots { display: none; }
+}
+
+/* landscape phones: the board on the left as tall as the screen allows, everything else beside it */
+@media (orientation: landscape) and (max-height: 499.98px) and (max-width: 1099.98px) {
+  .app { gap: 4px; padding-top: max(2px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .brand { flex-direction: row; align-items: baseline; gap: 12px; }
+  .wordmark { font-size: 28px; }
+  .tag { margin-top: 0; }
+  .stage { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; row-gap: 6px; align-items: start; align-content: start; }
+  .stage > * , .boardcol > *, .rightcol > * { grid-column: 2; }
+  .boardwrap { grid-column: 1; grid-row: 1 / span 9; align-self: start; width: max(200px, calc(100vh - 66px)); width: max(200px, calc(100dvh - 66px)); }
+  .app.home .homepanel { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
+  .app.home .stage { grid-template-columns: minmax(0, 1fr); }
+  .stepbar { justify-content: flex-start; }
+  .app.puzzle .pzbands, .app.puzzle .pzprog { grid-column: 2; }
+}
+
 </style>
 </head>
 <body>
@@ -467,7 +679,9 @@ label.stacked { display: block; margin: 12px 0 6px; }
       <h1 class="wordmark"><a href="/" id="btn-home" data-i18n="app.name">Turrifex</a></h1>
       <span class="tag" data-i18n="tag">based on Six MaKING by József Dorsonczky</span>
     </div>
-    <nav class="actions">
+    <!-- phones: the three buttons below open from one menu button (hidden on wider screens) -->
+    <button type="button" id="btn-menu" class="menubtn" aria-expanded="false" aria-controls="actions" data-i18n-title="btn.menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <nav class="actions" id="actions">
       <button type="button" id="btn-lobby" data-i18n="btn.lobby" hidden>Lobby</button>
       <button type="button" id="btn-settings" data-i18n="btn.settings">Settings</button>
       <button type="button" id="btn-rules" data-i18n="btn.rules">Rules</button>
@@ -481,6 +695,13 @@ label.stacked { display: block; margin: 12px 0 6px; }
       <div class="boardwrap">
         <div id="board"></div>
         <div id="banner" class="banner" hidden></div>
+      </div>
+      <!-- touch screens and narrow windows: how many disks of the selected tower move (instead of the arrow keys) -->
+      <div id="stepbar" class="stepbar" role="group" data-i18n-aria="step.label" hidden>
+        <button type="button" id="step-down" class="stepbtn" data-i18n-title="step.fewer">&#x2212;</button>
+        <output id="step-count" class="stepcount" aria-live="polite"></output>
+        <button type="button" id="step-up" class="stepbtn" data-i18n-title="step.more">+</button>
+        <button type="button" id="step-cancel" class="stepcancel" data-i18n="step.cancel">Put down</button>
       </div>
       <div id="notice" class="notice" role="alert"></div>
       <div id="hint" class="hint"></div>
@@ -499,6 +720,7 @@ label.stacked { display: block; margin: 12px 0 6px; }
         <div class="mnav">
           <button type="button" id="nav-first" data-i18n-title="nav.first"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
           <button type="button" id="nav-prev" data-i18n-title="nav.prev"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M11 2v12L3 8z"/></svg></button>
+          <button type="button" id="moves-toggle" class="mtoggle" aria-expanded="false" aria-controls="moves"><span class="mlabel" data-i18n="btn.moves">Moves</span><span id="mcur" class="mcur"></span></button>
           <button type="button" id="nav-next" data-i18n-title="nav.next"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5 2v12l8-6z"/></svg></button>
           <button type="button" id="nav-last" data-i18n-title="nav.last"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
         </div>
@@ -508,6 +730,7 @@ label.stacked { display: block; margin: 12px 0 6px; }
       <div id="side-bottom" class="pside"></div>
     </aside>
   </main>
+  <div id="sheetback" class="sheetback" hidden></div>
   <nav class="foot" aria-label="Legal">
     <button type="button" class="linkbtn quiet" data-legal="privacy" data-i18n="footer.privacy">Privacy</button>
     <button type="button" class="linkbtn quiet" data-legal="terms" data-i18n="footer.terms">Terms</button>
@@ -2146,6 +2369,19 @@ const STRINGS = {
     'sel.kingBad.w': 'Some destinations build a King with white on top, which helps white.',
     'hint.default': 'Click an empty square to place a disk, or a tower to move it.',
     'hint.selected': 'Click a highlighted tower to move. Click a disk to change how many move. Esc cancels.',
+    // phones and touch screens (December 2026)
+    'btn.menu': 'Menu',
+    'btn.moves': 'Moves',
+    'step.label': 'Disks to move',
+    'step.fewer': 'One disk fewer',
+    'step.more': 'One disk more',
+    'step.cancel': 'Put down',
+    'step.count': '{n} / {h}',
+    'btn.shareLink': 'Share link',
+    'online.shareText': 'Play Turrifex with me',
+    'hint.defaultTouch': 'Tap an empty square to place a disk, or a tower to move it.',
+    'hint.selectedTouch': 'Tap a highlighted tower to move. − and + under the board change how many disks move.',
+    'rules.controlsTouch': 'Tap an empty square to place a disk. Tap a tower to pick it up whole; the <b>−</b> and <b>+</b> buttons under the board choose how many of its top disks move (2 / 4: the top 2 of 4). Tap a highlighted tower to move there. <b>Put down</b>, or tapping the tower again, cancels. The <b>Moves</b> button under the board opens the whole game: tap a move to see it, and Copy or Download the game there; the arrows next to it step back and forward.',
     'hint.over': 'Game over. Use the move list to look back through the game.',
     'hint.noDisks.r': 'Red has no disks left in reserve and must move a tower.',
     'hint.noDisks.w': 'White has no disks left in reserve and must move a tower.',
@@ -2630,6 +2866,19 @@ const STRINGS = {
     'sel.kingBad.w': 'Néhány célmezőn király épülne, felül fehér, ami a fehérnek kedvez.',
     'hint.default': 'Kattints egy üres mezőre korong lerakásához, vagy egy toronyra a mozgatásához.',
     'hint.selected': 'Kattints egy kiemelt toronyra a lépéshez. Egy korongra kattintva változtathatod a mozgatott darabszámot. Esc: mégse.',
+    // phones and touch screens (December 2026)
+    'btn.menu': 'Menü',
+    'btn.moves': 'Lépések',
+    'step.label': 'Mozgatott korongok',
+    'step.fewer': 'Eggyel kevesebb korong',
+    'step.more': 'Eggyel több korong',
+    'step.cancel': 'Letesz',
+    'step.count': '{n} / {h}',
+    'btn.shareLink': 'Link megosztása',
+    'online.shareText': 'Játssz velem Turrifexet',
+    'hint.defaultTouch': 'Koppints egy üres mezőre korong lerakásához, vagy egy toronyra a mozgatásához.',
+    'hint.selectedTouch': 'Koppints egy kiemelt toronyra a lépéshez. A tábla alatti − és + gombbal változtathatod, hány korong mozog.',
+    'rules.controlsTouch': 'Koppints egy üres mezőre korong lerakásához. Egy toronyra koppintva az egészet felveszed; a tábla alatti <b>−</b> és <b>+</b> gomb választja ki, hány felső korongja mozogjon (2 / 4: a 4-ből a felső 2). Koppints egy kiemelt toronyra a lépéshez. A <b>Letesz</b> gomb, vagy ha újra a toronyra koppintasz, visszavonja a kijelölést. A tábla alatti <b>Lépések</b> gomb megnyitja az egész játszmát: koppints egy lépésre a megtekintéséhez, és ott másolhatod vagy letöltheted a játszmát; a mellette lévő nyilakkal előre-hátra léphetsz.',
     'hint.over': 'Vége a játéknak. A lépéslistával visszanézheted a játszmát.',
     'hint.noDisks.r': 'Pirosnak elfogyott a tartalék korongja, tornyot kell mozgatnia.',
     'hint.noDisks.w': 'Fehérnek elfogyott a tartalék korongja, tornyot kell mozgatnia.',
@@ -3114,6 +3363,19 @@ const STRINGS = {
     'sel.kingBad.w': 'Auf manchen Zielfeldern entsteht ein König mit Weiß oben, das nützt Weiß.',
     'hint.default': 'Klicke auf ein leeres Feld, um eine Scheibe zu setzen, oder auf einen Stapel, um ihn zu bewegen.',
     'hint.selected': 'Klicke auf einen markierten Stapel, um zu ziehen. Klicke auf eine Scheibe, um die Anzahl zu ändern. Esc bricht ab.',
+    // phones and touch screens (December 2026)
+    'btn.menu': 'Menü',
+    'btn.moves': 'Züge',
+    'step.label': 'Zu ziehende Scheiben',
+    'step.fewer': 'Eine Scheibe weniger',
+    'step.more': 'Eine Scheibe mehr',
+    'step.cancel': 'Absetzen',
+    'step.count': '{n} / {h}',
+    'btn.shareLink': 'Link teilen',
+    'online.shareText': 'Spiel Turrifex mit mir',
+    'hint.defaultTouch': 'Tippe auf ein leeres Feld, um eine Scheibe zu setzen, oder auf einen Stapel, um ihn zu bewegen.',
+    'hint.selectedTouch': 'Tippe auf einen markierten Stapel, um zu ziehen. − und + unter dem Brett ändern, wie viele Scheiben mitgehen.',
+    'rules.controlsTouch': 'Tippe auf ein leeres Feld, um eine Scheibe zu setzen. Tippe auf einen Stapel, um ihn ganz aufzunehmen; <b>−</b> und <b>+</b> unter dem Brett wählen, wie viele seiner oberen Scheiben ziehen (2 / 4: die oberen 2 von 4). Tippe auf einen markierten Stapel, um dorthin zu ziehen. <b>Absetzen</b> oder ein erneuter Tipp auf den Stapel bricht ab. Die Schaltfläche <b>Züge</b> unter dem Brett öffnet die ganze Partie: Tippe auf einen Zug, um ihn anzusehen; dort kannst du die Partie auch kopieren oder herunterladen. Die Pfeile daneben gehen vor und zurück.',
     'hint.over': 'Spiel beendet. Mit der Zugliste kannst du die Partie durchgehen.',
     'hint.noDisks.r': 'Rot hat keine Scheiben mehr im Vorrat und muss einen Stapel bewegen.',
     'hint.noDisks.w': 'Weiß hat keine Scheiben mehr im Vorrat und muss einen Stapel bewegen.',
@@ -3598,6 +3860,19 @@ const STRINGS = {
     'sel.kingBad.w': 'Certaines destinations construisent un roi avec le blanc au sommet, ce qui avantage le blanc.',
     'hint.default': 'Cliquez sur une case vide pour poser un disque, ou sur une pile pour la déplacer.',
     'hint.selected': 'Cliquez sur une pile en surbrillance pour jouer. Cliquez sur un disque pour changer le nombre déplacé. Échap annule.',
+    // phones and touch screens (December 2026)
+    'btn.menu': 'Menu',
+    'btn.moves': 'Coups',
+    'step.label': 'Disques à déplacer',
+    'step.fewer': 'Un disque de moins',
+    'step.more': 'Un disque de plus',
+    'step.cancel': 'Reposer',
+    'step.count': '{n} / {h}',
+    'btn.shareLink': 'Partager le lien',
+    'online.shareText': 'Joue à Turrifex avec moi',
+    'hint.defaultTouch': 'Touchez une case vide pour poser un disque, ou une pile pour la déplacer.',
+    'hint.selectedTouch': 'Touchez une pile en surbrillance pour jouer. − et + sous le plateau changent le nombre de disques déplacés.',
+    'rules.controlsTouch': 'Touchez une case vide pour poser un disque. Touchez une pile pour la prendre entière ; les boutons <b>−</b> et <b>+</b> sous le plateau choisissent combien de ses disques du dessus se déplacent (2 / 4 : les 2 du dessus sur 4). Touchez une pile en surbrillance pour y aller. <b>Reposer</b>, ou toucher de nouveau la pile, annule. Le bouton <b>Coups</b> sous le plateau ouvre toute la partie : touchez un coup pour le voir, et copiez ou téléchargez la partie depuis là ; les flèches à côté avancent et reculent.',
     'hint.over': 'Partie terminée. Utilisez la liste des coups pour revoir la partie.',
     'hint.noDisks.r': 'Rouge n\'a plus de disques en réserve et doit déplacer une pile.',
     'hint.noDisks.w': 'Blanc n\'a plus de disques en réserve et doit déplacer une pile.',
@@ -4082,6 +4357,19 @@ const STRINGS = {
     'sel.kingBad.w': 'На некоторых полях получится король с белым сверху, это выгодно белым.',
     'hint.default': 'Нажмите на пустую клетку, чтобы поставить диск, или на башню, чтобы переместить её.',
     'hint.selected': 'Нажмите на подсвеченную башню, чтобы сходить. Нажмите на диск, чтобы изменить их число. Esc — отмена.',
+    // phones and touch screens (December 2026)
+    'btn.menu': 'Меню',
+    'btn.moves': 'Ходы',
+    'step.label': 'Сколько дисков переместить',
+    'step.fewer': 'На один диск меньше',
+    'step.more': 'На один диск больше',
+    'step.cancel': 'Положить',
+    'step.count': '{n} / {h}',
+    'btn.shareLink': 'Поделиться ссылкой',
+    'online.shareText': 'Сыграй со мной в Turrifex',
+    'hint.defaultTouch': 'Коснитесь пустой клетки, чтобы поставить диск, или башни, чтобы переместить её.',
+    'hint.selectedTouch': 'Коснитесь подсвеченной башни, чтобы сходить. Кнопки − и + под доской меняют число перемещаемых дисков.',
+    'rules.controlsTouch': 'Коснитесь пустой клетки, чтобы поставить диск. Коснитесь башни, чтобы взять её целиком; кнопки <b>−</b> и <b>+</b> под доской выбирают, сколько верхних дисков переместить (2 / 4: верхние 2 из 4). Коснитесь подсвеченной башни, чтобы сходить туда. <b>Положить</b> или повторное касание башни отменяет выбор. Кнопка <b>Ходы</b> под доской открывает всю партию: коснитесь хода, чтобы увидеть его, там же можно скопировать или скачать партию; стрелки рядом листают ходы назад и вперёд.',
     'hint.over': 'Игра окончена. Список ходов позволяет просмотреть партию.',
     'hint.noDisks.r': 'У красных закончились диски в запасе, нужно ходить башней.',
     'hint.noDisks.w': 'У белых закончились диски в запасе, нужно ходить башней.',
@@ -4566,6 +4854,19 @@ const STRINGS = {
     'sel.kingBad.w': 'Algunos destinos construyen un rey con blanco arriba, lo que favorece a las blancas.',
     'hint.default': 'Haz clic en una casilla vacía para colocar un disco, o en una pila para moverla.',
     'hint.selected': 'Haz clic en una pila resaltada para mover. Haz clic en un disco para cambiar cuántos se mueven. Esc cancela.',
+    // phones and touch screens (December 2026)
+    'btn.menu': 'Menú',
+    'btn.moves': 'Jugadas',
+    'step.label': 'Discos a mover',
+    'step.fewer': 'Un disco menos',
+    'step.more': 'Un disco más',
+    'step.cancel': 'Soltar',
+    'step.count': '{n} / {h}',
+    'btn.shareLink': 'Compartir enlace',
+    'online.shareText': 'Juega a Turrifex conmigo',
+    'hint.defaultTouch': 'Toca una casilla vacía para colocar un disco, o una pila para moverla.',
+    'hint.selectedTouch': 'Toca una pila resaltada para mover. − y + bajo el tablero cambian cuántos discos se mueven.',
+    'rules.controlsTouch': 'Toca una casilla vacía para colocar un disco. Toca una pila para tomarla entera; los botones <b>−</b> y <b>+</b> bajo el tablero eligen cuántos de sus discos de arriba se mueven (2 / 4: los 2 de arriba de 4). Toca una pila resaltada para mover allí. <b>Soltar</b>, o tocar la pila otra vez, cancela. El botón <b>Jugadas</b> bajo el tablero abre toda la partida: toca una jugada para verla, y copia o descarga la partida desde allí; las flechas de al lado avanzan y retroceden.',
     'hint.over': 'Fin de la partida. Usa la lista de jugadas para repasarla.',
     'hint.noDisks.r': 'Las rojas no tienen discos en reserva y deben mover una pila.',
     'hint.noDisks.w': 'Las blancas no tienen discos en reserva y deben mover una pila.',
@@ -8214,6 +8515,8 @@ const PING_EVERY_MS = 20000; // keep-alive; the server answers without waking th
 const SILENCE_MS = 45000; // nothing heard for this long: treat the connection as dead and reconnect
 const MEASURE_AT_MS = [300, 1300, 2300]; // after connecting: pings that measure the round trip and the server clock
 const MEASURE_EVERY_MS = 60000; // and one a minute while the game is running
+const WAKE_STALE_MS = 25000; // page shown again: a socket silent this long (a missed keep-alive) is replaced at once
+const WAKE_PROBE_MS = 3000; // otherwise a ping must be answered within this time
 
 /** True when the page is served by our Worker (not opened as a file), so online games are possible. */
 function onlineAvailable() {
@@ -8376,8 +8679,20 @@ class OnlineConnection {
     this.pingTimer = 0;
     this.measureTimers = [];
     this.lastHeard = 0;
-    this._wake = () => {
-      if (this.status === 'reconnecting') this._connectNow();
+    this.probeTimer = 0;
+    // A phone that slept, or whose network came back: the page is shown again or the browser is online again.
+    // Reconnect at once instead of waiting for the back-off timer; an open socket that may have died silently while
+    // asleep is replaced if nothing was heard for a while, or else probed with a ping and replaced if no answer comes.
+    // Every new connection joins again and the server's snapshot brings the game and clocks up to date.
+    this._wake = (e) => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (this.status === 'reconnecting') {
+        this.attempt = 0;
+        this._connectNow();
+      } else if (this.status === 'open') {
+        if (Date.now() - this.lastHeard > WAKE_STALE_MS || (e && e.type === 'online')) this._reopen();
+        else this._probe();
+      }
     };
   }
 
@@ -8459,6 +8774,26 @@ class OnlineConnection {
     this.retryTimer = setTimeout(() => this._open(), delay);
   }
 
+  /** Drops the socket and opens a new one at once (status 'reconnecting' until it is open). */
+  _reopen() {
+    this._drop();
+    this.session.setConnected(false);
+    this.attempt = 0;
+    this._setStatus('reconnecting');
+    this._open();
+  }
+
+  /** Sends a ping; if nothing at all is heard within WAKE_PROBE_MS, the socket is taken as dead and replaced. */
+  _probe() {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return this._reopen();
+    const sent = Date.now();
+    clearTimeout(this.probeTimer);
+    this.ws.send('{"type":"ping"}');
+    this.probeTimer = setTimeout(() => {
+      if (this.status === 'open' && this.lastHeard < sent) this._reopen();
+    }, WAKE_PROBE_MS);
+  }
+
   _connectNow() {
     clearTimeout(this.retryTimer);
     if (!this.ws) this._open();
@@ -8511,6 +8846,7 @@ class OnlineConnection {
 
   _drop() {
     this._clearMeasure();
+    clearTimeout(this.probeTimer);
     clearInterval(this.pingTimer);
     clearTimeout(this.retryTimer);
     const ws = this.ws;
@@ -8535,6 +8871,7 @@ const LOBBY_TOKEN_KEY = 'turrifex.lobby';
 const LOBBY_RETRY_MS = [500, 1000, 2000, 4000, 8000, 15000];
 const LOBBY_PING_MS = 20000;
 const LOBBY_SILENCE_MS = 45000;
+const LOBBY_WAKE_STALE_MS = 25000; // page shown again or back online: a socket silent this long is replaced at once
 
 /**
  * This browser's lobby token: made once, kept in localStorage, sent only in `hello` and when creating a public game.
@@ -8578,15 +8915,29 @@ class LobbyConnection {
     this.retryTimer = 0;
     this.pingTimer = 0;
     this.lastHeard = 0;
+    // a phone that slept with the lobby open: reconnect at once rather than after the back-off or the silence timer
+    this._wake = (e) => {
+      if (document.visibilityState === 'hidden') return;
+      const stale = this.status === 'open' && (Date.now() - this.lastHeard > LOBBY_WAKE_STALE_MS || (e && e.type === 'online'));
+      if (this.status !== 'reconnecting' && !stale) return;
+      this._drop();
+      this.attempt = 0;
+      this._set('reconnecting');
+      this._open();
+    };
   }
 
   start() {
+    window.addEventListener('online', this._wake);
+    document.addEventListener('visibilitychange', this._wake);
     this.attempt = 0;
     this._set('connecting');
     this._open();
   }
 
   stop() {
+    window.removeEventListener('online', this._wake);
+    document.removeEventListener('visibilitychange', this._wake);
     this._set('stopped');
     this._drop();
   }
@@ -9722,6 +10073,8 @@ let lobby = null; // while the "Play online" window is open: see openLobby()
 let replayView = null; // milestone 7: { id: game id or null, imported } while a ReplaySession is shown
 let homeView = false; // the front page is shown: the board in its starting position (decoration) and the five boxes
 let openTicket = 0; // grows whenever another game is opened, so a late answer from the server is ignored
+let movesSheet = false; // phones: the Moves sheet (the whole move list and every action) is open
+let lastPointer = 'mouse'; // the kind of pointer of the last press on the board: 'touch' taps ignore the disk tapped
 
 const byId = (id) => document.getElementById(id);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -9736,6 +10089,8 @@ const errText = (code) => {
   return key ? t(key) : t('err.generic', { code }); // the generic text only for a code this page does not know
 };
 const escapeAttr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+/** A touch screen is the main pointer ((pointer: coarse)): the texts then say "tap" and explain the stepper, not keys. */
+const touchFirst = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 // ------------------------------------------------------------------------------------------------
 // Settings (kept in localStorage when available)
@@ -9984,7 +10339,7 @@ function renderRules() {
     `<table class="pieces"><tr><th>${t('rules.th.height')}</th><th>${t('rules.th.moves')}</th><th>${t('rules.th.where')}</th></tr>${rows}</table>` +
     `<p>${t('rules.split')}</p><p>${t('rules.ko')}</p>` +
     `<h3>${t('rules.h.marathon')}</h3><p>${t('rules.marathon')}</p>` +
-    `<h3>${t('rules.h.controls')}</h3><p class="keys">${t('rules.controls')}</p>` +
+    `<h3>${t('rules.h.controls')}</h3><p class="keys">${t(touchFirst() ? 'rules.controlsTouch' : 'rules.controls')}</p>` +
     `<p class="credit">${t('rules.credit')}</p>`;
 }
 
@@ -10634,6 +10989,14 @@ function renderSeeks() {
     table.append(row);
   }
   el.append(table);
+}
+
+/** The waiting screen's Share link (Web Share API, where the browser offers it): the phone's own share menu. */
+function shareLink() {
+  if (!online || !navigator.share) return;
+  navigator.share({ title: t('app.name'), text: t('online.shareText'), url: gameUrl(online.id) }).catch(() => {
+    /* cancelled, or not allowed: the Copy link button is next to it */
+  });
 }
 
 function copyLink() {
@@ -11477,7 +11840,15 @@ function saveNamePopup() {
 // ------------------------------------------------------------------------------------------------
 
 function render() {
-  document.querySelector('.app').classList.toggle('home', homeView);
+  const app = document.querySelector('.app');
+  app.classList.toggle('home', homeView);
+  app.classList.toggle('puzzle', Boolean(puzzleView)); // phones: the puzzle screen's own order (CSS)
+  app.classList.toggle('selecting', Boolean(selection) && !homeView); // phones: the stepper replaces the control bar
+  document.documentElement.classList.toggle('ingame', !homeView); // no pull-to-refresh on a game (CSS)
+  if (homeView) movesSheet = false;
+  renderStepper();
+  renderMovesSheet();
+  syncWakeLock();
   renderNet();
   if (!session.state) {
     renderNotReady();
@@ -11501,6 +11872,91 @@ function render() {
   renderHint();
   fillNames();
   botSync();
+}
+
+/**
+ * The disk stepper under the board (touch screens and narrower windows, CSS decides where it shows): "−" and "+"
+ * change how many disks of the selected tower move, "2 / 4"; "+" is always one more (the arrow-key setting is for the
+ * keys only). Put down cancels the selection.
+ */
+function renderStepper() {
+  const bar = byId('stepbar');
+  const st = session && session.state;
+  const stack = selection && st ? st.cells[squareIndex(selection.from, st.config.size)] : null;
+  bar.hidden = !stack || homeView;
+  if (bar.hidden) return;
+  const h = stack.length;
+  byId('step-count').innerHTML = t('step.count', { n: `<b>${selection.count}</b>`, h });
+  byId('step-down').disabled = selection.count <= 1;
+  byId('step-up').disabled = selection.count >= h;
+}
+
+/** Phones: the Moves button (with the move shown) and the Moves sheet. */
+function renderMovesSheet() {
+  const open = movesSheet && !homeView && Boolean(session && session.state);
+  const panel = document.querySelector('.movespanel');
+  panel.classList.toggle('open', open);
+  byId('sheetback').hidden = !open;
+  const btn = byId('moves-toggle');
+  btn.setAttribute('aria-expanded', String(open));
+  const i = session && session.state ? session.index : 0;
+  const m = i > 0 && session.moves[i - 1];
+  byId('mcur').textContent = m ? `${Math.ceil(i / 2)}. ${showNotation(m.notation)}` : '';
+}
+
+function setMovesSheet(open) {
+  movesSheet = open;
+  renderMovesSheet();
+  if (open) {
+    const cur = byId('moves').querySelector('.cur');
+    if (cur) cur.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function setMenu(open) {
+  document.querySelector('.top').classList.toggle('menuopen', open);
+  byId('btn-menu').setAttribute('aria-expanded', String(open));
+}
+
+// ------------------------------------------------------------------------------------------------
+// Screen Wake Lock: the screen stays on while an online game or a timed game is in progress (where the browser offers
+// it; elsewhere nothing happens). Released when the game ends or is left; the browser drops it when the page is hidden,
+// so it is asked for again when the page is shown.
+// ------------------------------------------------------------------------------------------------
+
+let wakeLock = null; // the WakeLockSentinel, or a promise of it while it is asked for
+function wakeLockWanted() {
+  if (!session || !session.state || homeView || replayView || puzzleView || document.visibilityState !== 'visible') return false;
+  if (session.finalState && session.finalState.result) return false;
+  if (online) return session.ready && (session.localPlayer === 'r' || session.localPlayer === 'w');
+  return Boolean(session.timed);
+}
+
+function syncWakeLock() {
+  if (typeof navigator === 'undefined' || !navigator.wakeLock) return;
+  const want = wakeLockWanted();
+  if (want && !wakeLock) {
+    const req = navigator.wakeLock
+      .request('screen')
+      .then((lock) => {
+        if (wakeLock !== req) {
+          lock.release().catch(() => {});
+          return;
+        }
+        wakeLock = lock;
+        lock.addEventListener('release', () => {
+          if (wakeLock === lock) wakeLock = null;
+        });
+      })
+      .catch(() => {
+        if (wakeLock === req) wakeLock = null; // refused (for example battery saver): play on without it
+      });
+    wakeLock = req;
+  } else if (!want && wakeLock) {
+    const lock = wakeLock;
+    wakeLock = null;
+    if (typeof lock.release === 'function') lock.release().catch(() => {});
+  }
 }
 
 /** Online status line: your seat, the connection, the opponent's presence. */
@@ -11765,7 +12221,7 @@ function renderPlayers() {
   const st = session.state;
   const set = (id, c, top) => {
     const el = byId(id);
-    el.className = `pside ${c}${!st.result && st.turn === c ? ' active' : ''}`;
+    el.className = `pside prow ${c}${!st.result && st.turn === c ? ' active' : ''}`;
     el.innerHTML = sideHtml(c, top);
   };
   // you are at the bottom, whichever colour you play (the board itself is never turned: a1 stays bottom-left)
@@ -11978,6 +12434,12 @@ function exportButtons() {
 }
 
 function renderActions() {
+  renderActionsInner();
+  // phones: a question with its answers ("Resign?") takes the whole control bar
+  byId('mactions').parentElement.classList.toggle('asking', Boolean(byId('mactions').querySelector('.ask')));
+}
+
+function renderActionsInner() {
   if (puzzleView) return renderPuzzleActions();
   const el = byId('mactions');
   const over = Boolean(session.state.result);
@@ -12083,7 +12545,9 @@ function renderBanner() {
     el.innerHTML =
       `<div class="bcard wait"><h2>${t('online.waitTitle')}</h2><p>${t(session.listed ? 'online.waitPublic' : 'online.waitText')}</p>` +
       `<div class="linkrow"><input id="gamelink" readonly value="${escapeAttr(gameUrl(online.id))}" aria-label="${escapeAttr(t('btn.copyLink'))}">` +
-      `<button type="button" class="primary" id="bn-copy">${t('btn.copyLink')}</button></div></div>`;
+      `<button type="button" class="primary" id="bn-copy">${t('btn.copyLink')}</button>` +
+      (typeof navigator !== 'undefined' && navigator.share ? `<button type="button" id="bn-share">${t('btn.shareLink')}</button>` : '') +
+      `</div></div>`;
     return;
   }
   if (!st.result || dismissedBannerPly === st.plies) {
@@ -12145,9 +12609,9 @@ function defaultHint() {
   if (online && session.localPlayer === 'spectator') return t('hint.spectator');
   if (waitingForOpponent()) return t('online.waitTitle');
   if (online && st.turn !== session.localPlayer) return t('hint.opponentTurn');
-  if (selection) return t('hint.selected');
+  if (selection) return t(touchFirst() ? 'hint.selectedTouch' : 'hint.selected');
   if (st.reserve[st.turn] === 0) return t('hint.noDisks.' + st.turn);
-  return t('hint.default');
+  return t(touchFirst() ? 'hint.defaultTouch' : 'hint.default');
 }
 
 function towerText(sq, stack) {
@@ -12211,7 +12675,8 @@ function onBoardClick(e) {
     return;
   }
   const sq = cellEl.dataset.sq;
-  const diskEl = e.target.closest('.disk');
+  // a tap on a touch screen takes the whole tower (disks are too thin to tap one); the stepper sets the number
+  const diskEl = lastPointer === 'touch' ? null : e.target.closest('.disk');
   const level = diskEl ? Number(diskEl.dataset.level) : null;
   const stack = st.cells[squareIndex(sq, st.config.size)];
   setNotice('');
@@ -12224,7 +12689,7 @@ function onBoardClick(e) {
     const h = stack.length;
     const count = level === null ? h : h - level;
     if (selection && selection.from === sq) {
-      selection = selection.count === count ? null : { from: sq, count };
+      selection = selection.count === count || lastPointer === 'touch' ? null : { from: sq, count };
       render();
       return;
     }
@@ -12270,6 +12735,8 @@ function setCount(n) {
 }
 
 function showOverlay(id, visible = true) {
+  setMenu(false);
+  if (movesSheet) setMovesSheet(false);
   for (const o of OVERLAYS) byId(o).hidden = !(visible && o === id);
   syncLobby();
   if (session) {
@@ -12296,6 +12763,11 @@ function onKeyDown(e) {
   const tag = e.target && e.target.tagName;
   if (anyOverlayOpen()) {
     if (e.key === 'Escape') closeOverlays();
+    return;
+  }
+  if (e.key === 'Escape' && (movesSheet || document.querySelector('.top.menuopen'))) {
+    setMenu(false);
+    setMovesSheet(false);
     return;
   }
   if (tag === 'INPUT' && e.target.type === 'number') return;
@@ -12351,7 +12823,24 @@ function rematchClick(what) {
 
 function bindEvents() {
   const board = byId('board');
+  board.addEventListener('pointerdown', (e) => (lastPointer = e.pointerType || 'mouse'));
   board.addEventListener('click', onBoardClick);
+  // phones: the menu button (Lobby, Settings, Rules), the Moves sheet and the disk stepper
+  byId('btn-menu').addEventListener('click', (e) => {
+    e.stopPropagation();
+    setMenu(!document.querySelector('.top.menuopen'));
+  });
+  document.addEventListener('click', (e) => {
+    if (document.querySelector('.top.menuopen') && !e.target.closest('#btn-menu')) setMenu(false);
+  });
+  byId('moves-toggle').addEventListener('click', () => setMovesSheet(!movesSheet));
+  byId('sheetback').addEventListener('click', () => setMovesSheet(false));
+  byId('step-down').addEventListener('click', () => selection && setCount(Math.max(1, selection.count - 1)));
+  byId('step-up').addEventListener('click', () => selection && setCount(selection.count + 1));
+  byId('step-cancel').addEventListener('click', () => setCount(0));
+  document.addEventListener('visibilitychange', () => {
+    if (session) syncWakeLock();
+  });
   board.addEventListener('mouseover', onBoardHover);
   board.addEventListener('mouseleave', () => {
     hoverSquare = null;
@@ -12508,6 +12997,7 @@ function bindEvents() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.id === 'bn-copy') copyLink();
+    else if (b.id === 'bn-share') shareLink();
     else if (b.dataset.rm) rematchClick(b.dataset.rm);
     else if (b.id === 'bn-watch' && session.next) goToGame(session.next, false);
     else if (b.id === 'bn-new') newGameAgain();
