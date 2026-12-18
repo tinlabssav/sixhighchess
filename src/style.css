@@ -147,7 +147,6 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
 .seg label { flex: 1; min-width: 110px; }
 .seg span { display: block; text-align: center; border: 1px solid var(--line); border-radius: var(--r); padding: 7px 10px; }
 .seg input:checked + span { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-#levelSet .seg label { min-width: 84px; }
 /* milestone 8: "Computer is thinking…" in the status line */
 .thinking { animation: thinking 1.4s ease-in-out infinite; }
 @keyframes thinking { 50% { opacity: 0.45; } }
@@ -163,8 +162,8 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 @media (max-width: 1100px) {
   .stage { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
   .rightcol { display: contents; }
-  #side-top { order: 1; } .boardcol { order: 2; } #side-bottom { order: 3; } .movespanel { order: 4; }
-  .pside, .movespanel { max-width: 760px; width: 100%; margin: 0 auto; }
+  #side-top { order: 1; } .boardcol { order: 2; } #side-bottom { order: 3; } .movespanel { order: 4; } .homepanel { order: 3; }
+  .pside, .movespanel, .homepanel { max-width: 760px; width: 100%; margin: 0 auto; }
   .boardwrap { width: min(100%, 100vw - 32px); min-width: 0; }
   .clock { font-size: 40px; }
   .app { padding: 12px 16px 20px; }
@@ -360,3 +359,46 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .pzhand .rrow { flex: 1 1 100%; }
 .pzhand .disc { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--white-edge); background: var(--white); }
 .pzhand.r .disc { background: var(--red); border-color: #6f1b25; }
+
+/* The front page: the board as decoration, five boxes in the right column (no move list, status or square line) */
+.wordmark a { color: inherit; text-decoration: none; }
+.wordmark a:hover { color: #fff; }
+.wordmark a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.app:not(.home) .homepanel { display: none; }
+.app.home .pside, .app.home .movespanel, .app.home #status, .app.home #hint { display: none; }
+.app.home #board { pointer-events: none; }
+.homepanel { display: flex; flex-direction: column; gap: 10px; }
+.homebox {
+  display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 78px; padding: 14px 18px; text-align: left;
+  border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--r); background: var(--panel); cursor: pointer;
+}
+.homebox b { font: 600 26px/1 var(--title); font-synthesis: none; letter-spacing: 0.04em; text-transform: uppercase; }
+.homebox small { color: var(--muted); font-size: 13.5px; }
+.homebox:hover { border-color: var(--muted); border-left-color: var(--accent); background: var(--panel-2); }
+.homebox:hover small { color: var(--ink); }
+
+/* Compact windows: an X to close; the game windows lay their rows out as label | control */
+.xbtn { flex: none; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); font-size: 15px; line-height: 1; cursor: pointer; }
+.xbtn:hover { border-color: var(--muted); }
+.plainbtn { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 14px; cursor: pointer; }
+.plainbtn:hover { border-color: var(--muted); }
+.card.small { width: min(420px, 100%); }
+.card h2 label { cursor: default; }
+.card.ngcard { width: min(620px, 100%); overflow: hidden; gap: 12px; padding: 18px 22px; }
+.ngbody { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 10px 16px; align-items: center; overflow-y: auto; min-height: 0; margin: 0 -4px; padding: 2px 4px; }
+.ngrow { display: contents; }
+.nglabel { font-weight: 600; font-size: 14px; max-width: 118px; line-height: 1.25; overflow-wrap: break-word; hyphens: auto; }
+.ngctl { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ngctl.field { flex-direction: row; }
+.ngbody .seg label { min-width: 0; }
+.ngbody .seg span { padding: 6px 8px; }
+.ngbody .seg.tseg { gap: 4px; }
+.ngbody .seg.tseg label { flex: 1 1 auto; }
+.ngbody .seg.tseg span { white-space: nowrap; padding: 6px 4px; }
+.ngbody p.muted.small { margin: 0; }
+.ngbody p:empty { display: none; }
+.customtime { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+@media (max-width: 560px) {
+  .ngbody { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .nglabel { margin-top: 8px; }
+}

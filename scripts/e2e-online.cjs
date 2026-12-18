@@ -6,6 +6,9 @@
 // Separate browser contexts play the roles of a normal window, a private window and a spectator. Milestone 7: a
 // finished game opened in a fresh private window (replay), Copy/Download game, and Load game in the offline page.
 // Puzzles: the puzzle screen, a solved puzzle, a wrong move, hint, solution, progress after a reload, review mode.
+// Front page: the first-visit "Your name" window (and that links skip it), the five boxes and their windows (rows,
+// closing by X, Esc and a click outside, remembered values, heights in German and Russian), the title and N returning
+// to the front page (with a confirmation during a local game), the puzzles' hint steps and the arrow key default.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -43,9 +46,20 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   const moveCount = (p, n) => p.waitForFunction((k) => document.querySelectorAll('#moves .mv').length === k, n);
   const step = (s) => console.log('ok -', s);
   const names = (p) => p.$$eval('#side-top .pname, #side-bottom .pname', (els) => els.map((e) => e.textContent));
-  /** Sets "Your name" in Settings, as a person would (the New game window, open at the start, is closed first). */
+  /** Closes the first-visit "Your name" window if it is open (X), keeping the guest name it shows. */
+  const dismissName = async (p) => {
+    if (await p.isVisible('#namepop')) await p.click('#namepop-close');
+  };
+  /** Opens a front page box's window (from the front page). */
+  const openBox = async (p, kind) => {
+    await dismissName(p);
+    await p.click(`[data-home="${kind}"]`);
+    await p.waitForSelector('#newgame:not([hidden])');
+  };
+  const visibleRows = (p) => p.$$eval('#ngbody .ngrow', (els) => els.filter((e) => !e.hidden).map((e) => e.dataset.field));
+  /** Sets "Your name" in Settings, as a person would (the first-visit name window is closed first). */
   const setName = async (p, name) => {
-    if (await p.isVisible('#newgame')) await p.click('#newgame-close');
+    await dismissName(p);
     await p.click('#btn-settings');
     await p.fill('#playerName', name);
     await p.press('#playerName', 'Tab');
@@ -55,22 +69,81 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   // offline single-file page: local only
   const F = await page('file');
   await F.goto('file://' + path.resolve(__dirname, '../dist/index.html'));
-  await F.waitForSelector('#newgame:not([hidden])');
-  assert.ok(await F.isHidden('#whereSet'));
+  await F.waitForSelector('#namepop:not([hidden])');
+  assert.match(await F.inputValue('#popName'), /^Guest\d{4}$/); // the generated guest name, ready to edit
+  await F.keyboard.press('Escape');
+  assert.ok(await F.isHidden('#namepop'));
+  assert.ok(await F.isHidden('#newgame')); // the New game window no longer opens by itself
+  assert.match(await F.getAttribute('.app', 'class'), /\bhome\b/);
+  assert.deepEqual(await F.$$eval('[data-home]', (els) => els.filter((e) => !e.hidden).map((e) => e.dataset.home)), ['puzzles', 'computer', 'local']);
+  assert.ok(await F.isHidden('#btn-lobby'));
+  assert.ok(await F.isHidden('#status'));
+  assert.ok(await F.isHidden('.movespanel'));
+  await F.reload();
+  await F.waitForSelector('.app.home');
+  assert.ok(await F.isHidden('#namepop')); // dismissed once: not again
+  await openBox(F, 'local');
+  assert.equal(await F.textContent('#newgame-title'), 'Play Local Game');
+  assert.deepEqual(await visibleRows(F), ['mode', 'time', 'size']);
+  assert.ok(await F.isVisible('#btn-loadgame'));
   await F.click('#btn-start');
+  assert.doesNotMatch(await F.getAttribute('.app', 'class'), /\bhome\b/);
   await click(F, 'a1');
   await click(F, 'b1');
   assert.equal(await moves(F), '+a1 +b1');
-  step('the offline page plays locally and offers no online game');
+  step('the offline page: the name window once, a front page without the online boxes, a local game from its window');
+
+  // the title and N go back to the front page; during a local game they ask first
+  await F.click('#btn-home');
+  await F.waitForSelector('#leavegame:not([hidden])');
+  await F.click('#leavegame-cancel');
+  assert.equal(await moves(F), '+a1 +b1');
+  await F.keyboard.press('n');
+  await F.waitForSelector('#leavegame:not([hidden])');
+  await F.click('#btn-leavegame');
+  await F.waitForSelector('.app.home');
+  await F.keyboard.press('n'); // already there: nothing happens
+  assert.ok(await F.isHidden('#leavegame'));
+  step('the title and N return to the front page, after "Leave this game?" while a local game is in progress');
+
+  // the windows remember their values (per window); Custom shows the base and increment
+  await openBox(F, 'local');
+  await F.check('input[name="mode"][value="sixth"]', { force: true });
+  assert.deepEqual(await visibleRows(F), ['mode', 'points', 'time', 'size']);
+  await F.fill('#winPoints', '4');
+  await F.check('input[name="tpreset"][value="custom"]', { force: true });
+  assert.ok(await F.isVisible('#customTime'));
+  await F.fill('#baseText', '7');
+  await F.press('#baseText', 'Tab');
+  await F.check('input[name="size"][value="4"]', { force: true });
+  await F.click('#btn-start');
+  assert.equal(await F.$$eval('.cell', (els) => els.length), 16);
+  assert.match(await F.textContent('#side-top'), /0 \/ 4/);
+  await F.click('#btn-home'); // no move yet: no question
+  await F.waitForSelector('.app.home');
+  await openBox(F, 'local');
+  assert.ok(await F.isChecked('input[name="mode"][value="sixth"]'));
+  assert.equal(await F.inputValue('#winPoints'), '4');
+  assert.ok(await F.isChecked('input[name="tpreset"][value="custom"]'));
+  assert.equal(await F.inputValue('#baseText'), '7');
+  assert.ok(await F.isChecked('input[name="size"][value="4"]'));
+  await F.click('#newgame-close');
+  await openBox(F, 'computer'); // another window keeps its own values
+  assert.ok(await F.isChecked('input[name="mode"][value="basic"]'));
+  assert.ok(await F.isChecked('input[name="tpreset"][value="unlimited"]'));
+  await F.keyboard.press('Escape');
+  assert.ok(await F.isHidden('#newgame'));
+  step('each window remembers its own last values, including a custom time control');
 
   // milestone 8: against the computer, in the offline page (the bot's Web Worker comes from the page's own code)
   const CB = await page('computer');
   await CB.goto('file://' + path.resolve(__dirname, '../dist/index.html'));
-  await CB.waitForSelector('#newgame:not([hidden])');
-  await CB.check('input[name="opponent"][value="computer"]');
-  assert.ok(await CB.isVisible('#levelSet'));
-  await CB.check('input[name="botLevel"][value="beginner"]');
-  await CB.check('input[name="color"][value="r"]');
+  await openBox(CB, 'computer');
+  assert.equal(await CB.textContent('#newgame-title'), 'Play against Computer');
+  assert.deepEqual(await visibleRows(CB), ['mode', 'level', 'color', 'time', 'size']);
+  assert.ok(await CB.isHidden('#btn-loadgame'));
+  await CB.check('input[name="botLevel"][value="beginner"]', { force: true });
+  await CB.check('input[name="color"][value="r"]', { force: true });
   await CB.click('#btn-start');
   assert.deepEqual(await names(CB), ['Computer (Beginner)', 'Red']);
   for (let i = 0; i < 3; i++) {
@@ -84,9 +157,35 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   await CB.click('#btn-takeback'); // takes back the last move and the computer's reply
   await moveCount(CB, 4);
   const saved = await CB.evaluate(() => JSON.parse(localStorage.getItem('turrifex.settings.v1')));
-  assert.equal(saved.opponent, 'computer');
-  assert.equal(saved.botLevel, 'beginner');
+  assert.equal(saved.newGame.computer.level, 'beginner');
+  assert.equal(saved.newGame.computer.color, 'r');
   step('a game against the computer (Beginner): the thinking indicator shows, replies arrive, take-back removes two moves');
+
+  // settings saved by the old page: moved to version 2 once (Up = fewer disks), a typed name counts as confirmed,
+  // and the old New game choices become the windows' first values
+  const O = await page('old-settings');
+  await O.goto('file://' + path.resolve(__dirname, '../dist/index.html'));
+  await O.evaluate(() => localStorage.setItem('turrifex.settings.v1', JSON.stringify({ arrowUpMore: true, name: 'Régi', mode: 'sixth', winPoints: 5, size: 4, unlimited: false, baseMin: 3, incSec: 2 })));
+  await O.reload();
+  await O.waitForSelector('.app.home');
+  assert.ok(await O.isHidden('#namepop'));
+  const up = await O.evaluate(() => JSON.parse(localStorage.getItem('turrifex.settings.v1')));
+  assert.equal(up.settingsVersion, 2);
+  assert.equal(up.arrowUpMore, false);
+  await O.click('#btn-settings');
+  await O.click('#btn-gamesettings');
+  assert.ok(await O.isChecked('input[name="arrows"][value="fewer"]'));
+  assert.match(await O.textContent('#gamesettings'), /Up: fewer disks, Down: more/);
+  await O.keyboard.press('Escape');
+  await openBox(O, 'local');
+  assert.ok(await O.isChecked('input[name="mode"][value="sixth"]'));
+  assert.equal(await O.inputValue('#winPoints'), '5');
+  assert.ok(await O.isChecked('input[name="size"][value="4"]'));
+  assert.ok(await O.isChecked('input[name="tpreset"][value="3+2"]'));
+  await O.keyboard.press('Escape');
+  await O.click('#btn-rules');
+  assert.match(await O.textContent('#rules-body'), /↓ adds a disk and ↑ takes one away/);
+  step('old saved settings: moved to "Up: fewer disks" once, the name kept as confirmed, the old choices carried into the windows');
 
   // Puzzles: solve one, a wrong move is taken back, hint, show solution, progress survives a reload, review mode,
   // and the offline page has puzzles of its own
@@ -110,24 +209,48 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
     };
     const P = await page('puzzles');
     await P.goto(BASE + '/');
-    await P.waitForSelector('#newgame:not([hidden])');
-    await P.click('#newgame-close');
-    await P.click('#btn-puzzles');
+    await dismissName(P);
+    await P.click('[data-home="puzzles"]');
     await P.waitForFunction(() => /#puzzle\/[0-9a-f]{10}$/.test(location.href));
-    assert.match(await P.innerText('#status'), /to move: (build a King in \d moves?|find the only move that does not lose)$/);
-    step('the Puzzles button opens a puzzle with its task, at an address with the puzzle id');
+    assert.match(await P.innerText('#status'), /^(Red|White) to move$/); // only whose turn it is: the goal is a hint
+    assert.ok(!/King|lose/.test(await P.innerText('.puzzlepanel')));
+    assert.ok(await P.isVisible('.movespanel')); // the usual game panels instead of the front page boxes
+    assert.ok(await P.isHidden('#home'));
+    step('the Puzzles box opens a puzzle showing only whose turn it is, at an address with the puzzle id');
 
     await P.goto(`${BASE}/#puzzle/${winP.id}`);
     await P.waitForFunction((id) => location.hash === '#puzzle/' + id, winP.id);
-    await P.waitForFunction(() => document.querySelector('#status').textContent.includes('build a King in'));
+    await P.waitForFunction(() => /to move$/.test(document.querySelector('#status').textContent));
     const start = puzzleState(winP);
+    // arrow keys (settings version 2): Up takes a disk away from the selection, Down adds it back
+    const tall = legalMoves(start).find((m) => m.type === 'move' && m.count >= 2); // a tower of two or more disks
+    if (tall) {
+      const h = await P.$$eval(`.cell[data-sq="${tall.from}"] .disk`, (els) => els.length);
+      await P.click(`.cell[data-sq="${tall.from}"] rect.sq`, { force: true, position: { x: 30, y: 8 } });
+      assert.equal(await P.$$eval('.disk.sel', (els) => els.length), h);
+      await P.keyboard.press('ArrowUp');
+      assert.equal(await P.$$eval('.disk.sel', (els) => els.length), h - 1);
+      await P.keyboard.press('ArrowDown');
+      assert.equal(await P.$$eval('.disk.sel', (els) => els.length), h);
+      await P.keyboard.press('Escape');
+      step('arrow keys by default: Up selects one disk fewer, Down one more');
+    }
     const wrong = legalMoves(start).map((m) => formatMove(start, m)).find((n) => n !== winP.line[0]);
     await playMove(P, wrong);
     await P.waitForFunction(() => document.querySelector('#notice').textContent === 'That is not it. Try again.');
+    assert.match(await P.innerText('#status'), /^(Red|White) to move$/); // a wrong move does not give the goal away
     await moveCount(P, 1); // shown for a moment...
     await moveCount(P, 0); // ...then taken back
+    assert.equal(await P.textContent('[data-pz="hint"]'), 'Hint');
+    await P.click('[data-pz="hint"]');
+    await P.waitForFunction(() => /to move: build a King in \d moves?$/.test(document.querySelector('#status').textContent));
+    assert.match(await P.innerText('.puzzlepanel'), /build a King in/);
+    assert.equal(await P.$$eval('.hintring', (e) => e.length), 0);
+    assert.equal(await P.textContent('[data-pz="hint"]'), 'Second hint');
+    assert.equal(await P.evaluate((id) => JSON.parse(localStorage.getItem('turrifex.puzzles.v1')).hints[id], winP.id), 1);
     await P.click('[data-pz="hint"]');
     assert.match(await P.innerText('#notice'), /^Hint: (move the tower on [a-e][1-5]|place a disk from your hand)\.$/);
+    assert.ok(await P.isDisabled('[data-pz="hint"]'));
     if (/tower/.test(await P.innerText('#notice'))) assert.equal(await P.$$eval('.hintring', (e) => e.length), 1);
     for (let i = 0; i < winP.line.length; i += 2) {
       await playMove(P, winP.line[i]);
@@ -142,8 +265,9 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
     const prog = await P.evaluate(() => JSON.parse(localStorage.getItem('turrifex.puzzles.v1')));
     assert.equal(prog.solved[winP.id], true);
     assert.equal(prog.attempts[winP.id], 1);
+    assert.equal(prog.hints[winP.id], 2); // the goal, then the tower
     assert.match(await P.innerText('.pzprog'), /^[1-9]\d* of \d+ solved/);
-    step('progress (solved puzzles and attempts) is kept in the browser and survives a reload');
+    step('progress (solved puzzles, attempts and hint steps) is kept in the browser and survives a reload');
 
     await P.goto(`${BASE}/#puzzle/${other.id}`);
     await P.waitForFunction((id) => location.hash === '#puzzle/' + id, other.id);
@@ -151,6 +275,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
     await moveCount(P, other.line.length);
     await P.waitForFunction(() => document.querySelector('#status').textContent === 'Solution shown');
     assert.equal(await P.evaluate((id) => Boolean(JSON.parse(localStorage.getItem('turrifex.puzzles.v1')).solved[id]), other.id), false);
+    assert.equal(await P.evaluate((id) => JSON.parse(localStorage.getItem('turrifex.puzzles.v1')).hints[id], other.id), 3);
     await P.click('#banner [data-pz="next"]');
     await P.waitForFunction((id) => !location.hash.endsWith(id), other.id);
     step('Show solution plays the solution through and the puzzle does not count as solved; Next opens another');
@@ -168,31 +293,90 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
     await FP.goto('file://' + path.resolve(__dirname, '../dist/index.html') + '#puzzles');
     await FP.waitForFunction(() => /#puzzle\/[0-9a-f]{10}$/.test(location.href));
     assert.match(await FP.innerText('#status'), /to move/);
-    step('the offline page opens puzzles of its own (embedded)');
+    assert.ok(await FP.isHidden('#namepop')); // opened through a puzzle link: no name window, though it is a first visit
+    step('the offline page opens puzzles of its own (embedded); a puzzle link skips the name window');
   }
 
-  // names: a refused name is explained and not saved; a valid one is saved
+  // names: the first-visit window refuses a reserved name with a message and saves a valid one on Enter
   const A = await page('A');
   await A.goto(BASE + '/');
-  await A.waitForSelector('#newgame:not([hidden])');
-  await A.click('#newgame-close');
+  await A.waitForSelector('#namepop:not([hidden])');
+  assert.equal(await A.evaluate(() => document.activeElement.id), 'popName');
+  await A.fill('#popName', 'Admin');
+  await A.press('#popName', 'Enter');
+  assert.equal(await A.textContent('#popNameMsg'), 'This name is reserved. Choose another one.');
+  assert.ok(await A.isVisible('#namepop'));
+  await A.fill('#popName', '  Bálint ');
+  await A.press('#popName', 'Enter');
+  await A.waitForSelector('#namepop', { state: 'hidden' });
+  const savedA = await A.evaluate(() => JSON.parse(localStorage.getItem('turrifex.settings.v1')));
+  assert.equal(savedA.name, 'Bálint');
+  assert.equal(savedA.nameSeen, true);
+  await A.reload();
+  await A.waitForSelector('.app.home');
+  assert.ok(await A.isHidden('#namepop'));
   await A.click('#btn-settings');
+  assert.equal(await A.inputValue('#playerName'), 'Bálint');
   assert.equal(await A.textContent('#nameHint'), 'Your name is visible to your opponent and to spectators.');
+  assert.ok(await A.isHidden('input[name="size"]')); // board size is chosen in the game windows only
   await A.fill('#playerName', 'Admin');
   await A.press('#playerName', 'Tab');
   assert.equal(await A.textContent('#nameMsg'), 'This name is reserved. Choose another one.');
-  await A.fill('#playerName', '  Bálint ');
-  await A.press('#playerName', 'Tab');
-  assert.match(await A.textContent('#nameMsg'), /^Saved/);
-  assert.equal(await A.inputValue('#playerName'), 'Bálint');
   await A.click('#settings-close');
-  const savedA = await A.evaluate(() => JSON.parse(localStorage.getItem('turrifex.settings.v1')));
-  assert.equal(savedA.name, 'Bálint');
-  step('Settings: "Your name" refuses a reserved name with a message and saves a valid one');
+  step('"Your name" on the first visit: a reserved name is refused, Enter saves a valid one, the window does not return; Settings still changes it');
+
+  // the four game windows: their rows, and closing by X, Esc and a click outside
+  const expectRows = {
+    classic: ['time', 'size', 'who', 'color'],
+    marathon: ['points', 'time', 'size', 'who', 'color'],
+    computer: ['mode', 'level', 'color', 'time', 'size'],
+    local: ['mode', 'time', 'size'],
+  };
+  const closers = ['x', 'esc', 'outside'];
+  let ci = 0;
+  for (const [kind, rows] of Object.entries(expectRows)) {
+    for (let k = 0; k < 3; k++) {
+      await openBox(A, kind);
+      assert.deepEqual(await visibleRows(A), rows, kind);
+      const how = closers[ci++ % 3];
+      if (how === 'x') await A.click('#newgame-close');
+      else if (how === 'esc') await A.keyboard.press('Escape');
+      else await A.mouse.click(5, 5); // the dimmed page outside the window
+      await A.waitForSelector('#newgame', { state: 'hidden' });
+    }
+  }
+  assert.ok(await A.isVisible('.app.home'));
+  step('the four game windows show their own rows and close with X, Esc and a click outside');
+
+  // no window is taller than the screen, at 1024x600 in German and Russian (the longest texts), nor needs scrolling
+  for (const lang of ['de', 'ru']) {
+    await A.setViewportSize({ width: 1024, height: 600 });
+    await A.click('#btn-settings');
+    await A.check(`input[name="lang"][value="${lang}"]`, { force: true });
+    await A.click('#settings-close');
+    for (const kind of Object.keys(expectRows)) {
+      await openBox(A, kind);
+      if (kind !== 'classic') await A.check('input[name="mode"][value="sixth"]', { force: true }).catch(() => {});
+      await A.check('input[name="tpreset"][value="custom"]', { force: true }); // the tallest form: custom time shown
+      const m = await A.evaluate(() => {
+        const card = document.querySelector('#newgame .card');
+        const body = document.querySelector('#ngbody');
+        return { h: card.getBoundingClientRect().height, vh: innerHeight, scroll: body.scrollHeight - body.clientHeight };
+      });
+      assert.ok(m.h <= m.vh - 32, `${lang} ${kind}: ${m.h}px in ${m.vh}px`);
+      assert.ok(m.scroll <= 1, `${lang} ${kind}: the window's body scrolls by ${m.scroll}px`);
+      await A.keyboard.press('Escape');
+    }
+  }
+  await A.setViewportSize({ width: 1200, height: 820 });
+  await A.click('#btn-settings');
+  await A.check('input[name="lang"][value="en"]', { force: true });
+  await A.click('#settings-close');
+  step('every game window fits a 1024x600 screen in German and Russian without scrolling');
 
   // create
-  await A.click('#btn-new');
-  await A.check('input[name="where"][value="online"]', { force: true });
+  await openBox(A, 'classic');
+  assert.equal(await A.textContent('#newgame-title'), 'Play Classic');
   await A.check('input[name="color"][value="r"]', { force: true });
   assert.equal(await A.textContent('#btn-start'), 'Create and copy link');
   await A.click('#btn-start');
@@ -226,10 +410,21 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   await moveCount(A, 2);
   step('moves reach the other player; moving out of turn is refused');
 
+  // the title leaves an online game without asking; the seat stays, so the link puts the player back in it
+  await A.click('#btn-home');
+  await A.waitForSelector('.app.home');
+  assert.ok(await A.isHidden('#leavegame'));
+  assert.equal(new URL(A.url()).pathname, '/');
+  await A.goto(url);
+  await A.waitForFunction(() => /You play Red/.test(document.querySelector('#netbar').textContent));
+  await moveCount(A, 2);
+  step('the title leaves an online game at once and the seat is kept');
+
   const C = await page('C');
   await C.goto(url);
   await C.waitForSelector('.board');
   assert.match(await C.textContent('#netbar'), /You are watching/);
+  assert.ok(await C.isHidden('#namepop')); // a first visit through a game link: no name window
   assert.equal(await C.innerHTML('#mactions'), '');
   assert.deepEqual(await names(C), ['Ελένη', 'Bálint']);
   await A.waitForFunction(() => document.querySelector('#netbar').textContent.includes('1 spectator'));
@@ -321,18 +516,18 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   // abort before the second move: no result, no rematch
   const E1 = await page('E1');
   await E1.goto(BASE + '/');
-  await E1.check('input[name="where"][value="online"]', { force: true });
+  await openBox(E1, 'classic'); // the name window was closed with X: its guest name stays
   await E1.click('#btn-start');
   await E1.waitForURL(/\/g\//);
   const E2 = await page('E2');
   await E2.goto(E1.url());
   await E2.waitForSelector('.board');
-  // nobody set a name here: the first online game made a guest name and saved it
+  // nobody chose a name here: the guest name the first-visit window showed was saved and is used
   await E1.waitForFunction(() => /^Guest\d{4}$/.test(document.querySelector('#side-bottom .pname').textContent));
   const guest = await E1.textContent('#side-bottom .pname');
   assert.equal((await E1.evaluate(() => JSON.parse(localStorage.getItem('turrifex.settings.v1')))).name, guest);
   assert.equal(await E2.textContent('#side-top .pname'), guest);
-  step('without a chosen name, the first online game uses a saved guest name such as Guest4821');
+  step('without a chosen name, online games use the saved guest name such as Guest4821');
   await E1.waitForSelector('#banner', { state: 'hidden' });
   await E1.click('#btn-abort');
   await E1.click('[data-abort="yes"]');
@@ -353,6 +548,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   V.on('websocket', (ws) => sockets.push(ws.url()));
   await V.goto(url);
   await V.waitForSelector('#banner:not([hidden])');
+  assert.ok(await V.isHidden('#namepop')); // a replay link: no name window
   assert.match(await V.textContent('#netbar'), /^Replay\s*Classic · Unlimited · \d{4}-\d{2}-\d{2}$/);
   assert.equal(await V.textContent('#banner .bcard h2'), 'White wins');
   assert.equal(await V.textContent('#banner .bcard p'), 'Red resigned.');
@@ -408,8 +604,9 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   await A2.close();
   step('a player opening the finished game sees the same result and moves, with export');
 
-  // import in the offline single-file page: refused texts change nothing; a good one opens as a replay
-  await F.click('#btn-new');
+  // import in the offline single-file page (Play Local Game, "Load game from text or file"): refused texts change
+  // nothing; a good one opens as a replay
+  await openBox(F, 'local');
   await F.click('#btn-loadgame');
   await F.fill('#loadText', '<html><body><script>window.__pwned=1</script></body></html>');
   await F.click('#btn-load');
@@ -423,8 +620,8 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   await F.setInputFiles('#loadFile', { name: 'evil.txt', mimeType: 'text/plain', buffer: Buffer.from(copied.replace('Red: Bálint', 'Red: <img src=x onerror=alert(1)>')) });
   await F.waitForFunction(() => document.querySelector('#load-error').textContent.includes('missing or damaged'));
   await F.click('#loadgame-close');
-  assert.equal(await moves(F), '+a1 +b1'); // the local game is untouched
-  await F.click('#btn-new');
+  assert.match(await F.getAttribute('.app', 'class'), /\bhome\b/); // still the front page: nothing was loaded
+  await openBox(F, 'local');
   await F.click('#btn-loadgame');
   await F.setInputFiles('#loadFile', { name: 'game.txt', mimeType: 'text/plain', buffer: Buffer.from(copied) });
   await F.waitForSelector('#loadgame', { state: 'hidden' });
@@ -451,9 +648,10 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   // timed game lost on time by the server alarm, with nobody sending anything
   const T1 = await page('T1');
   await T1.goto(BASE + '/');
-  await T1.check('input[name="where"][value="online"]', { force: true });
+  await openBox(T1, 'classic');
   await T1.check('input[name="color"][value="r"]', { force: true });
-  await T1.uncheck('#unlimited', { force: true });
+  assert.ok(await T1.isHidden('#customTime'));
+  await T1.check('input[name="tpreset"][value="custom"]', { force: true }); // Custom shows base and increment
   await T1.fill('#baseText', '1/4');
   await T1.press('#baseText', 'Tab');
   await T1.fill('#incText', '0');
@@ -474,6 +672,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
 
   // ---------- lobby (milestone 6) ----------
   const openLobby = async (p) => {
+    await dismissName(p);
     if (await p.isVisible('#newgame')) await p.click('#newgame-close');
     await p.click('#btn-lobby');
     await p.waitForSelector('#lobby:not([hidden])');
@@ -488,9 +687,9 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   assert.equal(await E.textContent('#lobby-bot'), 'Play against the computer');
   await E.click('#lobby-bot');
   await E.waitForSelector('#newgame:not([hidden])');
-  assert.ok(await E.isChecked('input[name="opponent"][value="computer"]'));
-  assert.ok(await E.isChecked('input[name="where"][value="local"]'));
-  step('an empty lobby has a "Play against the computer" button that opens New game with the computer chosen');
+  assert.equal(await E.textContent('#newgame-title'), 'Play against Computer');
+  assert.ok(await E.isHidden('#lobby'));
+  step('an empty lobby has a "Play against the computer" button that opens the Play against Computer window');
 
   // P creates a public game from the lobby's Create game button
   const P = await page('P');
@@ -498,7 +697,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   await setName(P, 'Pál');
   await openLobby(P);
   await P.click('#lobby-create');
-  assert.ok(await P.isChecked('input[name="where"][value="online"]'));
+  assert.equal(await P.textContent('#newgame-title'), 'Play Classic');
   assert.ok(await P.isChecked('input[name="who"][value="public"]'));
   assert.equal(await P.textContent('#btn-start'), 'Create and list');
   await P.click('#btn-start');
@@ -506,10 +705,6 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   const pUrl = P.url();
   await P.waitForSelector('.bcard.wait');
   assert.match(await P.textContent('#banner'), /Your game is listed in the lobby/);
-  // the New game button still starts from "Only people with the link"
-  await P.click('#btn-new');
-  assert.ok(await P.isChecked('input[name="who"][value="link"]'));
-  await P.click('#newgame-close');
   // the creator, still on the game page, sees the game marked as theirs, with Cancel
   await openLobby(P);
   await P.waitForSelector('#seeks tr.mine');
@@ -615,9 +810,9 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   await home.goto(BASE + '/');
   assert.ok((await home.getAttribute('meta[name="description"]', 'content')).length > 50);
   assert.equal(await home.evaluate(() => document.fonts.check('600 20px "Turrifex Title"', 'TURRIFEX')), true);
-  await home.check('input[name="opponent"][value="computer"]');
-  await home.check('input[name="botLevel"][value="beginner"]');
-  await home.check('input[name="color"][value="r"]');
+  await openBox(home, 'computer');
+  await home.check('input[name="botLevel"][value="beginner"]', { force: true });
+  await home.check('input[name="color"][value="r"]', { force: true });
   await home.click('#btn-start');
   await click(home, 'c3');
   await moveCount(home, 2); // the computer's Web Worker (from a blob: URL) answered under the security policy
@@ -643,7 +838,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   // a fresh game between RP (red) and RQ (white)
   const RP = await page('RP');
   await RP.goto(BASE + '/');
-  await RP.check('input[name="where"][value="online"]', { force: true });
+  await openBox(RP, 'classic');
   await RP.check('input[name="color"][value="r"]', { force: true });
   await RP.click('#btn-start');
   await RP.waitForURL(/\/g\/[a-z2-9]{12}$/);

@@ -22,13 +22,11 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
 <div class="app">
   <header class="top">
     <div class="brand">
-      <h1 class="wordmark" data-i18n="app.name">Turrifex</h1>
+      <h1 class="wordmark"><a href="/" id="btn-home" data-i18n="app.name">Turrifex</a></h1>
       <span class="tag" data-i18n="tag">based on Six MaKING by József Dorsonczky</span>
     </div>
     <nav class="actions">
-      <button type="button" id="btn-new" data-i18n="btn.new">New game</button>
-      <button type="button" id="btn-lobby" data-i18n="btn.playOnline" hidden>Play online</button>
-      <button type="button" id="btn-puzzles" data-i18n="btn.puzzles">Puzzles</button>
+      <button type="button" id="btn-lobby" data-i18n="btn.lobby" hidden>Lobby</button>
       <button type="button" id="btn-settings" data-i18n="btn.settings">Settings</button>
       <button type="button" id="btn-rules" data-i18n="btn.rules">Rules</button>
     </nav>
@@ -47,6 +45,13 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
     </section>
 
     <aside class="rightcol">
+      <nav id="home" class="homepanel" data-i18n-aria="home.label">
+        <button type="button" class="homebox" data-home="classic"><b data-i18n="home.classic">Play Classic</b><small data-i18n="home.classic.sub"></small></button>
+        <button type="button" class="homebox" data-home="marathon"><b data-i18n="home.marathon">Play Marathon</b><small data-i18n="home.marathon.sub"></small></button>
+        <button type="button" class="homebox" data-home="puzzles"><b data-i18n="btn.puzzles">Puzzles</b><small data-i18n="home.puzzles.sub"></small></button>
+        <button type="button" class="homebox" data-home="computer"><b data-i18n="home.computer">Play against Computer</b><small data-i18n="home.computer.sub"></small></button>
+        <button type="button" class="homebox" data-home="local"><b data-i18n="home.local">Play Local Game</b><small data-i18n="home.local.sub"></small></button>
+      </nav>
       <div id="side-top" class="pside"></div>
       <div class="panel movespanel">
         <div class="mnav">
@@ -91,59 +96,77 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
 </section>
 
 <div id="newgame" class="overlay" hidden>
-  <div class="card" role="dialog" aria-labelledby="newgame-title">
-    <div class="cardhead"><h2 id="newgame-title" data-i18n="ng.title">New game</h2><button type="button" id="newgame-close" data-i18n="btn.close">Close</button></div>
-    <fieldset id="whereSet" hidden>
-      <legend data-i18n="ng.where">Players</legend>
-      <label class="opt"><input type="radio" name="where" value="local" checked><span><b data-i18n="ng.local">Local game</b><small data-i18n="ng.local.desc"></small></span></label>
-      <label class="opt"><input type="radio" name="where" value="online"><span><b data-i18n="ng.online">Online game</b><small data-i18n="ng.online.desc"></small></span></label>
-    </fieldset>
-    <fieldset id="oppSet">
-      <legend data-i18n="ng.opponent">Opponent</legend>
-      <label class="opt"><input type="radio" name="opponent" value="person" checked><span><b data-i18n="ng.opp.person">Another person on this screen</b></span></label>
-      <label class="opt"><input type="radio" name="opponent" value="computer"><span><b data-i18n="ng.opp.computer">Computer</b><small data-i18n="ng.opp.computer.desc"></small></span></label>
-    </fieldset>
-    <fieldset id="levelSet" hidden>
-      <legend data-i18n="ng.level">Level</legend>
-      <div class="seg">
-        <label><input type="radio" name="botLevel" value="beginner"><span data-i18n="bot.level.beginner">Beginner</span></label>
-        <label><input type="radio" name="botLevel" value="easy" checked><span data-i18n="bot.level.easy">Easy</span></label>
-        <label><input type="radio" name="botLevel" value="medium"><span data-i18n="bot.level.medium">Medium</span></label>
-        <label><input type="radio" name="botLevel" value="hard"><span data-i18n="bot.level.hard">Hard</span></label>
-      </div>
-    </fieldset>
-    <fieldset>
-      <legend data-i18n="ng.mode">Mode</legend>
-      <label class="opt"><input type="radio" name="mode" value="basic" checked><span><b data-i18n="mode.classic">Classic</b><small data-i18n="mode.classic.desc"></small></span></label>
-      <label class="opt"><input type="radio" name="mode" value="sixth"><span><b data-i18n="mode.marathon">Marathon</b><small data-i18n="mode.marathon.desc"></small></span></label>
-    </fieldset>
-    <div id="pointsRow" class="field" hidden>
-      <label for="winPoints" data-i18n="ng.points">Points to win</label>
-      <input type="number" id="winPoints" min="1" max="12" value="6">
+  <div class="card ngcard" role="dialog" aria-labelledby="newgame-title">
+    <div class="cardhead"><h2 id="newgame-title">New game</h2><button type="button" id="newgame-close" class="xbtn" data-i18n-title="btn.close">&#x2715;</button></div>
+    <div id="ngbody" class="ngbody">
+      <div class="ngrow" data-field="mode"><span class="nglabel" id="lbl-mode" data-i18n="ng.mode">Mode</span>
+        <div class="ngctl"><div class="seg" role="radiogroup" aria-labelledby="lbl-mode">
+          <label data-i18n-title="mode.classic.desc"><input type="radio" name="mode" value="basic" checked><span data-i18n="mode.classic">Classic</span></label>
+          <label data-i18n-title="mode.marathon.desc"><input type="radio" name="mode" value="sixth"><span data-i18n="mode.marathon">Marathon</span></label>
+        </div></div></div>
+      <div class="ngrow" data-field="points"><label class="nglabel" for="winPoints" data-i18n="ng.points">Points to win</label>
+        <div class="ngctl field"><input type="number" id="winPoints" min="1" max="12" value="6"></div></div>
+      <div class="ngrow" data-field="level"><span class="nglabel" id="lbl-level" data-i18n="ng.level">Level</span>
+        <div class="ngctl"><div class="seg" role="radiogroup" aria-labelledby="lbl-level">
+          <label><input type="radio" name="botLevel" value="beginner"><span data-i18n="bot.level.beginner">Beginner</span></label>
+          <label><input type="radio" name="botLevel" value="easy" checked><span data-i18n="bot.level.easy">Easy</span></label>
+          <label><input type="radio" name="botLevel" value="medium"><span data-i18n="bot.level.medium">Medium</span></label>
+          <label><input type="radio" name="botLevel" value="hard"><span data-i18n="bot.level.hard">Hard</span></label>
+        </div></div></div>
+      <div class="ngrow" data-field="time"><span class="nglabel" id="lbl-time" data-i18n="set.time">Time control</span>
+        <div class="ngctl" id="timeSet"><div class="seg tseg" role="radiogroup" aria-labelledby="lbl-time">
+          <label><input type="radio" name="tpreset" value="unlimited" checked><span data-i18n="ng.unlimited">Unlimited</span></label>
+          <label><input type="radio" name="tpreset" value="1+0"><span>1+0</span></label>
+          <label><input type="radio" name="tpreset" value="3+2"><span>3+2</span></label>
+          <label><input type="radio" name="tpreset" value="5+3"><span>5+3</span></label>
+          <label><input type="radio" name="tpreset" value="10+0"><span>10+0</span></label>
+          <label><input type="radio" name="tpreset" value="15+10"><span>15+10</span></label>
+          <label><input type="radio" name="tpreset" value="custom"><span data-i18n="ng.custom">Custom</span></label>
+        </div>
+        <div id="customTime" class="customtime" hidden>
+          <div class="trow"><label for="baseText" data-i18n="set.base"></label><input type="range" id="baseRange" min="0" max="39" step="1" value="8"><input type="text" id="baseText" inputmode="decimal" size="4" autocomplete="off"></div>
+          <div class="trow"><label for="incText" data-i18n="set.inc"></label><input type="range" id="incRange" min="0" max="32" step="1" value="3"><input type="text" id="incText" inputmode="decimal" size="4" autocomplete="off"></div>
+          <p class="muted small" data-i18n="set.timeNote"></p>
+        </div></div></div>
+      <div class="ngrow" data-field="size"><span class="nglabel" id="lbl-size" data-i18n="set.board">Board</span>
+        <div class="ngctl"><div class="seg" role="radiogroup" aria-labelledby="lbl-size">
+          <label><input type="radio" name="size" value="5" checked><span data-i18n="set.board5"></span></label>
+          <label><input type="radio" name="size" value="4"><span data-i18n="set.board4"></span></label>
+        </div></div></div>
+      <div class="ngrow" data-field="who"><span class="nglabel" id="lbl-who" data-i18n="ng.who">Who can join</span>
+        <div class="ngctl"><div class="seg" role="radiogroup" aria-labelledby="lbl-who">
+          <label><input type="radio" name="who" value="public"><span data-i18n="ng.who.public">Anyone (listed in the lobby)</span></label>
+          <label><input type="radio" name="who" value="link" checked><span data-i18n="ng.who.link">Only people with the link</span></label>
+        </div></div></div>
+      <div class="ngrow" data-field="color"><span class="nglabel" id="lbl-color" data-i18n="ng.color">Your colour</span>
+        <div class="ngctl"><div class="seg" role="radiogroup" aria-labelledby="lbl-color">
+          <label><input type="radio" name="color" value="random" checked><span data-i18n="ng.color.random">Random</span></label>
+          <label><input type="radio" name="color" value="r"><span data-i18n="color.r">Red</span></label>
+          <label><input type="radio" name="color" value="w"><span data-i18n="color.w">White</span></label>
+        </div><p class="muted small" id="colorNote"></p></div></div>
     </div>
-    <fieldset id="timeSet">
-      <legend data-i18n="set.time">Time control</legend>
-      <label class="check"><input type="checkbox" id="unlimited" checked> <span data-i18n="set.unlimited"></span></label>
-      <div class="trow"><label for="baseText" data-i18n="set.base"></label><input type="range" id="baseRange" min="0" max="39" step="1" value="8"><input type="text" id="baseText" inputmode="decimal" size="4" autocomplete="off"></div>
-      <div class="trow"><label for="incText" data-i18n="set.inc"></label><input type="range" id="incRange" min="0" max="32" step="1" value="3"><input type="text" id="incText" inputmode="decimal" size="4" autocomplete="off"></div>
-      <p class="muted small" data-i18n="set.timeNote"></p>
-    </fieldset>
-    <fieldset id="colorSet" hidden>
-      <legend data-i18n="ng.color">Your colour</legend>
-      <div class="seg">
-        <label><input type="radio" name="color" value="random" checked><span data-i18n="ng.color.random">Random</span></label>
-        <label><input type="radio" name="color" value="r"><span data-i18n="color.r">Red</span></label>
-        <label><input type="radio" name="color" value="w"><span data-i18n="color.w">White</span></label>
-      </div>
-      <p class="muted small" id="colorNote" data-i18n="ng.color.note"></p>
-    </fieldset>
-    <fieldset id="whoSet" hidden>
-      <legend data-i18n="ng.who">Who can join</legend>
-      <label class="opt"><input type="radio" name="who" value="link" checked><span><b data-i18n="ng.who.link">Only people with the link</b></span></label>
-      <label class="opt"><input type="radio" name="who" value="public"><span><b data-i18n="ng.who.public">Anyone (listed in the lobby)</b></span></label>
-    </fieldset>
     <p id="ng-error" class="ngerror" role="alert"></p>
-    <div class="row"><button type="button" class="linkbtn quiet" id="btn-loadgame" data-i18n="btn.loadGame">Load game</button><button type="button" class="primary" id="btn-start">Start game</button></div>
+    <div class="row"><button type="button" class="linkbtn quiet" id="btn-loadgame" data-i18n="btn.loadFromText">Load game from text or file</button><button type="button" class="primary" id="btn-start">Start game</button></div>
+  </div>
+</div>
+
+<div id="namepop" class="overlay" hidden>
+  <div class="card small" role="dialog" aria-labelledby="namepop-title">
+    <div class="cardhead"><h2 id="namepop-title"><label for="popName" data-i18n="set.name">Your name</label></h2><button type="button" id="namepop-close" class="xbtn" data-i18n-title="btn.close">&#x2715;</button></div>
+    <form id="namepop-form" class="namefield" autocomplete="off" novalidate>
+      <input type="text" id="popName" maxlength="80" autocomplete="nickname" spellcheck="false" dir="auto" enterkeyhint="done" aria-describedby="popNameHint popNameMsg">
+      <p id="popNameMsg" class="namemsg" role="status"></p>
+      <p id="popNameHint" class="muted small" data-i18n="name.popHint"></p>
+      <div class="row"><button type="submit" class="primary" data-i18n="btn.save">Save</button></div>
+    </form>
+  </div>
+</div>
+
+<div id="leavegame" class="overlay" hidden>
+  <div class="card small" role="alertdialog" aria-labelledby="leavegame-title" aria-describedby="leavegame-text">
+    <div class="cardhead"><h2 id="leavegame-title" data-i18n="leave.title">Leave this game?</h2><button type="button" id="leavegame-close" class="xbtn" data-i18n-title="btn.close">&#x2715;</button></div>
+    <p id="leavegame-text" data-i18n="leave.text"></p>
+    <div class="row"><button type="button" id="leavegame-cancel" class="plainbtn" data-i18n="btn.cancel" data-autofocus>Cancel</button><button type="button" class="primary" id="btn-leavegame" data-i18n="leave.yes">Leave game</button></div>
   </div>
 </div>
 
@@ -159,7 +182,7 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
 
 <div id="lobby" class="overlay" hidden>
   <div class="card wide" role="dialog" aria-labelledby="lobby-title">
-    <div class="cardhead"><h2 id="lobby-title" data-i18n="lobby.title">Play online</h2><button type="button" id="lobby-close" data-i18n="btn.close">Close</button></div>
+    <div class="cardhead"><h2 id="lobby-title" data-i18n="btn.lobby">Lobby</h2><button type="button" id="lobby-close" data-i18n="btn.close">Close</button></div>
     <p id="lobby-status" class="lobbystatus" role="status"></p>
     <section class="lobbysec">
       <h3 data-i18n="lobby.playNow">Play now</h3>
@@ -235,14 +258,6 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
       <p id="nameMsg" class="namemsg" role="status"></p>
       <p id="nameHint" class="muted small" data-i18n="set.nameHint"></p>
     </fieldset>
-    <fieldset>
-      <legend data-i18n="set.board">Board</legend>
-      <div class="seg">
-        <label><input type="radio" name="size" value="5" checked><span data-i18n="set.board5"></span></label>
-        <label><input type="radio" name="size" value="4"><span data-i18n="set.board4"></span></label>
-      </div>
-    </fieldset>
-    <p class="muted small" data-i18n="set.note"></p>
     <button type="button" class="linkbtn quiet" id="btn-gamesettings" data-i18n="btn.gameSettings">Game settings</button>
   </div>
 </div>

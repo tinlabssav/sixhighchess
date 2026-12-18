@@ -9,7 +9,9 @@ import { exportGameText, parseGameText, gameRecordFrom, gameRecordOfSession, gam
 import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl, nearestIndex, parseNumber } from './clock.js';
 import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage, errorKey } from './i18n.js';
 import { isAborted } from './protocol.js';
-import { readStoredSettings, writeStoredSettings, opponentSettings, upgradeSettings, SETTINGS_VERSION } from './storage.js';
+import { readStoredSettings, writeStoredSettings, upgradeSettings, SETTINGS_VERSION } from './storage.js';
+import { NEW_GAME_KINDS, NEW_GAME_FIELDS, NEW_GAME_ONLINE, TIME_CUSTOM, cleanNewGame, newGameTime, newGameConfig, newGameSettings } from './new-game.js';
+import { HOME_BOXES, namePopupWanted } from './front-page.js';
 import { checkName, guestName } from './names.js';
 import { LOBBY_PRESETS, lobbyPreset } from './lobby-protocol.js';
 import { LobbyConnection, lobbyToken } from './lobby-client.js';
@@ -34,11 +36,13 @@ const DISK = {
   r: { top: '#dc4a55', side: '#a52c37', edge: '#6f1b25' },
   w: { top: '#f8f5ee', side: '#c9c2af', edge: '#8c8571' },
 };
-// mode, winPoints, where, onlineColor, opponent, botLevel, botColor: chosen in "New game". size, firstPlayer, drawOnThreefold, language, name: chosen in "Settings".
-// firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
-// name: the player's name for online games (null until the first online game, which makes a guest name such as Guest4821).
-const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: false, where: 'local', onlineColor: 'random', name: null, opponent: 'person', botLevel: 'easy', botColor: 'random', settingsVersion: SETTINGS_VERSION };
-const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal'];
+// language, name: chosen in "Settings"; firstPlayer, drawOnThreefold, arrowUpMore: in "Settings, Game settings".
+// newGame: what each game window of the front page remembers (new-game.js: mode, target score, board size, time control,
+// colour, who can join, level). firstPlayer is for local games only: online, red always moves first.
+// name: the player's name for online games (a guest name such as Guest4821 until one is chosen); nameSeen: the browser
+// has a confirmed name (saved, or the "Your name" window dismissed), so that window does not open again.
+const DEFAULT_SETTINGS = { firstPlayer: 'r', drawOnThreefold: true, language: null, arrowUpMore: false, name: null, nameSeen: false, newGame: null, settingsVersion: SETTINGS_VERSION };
+const OVERLAYS = ['newgame', 'namepop', 'leavegame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal'];
 const LIFT = 26; // how far selected disks rise above the tower
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -59,6 +63,7 @@ let online = null; // { id, conn, status } while an online game is open
 let lastPosition = ''; // online: selection is cleared only when the shown position changes
 let lobby = null; // while the "Play online" window is open: see openLobby()
 let replayView = null; // milestone 7: { id: game id or null, imported } while a ReplaySession is shown
+let homeView = false; // the front page is shown: the board in its starting position (decoration) and the five boxes
 let openTicket = 0; // grows whenever another game is opened, so a late answer from the server is ignored
 
 const byId = (id) => document.getElementById(id);
@@ -97,19 +102,12 @@ function loadSettings() {
   if (stored) s = { ...s, ...stored };
   if (raw && stored.settingsVersion !== raw.settingsVersion) writeStoredSettings(browserStorage(), stored);
   if (!isSupportedLanguage(s.language)) s.language = detectLanguage(typeof navigator !== 'undefined' ? navigator.language : 'en');
-  if (s.mode !== 'basic' && s.mode !== 'sixth') s.mode = 'basic';
-  if (s.size !== 4 && s.size !== 5) s.size = 5;
   if (s.firstPlayer !== 'r' && s.firstPlayer !== 'w') s.firstPlayer = 'r';
-  s.winPoints = Math.max(1, Math.min(12, parseInt(s.winPoints, 10) || 6));
   s.drawOnThreefold = s.drawOnThreefold !== false; // default: three-fold repetition is a draw
   s.arrowUpMore = s.arrowUpMore === true; // default (settings version 2): Up selects fewer disks, Down more
-  s.unlimited = s.unlimited !== false; // default: no clocks
-  s.baseMin = BASE_MINUTES[nearestIndex(BASE_MINUTES, Number(s.baseMin))];
-  s.incSec = INCREMENT_SECONDS[nearestIndex(INCREMENT_SECONDS, Number(s.incSec))];
-  if (s.baseMin === 0 && s.incSec === 0) s.incSec = 1;
-  if (s.where !== 'online') s.where = 'local';
-  if (!['random', 'r', 'w'].includes(s.onlineColor)) s.onlineColor = 'random';
-  Object.assign(s, opponentSettings(s)); // opponent, botLevel, botColor (milestone 8)
+  // each game window's remembered values; the first time, from the old single New game window's settings
+  s.newGame = newGameSettings(s);
+  s.nameSeen = s.nameSeen === true;
   const name = checkName(s.name);
   s.name = name.ok ? name.name : null; // a stored name that is no longer valid is replaced by a new guest name when needed
   return s;
@@ -144,8 +142,9 @@ function commitName() {
     return;
   }
   input.value = r.name;
-  if (r.name !== settings.name) {
+  if (r.name !== settings.name || !settings.nameSeen) {
     settings.name = r.name;
+    settings.nameSeen = true; // a confirmed name: the first-visit "Your name" window does not open
     saveSettings();
   }
   msg.textContent = t('set.nameSaved');
@@ -184,61 +183,82 @@ function writeForms() {
     if (el) el.checked = true;
   };
   set('lang', settings.language);
-  set('size', settings.size);
   set('first', settings.firstPlayer);
-  set('mode', settings.mode);
   set('arrows', settings.arrowUpMore ? 'more' : 'fewer');
-  set('where', settings.where);
-  set('opponent', settings.opponent);
-  set('botLevel', settings.botLevel);
-  colorContext = settings.where === 'online' ? 'online' : 'computer';
-  set('color', settings.where === 'online' ? settings.onlineColor : settings.botColor);
   byId('threefold').checked = settings.drawOnThreefold;
   byId('playerName').value = settings.name || '';
   byId('nameMsg').textContent = '';
-  byId('winPoints').value = settings.winPoints;
-  byId('pointsRow').hidden = settings.mode !== 'sixth';
-  byId('unlimited').checked = settings.unlimited;
+}
+
+// ------------------------------------------------------------------------------------------------
+// The game windows of the front page (new-game.js): Play Classic and Play Marathon (online), Play against Computer,
+// Play Local Game. One window element shows the rows of the chosen kind, in its order; each kind remembers its values.
+// ------------------------------------------------------------------------------------------------
+
+let ngKind = 'local'; // the window that is open (or was open last)
+let ngForm = cleanNewGame('local', null); // its values while it is open; saved for its kind on Start
+
+const checkRadio = (name, value) => {
+  const el = document.querySelector(`input[name="${name}"][value="${value}"]`);
+  if (el) el.checked = true;
+};
+
+/** Opens the window of `kind` with its remembered values, changed by `overrides` (the lobby's Create game: "Anyone"). */
+function openNewGame(kind, overrides = {}) {
+  ngKind = NEW_GAME_KINDS.includes(kind) ? kind : 'local';
+  ngForm = cleanNewGame(ngKind, { ...settings.newGame[ngKind], ...overrides });
+  const body = byId('ngbody');
+  const fields = NEW_GAME_FIELDS[ngKind];
+  for (const row of body.querySelectorAll('.ngrow')) row.hidden = !fields.includes(row.dataset.field);
+  for (const f of fields) {
+    const row = body.querySelector(`.ngrow[data-field="${f}"]`);
+    if (row) body.append(row); // the rows in this window's order
+  }
+  byId('btn-loadgame').hidden = !fields.includes('load');
+  checkRadio('mode', ngForm.mode);
+  checkRadio('size', ngForm.size);
+  checkRadio('who', ngForm.who);
+  checkRadio('color', ngForm.color);
+  checkRadio('botLevel', ngForm.level);
+  checkRadio('tpreset', ngForm.time);
+  byId('winPoints').value = ngForm.winPoints;
+  byId('ng-error').textContent = '';
   writeTimeFields();
+  updateNewGameForm();
+  showOverlay('newgame');
+}
+
+/** The parts of the window that follow its values: title, target score (Marathon only), custom time, notes, button. */
+function updateNewGameForm() {
+  const fields = NEW_GAME_FIELDS[ngKind];
+  byId('newgame-title').textContent = t('home.' + ngKind);
+  byId('ngbody').querySelector('.ngrow[data-field="points"]').hidden = !(fields.includes('points') && ngForm.mode === 'sixth');
+  byId('customTime').hidden = ngForm.time !== TIME_CUSTOM;
+  const isOnline = NEW_GAME_ONLINE[ngKind];
+  byId('colorNote').textContent = isOnline ? t('ng.color.note') : t('ng.color.botNote', { first: colourName(settings.firstPlayer) });
+  const btn = byId('btn-start');
+  if (!btn.disabled) btn.textContent = t(isOnline ? (ngForm.who === 'public' ? 'btn.createPublic' : 'btn.createOnline') : 'btn.start');
+}
+
+/** A choice in the window (radio buttons) changed. */
+function onNewGameChange(e) {
+  const el = e.target;
+  if (el.name === 'mode') ngForm.mode = el.value === 'sixth' ? 'sixth' : 'basic';
+  else if (el.name === 'size') ngForm.size = Number(el.value) === 4 ? 4 : 5;
+  else if (el.name === 'who') ngForm.who = el.value;
+  else if (el.name === 'color') ngForm.color = el.value;
+  else if (el.name === 'botLevel') ngForm.level = el.value;
+  else if (el.name === 'tpreset') ngForm.time = el.value;
+  else return;
   updateNewGameForm();
 }
 
-let colorContext = 'online'; // which saved colour the colour buttons show: 'online' (onlineColor) or 'computer' (botColor)
-
-/**
- * New game window: the Local / Online choice (only when served by our server), the opponent of a local game (another
- * person or the computer, with its level), the colour choice (online and against the computer), the button text.
- */
-function updateNewGameForm() {
-  const can = onlineAvailable();
-  byId('whereSet').hidden = !can;
-  byId('btn-lobby').hidden = !can;
-  const isOnline = can && checkedValue('where') === 'online';
-  const isBot = !isOnline && checkedValue('opponent') === 'computer';
-  byId('oppSet').hidden = isOnline;
-  byId('levelSet').hidden = !isBot;
-  byId('colorSet').hidden = !isOnline && !isBot;
-  const context = isOnline ? 'online' : 'computer';
-  if (context !== colorContext) {
-    // the two colour choices are remembered separately
-    colorContext = context;
-    const el = document.querySelector(`input[name="color"][value="${isOnline ? settings.onlineColor : settings.botColor}"]`);
-    if (el) el.checked = true;
-  }
-  byId('colorNote').textContent = isOnline ? t('ng.color.note') : t('ng.color.botNote', { first: colourName(settings.firstPlayer) });
-  byId('whoSet').hidden = !isOnline;
-  const isPublic = isOnline && checkedValue('who') === 'public';
-  const btn = byId('btn-start');
-  if (!btn.disabled) btn.textContent = t(isPublic ? 'btn.createPublic' : isOnline ? 'btn.createOnline' : 'btn.start');
-}
-
+/** The custom time control's sliders and fields (shown when "Custom" is chosen). */
 function writeTimeFields() {
-  byId('baseRange').value = nearestIndex(BASE_MINUTES, settings.baseMin);
-  byId('incRange').value = nearestIndex(INCREMENT_SECONDS, settings.incSec);
-  byId('baseText').value = formatBase(settings.baseMin);
-  byId('incText').value = String(settings.incSec);
-  for (const id of ['baseRange', 'incRange', 'baseText', 'incText']) byId(id).disabled = settings.unlimited;
-  byId('timeSet').classList.toggle('off', settings.unlimited);
+  byId('baseRange').value = nearestIndex(BASE_MINUTES, ngForm.baseMin);
+  byId('incRange').value = nearestIndex(INCREMENT_SECONDS, ngForm.incSec);
+  byId('baseText').value = formatBase(ngForm.baseMin);
+  byId('incText').value = String(ngForm.incSec);
 }
 
 // 0 + 0 is not allowed: the value that was not just changed gives way.
@@ -247,25 +267,33 @@ function setTime(baseMin, incSec, changed) {
     if (changed === 'base') incSec = 1;
     else baseMin = 0.25;
   }
-  settings.baseMin = baseMin;
-  settings.incSec = incSec;
-  saveSettings();
+  ngForm.baseMin = baseMin;
+  ngForm.incSec = incSec;
   writeTimeFields();
 }
 
-function clockOption() {
-  return settings.unlimited ? null : clockConfig(settings.baseMin, settings.incSec);
+/** Start game / Create: remembers the window's values for its kind, then starts the game (or creates it online). */
+function startNewGame() {
+  const kind = ngKind;
+  const v = cleanNewGame(kind, { ...ngForm, winPoints: byId('winPoints').value });
+  settings.newGame[kind] = v;
+  saveSettings();
+  const cfg = newGameConfig(kind, v, settings);
+  const tc = newGameTime(v);
+  const clock = tc ? clockConfig(tc.baseMin, tc.incSec) : null;
+  if (NEW_GAME_ONLINE[kind]) {
+    createAndOpen(cfg, clock, v);
+    return;
+  }
+  if (kind === 'computer') {
+    const human = v.color === 'random' ? (randomUnit() < 0.5 ? 'r' : 'w') : v.color;
+    startGame(cfg, null, clock, { human, level: v.level });
+  } else startGame(cfg, null, clock);
+  closeOverlays();
 }
 
-function gameConfig() {
-  return {
-    mode: settings.mode,
-    size: settings.size,
-    firstPlayer: settings.firstPlayer,
-    winPoints: settings.winPoints,
-    drawOnThreefold: settings.drawOnThreefold,
-  };
-}
+/** A plain local game for placeholders (behind a puzzle that is loading, after leaving a game in some cases). */
+const plainConfig = () => ({ mode: 'basic', size: 5, firstPlayer: settings.firstPlayer, winPoints: 6, drawOnThreefold: settings.drawOnThreefold });
 
 // ------------------------------------------------------------------------------------------------
 // Language
@@ -281,6 +309,7 @@ function applyStaticText() {
     el.title = t(el.dataset.i18nTitle);
     el.setAttribute('aria-label', el.title);
   });
+  document.querySelectorAll('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
   updateNewGameForm();
   renderRules();
 }
@@ -369,7 +398,7 @@ function changeLanguage(code) {
  * A local game; `clock` (default: the chosen time control) is null for "Play on from here", which is untimed.
  * `bot` ({human, level}) makes it a game against the computer (milestone 8).
  */
-function startGame(config, restore, clock = clockOption(), bot = null) {
+function startGame(config, restore, clock = null, bot = null) {
   leaveOnline();
   session = bot ? new BotSession(config, { clock, human: bot.human, level: bot.level }) : new LocalSession(config, { clock });
   if (restore && Array.isArray(restore.moves)) {
@@ -433,9 +462,13 @@ function goToGame(id, keepToken) {
   startOnline(id);
 }
 
-/** Closes the online game or replay, if one is open. toRoot: also change the address back to "/". */
+/**
+ * Closes the online game or replay, if one is open, the puzzle screen and the front page. toRoot: also change the
+ * address back to "/". An online game's seat stays this browser's (its token is kept), so its link leads back to it.
+ */
 function leaveOnline(toRoot = true) {
   openTicket++;
+  homeView = false;
   leavePuzzles();
   const atGame = Boolean(online || (replayView && replayView.id));
   if (online) online.conn.stop();
@@ -639,17 +672,19 @@ function onServerEvent(msg) {
   }
 }
 
-/** Creates an online game from the New game window (link-only: copies its link; public: listed in the lobby) and opens it. */
-async function createAndOpen() {
+/**
+ * Creates an online game from the Play Classic or Play Marathon window (link-only: copies its link; public: listed in
+ * the lobby) and opens it. cfg: the engine config, clock: the time control or null, v: the window's values.
+ */
+async function createAndOpen(cfg, clock, v) {
   const btn = byId('btn-start');
   btn.disabled = true;
   btn.textContent = t('online.creating');
   byId('ng-error').textContent = '';
-  const cfg = gameConfig();
-  const isPublic = checkedValue('who') === 'public';
+  const isPublic = v.who === 'public';
   try {
     const id = await createOnline(
-      { config: { mode: cfg.mode, winPoints: cfg.winPoints, size: cfg.size, drawOnThreefold: cfg.drawOnThreefold }, timeControl: clockOption(), color: settings.onlineColor },
+      { config: { mode: cfg.mode, winPoints: cfg.winPoints, size: cfg.size, drawOnThreefold: cfg.drawOnThreefold }, timeControl: clock, color: v.color },
       isPublic,
     );
     closeOverlays();
@@ -817,16 +852,9 @@ async function createInstead() {
   }
 }
 
-/** The lobby's Create game button: the New game window with Online and "Anyone" chosen. */
+/** The lobby's Create game button: the Play Classic window with "Anyone (listed in the lobby)" chosen. */
 function lobbyCreate() {
-  showOverlay('newgame');
-  const set = (name, value) => {
-    const el = document.querySelector(`input[name="${name}"][value="${value}"]`);
-    if (el) el.checked = true;
-  };
-  set('where', 'online');
-  set('who', 'public');
-  updateNewGameForm();
+  openNewGame('classic', { who: 'public' });
 }
 
 function renderLobby() {
@@ -1071,16 +1099,9 @@ function botDeliver() {
   if (!res.ok) setNotice(t('bot.error'));
 }
 
-/** "Play against the computer" in an empty lobby: the New game window with the computer chosen. */
+/** "Play against the computer" in an empty lobby: the Play against Computer window. */
 function openComputerChoice() {
-  const set = (name, value) => {
-    const el = document.querySelector(`input[name="${name}"][value="${value}"]`);
-    if (el) el.checked = true;
-  };
-  set('where', 'local');
-  set('opponent', 'computer');
-  showOverlay('newgame');
-  updateNewGameForm();
+  openNewGame('computer');
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1157,7 +1178,8 @@ async function openPuzzles(id = null) {
   if (!puzzlesKnown().length || (id && !puzzleList.some((p) => p.id === id))) {
     const wait = puzzleLoadFull();
     if (wait) {
-      byId('status').innerHTML = `<strong>${t('pz.loading')}</strong>`;
+      if (homeView) setNotice(t('pz.loading'), true); // the front page has no status line
+      else byId('status').innerHTML = `<strong>${t('pz.loading')}</strong>`;
       await wait;
     }
   } else puzzleLoadFull();
@@ -1446,10 +1468,102 @@ function onPuzzleClick(b) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// The front page (front-page.js): the board in its starting position as decoration and five boxes in the right column.
+// The title in the header and the key N come back here; a local game or one against the computer asks first.
+// ------------------------------------------------------------------------------------------------
+
+/** A local game or one against the computer has moves and no result: leaving it loses it. */
+const localGameInProgress = () =>
+  Boolean(session && !homeView && !online && !replayView && !puzzleView && session.moves.length > 0 && !session.finalState.result);
+
+/** Shows the front page at once (an online game is just left: its seat stays this browser's). */
+function showHome() {
+  leaveOnline();
+  session = new LocalSession(plainConfig());
+  homeView = true;
+  selection = null;
+  pulsePly = session.state.plies;
+  dismissedBannerPly = -1;
+  resignOpen = false;
+  abortOpen = false;
+  claimShown = '';
+  render();
+}
+
+/** The title or N: back to the front page, after a confirmation if a local or computer game is in progress. */
+function goHome() {
+  if (homeView) return;
+  if (localGameInProgress()) {
+    showOverlay('leavegame');
+    return;
+  }
+  closeOverlays();
+  showHome();
+}
+
+/** "New game" on a result card: the same kind of window again for a local or computer game, else the front page. */
+function newGameAgain() {
+  if (online || replayView || puzzleView) goHome();
+  else openNewGame(vsBot() ? 'computer' : 'local');
+}
+
+/** The front page boxes that need the server are left out of the offline single file, as is the Lobby button. */
+function showOnlineButtons() {
+  const can = onlineAvailable();
+  byId('btn-lobby').hidden = !can;
+  for (const box of document.querySelectorAll('[data-home]')) {
+    const def = HOME_BOXES.find((b) => b.id === box.dataset.home);
+    box.hidden = Boolean(def && def.online && !can);
+  }
+}
+
+function onHomeBox(id) {
+  if (id === 'puzzles') openPuzzles();
+  else openNewGame(id);
+}
+
+// "Your name" on the first visit (front-page.js, NAME_POPUP_FIRST_VISIT_ONLY): one field with the saved name, or a new
+// guest name. Enter (or Save) checks and saves it; X, Esc or a click outside keep the shown name. Either way the browser
+// then has a confirmed name (nameSeen) and the window does not open again; Settings still changes the name.
+
+function openNamePopup() {
+  const input = byId('popName');
+  input.value = myName(); // the saved name, or a guest name made (and saved) now
+  const msg = byId('popNameMsg');
+  msg.textContent = '';
+  msg.classList.remove('bad');
+  showOverlay('namepop');
+  input.focus();
+  input.select();
+}
+
+function markNameSeen() {
+  if (settings.nameSeen) return;
+  settings.nameSeen = true;
+  saveSettings();
+}
+
+function saveNamePopup() {
+  const msg = byId('popNameMsg');
+  const r = checkName(byId('popName').value);
+  if (!r.ok) {
+    msg.classList.add('bad');
+    msg.textContent = errText(r.code);
+    return;
+  }
+  settings.name = r.name;
+  settings.nameSeen = true;
+  saveSettings();
+  byId('playerName').value = r.name;
+  closeOverlays();
+}
+
+// ------------------------------------------------------------------------------------------------
 // Rendering
 // ------------------------------------------------------------------------------------------------
 
 function render() {
+  document.querySelector('.app').classList.toggle('home', homeView);
   renderNet();
   if (!session.state) {
     renderNotReady();
@@ -1457,6 +1571,12 @@ function render() {
   }
   computeDerived();
   renderBoard();
+  if (homeView) {
+    // the front page: the board is decoration; the status line, the square line and the game panels are hidden (CSS)
+    byId('banner').hidden = true;
+    byId('notice').textContent = noticeText;
+    return;
+  }
   if (puzzleView) renderPuzzlePanel();
   else renderPlayers();
   renderStatus();
@@ -1626,7 +1746,7 @@ function renderBoard() {
   const n = st.config.size;
   const S = n * CELL;
   const sixth = st.config.mode === 'sixth';
-  const canAct = !st.result && session.canMove(st.turn);
+  const canAct = !homeView && !st.result && session.canMove(st.turn); // the front page's board is decoration
   const canPlace = canAct && st.reserve[st.turn] > 0;
   const movable = new Set(legalNow.filter((m) => m.type === 'move').map((m) => m.from));
   const pulse = st.plies !== pulsePly;
@@ -2161,7 +2281,7 @@ function submitMove(move) {
 
 function onBoardClick(e) {
   const cellEl = e.target.closest('.cell');
-  if (!cellEl || !session) return;
+  if (!cellEl || !session || homeView) return;
   const st = session.state;
   if (st.result) return;
   if ((session.timed || online || vsBot() || puzzleView) && session.viewing) {
@@ -2211,6 +2331,7 @@ function onBoardClick(e) {
 }
 
 function onBoardHover(e) {
+  if (homeView) return;
   const cellEl = e.target.closest('.cell');
   const sq = cellEl ? cellEl.dataset.sq : null;
   if (sq === hoverSquare) return;
@@ -2240,7 +2361,8 @@ function showOverlay(id, visible = true) {
     else session.resume();
   }
   if (visible) {
-    const focusable = byId(id).querySelector('button.primary') || byId(id).querySelector('button');
+    const el = byId(id);
+    const focusable = el.querySelector('[data-autofocus]') || el.querySelector('button.primary') || el.querySelector('button');
     if (focusable) focusable.focus();
   }
 }
@@ -2248,6 +2370,7 @@ function showOverlay(id, visible = true) {
 const anyOverlayOpen = () => OVERLAYS.some((o) => !byId(o).hidden);
 const closeOverlays = () => {
   if (!byId('settings').hidden) commitName(); // a name typed but not yet confirmed (Esc or Close while in the field)
+  if (!byId('namepop').hidden) markNameSeen(); // X, Esc or a click outside: the shown (generated) name stays
   OVERLAYS.forEach((o) => (byId(o).hidden = true));
   syncLobby();
   if (session) session.resume();
@@ -2255,11 +2378,11 @@ const closeOverlays = () => {
 
 function onKeyDown(e) {
   const tag = e.target && e.target.tagName;
-  if (tag === 'INPUT' && e.target.type === 'number') return;
   if (anyOverlayOpen()) {
     if (e.key === 'Escape') closeOverlays();
     return;
   }
+  if (tag === 'INPUT' && e.target.type === 'number') return;
   if (!session) return;
   const k = e.key;
   const mod = e.ctrlKey || e.metaKey;
@@ -2282,7 +2405,7 @@ function onKeyDown(e) {
     }
   } else if (k === 'u' || k === 'U') session.undo();
   else if (k === 'r' || k === 'R') session.redo();
-  else if (k === 'n' || k === 'N') showOverlay('newgame');
+  else if (k === 'n' || k === 'N') goHome();
   else if (k === '?') showOverlay('rules');
   else if (k === 'ArrowLeft') {
     e.preventDefault();
@@ -2313,14 +2436,30 @@ function bindEvents() {
     if (session) byId('hint').textContent = defaultHint();
   });
 
-  byId('btn-new').addEventListener('click', () => {
-    showOverlay('newgame');
-    const link = document.querySelector('input[name="who"][value="link"]');
-    if (link) link.checked = true; // link-only unless chosen otherwise, every time
-    updateNewGameForm();
+  byId('btn-home').addEventListener('click', (e) => {
+    e.preventDefault(); // the link's address is "/", for a new tab; here the page changes without loading
+    goHome();
+  });
+  byId('home').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-home]');
+    if (b) onHomeBox(b.dataset.home);
   });
   byId('btn-lobby').addEventListener('click', () => showOverlay('lobby'));
-  byId('btn-puzzles').addEventListener('click', () => openPuzzles());
+  byId('namepop-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveNamePopup();
+  });
+  byId('popName').addEventListener('input', () => {
+    byId('popNameMsg').classList.remove('bad');
+    byId('popNameMsg').textContent = '';
+  });
+  byId('namepop-close').addEventListener('click', closeOverlays);
+  byId('leavegame-close').addEventListener('click', closeOverlays);
+  byId('leavegame-cancel').addEventListener('click', closeOverlays);
+  byId('btn-leavegame').addEventListener('click', () => {
+    closeOverlays();
+    showHome();
+  });
   // puzzle screen: its buttons (panel, actions, banner) and the difficulty choice
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-pz]');
@@ -2440,7 +2579,7 @@ function bindEvents() {
     if (b.id === 'bn-copy') copyLink();
     else if (b.dataset.rm) rematchClick(b.dataset.rm);
     else if (b.id === 'bn-watch' && session.next) goToGame(session.next, false);
-    else if (b.id === 'bn-new') showOverlay('newgame');
+    else if (b.id === 'bn-new') newGameAgain();
     else if (b.id === 'bn-lobby') showOverlay('lobby');
     else if (b.id === 'bn-copygame') copyGame();
     else if (b.id === 'bn-download') downloadGame();
@@ -2460,31 +2599,21 @@ function bindEvents() {
     if (b.dataset.net === 'reconnect') online.conn.reconnect();
     else if (b.dataset.net === 'claim') session.claimVictory();
     else if (b.dataset.net === 'watch' && session.next) goToGame(session.next, false);
-    else if (b.dataset.net === 'new') showOverlay('newgame');
-    else if (b.dataset.net === 'leave') {
-      startGame(gameConfig());
-      showOverlay('newgame');
-    }
+    else if (b.dataset.net === 'new' || b.dataset.net === 'leave') goHome();
   });
-  document.querySelectorAll('input[name="where"], input[name="color"], input[name="who"], input[name="opponent"]').forEach((el) => el.addEventListener('change', updateNewGameForm));
+  byId('newgame').addEventListener('change', onNewGameChange);
   window.addEventListener('popstate', () => {
     const m = GAME_PATH.exec(location.pathname);
     if (m && onlineAvailable()) {
       if ((!online || online.id !== m[1]) && !(replayView && replayView.id === m[1])) openGame(m[1]);
     } else if (online || (replayView && replayView.id)) {
       leaveOnline(false);
-      startGame(gameConfig());
+      showHome();
     }
   });
 
   // Settings: take effect immediately (language) or from the next new game (the rest) and are remembered.
   document.querySelectorAll('input[name="lang"]').forEach((el) => el.addEventListener('change', () => changeLanguage(el.value)));
-  document.querySelectorAll('input[name="size"]').forEach((el) =>
-    el.addEventListener('change', () => {
-      settings.size = Number(el.value);
-      saveSettings();
-        }),
-  );
   document.querySelectorAll('input[name="first"]').forEach((el) =>
     el.addEventListener('change', () => {
       settings.firstPlayer = el.value;
@@ -2496,56 +2625,24 @@ function bindEvents() {
     saveSettings();
     });
 
-  // Time control.
-  byId('unlimited').addEventListener('change', (e) => {
-    settings.unlimited = e.target.checked;
-    saveSettings();
-    writeTimeFields();
-    });
-  byId('baseRange').addEventListener('input', (e) => setTime(BASE_MINUTES[Number(e.target.value)], settings.incSec, 'base'));
-  byId('incRange').addEventListener('input', (e) => setTime(settings.baseMin, INCREMENT_SECONDS[Number(e.target.value)], 'inc'));
+  // The custom time control of a game window.
+  byId('baseRange').addEventListener('input', (e) => setTime(BASE_MINUTES[Number(e.target.value)], ngForm.incSec, 'base'));
+  byId('incRange').addEventListener('input', (e) => setTime(ngForm.baseMin, INCREMENT_SECONDS[Number(e.target.value)], 'inc'));
   byId('baseText').addEventListener('change', (e) => {
     const v = parseNumber(e.target.value);
-    setTime(Number.isNaN(v) ? settings.baseMin : BASE_MINUTES[nearestIndex(BASE_MINUTES, v)], settings.incSec, 'base');
+    setTime(Number.isNaN(v) ? ngForm.baseMin : BASE_MINUTES[nearestIndex(BASE_MINUTES, v)], ngForm.incSec, 'base');
   });
   byId('incText').addEventListener('change', (e) => {
     const v = parseNumber(e.target.value);
-    setTime(settings.baseMin, Number.isNaN(v) ? settings.incSec : INCREMENT_SECONDS[nearestIndex(INCREMENT_SECONDS, v)], 'inc');
+    setTime(ngForm.baseMin, Number.isNaN(v) ? ngForm.incSec : INCREMENT_SECONDS[nearestIndex(INCREMENT_SECONDS, v)], 'inc');
   });
 
-  // New game: mode and target score.
-  document.querySelectorAll('input[name="mode"]').forEach((el) =>
-    el.addEventListener('change', () => {
-      settings.mode = el.value;
-      byId('pointsRow').hidden = settings.mode !== 'sixth';
-    }),
-  );
-  byId('btn-start').addEventListener('click', () => {
-    settings.mode = checkedValue('mode') || 'basic';
-    settings.winPoints = Math.max(1, Math.min(12, parseInt(byId('winPoints').value, 10) || 6));
-    settings.where = onlineAvailable() && checkedValue('where') === 'online' ? 'online' : 'local';
-    if (settings.where === 'online') settings.onlineColor = checkedValue('color') || 'random';
-    else {
-      settings.opponent = checkedValue('opponent') === 'computer' ? 'computer' : 'person';
-      settings.botLevel = checkedValue('botLevel') || settings.botLevel;
-      if (settings.opponent === 'computer') settings.botColor = checkedValue('color') || 'random';
-    }
-    Object.assign(settings, opponentSettings(settings));
-    saveSettings();
-    if (settings.where === 'online') {
-      createAndOpen();
-      return;
-    }
-    if (settings.opponent === 'computer') {
-      const human = settings.botColor === 'random' ? (randomUnit() < 0.5 ? 'r' : 'w') : settings.botColor;
-      startGame(gameConfig(), null, clockOption(), { human, level: settings.botLevel });
-    } else startGame(gameConfig());
-    closeOverlays();
-  });
+  byId('btn-start').addEventListener('click', startNewGame);
 
   document.querySelectorAll('.overlay').forEach((ov) =>
     ov.addEventListener('mousedown', (e) => {
-      if (e.target === ov && ov.id !== 'newgame' && ov.id !== 'loadgame') closeOverlays();
+      // a click outside closes a window, except Load game (a pasted text would be lost)
+      if (e.target === ov && ov.id !== 'loadgame') closeOverlays();
     }),
   );
   document.addEventListener('keydown', onKeyDown);
@@ -2568,27 +2665,31 @@ function boot(data) {
   }, 100);
   writeForms();
   applyStaticText();
+  showOnlineButtons();
   const m = GAME_PATH.exec(location.pathname);
+  // opened through a link to something (a game or its replay, a puzzle, the admin page): no "Your name" window
+  const deepLink = Boolean((m && onlineAvailable()) || (isAdminPath(location.pathname) && onlineAvailable()) || PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles');
+  const restoring = Boolean(data && data.config && Array.isArray(data.moves));
   if (isAdminPath(location.pathname) && onlineAvailable()) {
     startAdmin(); // milestone 9: the admin page (the Worker serves /admin only when ADMIN_TOKEN is set)
   } else if (m && onlineAvailable()) {
     openGame(m[1]);
   } else if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles') {
-    startGame(gameConfig());
+    startGame(plainConfig());
     const pm = PUZZLE_HASH.exec(location.hash);
     openPuzzles(pm ? pm[1] : null);
-  } else if (data && data.config && Array.isArray(data.moves)) {
+  } else if (restoring) {
     startGame(data.config, data);
   } else {
-    startGame(gameConfig());
-    showOverlay('newgame');
+    showHome(); // the New game window no longer opens by itself
   }
+  if (namePopupWanted({ nameSeen: settings.nameSeen, deepLink, gameInProgress: restoring })) openNamePopup();
 }
 
 const hot = typeof window !== 'undefined' && window.claude && window.claude.hot;
 if (hot && hot.snapshot) {
   hot.snapshot(() =>
-    session && !online && !replayView && !puzzleView && !session.vsBot ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
+    session && !homeView && !online && !replayView && !puzzleView && !session.vsBot ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
   );
 }
 // In the computer opponent's Web Worker (milestone 8: it runs this same script) there is no page to start.
