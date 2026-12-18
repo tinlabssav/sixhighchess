@@ -6,7 +6,8 @@
 // Separate browser contexts play the roles of a normal window, a private window and a spectator. Milestone 7: a
 // finished game opened in a fresh private window (replay), Copy/Download game, and Load game in the offline page.
 // Puzzles: the puzzle screen, a solved puzzle, a wrong move answered by the opponent, Try again, a slower win, hint,
-// solution, progress after a reload, review mode.
+// solution, progress after a reload, review mode. Milestone 14: two profiles see each other's puzzle results after
+// finishing (never before), the leaderboard, Show my name off, Report, Delete my puzzle results.
 // Front page: the first-visit "Your name" window (and that links skip it), the five boxes and their windows (rows,
 // closing by X, Esc and a click outside, remembered values, heights in German and Russian), the title and N returning
 // to the front page (with a confirmation during a local game), the puzzles' hint steps and the arrow key default.
@@ -377,6 +378,115 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
     assert.match(await FP.innerText('#status'), /to move/);
     assert.ok(await FP.isHidden('#namepop')); // opened through a puzzle link: no name window, though it is a first visit
     step('the offline page opens puzzles of its own (embedded); a puzzle link skips the name window');
+    assert.equal(await FP.$$eval('[data-pz="leaderboard"]', (e) => e.length), 0);
+    assert.equal(await FP.innerText('#pzstats'), '');
+    assert.ok(await FP.isHidden('#puzzlesettings'));
+    step('milestone 14: the offline page shows no Leaderboard button, no stats and no puzzle settings');
+
+    // Milestone 14: two browser profiles solve the same puzzle; each sees the other's name only after finishing, and
+    // the leaderboard shows both. A medium win (2 points), not one of the puzzles used above.
+    const soc = file.puzzles.find((x) => x.type === 'win' && x.band === 'medium' && x.id !== winP.id && x.id !== other.id);
+    const stamp = String(Date.now() % 100000).padStart(5, '0');
+    const nameA = `Anna${stamp}`;
+    const nameB = `Bela${stamp}`;
+    const solveIn = async (p) => {
+      for (let i = 0; i < soc.line.length; i += 2) {
+        await playMove(p, soc.line[i]);
+        await moveCount(p, Math.min(i + 2, soc.line.length));
+      }
+      await p.waitForFunction(() => document.querySelector('#status').textContent === 'Solved');
+      await p.waitForFunction(() => /solved this puzzle|first to solve this puzzle/.test(document.querySelector('#pzstats').textContent), null, { timeout: 15000 });
+    };
+    const SA = await page('social-a');
+    await SA.goto(`${BASE}/#puzzle/${soc.id}`);
+    await SA.waitForFunction((id) => location.hash === '#puzzle/' + id, soc.id);
+    await setName(SA, nameA);
+    assert.equal(await SA.innerText('#pzstats'), '', 'nothing before finishing');
+    await solveIn(SA);
+    step(`first profile (${nameA}) solves the puzzle and gets the stats box`);
+
+    const SB = await page('social-b');
+    await SB.goto(`${BASE}/#puzzle/${soc.id}`);
+    await SB.waitForFunction((id) => location.hash === '#puzzle/' + id, soc.id);
+    await setName(SB, nameB);
+    await SB.click('#btn-settings');
+    assert.ok(await SB.isChecked('#puzzleNames'), 'Show my name in puzzle lists is on by default');
+    await SB.click('#settings-close');
+    await SB.waitForTimeout(800);
+    assert.equal(await SB.innerText('#pzstats'), '');
+    assert.ok(!(await SB.evaluate(() => document.body.innerText)).includes(nameA), 'no other name before finishing');
+    await solveIn(SB);
+    const statsB = await SB.innerText('#pzstats');
+    assert.match(statsB, /You and \d+ (other player|others) solved this puzzle/);
+    assert.ok(statsB.includes(nameA), `the other profile's name after finishing: ${statsB}`);
+    assert.match(statsB, /of them solved it without a hint/);
+    step('second profile sees nothing before finishing, then "You and N others solved this puzzle" with the first name');
+
+    await SB.click('#pzstats [data-leaderboard]');
+    await SB.waitForSelector('#leaderboard:not([hidden])');
+    const lbHas = (p, n) => p.waitForFunction((x) => [...document.querySelectorAll('#lb-body .pname')].some((e) => e.textContent === x), n, { timeout: 10000 });
+    await lbHas(SB, nameA);
+    await lbHas(SB, nameB);
+    await SB.click('label:has(input[name="lbperiod"][value="all"])');
+    await lbHas(SB, nameA);
+    await lbHas(SB, nameB);
+    assert.equal(await SB.$$eval('#lb-body tr.me .pname', (e) => e.map((x) => x.textContent).join()), nameB, 'own row highlighted');
+    await SB.keyboard.press('Escape');
+    await SA.click('[data-pz="leaderboard"]');
+    await lbHas(SA, nameB);
+    await SA.keyboard.press('Escape');
+    step('the leaderboard (This week and All time) shows both profiles; the Leaderboard button on the puzzle screen opens it');
+
+    // "Show my name" off: gone from the other's leaderboard, the player still sees their own rank
+    await SA.click('#btn-settings');
+    await SA.click('#puzzleNames');
+    await SA.click('#settings-close');
+    await SA.waitForTimeout(500);
+    await SB.click('[data-pz="leaderboard"]');
+    await lbHas(SB, nameB);
+    assert.ok(!(await SB.innerText('#lb-body')).includes(nameA), 'hidden name not listed');
+    await SB.keyboard.press('Escape');
+    await SA.click('[data-pz="leaderboard"]');
+    await SA.waitForFunction(() => [...document.querySelectorAll('#lb-body tr.me td')].some((td) => td.textContent === 'You') && /only you see/i.test(document.querySelector('#lb-body').textContent));
+    await SA.keyboard.press('Escape');
+    step('"Show my name in puzzle lists" off hides the name from others; the player still sees their own rank');
+
+    // Report a name, then the first profile deletes its results
+    const rep = await SB.$('#pzstats .pzreport');
+    assert.ok(rep, 'a Report button next to the name');
+    await rep.click();
+    await SB.waitForFunction(() => document.querySelector('#pzstats .pzreport').textContent === 'Reported');
+    step('Report next to a name sends a name report ("Reported")');
+    // the admin page lists it with the name as text, and removes the entry from the puzzle's list
+    const PA = await page('puzzle-admin');
+    await PA.goto(BASE + '/admin');
+    await PA.waitForSelector('#admin-login:not([hidden])');
+    await PA.fill('#adminToken', ADMIN_TOKEN);
+    await PA.click('#admin-login button[type="submit"]');
+    await PA.waitForSelector('#admin-main:not([hidden])');
+    const nameItem = PA.locator('.areport', { hasText: nameA }).first();
+    assert.match(await nameItem.locator('.ahead b').textContent(), /^Offensive name in a puzzle list$/);
+    assert.match(await nameItem.locator('.ahead code').textContent(), new RegExp(`^Puzzle ${soc.id}$`));
+    await nameItem.locator('button[data-action="remove-entry"]').click();
+    await PA.waitForFunction(() => document.querySelector('#admin-msg').textContent === 'Entry removed');
+    const afterRemoval = await SB.evaluate(async (id) => {
+      const token = JSON.parse(localStorage.getItem('turrifex.puzzles.v1')).token;
+      const r = await fetch(`/api/puzzles/${id}/stats`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+      return r.json();
+    }, soc.id);
+    assert.ok(!JSON.stringify(afterRemoval).includes(nameA), 'the entry is gone from the list');
+    await PA.click('#admin-signout');
+    step('the admin page lists the name report (name as text, the puzzle) and Remove entry takes it off the list');
+    await SA.click('#btn-settings');
+    await SA.click('#btn-pzdel');
+    await SA.click('#btn-pzdel-yes');
+    await SA.waitForFunction(() => /deleted from the server/.test(document.querySelector('#pzdel-msg').textContent));
+    await SA.click('#settings-close');
+    await SA.click('[data-pz="leaderboard"]');
+    await SA.waitForFunction(() => !document.querySelector('#lb-msg').textContent);
+    assert.equal(await SA.$$eval('#lb-body tr.me', (e) => e.length), 0);
+    await SA.keyboard.press('Escape');
+    step('Delete my puzzle results removes the leaderboard entry');
   }
 
   // names: the first-visit window refuses a reserved name with a message and saves a valid one on Enter
