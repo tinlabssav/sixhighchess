@@ -91,8 +91,11 @@ Hard takes up to about 3 seconds a move. Take-back removes your last move and th
 ### Puzzles
 Press **Puzzles** in the header. Each puzzle is a position from a real (computer) game: either build a King in a given
 number of moves against every defence, or find the only move that does not lose. Pick a difficulty (Easy, Medium,
-Hard); **Hint** shows which tower to move, **Show solution** plays it through (the puzzle then does not count as
-solved), **Skip** and **Next** go on. Which puzzles you solved stays in your browser; **Reset progress** forgets it.
+Hard). At first only whose turn it is is shown: **Hint** reveals the goal (for example "build a King in 4 moves"),
+**Second hint** shows which tower to move, **Show solution** plays it through (the puzzle then does not count as
+solved), **Skip** and **Next** go on. Wrong moves get a neutral "That is not it", which does not give the goal away.
+Which puzzles you solved, and how many hint steps you used on each (0, 1, 2, or 3 for the solution; the most ever
+used), stays in your browser; **Reset progress** forgets it.
 A puzzle has its own address (`#puzzle/<id>`). The offline file carries the easiest puzzles; the site loads all of
 them. Adding `?review` to the address shows the solutions and lets you mark bad puzzles (PUZZLES.md).
 

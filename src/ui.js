@@ -16,7 +16,7 @@ import { LobbyConnection, lobbyToken } from './lobby-client.js';
 import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
-import { puzzleProgress, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
+import { puzzleProgress, recordPuzzleHints, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -1247,6 +1247,7 @@ function puzzleSolved() {
   const pr = puzzleProgressGet();
   if (!session.revealed) {
     pr.solved[session.puzzle.id] = true;
+    recordPuzzleHints(pr, session.puzzle.id, session.hintSteps);
     puzzleProgressSave();
   }
   setNotice('');
@@ -1270,6 +1271,8 @@ function puzzleSetBand(band) {
 function puzzleShowSolution() {
   const s = session;
   clearTimeout(puzzleView.timer);
+  recordPuzzleHints(puzzleProgressGet(), s.puzzle.id, PUZZLE_HINT_STEPS.solution);
+  puzzleProgressSave();
   const step = () => {
     if (session !== s) return;
     if (s.revealStep() !== null && s.revealMore) puzzleView.timer = setTimeout(step, PUZZLE_REPLY_MS + 250);
@@ -1277,9 +1280,18 @@ function puzzleShowSolution() {
   step();
 }
 
+/** Keeps the hint steps used on the puzzle on screen in the progress (puzzles.js PUZZLE_HINT_STEPS). */
+function puzzleRecordHints() {
+  recordPuzzleHints(puzzleProgressGet(), session.puzzle.id, session.hintSteps);
+  puzzleProgressSave();
+}
+
+/** Hint: the first press shows the goal (status line and panel), the second ("Second hint") the tower to move. */
 function puzzleHint() {
   const h = session.hint();
   if (!h) return;
+  puzzleRecordHints();
+  if (h.goal) return;
   if (h.place) setNotice(t('pz.hintPlace'), true);
   else setNotice(t('pz.hintTower', { sq: h.from }), true);
 }
@@ -1324,6 +1336,11 @@ function puzzleTaskText(p) {
   return p.type === 'win' ? t('pz.task.win.' + p.side, { n: p.n }) : t('pz.task.defend.' + p.side);
 }
 
+/** Until the first hint only whose turn it is ("Red to move"); then the goal. Review mode always shows the goal. */
+function puzzleHeadline(p) {
+  return session.goalShown || puzzleView.review ? puzzleTaskText(p) : t('status.toMove.' + p.side);
+}
+
 /** The puzzle panel (top of the right column): task, difficulty, progress; review details below in review mode. */
 function renderPuzzlePanel() {
   const top = byId('side-top');
@@ -1338,7 +1355,7 @@ function renderPuzzlePanel() {
   ).join('');
   top.className = `pside puzzlepanel ${p.side}`;
   top.innerHTML =
-    `<div class="nameline"><span class="disc"></span><b>${puzzleTaskText(p)}</b></div>` +
+    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` +
     `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>` +
     `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>` +
     (puzzleView.resetAsk
@@ -1373,8 +1390,11 @@ function renderPuzzleActions() {
   const el = byId('mactions');
   const s = session;
   const playing = s.phase === 'play' || s.phase === 'wrong' || s.phase === 'reply';
+  // one button for both hint steps: "Hint" (the goal), then "Second hint" (the tower to move)
+  const second = s.hintLevel >= 1;
+  const hintOn = second ? s.hintLevel < 2 && s.phase === 'play' : playing;
   el.innerHTML =
-    `<button type="button" data-pz="hint"${s.phase === 'play' ? '' : ' disabled'}>${t('btn.hint')}</button>` +
+    `<button type="button" data-pz="hint"${hintOn ? '' : ' disabled'}>${t(second ? 'btn.hint2' : 'btn.hint')}</button>` +
     `<button type="button" data-pz="solution"${playing ? '' : ' disabled'}>${t('btn.solution')}</button>` +
     (s.solved || s.phase === 'shown'
       ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>`
@@ -1387,7 +1407,7 @@ function renderPuzzleStatus() {
   let html;
   if (s.solved) html = `<span class="chip ${p.side}"></span><strong>${t('pz.solved')}</strong>`;
   else if (s.phase === 'shown') html = `<span class="chip ${p.side}"></span><strong>${t(s.revealMore ? 'pz.showing' : 'pz.shown')}</strong>`;
-  else html = `<span class="chip ${p.side}"></span><strong>${puzzleTaskText(p)}</strong>`;
+  else html = `<span class="chip ${p.side}"></span><strong>${puzzleHeadline(p)}</strong>`;
   byId('status').innerHTML = html;
 }
 

@@ -28,6 +28,7 @@ export const STRINGS = {
     // puzzles
     'btn.puzzles': 'Puzzles',
     'btn.hint': 'Hint',
+    'btn.hint2': 'Second hint',
     'btn.solution': 'Show solution',
     'btn.skip': 'Skip',
     'btn.next': 'Next',
@@ -460,6 +461,7 @@ export const STRINGS = {
     // puzzles
     'btn.puzzles': 'Feladványok',
     'btn.hint': 'Súgás',
+    'btn.hint2': 'Második súgás',
     'btn.solution': 'Megoldás',
     'btn.skip': 'Kihagyás',
     'btn.next': 'Következő',
@@ -892,6 +894,7 @@ export const STRINGS = {
     // puzzles
     'btn.puzzles': 'Rätsel',
     'btn.hint': 'Tipp',
+    'btn.hint2': 'Zweiter Tipp',
     'btn.solution': 'Lösung zeigen',
     'btn.skip': 'Überspringen',
     'btn.next': 'Weiter',
@@ -1324,6 +1327,7 @@ export const STRINGS = {
     // puzzles
     'btn.puzzles': 'Problèmes',
     'btn.hint': 'Indice',
+    'btn.hint2': 'Deuxième indice',
     'btn.solution': 'Voir la solution',
     'btn.skip': 'Passer',
     'btn.next': 'Suivant',
@@ -1756,6 +1760,7 @@ export const STRINGS = {
     // puzzles
     'btn.puzzles': 'Задачи',
     'btn.hint': 'Подсказка',
+    'btn.hint2': 'Вторая подсказка',
     'btn.solution': 'Показать решение',
     'btn.skip': 'Пропустить',
     'btn.next': 'Дальше',
@@ -2188,6 +2193,7 @@ export const STRINGS = {
     // puzzles
     'btn.puzzles': 'Problemas',
     'btn.hint': 'Pista',
+    'btn.hint2': 'Segunda pista',
     'btn.solution': 'Ver solución',
     'btn.skip': 'Saltar',
     'btn.next': 'Siguiente',

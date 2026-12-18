@@ -127,11 +127,13 @@ there; the horizon makes it harder, but less than finding several moves). Bands:
 **Medium** up to 3, **Hard** above. Within a band: by score, then fewer legal moves first.
 
 ## The page
-"Puzzles" in the header (next to "Play online") opens the puzzle screen on the normal board, with the normal move input.
-The task says what to do ("Red to move: build a King in 2 moves", "White to move: find the only move that does not
-lose"). A right move stays and the defender's best reply follows after a short pause; after the last move, "Solved".
-A wrong move: "That is not it. Try again.", shown for a moment and taken back. Hint: highlights the tower the solution
-starts from (or says to place a disk). Show solution: plays it through; the puzzle then does not count as solved. Skip,
+"Puzzles" on the front page opens the puzzle screen on the normal board, with the normal move input.
+At first only whose turn it is is shown ("Red to move"); the goal ("build a King in 2 moves", "find the only move that
+does not lose") appears after the first **Hint**, or once the puzzle is solved or its solution shown. A right move stays and the defender's best reply follows after a short pause; after the last move, "Solved".
+A wrong move: "That is not it. Try again." (neutral: it does not give the goal away), shown for a moment and taken
+back. Hint, two steps: the first shows the goal; **Second hint** highlights the tower the solution starts from (or says
+to place a disk). "Solved at the first try" allows the first hint (the goal used to be shown from the start) but not
+the second hint or the solution. Show solution: plays it through; the puzzle then does not count as solved. Skip,
 Next, Try again. Difficulty choice (Easy, Medium, Hard); puzzles come easiest first, unsolved ones first.
 
 A move is checked with the shared solver: any move that still wins within the moves left is right (with the
@@ -141,7 +143,9 @@ machine, every legal first move of every win puzzle); a check stops after 3 mill
 ("could not be checked in time"), which never happened in the measurement.
 
 Progress stays in the browser: `turrifex.puzzles.v1` in localStorage, `{solved: {id: true}, attempts: {id: wrong
-moves}, band, bad: {id: true}}`; "Reset progress" forgets solved puzzles and attempts. No account, no server, no
+moves}, hints: {id: steps}, band, bad: {id: true}}`; hints is the most hint steps ever used on the puzzle (0 none, 1 the
+goal, 2 the tower, 3 the solution shown; `PUZZLE_HINT_STEPS` in src/puzzles.js), and a solved puzzle without hints gets 0,
+for later features. "Reset progress" forgets solved puzzles, attempts and hints. No account, no server, no
 analytics. Addresses: `#puzzles` opens the screen, `#puzzle/<id>` one puzzle (works with static hosting and the
 offline file).
 

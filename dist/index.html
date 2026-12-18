@@ -1714,6 +1714,7 @@ const STRINGS = {
     // puzzles
     'btn.puzzles': 'Puzzles',
     'btn.hint': 'Hint',
+    'btn.hint2': 'Second hint',
     'btn.solution': 'Show solution',
     'btn.skip': 'Skip',
     'btn.next': 'Next',
@@ -2146,6 +2147,7 @@ const STRINGS = {
     // puzzles
     'btn.puzzles': 'Feladványok',
     'btn.hint': 'Súgás',
+    'btn.hint2': 'Második súgás',
     'btn.solution': 'Megoldás',
     'btn.skip': 'Kihagyás',
     'btn.next': 'Következő',
@@ -2578,6 +2580,7 @@ const STRINGS = {
     // puzzles
     'btn.puzzles': 'Rätsel',
     'btn.hint': 'Tipp',
+    'btn.hint2': 'Zweiter Tipp',
     'btn.solution': 'Lösung zeigen',
     'btn.skip': 'Überspringen',
     'btn.next': 'Weiter',
@@ -3010,6 +3013,7 @@ const STRINGS = {
     // puzzles
     'btn.puzzles': 'Problèmes',
     'btn.hint': 'Indice',
+    'btn.hint2': 'Deuxième indice',
     'btn.solution': 'Voir la solution',
     'btn.skip': 'Passer',
     'btn.next': 'Suivant',
@@ -3442,6 +3446,7 @@ const STRINGS = {
     // puzzles
     'btn.puzzles': 'Задачи',
     'btn.hint': 'Подсказка',
+    'btn.hint2': 'Вторая подсказка',
     'btn.solution': 'Показать решение',
     'btn.skip': 'Пропустить',
     'btn.next': 'Дальше',
@@ -3874,6 +3879,7 @@ const STRINGS = {
     // puzzles
     'btn.puzzles': 'Problemas',
     'btn.hint': 'Pista',
+    'btn.hint2': 'Segunda pista',
     'btn.solution': 'Ver solución',
     'btn.skip': 'Saltar',
     'btn.next': 'Siguiente',
@@ -6749,7 +6755,9 @@ const PUZZLE_FILE_VERSION = 1;
 const PUZZLE_BANDS = Object.freeze(['easy', 'medium', 'hard']);
 /**
  * The page's progress in the browser (localStorage, one key; PUZZLES.md, Privacy Policy): {solved: {id: true},
- * attempts: {id: wrong moves}, band, bad: {id: true} (review mode marks)}. Nothing is sent anywhere.
+ * attempts: {id: wrong moves}, hints: {id: hint steps}, band, bad: {id: true} (review mode marks)}. Nothing is sent
+ * anywhere. hints holds the most hint steps ever used on a puzzle (PUZZLE_HINT_STEPS); a puzzle solved without any
+ * hint gets 0, so a missing id means it was never finished nor helped.
  */
 const PUZZLE_STORAGE_KEY = 'turrifex.puzzles.v1';
 /** Longest win (moves of the solver's side) and longest defence horizon (opponent moves) the puzzles use. */
@@ -7011,9 +7019,20 @@ function puzzleQueue(puzzles, band, solved = {}) {
   return list.filter((p) => !solved[p.id]).concat(list.filter((p) => solved[p.id]));
 }
 
-/** Progress object read back from storage, cleaned: {solved: {id: true}, attempts: {id: n}, band, bad: {id: true}}. */
+/** Hint steps kept per puzzle in the progress: none, the goal, the tower to move, the solution shown. */
+const PUZZLE_HINT_STEPS = { none: 0, goal: 1, tower: 2, solution: 3 };
+
+/** Records that `steps` hint steps were used on puzzle `id` (the progress keeps the most ever used). Changes `progress`. */
+function recordPuzzleHints(progress, id, steps) {
+  if (!Number.isInteger(steps) || steps < 0 || steps > PUZZLE_HINT_STEPS.solution) return progress;
+  const was = progress.hints[id];
+  progress.hints[id] = Number.isInteger(was) ? Math.max(was, steps) : steps;
+  return progress;
+}
+
+/** Progress object read back from storage, cleaned: {solved: {id: true}, attempts: {id: n}, hints: {id: 0-3}, band, bad: {id: true}}. */
 function puzzleProgress(raw) {
-  const out = { solved: {}, attempts: {}, band: 'easy', bad: {} };
+  const out = { solved: {}, attempts: {}, hints: {}, band: 'easy', bad: {} };
   if (!raw || typeof raw !== 'object') return out;
   if (raw.solved && typeof raw.solved === 'object') {
     for (const k of Object.keys(raw.solved)) if (/^[0-9a-f]{10}$/.test(k) && raw.solved[k]) out.solved[k] = true;
@@ -7022,6 +7041,12 @@ function puzzleProgress(raw) {
     for (const k of Object.keys(raw.attempts)) {
       const v = raw.attempts[k];
       if (/^[0-9a-f]{10}$/.test(k) && Number.isInteger(v) && v > 0 && v < 1e6) out.attempts[k] = v;
+    }
+  }
+  if (raw.hints && typeof raw.hints === 'object') {
+    for (const k of Object.keys(raw.hints)) {
+      const v = raw.hints[k];
+      if (/^[0-9a-f]{10}$/.test(k) && Number.isInteger(v) && v >= 0 && v <= PUZZLE_HINT_STEPS.solution) out.hints[k] = v;
     }
   }
   if (PUZZLE_BANDS.includes(raw.band)) out.band = raw.band;
@@ -7039,7 +7064,8 @@ function puzzleProgress(raw) {
  * short pause, so it is seen); a wrong move is shown for a moment and then taken back (the page calls takeBackWrong).
  *
  * Extra members: puzzle, side, phase ('play' | 'reply' | 'wrong' | 'solved' | 'shown'), attempts (wrong moves in this
- * visit), hintSquare, reveal() / revealStep() (Show solution), firstTry (solved without a wrong move, hint or solution).
+ * visit), hint() (two steps: first the goal, then the tower to move), hintLevel, goalShown, hintSquare, hintSteps,
+ * revealStep() (Show solution), firstTry (solved without a wrong move, the second hint or the solution).
  * Pure: no DOM, no timers. Positions before the puzzle position are not shown: index 0 is the puzzle position.
  */
 class PuzzleSession {
@@ -7051,7 +7077,7 @@ class PuzzleSession {
     this.index = 0;
     this.phase = 'play';
     this.attempts = 0;
-    this.hintUsed = false;
+    this.hintLevel = 0; // hint steps taken: 0 none, 1 the goal is shown, 2 the tower to move was shown
     this.hintSquare = null;
     this.revealed = false;
     this._wrong = null;
@@ -7110,9 +7136,22 @@ class PuzzleSession {
     return this.phase === 'solved';
   }
 
-  /** Solved with no wrong move, no hint and without showing the solution. */
+  /**
+   * Solved with no wrong move, no second hint and without showing the solution. The first hint only tells the goal,
+   * which the page used to show from the start, so it does not count against the first try.
+   */
   get firstTry() {
-    return this.solved && this.attempts === 0 && !this.hintUsed && !this.revealed;
+    return this.solved && this.attempts === 0 && this.hintLevel < 2 && !this.revealed;
+  }
+
+  /** The puzzle's goal may be shown: after the first hint, or once the puzzle is solved or its solution shown. */
+  get goalShown() {
+    return this.hintLevel >= 1 || this.phase === 'solved' || this.phase === 'shown';
+  }
+
+  /** Hint steps used, as kept in the progress (puzzles.js PUZZLE_HINT_STEPS): 0, 1 (goal), 2 (tower) or 3 (solution). */
+  get hintSteps() {
+    return this.revealed ? 3 : this.hintLevel;
   }
 
   timeLeft() {
@@ -7181,10 +7220,20 @@ class PuzzleSession {
     return m;
   }
 
-  /** Highlights the tower the next solving move starts from (or says to place a disk). */
+  /**
+   * The next hint step. The first shows the goal ({goal: true}; any time before the end); the second highlights the
+   * tower the next solving move starts from ({from}) or says to place a disk ({place: true}), only when it is the
+   * player's turn. Null when there is nothing more to give now.
+   */
   hint() {
+    if (this.phase === 'solved' || this.phase === 'shown') return null;
+    if (this.hintLevel === 0) {
+      this.hintLevel = 1;
+      this._emit();
+      return { goal: true };
+    }
     if (this.phase !== 'play') return null;
-    this.hintUsed = true;
+    this.hintLevel = 2;
     this.hintSquare = this.play.hint();
     this._emit();
     return this.hintSquare;
@@ -9924,6 +9973,7 @@ function puzzleSolved() {
   const pr = puzzleProgressGet();
   if (!session.revealed) {
     pr.solved[session.puzzle.id] = true;
+    recordPuzzleHints(pr, session.puzzle.id, session.hintSteps);
     puzzleProgressSave();
   }
   setNotice('');
@@ -9947,6 +9997,8 @@ function puzzleSetBand(band) {
 function puzzleShowSolution() {
   const s = session;
   clearTimeout(puzzleView.timer);
+  recordPuzzleHints(puzzleProgressGet(), s.puzzle.id, PUZZLE_HINT_STEPS.solution);
+  puzzleProgressSave();
   const step = () => {
     if (session !== s) return;
     if (s.revealStep() !== null && s.revealMore) puzzleView.timer = setTimeout(step, PUZZLE_REPLY_MS + 250);
@@ -9954,9 +10006,18 @@ function puzzleShowSolution() {
   step();
 }
 
+/** Keeps the hint steps used on the puzzle on screen in the progress (puzzles.js PUZZLE_HINT_STEPS). */
+function puzzleRecordHints() {
+  recordPuzzleHints(puzzleProgressGet(), session.puzzle.id, session.hintSteps);
+  puzzleProgressSave();
+}
+
+/** Hint: the first press shows the goal (status line and panel), the second ("Second hint") the tower to move. */
 function puzzleHint() {
   const h = session.hint();
   if (!h) return;
+  puzzleRecordHints();
+  if (h.goal) return;
   if (h.place) setNotice(t('pz.hintPlace'), true);
   else setNotice(t('pz.hintTower', { sq: h.from }), true);
 }
@@ -10001,6 +10062,11 @@ function puzzleTaskText(p) {
   return p.type === 'win' ? t('pz.task.win.' + p.side, { n: p.n }) : t('pz.task.defend.' + p.side);
 }
 
+/** Until the first hint only whose turn it is ("Red to move"); then the goal. Review mode always shows the goal. */
+function puzzleHeadline(p) {
+  return session.goalShown || puzzleView.review ? puzzleTaskText(p) : t('status.toMove.' + p.side);
+}
+
 /** The puzzle panel (top of the right column): task, difficulty, progress; review details below in review mode. */
 function renderPuzzlePanel() {
   const top = byId('side-top');
@@ -10015,7 +10081,7 @@ function renderPuzzlePanel() {
   ).join('');
   top.className = `pside puzzlepanel ${p.side}`;
   top.innerHTML =
-    `<div class="nameline"><span class="disc"></span><b>${puzzleTaskText(p)}</b></div>` +
+    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` +
     `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>` +
     `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>` +
     (puzzleView.resetAsk
@@ -10050,8 +10116,11 @@ function renderPuzzleActions() {
   const el = byId('mactions');
   const s = session;
   const playing = s.phase === 'play' || s.phase === 'wrong' || s.phase === 'reply';
+  // one button for both hint steps: "Hint" (the goal), then "Second hint" (the tower to move)
+  const second = s.hintLevel >= 1;
+  const hintOn = second ? s.hintLevel < 2 && s.phase === 'play' : playing;
   el.innerHTML =
-    `<button type="button" data-pz="hint"${s.phase === 'play' ? '' : ' disabled'}>${t('btn.hint')}</button>` +
+    `<button type="button" data-pz="hint"${hintOn ? '' : ' disabled'}>${t(second ? 'btn.hint2' : 'btn.hint')}</button>` +
     `<button type="button" data-pz="solution"${playing ? '' : ' disabled'}>${t('btn.solution')}</button>` +
     (s.solved || s.phase === 'shown'
       ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>`
@@ -10064,7 +10133,7 @@ function renderPuzzleStatus() {
   let html;
   if (s.solved) html = `<span class="chip ${p.side}"></span><strong>${t('pz.solved')}</strong>`;
   else if (s.phase === 'shown') html = `<span class="chip ${p.side}"></span><strong>${t(s.revealMore ? 'pz.showing' : 'pz.shown')}</strong>`;
-  else html = `<span class="chip ${p.side}"></span><strong>${puzzleTaskText(p)}</strong>`;
+  else html = `<span class="chip ${p.side}"></span><strong>${puzzleHeadline(p)}</strong>`;
   byId('status').innerHTML = html;
 }
 
