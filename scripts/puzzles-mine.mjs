@@ -8,6 +8,7 @@
 // Options: --minutes M (stop after M minutes; games in progress are finished), --games N (at most N games),
 // --threads T, --window W (positions looked at: the last W before the game's end, default 24), --nodes K (search budget
 // per question, default 400000 positions), --label NAME, --files a,b (only these stored files, by name part).
+// The last step of a win may have several King moves here (steps[] records how many); the build decides (PUZZLES.md).
 // See PUZZLES.md ("How puzzles are mined") for what is accepted.
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import fs from 'node:fs';
@@ -65,7 +66,7 @@ export function mineGame(line, { window = 24, maxNodes = 400000 } = {}) {
         stats.noMoves++;
         continue;
       }
-      const free = solverAnalyzeWin(s, { maxN: PUZZLE_MAX_N, history: 'free', maxNodes, stopEarly: true });
+      const free = solverAnalyzeWin(s, { maxN: PUZZLE_MAX_N, history: 'free', maxNodes, stopEarly: true, strictLast: false });
       let cand = null;
       if (free) {
         if (!free.ok) {
@@ -76,7 +77,7 @@ export function mineGame(line, { window = 24, maxNodes = 400000 } = {}) {
           stats.obvious++;
           continue;
         }
-        const strict = solverAnalyzeWin(s, { maxN: PUZZLE_MAX_N, history: 'strict', maxNodes: maxNodes * 2, stopEarly: true });
+        const strict = solverAnalyzeWin(s, { maxN: PUZZLE_MAX_N, history: 'strict', maxNodes: maxNodes * 2, stopEarly: true, strictLast: false });
         if (!sameWin(free, strict)) {
           stats.historyDiffers++;
           continue;
