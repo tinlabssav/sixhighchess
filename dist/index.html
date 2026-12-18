@@ -123,6 +123,9 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 
 .banner { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.62); border-radius: var(--r); padding: 16px; }
 .bcard { background: var(--panel); border: 1px solid var(--line); border-top: 5px solid var(--muted); border-radius: var(--r); padding: 18px 22px; max-width: 360px; text-align: center; }
+/* the card may never be wider than the board it sits on (it is a grid item: without these its longest word or the link
+   row would set its width; that made phones scroll sideways on the waiting screen) */
+.bcard { min-width: 0; overflow-wrap: anywhere; }
 .bcard.r { border-top-color: var(--red); }
 .bcard.w { border-top-color: var(--white); }
 .bcard h2 { margin: 0 0 4px; font: 600 26px var(--title); letter-spacing: 0.04em; text-transform: uppercase; font-synthesis: none; }
@@ -214,7 +217,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .mactions .ask { color: var(--muted); }
 
 .pside { display: flex; flex-direction: column; gap: 4px; }
-.rrow { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: 13px; color: var(--muted); }
+.rrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 22px; font-size: 13px; color: var(--muted); } /* wraps rather than overflow (Marathon score on narrow screens) */
 .rrow .dots { flex-wrap: nowrap; gap: 2px; }
 .rrow .dots i { width: 7px; height: 7px; }
 .pside.r .dots i.on { background: var(--red); border-color: #6f1b25; }
@@ -255,8 +258,8 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .nameline .stag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 9px; padding: 0 7px; }
 .nameline .stag.you { color: var(--ink); border-color: var(--muted); }
 .bcard.wait { border-top-color: var(--accent); max-width: 420px; }
-.linkrow { display: flex; gap: 8px; }
-.linkrow input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: 13px var(--mono); }
+.linkrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.linkrow input { flex: 1 1 140px; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--ink); font: 13px var(--mono); }
 .notice.ok { color: var(--good); }
 .ngerror { min-height: 0; margin: 0; color: var(--bad); font-size: 14px; }
 .ngerror:empty { display: none; }
@@ -300,7 +303,20 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 @media (max-width: 520px) {
   .quick .qrow { grid-template-columns: repeat(4, 1fr); }
   .quick .qmode { grid-column: 1 / -1; }
-  .seeks th.time, .seeks td.time { display: none; }
+}
+/* Phones: each open game is a card (name and Join on the first line, mode, time and colour below); a table was wider
+   than the window in German, Hungarian and Russian */
+@media (max-width: 699.98px) {
+  .seeks table, .seeks tbody { display: block; }
+  .seeks tr.head { display: none; }
+  .seeks tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: var(--r); }
+  .seeks td { display: block; padding: 0; border: 0; min-width: 0; }
+  .seeks td.who { grid-column: 1; grid-row: 1; font-weight: 600; }
+  .seeks td.act { grid-column: 2; grid-row: 1 / span 3; text-align: right; }
+  .seeks td.mode, .seeks td.time, .seeks td.color { grid-column: 1; color: var(--muted); }
+  .seeks td.color::before { content: attr(data-label) ': '; }
+  .seeks tr.mine td { background: none; }
+  .seeks tr.mine { background: rgba(255, 255, 255, 0.04); }
 }
 
 /* Replays, export and import (milestone 7) */
@@ -10576,6 +10592,7 @@ function renderSeeks() {
     return c;
   };
   const head = document.createElement('tr');
+  head.className = 'head';
   cell(head, 'th', t('lobby.th.player'));
   cell(head, 'th', t('lobby.th.game'));
   cell(head, 'th', t('lobby.th.time'), 'time');
@@ -10587,7 +10604,7 @@ function renderSeeks() {
     const own = mine.has(g.seek);
     const row = document.createElement('tr');
     if (own) row.className = 'mine';
-    const who = cell(row, 'td', null);
+    const who = cell(row, 'td', null, 'who');
     const name = document.createElement('bdi');
     name.textContent = String(g.name);
     who.append(name);
@@ -10597,9 +10614,10 @@ function renderSeeks() {
       tag.textContent = t('lobby.mine');
       who.append(tag);
     }
-    cell(row, 'td', modeLabel(g.mode, Number(g.winPoints)));
+    cell(row, 'td', modeLabel(g.mode, Number(g.winPoints)), 'mode');
     cell(row, 'td', timeLabel(g.timeControl && { baseMs: Number(g.timeControl.baseMs), incMs: Number(g.timeControl.incMs) }), 'time');
-    cell(row, 'td', g.color === 'r' || g.color === 'w' ? colourName(g.color) : t('lobby.colorRandom'));
+    // on phones the rows are cards without the header row: the colour cell carries its column's name (CSS ::before)
+    cell(row, 'td', g.color === 'r' || g.color === 'w' ? colourName(g.color) : t('lobby.colorRandom'), 'color').dataset.label = t('lobby.th.color');
     const act = cell(row, 'td', null, 'act');
     const b = document.createElement('button');
     b.type = 'button';

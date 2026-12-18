@@ -936,6 +936,7 @@ function renderSeeks() {
     return c;
   };
   const head = document.createElement('tr');
+  head.className = 'head';
   cell(head, 'th', t('lobby.th.player'));
   cell(head, 'th', t('lobby.th.game'));
   cell(head, 'th', t('lobby.th.time'), 'time');
@@ -947,7 +948,7 @@ function renderSeeks() {
     const own = mine.has(g.seek);
     const row = document.createElement('tr');
     if (own) row.className = 'mine';
-    const who = cell(row, 'td', null);
+    const who = cell(row, 'td', null, 'who');
     const name = document.createElement('bdi');
     name.textContent = String(g.name);
     who.append(name);
@@ -957,9 +958,10 @@ function renderSeeks() {
       tag.textContent = t('lobby.mine');
       who.append(tag);
     }
-    cell(row, 'td', modeLabel(g.mode, Number(g.winPoints)));
+    cell(row, 'td', modeLabel(g.mode, Number(g.winPoints)), 'mode');
     cell(row, 'td', timeLabel(g.timeControl && { baseMs: Number(g.timeControl.baseMs), incMs: Number(g.timeControl.incMs) }), 'time');
-    cell(row, 'td', g.color === 'r' || g.color === 'w' ? colourName(g.color) : t('lobby.colorRandom'));
+    // on phones the rows are cards without the header row: the colour cell carries its column's name (CSS ::before)
+    cell(row, 'td', g.color === 'r' || g.color === 'w' ? colourName(g.color) : t('lobby.colorRandom'), 'color').dataset.label = t('lobby.th.color');
     const act = cell(row, 'td', null, 'act');
     const b = document.createElement('button');
     b.type = 'button';
