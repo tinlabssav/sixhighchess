@@ -106,7 +106,9 @@ Press **Puzzles** on the front page. Each puzzle is a position from a real (comp
 number of moves against every defence, or find the only move that does not lose. Pick a difficulty (Easy, Medium,
 Hard). At first only whose turn it is is shown: **Hint** reveals the goal (for example "build a King in 4 moves"),
 **Second hint** shows which tower to move, **Show solution** plays it through (the puzzle then does not count as
-solved), **Skip** and **Next** go on. Wrong moves get a neutral "That is not it", which does not give the goal away.
+solved), **Skip** and **Next** go on. After a wrong move the opponent's best answer is played on the board ("That move has a
+good answer", which does not give the goal away); **Try again** (or Enter) starts the puzzle again. A move that also wins,
+only more slowly, is told so.
 Which puzzles you solved, and how many hint steps you used on each (0, 1, 2, or 3 for the solution; the most ever
 used), stays in your browser; **Reset progress** forgets it.
 A puzzle has its own address (`#puzzle/<id>`). The offline file carries the easiest puzzles; the site loads all of
