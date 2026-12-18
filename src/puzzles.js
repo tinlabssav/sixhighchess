@@ -398,10 +398,19 @@ export function recordPuzzleHints(progress, id, steps) {
   return progress;
 }
 
-/** Progress object read back from storage, cleaned: {solved: {id: true}, attempts: {id: n}, hints: {id: 0-3}, band, bad: {id: true}}. */
+/**
+ * Progress object read back from storage, cleaned: {solved: {id: true}, attempts: {id: n}, hints: {id: 0-3}, band,
+ * bad: {id: true}, token, sent: {id: true}}. Milestone 14: `token` is this browser's random puzzle token (null until
+ * the first result is sent to the server), `sent` the puzzles whose result was sent (kept by Reset progress, so that
+ * "Delete my puzzle results" still finds them).
+ */
 export function puzzleProgress(raw) {
-  const out = { solved: {}, attempts: {}, hints: {}, band: 'easy', bad: {} };
+  const out = { solved: {}, attempts: {}, hints: {}, band: 'easy', bad: {}, token: null, sent: {} };
   if (!raw || typeof raw !== 'object') return out;
+  if (typeof raw.token === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(raw.token)) out.token = raw.token;
+  if (raw.sent && typeof raw.sent === 'object') {
+    for (const k of Object.keys(raw.sent)) if (/^[0-9a-f]{10}$/.test(k) && raw.sent[k]) out.sent[k] = true;
+  }
   if (raw.solved && typeof raw.solved === 'object') {
     for (const k of Object.keys(raw.solved)) if (/^[0-9a-f]{10}$/.test(k) && raw.solved[k]) out.solved[k] = true;
   }

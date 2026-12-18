@@ -21,4 +21,12 @@ export const RETENTION = Object.freeze({
   reportMs: 90 * RETENTION_DAY,
   /** Milestone 9: report and admin sign-in counts per client (keyed hash of the address and the times), kept this long. */
   reportAddressMs: RETENTION_HOUR,
+  /** Milestone 14: a puzzle result (name, outcome, hint steps, wrong attempts, time; a keyed hash of the browser's puzzle token), deleted this long after its last update. */
+  puzzleRecordMs: 365 * RETENTION_DAY,
+  /** Milestone 14: a leaderboard entry (name, points, puzzles solved, keyed token hash, which puzzles earned points), deleted this long after its last update. */
+  leaderboardEntryMs: 365 * RETENTION_DAY,
+  /** Milestone 14: the time a puzzle was opened (to measure the time spent), kept this long at most. */
+  puzzleOpenedMs: 24 * RETENTION_HOUR,
+  /** Milestone 14: puzzle requests counted per puzzle token hash and per address hash, kept this long. */
+  puzzleRequestCountMs: RETENTION_HOUR,
 });
