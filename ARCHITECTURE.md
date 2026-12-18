@@ -19,12 +19,31 @@ This replaces the single New game window that the milestone sections below still
   server: red), `newGameSettings` (from saved settings, or the first time from the old New game fields).
 - `src/ui.js`: `homeView` marks the front page: a plain `LocalSession` on a non-interactive board, the class `home` on
   `.app` hides the status line, the square line and the game panels and shows `#home`. Every way into a game or puzzle
-  goes through `leaveOnline()`, which clears `homeView`. `goHome()` (title, `N`, the result card's New game for online
+  goes through `leaveOnline()`, which clears `homeView`. `goHome()` (title, Home button, `N`, the result card's New game for online
   games and replays) asks with the `leavegame` window when `localGameInProgress()`. One `newgame` window element
   serves the four kinds (`openNewGame(kind)`): rows not in the kind are hidden and the rest re-ordered; its values live
   in `ngForm` until Start saves them under `settings.newGame[kind]`. The `namepop` window: Enter saves through the
   shared name rule (`checkName`); closing it any other way marks the name as seen. All windows close on Esc and a
   click outside except Load game (a pasted text would be lost).
+- Opening animation (December 2026): `PuzzleSession` has `introState` (the position one move before the puzzle
+  position; the empty board for a one-move game) and `intro` (`null`, `'before'`, `'move'`): `startIntro()`,
+  `introMove()`, `endIntro()` / `skipIntro()`; while `intro` is set no move is allowed, and in `'before'` `state` is
+  the earlier position. The timing is the page's (`startPuzzle`: 700 ms, then `PUZZLE_INTRO_MOVE_MS` for the drop-in);
+  a capture-phase click or keydown listener skips it (a tap on the board is then not passed on), reduced motion and
+  Try again (`restart()`, `puzzleRetry`) leave it out. `puzzleResultOpened` (the server's "opened" time) is sent at
+  `puzzleIntroEnd`. `renderBoard` draws no last-move ring at a puzzle's index 0; `#board[data-intro]` is for the test.
+- Home button (`#btn-gohome`, next to the title, hidden by `.app.home`): an `<a href="/">` like the title (`#btn-home`;
+  offline its address is the file itself). A plain click calls `goHome()`; a middle click or Ctrl+click opens a tab.
+- Back button: `ui.js` "Browser history". Every history entry of the page carries `{s, back, overlay?}` (screen:
+  `home`, `local`, `game`, `puzzle`; the screen below; an open window). `navGo()` after a screen opens pushes an entry
+  when the kind of screen changes and replaces it otherwise (Next puzzle, rematch, New game); a window from
+  `NAV_OVERLAYS` gets its own entry (`navOverlay`), and closing it by the page goes back (`navOverlayClosed`). Going
+  back is asynchronous, so `navPending` holds what runs at its popstate and `navRun` queues navigation behind it.
+  `navHome()` goes back when the front page is the entry below, so the history stays short. `onPopState` shows the
+  entry's screen (`openGame`, `openPuzzles`, `showHome`); leaving a local game in progress puts its entry back and
+  shows "Leave this game?" (`navLeaveBack`; Leave then goes back for real with `navForce`). `navStart` writes the first
+  entry at boot (a reload forgets an open window); `/g/<id>` and `#puzzle/<id>` links work as before. `leaveOnline()`
+  no longer changes the address, and there is no `hashchange` listener (popstate covers a changed `#puzzle/<id>`).
 - Puzzles: `PuzzleSession.hint()` has two steps (goal, then tower); `goalShown` decides whether the status line and
   panel show the goal or only whose turn it is. `recordPuzzleHints` keeps the most steps per puzzle in the progress.
 

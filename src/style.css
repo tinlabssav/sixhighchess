@@ -53,6 +53,15 @@ button { font: inherit; color: inherit; }
   margin: 0; font: 600 52px/0.95 var(--title); font-synthesis: none; letter-spacing: 0.03em; text-transform: uppercase;
 }
 .tag { color: var(--muted); font-size: 13.5px; }
+.titlerow { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.homebtn {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--panel); color: var(--ink); cursor: pointer; align-self: center;
+}
+.homebtn:hover { border-color: var(--muted); color: #fff; }
+.homebtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.homebtn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.app.home .homebtn { display: none; }
 .actions { display: flex; gap: 8px; }
 
 .actions button, .stepper button, .brow button, #sel-cancel, #newgame-close, #loadgame-close, #rules-close, #gamesettings-back {
@@ -478,6 +487,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .wordmark { font-size: 32px; }
   .wordmark a { display: inline-block; min-height: 44px; line-height: 44px; }
   .tag { font-size: 14px; margin-top: -6px; }
+  .titlerow { gap: 8px; }
+  .homebtn { width: 44px; height: 44px; }
   .menubtn { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); cursor: pointer; }
   .menubtn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .actions {

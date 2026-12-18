@@ -423,11 +423,12 @@ function startGame(config, restore, clock = null, bot = null) {
   resignOpen = false;
   abortOpen = false;
   render();
+  navGo();
 }
 
-/** Opens online game `id` (the page is already at /g/<id>). */
+/** Opens online game `id` (its address /g/<id> becomes a history entry, or replaces the current one). */
 function startOnline(id) {
-  leaveOnline(false);
+  leaveOnline();
   const remote = new RemoteSession({ send: (m) => (online ? online.conn.send(m) : false), onEvent: onServerEvent });
   online = { id, status: 'connecting', conn: null };
   online.conn = new OnlineConnection({
@@ -460,28 +461,189 @@ function startOnline(id) {
   claimShown = '';
   online.conn.start();
   render();
+  navGo();
 }
 
 /** Moves to another online game (a rematch): this browser keeps its seat token for it. */
 function goToGame(id, keepToken) {
   if (keepToken && online) rememberToken(id, tokenFor(online.id));
-  history.pushState(null, '', `/g/${id}`);
   startOnline(id);
 }
 
 /**
- * Closes the online game or replay, if one is open, the puzzle screen and the front page. toRoot: also change the
- * address back to "/". An online game's seat stays this browser's (its token is kept), so its link leads back to it.
+ * Closes the online game or replay, if one is open, the puzzle screen and the front page. The address is changed by
+ * the caller (navGo, navHome). An online game's seat stays this browser's (its token is kept), so its link leads back.
  */
-function leaveOnline(toRoot = true) {
+function leaveOnline() {
   openTicket++;
   homeView = false;
   leavePuzzles();
-  const atGame = Boolean(online || (replayView && replayView.id));
   if (online) online.conn.stop();
   online = null;
   replayView = null;
-  if (toRoot && atGame && GAME_PATH.test(location.pathname)) history.pushState(null, '', '/');
+}
+
+// ------------------------------------------------------------------------------------------------
+// Browser history: the Back button (the browser's, or Android's) returns to the previous screen. Each history entry
+// of this page carries {s, back, overlay?}: s is its screen ('home', 'local' (a local or computer game, or an imported
+// replay), 'game' (online game or replay, /g/<id>), 'puzzle' (#puzzle/<id>)), back the screen of the entry below it
+// (if that one is this page's too), overlay a window opened over the screen. A new screen pushes an entry; the same
+// kind of screen again (Next puzzle, a rematch, New game) replaces it; a window replaces its own entry when the next
+// screen opens from it. Back to the front page from a screen right above it goes back in history (navHome), so the
+// history does not grow with every visit. Closing a window by X, Esc or a click outside goes back too, which is
+// asynchronous: navPending runs when its popstate arrives, and navigation asked for meanwhile waits for it (navRun).
+// Leaving a local or computer game in progress by Back puts the game's entry back and asks first ("Leave this game?").
+// ------------------------------------------------------------------------------------------------
+
+let navPending = null; // what to do when the popstate of our own history.back() arrives
+let navBooting = true; // boot sets the first entry itself
+let navLeaveBack = false; // "Leave this game?" was opened by Back
+let navForce = false; // Back once more after "Leave" was confirmed there: do not ask again
+// windows Back closes (the confirmations "Leave this game?" and "Your name" are not entries of their own)
+const NAV_OVERLAYS = new Set(['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal', 'leaderboard']);
+const navOk = () => typeof history !== 'undefined' && typeof location !== 'undefined' && !isAdminPath(location.pathname);
+
+/** The screen shown now. */
+function screenKind() {
+  if (homeView) return 'home';
+  if (puzzleView) return 'puzzle';
+  if (online || (replayView && replayView.id)) return 'game';
+  return 'local';
+}
+
+/** The screen of a history entry (an entry the page did not write, such as the first one, by its address). */
+function entryKind(st) {
+  if (st && st.s) return st.s;
+  if (GAME_PATH.test(location.pathname) && onlineAvailable()) return 'game';
+  if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles') return 'puzzle';
+  return 'home';
+}
+
+/** The address of the front page and of local games: this page without a game path or a #puzzle part. */
+const navBase = () => (GAME_PATH.test(location.pathname) ? '/' : location.pathname + location.search);
+
+function navUrl() {
+  const k = screenKind();
+  if (k === 'puzzle') return `${navBase()}#puzzle/${session.puzzle.id}`;
+  if (k === 'game') return `/g/${online ? online.id : replayView.id}`;
+  return navBase();
+}
+
+/** Runs fn now, or after the popstate of a history.back() still on its way. A refused history call changes nothing. */
+function navRun(fn) {
+  if (!navOk()) return;
+  const safe = () => {
+    try {
+      fn();
+    } catch (e) {
+      navPending = null; // e.g. a sandboxed frame without history: the page works on, without Back support
+    }
+  };
+  if (navPending) {
+    const before = navPending;
+    navPending = () => {
+      before();
+      safe();
+    };
+  } else safe();
+}
+
+/** Goes back one entry (ours); then runs fn. */
+function navBack(fn = () => {}) {
+  navPending = fn;
+  history.back();
+}
+
+/** The screen shown now gets its history entry: a new one if its kind changed, else the current one is replaced. */
+function navGo() {
+  if (navBooting) return;
+  navRun(() => {
+    const now = history.state || {};
+    const kind = screenKind();
+    const url = navUrl();
+    const was = entryKind(now);
+    if (now.overlay && kind === was) navBack(() => history.replaceState({ s: kind, back: (history.state || {}).back }, '', url));
+    else if (now.overlay) history.replaceState({ s: kind, back: was }, '', url);
+    else if (kind === was) history.replaceState({ s: kind, back: now.back }, '', url);
+    else history.pushState({ s: kind, back: was }, '', url);
+  });
+}
+
+/** After showHome() from the title, Home or N: back in history if the front page is the entry below, else a new one. */
+function navHome() {
+  navRun(() => {
+    const now = history.state || {};
+    if (!now.overlay && now.back === 'home' && entryKind(now) !== 'home') navBack();
+    else navGo();
+  });
+}
+
+/** A window that Back closes was opened: it gets an entry (or takes over the entry of the window it replaces). */
+function navOverlay(id) {
+  if (navBooting || !NAV_OVERLAYS.has(id)) return;
+  navRun(() => {
+    const now = history.state || {};
+    const st = { s: entryKind(now), back: now.back, overlay: id };
+    if (now.overlay) history.replaceState(st, '');
+    else history.pushState(st, '');
+  });
+}
+
+/** A window was closed by the page (X, Esc, a click outside, or before the next screen): its entry goes. */
+function navOverlayClosed() {
+  navRun(() => {
+    if ((history.state || {}).overlay) navBack();
+  });
+}
+
+/** The first entry, at the end of boot: its screen by the address (a reload forgets an open window). */
+function navStart(restoring) {
+  navBooting = false;
+  navRun(() => navFirstEntry(restoring));
+}
+
+function navFirstEntry(restoring) {
+  const now = history.state || {};
+  const kind = restoring ? 'local' : entryKind({});
+  // a screen already open (#puzzles became #puzzle/<id>) gets its address now; one still loading does it itself
+  if (screenKind() === kind) history.replaceState({ s: kind, back: now.back }, '', navUrl());
+  else history.replaceState({ s: kind, back: now.back }, '');
+}
+
+/** Back or Forward. */
+function onPopState() {
+  if (navPending) {
+    const fn = navPending;
+    navPending = null;
+    fn();
+    return;
+  }
+  if (!navOk()) return;
+  const st = history.state || {};
+  const kind = entryKind(st);
+  if (st.overlay) history.replaceState({ s: kind, back: st.back }, ''); // Forward into a closed window: not reopened
+  const ask = screenKind() === 'local' && kind !== 'local' && localGameInProgress() && !navForce;
+  navForce = false;
+  if (ask) {
+    history.pushState({ s: 'local', back: kind }, '', navBase()); // the game's entry again; Leave goes back for real
+    showOverlay('leavegame');
+    navLeaveBack = true;
+    return;
+  }
+  if (anyOverlayOpen()) hideOverlays();
+  if (kind === 'game') {
+    const id = GAME_PATH.exec(location.pathname)[1];
+    if ((!online || online.id !== id) && !(replayView && replayView.id === id)) openGame(id);
+  } else if (kind === 'puzzle') {
+    const m = PUZZLE_HASH.exec(location.hash);
+    if (!puzzleView || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
+  } else if (kind === 'local') {
+    if (screenKind() !== 'local') {
+      // Forward to a game that is gone (left, or lost by a reload): the front page instead
+      showHome();
+      history.replaceState({ s: 'home', back: st.back }, '', navBase());
+    }
+  } else if (!homeView) showHome();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -522,7 +684,7 @@ function startReplay(data, { id = null, imported = false } = {}) {
   } catch (e) {
     return false;
   }
-  leaveOnline(imported); // an imported game is not at a game's address
+  leaveOnline();
   replayView = { id, imported };
   session = next;
   session.subscribe(() => {
@@ -537,12 +699,13 @@ function startReplay(data, { id = null, imported = false } = {}) {
   abortOpen = false;
   claimShown = '';
   render();
+  if (imported) navGo(); // an imported game is not at a game's address
   return true;
 }
 
 /** A game page that has nothing to show but a message (status: as OnlineConnection's, or 'replayfailed'). */
 function showGameMessage(id, status) {
-  leaveOnline(false);
+  leaveOnline();
   online = { id, status, conn: { stop() {}, send: () => false, reconnect() {} } };
   session = new RemoteSession({ send: () => false });
   render();
@@ -714,7 +877,6 @@ async function createOnline(body, isPublic) {
   const extra = isPublic ? { public: true, lobbyToken: lobbyToken(), name: myName() } : {};
   const id = await createOnlineGame({ ...body, token, ...extra });
   rememberToken(id, token);
-  history.pushState(null, '', `/g/${id}`);
   return id;
 }
 
@@ -813,7 +975,6 @@ function enterLobbyGame(id, token) {
   if (typeof id !== 'string' || !GAME_PATH.test(`/g/${id}`)) return;
   rememberToken(id, token);
   closeOverlays();
-  history.pushState(null, '', `/g/${id}`);
   startOnline(id);
 }
 
@@ -1131,6 +1292,12 @@ function openComputerChoice() {
 // ------------------------------------------------------------------------------------------------
 
 const PUZZLE_REPLY_MS = 450; // the defender's reply comes after this pause, so the player sees it
+// Opening animation (PuzzleSession.startIntro): the position one move earlier for PUZZLE_INTRO_WAIT_MS, then the
+// opponent's last move with the usual move animation (the drop-in, 0.28 s in style.css), then input. A tap or a key
+// skips it; prefers-reduced-motion leaves it out. Try again never plays it.
+const PUZZLE_INTRO_WAIT_MS = 700;
+const PUZZLE_INTRO_MOVE_MS = 320;
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // A wrong move stays on the board and the opponent's answer (puzzles.js puzzleRefutation) is worked out in the bot's
 // worker, so the page never freezes: a waiting sign after PUZZLE_REFUTE_WAIT_MS, and after PUZZLE_REFUTE_MS the worker
 // is stopped and only Try again is offered. Without workers it runs on the page with a small node budget.
@@ -1233,20 +1400,25 @@ function puzzlePick(band, current) {
   return list[(at + 1) % list.length];
 }
 
-function startPuzzle(p, note = '') {
+/**
+ * Opens puzzle p. intro: play the opening animation (not for Try again). The "puzzle opened" time the server keeps for
+ * the leaderboard is sent when the player can move, so after the animation.
+ */
+function startPuzzle(p, note = '', { intro = true } = {}) {
   const review = puzzleReviewMode();
-  leaveOnline(false);
+  leaveOnline();
   clearTimeout(puzzleView && puzzleView.timer);
   cancelRefute();
   session = new PuzzleSession(p);
   puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null };
-  puzzleResultOpened(p);
+  const animate = intro && !reducedMotion() && session.startIntro(); // before subscribe: no render yet
+  if (animate) puzzleView.timer = setTimeout(puzzleIntroMove, PUZZLE_INTRO_WAIT_MS);
+  else puzzleResultOpened(p);
   const pr = puzzleProgressGet();
   if (pr.band !== p.band) {
     pr.band = p.band;
     puzzleProgressSave();
   }
-  if (location.hash !== `#puzzle/${p.id}`) history.replaceState(null, '', `${location.pathname}${location.search}#puzzle/${p.id}`);
   session.subscribe(() => {
     selection = null;
     render();
@@ -1259,7 +1431,30 @@ function startPuzzle(p, note = '') {
   abortOpen = false;
   closeOverlays();
   render();
+  navGo();
 }
+
+/** The opening animation's second step: the opponent's last move (the board's drop-in), then input. */
+function puzzleIntroMove() {
+  const s = session;
+  if (!puzzleView || !(s instanceof PuzzleSession) || !s.introMove()) return;
+  puzzleView.timer = setTimeout(() => {
+    if (session === s) puzzleIntroEnd();
+  }, PUZZLE_INTRO_MOVE_MS);
+}
+
+/** The end of the opening animation (also after a skip): the player may move; the "opened" time starts now. */
+function puzzleIntroEnd() {
+  const s = session;
+  if (!puzzleView || !(s instanceof PuzzleSession) || s.intro === null) return false;
+  clearTimeout(puzzleView.timer);
+  pulsePly = s.states[0].plies; // a skip shows the puzzle position at once, without the drop-in
+  s.endIntro();
+  puzzleResultOpened(s.puzzle);
+  return true;
+}
+
+const puzzleIntroPlaying = () => Boolean(puzzleView && session instanceof PuzzleSession && session.intro !== null);
 
 /** Leaves the puzzle screen (another game was opened); the address loses its #puzzle part. */
 function leavePuzzles() {
@@ -1267,7 +1462,6 @@ function leavePuzzles() {
   clearTimeout(puzzleView.timer);
   cancelRefute();
   puzzleView = null;
-  if (location.hash) history.replaceState(null, '', `${location.pathname}${location.search}`);
 }
 
 /** After the player's move on the puzzle board. */
@@ -1422,7 +1616,7 @@ function puzzleHint() {
 }
 
 function puzzleRetry() {
-  startPuzzle(session.puzzle);
+  startPuzzle(session.puzzle, '', { intro: false }); // "Try again" after solving: no opening animation either
 }
 
 function puzzleResetProgress() {
@@ -1465,6 +1659,7 @@ function puzzleTaskText(p) {
 
 /** Until the first hint only whose turn it is ("Red to move"); then the goal. Review mode always shows the goal. */
 function puzzleHeadline(p) {
+  if (session.intro === 'before') return t('status.toMove.' + session.state.turn); // the opponent's move is coming
   return session.goalShown || puzzleView.review ? puzzleTaskText(p) : t('status.toMove.' + p.side);
 }
 
@@ -1480,7 +1675,7 @@ function renderPuzzlePanel() {
   const bands = PUZZLE_BANDS.map(
     (b) => `<label><input type="radio" name="pzband" value="${b}"${b === pr.band ? ' checked' : ''}><span>${t('pz.band.' + b)}</span></label>`,
   ).join('');
-  top.className = `pside puzzlepanel ${p.side}`;
+  top.className = `pside puzzlepanel ${session.intro === 'before' ? session.state.turn : p.side}`;
   top.innerHTML =
     `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` +
     `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>` +
@@ -1543,7 +1738,7 @@ function renderPuzzleStatus() {
   else if (s.phase === 'shown') html = `<span class="chip ${p.side}"></span><strong>${t(s.revealMore ? 'pz.showing' : 'pz.shown')}</strong>`;
   else if (s.phase === 'refuted') html = `<span class="chip ${p.side}"></span><strong class="pzrefuted">${t(puzzleRefutedKey(s.refutation))}</strong>`;
   else if (s.phase === 'wrong' && puzzleView.waiting) html = `<span class="spinner" aria-hidden="true"></span><strong>${t('pz.thinking')}</strong>`;
-  else html = `<span class="chip ${p.side}"></span><strong>${puzzleHeadline(p)}</strong>`;
+  else html = `<span class="chip ${s.intro === 'before' ? s.state.turn : p.side}"></span><strong>${puzzleHeadline(p)}</strong>`;
   byId('status').innerHTML = html;
 }
 
@@ -1764,10 +1959,16 @@ function goHome() {
   if (homeView) return;
   if (localGameInProgress()) {
     showOverlay('leavegame');
+    navLeaveBack = false;
     return;
   }
+  goHomeNow();
+}
+
+function goHomeNow() {
   closeOverlays();
   showHome();
+  navHome();
 }
 
 /** "New game" on a result card: the same kind of window again for a local or computer game, else the front page. */
@@ -2116,6 +2317,8 @@ function renderBoard() {
   pulsePly = st.plies;
   const last = st.last;
   const lastSquares = new Set(last ? (last.move.type === 'place' ? [last.move.to] : [last.move.from, last.move.to]) : []);
+  // a puzzle's start position has no last-move ring (it confused players); the drop-in of the opening move stays
+  const ringSquares = puzzleView && session.index === 0 ? new Set() : lastSquares;
   const hintSq = puzzleView && session.hintSquare && session.hintSquare.from ? session.hintSquare.from : null; // Hint: the tower to move
 
   let svg = `<svg class="board" viewBox="0 0 ${S} ${S}" role="application" aria-label="${t('aria.board')}">`;
@@ -2146,7 +2349,7 @@ function renderBoard() {
       const tone = (f + r) % 2 ? 'onlight' : 'ondark';
       svg += `<g class="${cls.join(' ')}" data-sq="${sq}">`;
       svg += `<rect class="sq" x="${x}" y="${y}" width="${CELL}" height="${CELL}"/>`;
-      if (lastSquares.has(sq)) svg += `<rect class="lastring" x="${x + 2}" y="${y + 2}" width="${CELL - 4}" height="${CELL - 4}" rx="1"/>`;
+      if (ringSquares.has(sq)) svg += `<rect class="lastring" x="${x + 2}" y="${y + 2}" width="${CELL - 4}" height="${CELL - 4}" rx="1"/>`;
       if (f === 0) svg += `<text class="coord ${tone}" x="${x + 6}" y="${y + 15}">${r + 1}</text>`;
       if (r === 0) svg += `<text class="coord ${tone}" x="${x + CELL - 7}" y="${y + CELL - 7}" text-anchor="end">${'abcdefgh'[f]}</text>`;
       if (isSel) svg += `<rect class="selring" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
@@ -2177,7 +2380,9 @@ function renderBoard() {
     }
   }
   svg += `</svg>`;
-  byId('board').innerHTML = svg;
+  const boardEl = byId('board');
+  boardEl.innerHTML = svg;
+  boardEl.dataset.intro = puzzleView && session.intro ? session.intro : ''; // read by the browser test
 }
 
 /** The disks in hand of colour c (dots and a number), and the score in Marathon. */
@@ -2737,6 +2942,7 @@ function showOverlay(id, visible = true) {
     else session.resume();
   }
   if (visible) {
+    navOverlay(id);
     const el = byId(id);
     const focusable = el.querySelector('[data-autofocus]') || el.querySelector('button.primary') || el.querySelector('button');
     if (focusable) focusable.focus();
@@ -2744,12 +2950,19 @@ function showOverlay(id, visible = true) {
 }
 
 const anyOverlayOpen = () => OVERLAYS.some((o) => !byId(o).hidden);
-const closeOverlays = () => {
+/** Closes the open window without touching the history (Back already did). */
+const hideOverlays = () => {
   if (!byId('settings').hidden) commitName(); // a name typed but not yet confirmed (Esc or Close while in the field)
   if (!byId('namepop').hidden) markNameSeen(); // X, Esc or a click outside: the shown (generated) name stays
   OVERLAYS.forEach((o) => (byId(o).hidden = true));
+  navLeaveBack = false;
   syncLobby();
   if (session) session.resume();
+};
+/** Closes the open window; its history entry goes too. */
+const closeOverlays = () => {
+  hideOverlays();
+  navOverlayClosed();
 };
 
 function onKeyDown(e) {
@@ -2840,10 +3053,17 @@ function bindEvents() {
     if (session) byId('hint').textContent = defaultHint();
   });
 
-  byId('btn-home').addEventListener('click', (e) => {
-    e.preventDefault(); // the link's address is "/", for a new tab; here the page changes without loading
-    goHome();
-  });
+  // the title and the Home button: links to the front page ("/", or this file offline), so a middle click or Ctrl+click
+  // opens it in a new tab; a plain click changes the page here without loading it
+  for (const id of ['btn-home', 'btn-gohome']) {
+    const a = byId(id);
+    if (!onlineAvailable()) a.href = location.pathname;
+    a.addEventListener('click', (e) => {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      goHome();
+    });
+  }
   byId('home').addEventListener('click', (e) => {
     const b = e.target.closest('[data-home]');
     if (b) onHomeBox(b.dataset.home);
@@ -2861,9 +3081,39 @@ function bindEvents() {
   byId('leavegame-close').addEventListener('click', closeOverlays);
   byId('leavegame-cancel').addEventListener('click', closeOverlays);
   byId('btn-leavegame').addEventListener('click', () => {
-    closeOverlays();
-    showHome();
+    if (navLeaveBack) {
+      // asked because of Back: now go back for real, to whatever screen that was
+      hideOverlays();
+      navForce = true;
+      history.back();
+    } else goHomeNow();
   });
+  // the puzzle's opening animation: a tap or a key skips it (capture phase, before anything else sees it). A tap on the
+  // board only skips; a tap on a button skips and then does what the button does.
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!puzzleIntroPlaying()) return;
+      const onBoard = Boolean(e.target.closest && e.target.closest('#board')); // before the board is drawn anew
+      puzzleIntroEnd();
+      if (onBoard) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    },
+    true,
+  );
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (!puzzleIntroPlaying() || ['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return;
+      puzzleIntroEnd();
+      if (e.altKey || e.ctrlKey || e.metaKey) return; // a browser shortcut (Alt+Left is Back) still works
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    true,
+  );
   // puzzle screen: its buttons (panel, actions, banner) and the difficulty choice
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-pz]');
@@ -2871,11 +3121,6 @@ function bindEvents() {
   });
   document.addEventListener('change', (e) => {
     if (e.target && e.target.name === 'pzband' && puzzleView) puzzleSetBand(e.target.value);
-  });
-  window.addEventListener('hashchange', () => {
-    const m = PUZZLE_HASH.exec(location.hash);
-    if (m && !(puzzleView && session.puzzle.id === m[1])) openPuzzles(m[1]);
-    else if (location.hash === '#puzzles' && !puzzleView) openPuzzles();
   });
   byId('lobby-close').addEventListener('click', closeOverlays);
   byId('lobby-create').addEventListener('click', lobbyCreate);
@@ -3016,15 +3261,7 @@ function bindEvents() {
     else if (b.dataset.net === 'new' || b.dataset.net === 'leave') goHome();
   });
   byId('newgame').addEventListener('change', onNewGameChange);
-  window.addEventListener('popstate', () => {
-    const m = GAME_PATH.exec(location.pathname);
-    if (m && onlineAvailable()) {
-      if ((!online || online.id !== m[1]) && !(replayView && replayView.id === m[1])) openGame(m[1]);
-    } else if (online || (replayView && replayView.id)) {
-      leaveOnline(false);
-      showHome();
-    }
-  });
+  window.addEventListener('popstate', onPopState); // also for a changed #puzzle/<id> part (typed, or a link)
 
   // Settings: take effect immediately (language) or from the next new game (the rest) and are remembered.
   document.querySelectorAll('input[name="lang"]').forEach((el) => el.addEventListener('change', () => changeLanguage(el.value)));
@@ -3097,6 +3334,7 @@ function boot(data) {
   } else {
     showHome(); // the New game window no longer opens by itself
   }
+  navStart(restoring);
   if (namePopupWanted({ nameSeen: settings.nameSeen, deepLink, gameInProgress: restoring })) openNamePopup();
 }
 

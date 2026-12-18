@@ -131,6 +131,12 @@ there; the horizon makes it harder, but less than finding several moves). Bands:
 
 ## The page
 "Puzzles" on the front page opens the puzzle screen on the normal board, with the normal move input.
+Opening animation (December 2026): a puzzle opened from the front page, Next, a link or Back first shows the position
+one move earlier ("White to move"), then after 0.7 s the opponent's last move with the usual move animation (the
+disks drop in), and only then takes input; a tap or a key skips it, reduced motion leaves it out, and Try again
+(after a wrong move or after solving) never plays it. The puzzle position itself has no last-move highlight (players
+took the highlighted square for a hint); after the first move the last move is marked as in games. The "puzzle
+opened" time for the leaderboard starts when input starts.
 At first only whose turn it is is shown ("Red to move"); the goal ("build a King in 2 moves", "find the only move that
 does not lose") appears after the first **Hint**, or once the puzzle is solved or its solution shown. A right move stays and the defender's best reply follows after a short pause; after the last move, "Solved".
 A wrong move stays on the board and the opponent's best answer is played, with "That move has a good answer." (neutral:
@@ -248,7 +254,7 @@ These were my choices where the task left room; each is easy to change.
 ## Open questions
 1. A position where the side to move has no legal move (pending rules question): such puzzles are dropped for now.
 2. Marathon puzzles: is "a forced point in N" a puzzle, or only the last point?
-3. Should the puzzle screen show the game's last few moves before the puzzle position (it shows only the last move's
-   squares now)?
+3. Should the puzzle screen show more of the game before the puzzle position? Since December 2026 it animates the last
+   move (see "The page") and no square is highlighted.
 4. 4×4 puzzles and games with the repetition draw off: none of the stored games are like that, so none are shipped.
 5. A daily puzzle (needs nothing but the date).

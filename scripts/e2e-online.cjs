@@ -11,6 +11,8 @@
 // Front page: the first-visit "Your name" window (and that links skip it), the five boxes and their windows (rows,
 // closing by X, Esc and a click outside, remembered values, heights in German and Russian), the title and N returning
 // to the front page (with a confirmation during a local game), the puzzles' hint steps and the arrow key default.
+// December 2026: the puzzles' opening animation (with motion; other pages use reduced motion), skipping it by a tap or
+// key, Try again without it, the Home button, and the browser's Back and Forward buttons.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -23,8 +25,9 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   const browser = await chromium.launch();
   const errors = [];
   const contexts = [];
-  const page = async (name) => {
-    const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
+  // reduced motion by default, so the puzzles' opening animation does not delay the other checks; motion: true plays it
+  const page = async (name, { motion = false } = {}) => {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 }, reducedMotion: motion ? 'no-preference' : 'reduce' });
     contexts.push(ctx);
     if (BASE.startsWith('http://localhost')) await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
     const p = await ctx.newPage();
@@ -487,6 +490,165 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
     assert.equal(await SA.$$eval('#lb-body tr.me', (e) => e.length), 0);
     await SA.keyboard.press('Escape');
     step('Delete my puzzle results removes the leaderboard entry');
+
+    // ---------- the puzzles' opening animation (with motion; the other pages here have reduced motion) ----------
+    {
+      const { puzzleMoves } = await import('../src/puzzles.js');
+      const { newGame, applyMove } = await import('../src/engine.js');
+      const disks = (st) => st.cells.reduce((n, c) => n + (c ? c.length : 0), 0);
+      const earlier = (p) => puzzleMoves(p).slice(0, -1).reduce((st, m) => applyMove(st, m), newGame(puzzleState(p).config));
+      const M = await page('intro', { motion: true });
+      // a timeline of the board (data-intro, disks, last-move rings, drop-ins) and of the "puzzle opened" requests
+      await M.addInitScript(() => {
+        window.__intro = [];
+        window.__opened = [];
+        const f = window.fetch;
+        window.fetch = (url, o) => {
+          if (/\/api\/puzzles\/[0-9a-f]+\/open$/.test(String(url))) window.__opened.push(performance.now());
+          return f(url, o);
+        };
+        // the whole document from the start (the page draws its first board before DOMContentLoaded)
+        new MutationObserver(() => {
+          const b = document.getElementById('board');
+          if (!b || !b.querySelector('svg')) return;
+          const v = b.dataset.intro || '';
+          const l = window.__intro;
+          const e = { v, t: performance.now(), disks: b.querySelectorAll('.disk').length, rings: b.querySelectorAll('.lastring').length, pulse: b.querySelectorAll('.cell.pulse').length };
+          if (!l.length || l[l.length - 1].v !== v) l.push(e);
+        }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-intro'] });
+      });
+      await M.goto(`${BASE}/#puzzle/${winP.id}`);
+      await dismissName(M);
+      await M.waitForFunction(() => document.querySelector('#board').dataset.intro === 'before');
+      const opp = puzzleState(winP).turn === 'r' ? 'White' : 'Red';
+      assert.equal(await M.innerText('#status'), `${opp} to move`); // the opponent's move is coming
+      await M.waitForFunction(() => {
+        const l = window.__intro;
+        const i = l.findIndex((e) => e.v === 'before');
+        return i >= 0 && l.length >= i + 3;
+      });
+      const tl = await M.evaluate(() => window.__intro);
+      const iBefore = tl.findIndex((e) => e.v === 'before');
+      const before = tl[iBefore];
+      const move = tl[iBefore + 1];
+      const ready = tl[iBefore + 2];
+      assert.equal(before.disks, disks(earlier(winP))); // one move earlier
+      assert.equal(before.rings, 0);
+      assert.equal(move.v, 'move');
+      assert.equal(move.disks, disks(puzzleState(winP)));
+      assert.ok(move.pulse >= 1); // the move's drop-in
+      assert.equal(move.rings, 0);
+      assert.ok(move.t - before.t >= 600 && move.t - before.t < 2000, `earlier position shown for ${Math.round(move.t - before.t)} ms`);
+      assert.equal(ready.v, '');
+      assert.equal(await M.$$eval('.lastring', (e) => e.length), 0); // no square highlighted at the puzzle start
+      assert.match(await M.innerText('#status'), new RegExp(`^${puzzleState(winP).turn === 'r' ? 'Red' : 'White'} to move$`));
+      const opened = await M.evaluate(() => window.__opened);
+      assert.equal(opened.length, 1);
+      assert.ok(opened[0] >= ready.t - 5, '"puzzle opened" is sent when input starts, not on page load');
+      await playMove(M, winP.line[0]); // input works
+      await moveCount(M, Math.min(2, winP.line.length));
+      assert.equal(await M.$$eval('.lastring', (e) => e.length) > 0, true); // after a move the last move is marked again
+      step(`a puzzle opens one move earlier (${Math.round(move.t - before.t)} ms), animates the opponent's move, then takes input with no square highlighted; "opened" is sent then`);
+
+      // a tap on the board skips the animation (and is not taken as a move); a key does too
+      // a puzzle of its own, with a wrong move that the opponent answers (for Try again below)
+      let wrong2 = null;
+      const other2 = file.puzzles.find((x) => {
+        if (x.id === winP.id || x.id === other.id || x.type !== 'win' || puzzleMoves(x).length < 2) return false;
+        const st = puzzleState(x);
+        wrong2 = legalMoves(st).map((m) => formatMove(st, m)).find((n) => n !== x.line[0] && puzzleRefutation(x, [], n).kind === 'reply');
+        return Boolean(wrong2);
+      });
+      await M.goto(`${BASE}/#puzzle/${other2.id}`);
+      await M.waitForFunction(() => document.querySelector('#board').dataset.intro === 'before');
+      // the square of the solution's first move: a click there would select the tower (or place a disk) if it got through
+      const sq2 = /([a-h][1-8])/.exec(other2.line[0])[1];
+      await M.click(`.cell[data-sq="${sq2}"] rect.sq`, { force: true });
+      assert.equal(await M.$eval('#board', (b) => b.dataset.intro), '');
+      assert.equal(await M.$$eval('.disk', (e) => e.length), disks(puzzleState(other2)));
+      assert.equal(await M.$$eval('.disk.sel, .selring', (e) => e.length), 0);
+      assert.equal(await M.$$eval('#moves .mv', (e) => e.length), 0);
+      assert.equal(await M.$$eval('.lastring', (e) => e.length), 0);
+      await M.reload();
+      await M.waitForFunction(() => document.querySelector('#board').dataset.intro === 'before');
+      await M.keyboard.press('x');
+      assert.equal(await M.$eval('#board', (b) => b.dataset.intro), '');
+      step('a tap (not taken as a move) or a key skips the animation straight to the puzzle position');
+
+      // Try again after a wrong move: no animation
+      await playMove(M, wrong2);
+      await M.waitForSelector('[data-pz="again"]');
+      const t0 = await M.evaluate(() => performance.now());
+      await M.click('[data-pz="again"]');
+      await moveCount(M, 0);
+      await M.waitForTimeout(900);
+      assert.equal(await M.evaluate((t) => window.__intro.filter((e) => e.t > t && e.v !== '').length, t0), 0);
+      assert.equal(await M.$$eval('.lastring', (e) => e.length), 0);
+      step('Try again resets the puzzle at once, without the animation');
+
+      // ---------- the Home button and the browser's Back button ----------
+      const H = await page('home-back');
+      await H.goto(`${BASE}/`);
+      await dismissName(H);
+      assert.ok(await H.isHidden('#btn-gohome')); // not on the front page
+      assert.equal(await H.getAttribute('#btn-home', 'href'), '/');
+      assert.equal(await H.$eval('#btn-home', (a) => getComputedStyle(a).cursor), 'pointer');
+      await H.click('[data-home="puzzles"]');
+      await H.waitForFunction(() => /#puzzle\/[0-9a-f]{10}$/.test(location.href));
+      assert.ok(await H.isVisible('#btn-gohome'));
+      assert.equal(await H.getAttribute('#btn-gohome', 'aria-label'), 'Home');
+      assert.equal(await H.getAttribute('#btn-gohome', 'title'), 'Home');
+      await H.goBack(); // Back: the front page again
+      await H.waitForSelector('.app.home');
+      assert.equal(new URL(H.url()).hash, '');
+      await H.goForward();
+      await H.waitForFunction(() => /#puzzle\/[0-9a-f]{10}$/.test(location.href) && !document.querySelector('.app.home'));
+      await H.click('#btn-gohome');
+      await H.waitForSelector('.app.home');
+      assert.equal(new URL(H.url()).hash, '');
+      step('Home button: hidden on the front page, labelled "Home", returns to it; Back and Forward move between front page and puzzle');
+
+      // a local game: Home and Back ask first; Cancel stays, Leave goes to the front page
+      await openBox(H, 'local');
+      await H.goBack(); // Back closes the window, nothing else
+      await H.waitForSelector('#newgame', { state: 'hidden' });
+      assert.match(await H.getAttribute('.app', 'class'), /\bhome\b/);
+      await openBox(H, 'local');
+      await H.click('#btn-start');
+      await click(H, 'a1');
+      await click(H, 'b1');
+      await H.click('#btn-gohome');
+      await H.waitForSelector('#leavegame:not([hidden])');
+      await H.click('#leavegame-cancel');
+      await H.goBack();
+      await H.waitForSelector('#leavegame:not([hidden])');
+      await H.click('#leavegame-cancel');
+      assert.equal(await moves(H), '+a1 +b1');
+      await H.click('#btn-settings');
+      await H.goBack(); // closes Settings, the game stays
+      await H.waitForSelector('#settings', { state: 'hidden' });
+      assert.equal(await moves(H), '+a1 +b1');
+      await H.goBack();
+      await H.waitForSelector('#leavegame:not([hidden])');
+      await H.click('#btn-leavegame');
+      await H.waitForSelector('.app.home');
+      step('a local game in progress: Home and Back ask "Leave this game?" first; Back closes an open window first');
+
+      // a link straight to a puzzle: reload keeps it; Home, then Back returns to it, and one more Back leaves the site
+      const D = await page('deep');
+      await D.goto('about:blank');
+      await D.goto(`${BASE}/#puzzle/${winP.id}`);
+      await D.waitForSelector('.puzzlepanel');
+      await D.reload();
+      await D.waitForFunction((id) => location.hash === '#puzzle/' + id && document.querySelector('.puzzlepanel'), winP.id);
+      await D.click('#btn-home');
+      await D.waitForSelector('.app.home');
+      await D.goBack();
+      await D.waitForFunction((id) => location.hash === '#puzzle/' + id && !document.querySelector('.app.home'), winP.id);
+      await D.goBack();
+      await D.waitForURL('about:blank');
+      step('a puzzle link survives a reload; Back from the front page returns to it, and Back never traps (it then leaves the site)');
+    }
   }
 
   // names: the first-visit window refuses a reserved name with a message and saves a valid one on Enter
@@ -611,6 +773,15 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   await A.waitForFunction(() => /You play Red/.test(document.querySelector('#netbar').textContent));
   await moveCount(A, 2);
   step('the title leaves an online game at once and the seat is kept');
+  // Back leaves it the same way (no question), Forward returns to it with the seat
+  await A.goBack();
+  await A.waitForSelector('.app.home');
+  assert.ok(await A.isHidden('#leavegame'));
+  await A.goForward();
+  await A.waitForFunction(() => /You play Red/.test(document.querySelector('#netbar').textContent));
+  await moveCount(A, 2);
+  assert.ok(await A.isVisible('#btn-gohome'));
+  step('Back leaves an online game without asking; Forward returns to it with the seat');
 
   const C = await page('C');
   await C.goto(url);

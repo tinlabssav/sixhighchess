@@ -31,3 +31,10 @@ test('the stepper always adds a disk with "+" (the arrow-key setting is for the 
   assert.match(ui, /byId\('step-up'\)\.addEventListener\('click', \(\) => selection && setCount\(selection\.count \+ 1\)\)/);
   assert.match(ui, /byId\('step-down'\)\.addEventListener\('click', \(\) => selection && setCount\(Math\.max\(1, selection\.count - 1\)\)\)/);
 });
+
+test('the Home button: a link to the front page with a translated label, hidden on the front page itself', () => {
+  assert.match(html, /<a href="\/" id="btn-gohome" class="homebtn" data-i18n-title="btn\.home">/);
+  assert.match(html, /<a href="\/" id="btn-home" data-i18n="app\.name">/); // the title is a link too
+  assert.match(css, /^\.app\.home \.homebtn \{ display: none; \}$/m);
+  assert.match(ui, /for \(const id of \['btn-home', 'btn-gohome'\]\)/); // both do what the title does
+});
