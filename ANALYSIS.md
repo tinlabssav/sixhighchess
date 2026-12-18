@@ -74,12 +74,39 @@ amount, so line 1 agrees with the bar.
 
 ### Calibration
 `npm run analysis:calibrate` (scripts/analysis-calibrate.mjs): the stored Classic self-play games in `data/selfplay/`
-(DATA.md) that ended with a King or a repetition draw (1/2), every third position after the random opening, scored with
-the analysis search at depths 3 and 4 (positions where the search already sees a forced King are left out), k by
-maximum likelihood on half of the games (split by game id), checked on the other half.
+(DATA.md) that ended with a King or a repetition draw (1/2), every 3rd (depth 4) or 6th position after the random opening, scored with
+the analysis search (`estimateScore` at the depth given; positions where the search already sees a forced King are
+left out), k by maximum likelihood on half of the games (split by game id), checked on the other half.
 
-Result (996 games, 12,000 positions): k = 0.0185 (0.0196 on the fitting half). Log-loss on the checking half 0.571
-(a coin flip: 0.693). Checking half, by score:
+Fits (k on all positions; the table is the checking half, with k from the fitting half):
+
+| Depth (mean of) | Games | Positions | k | Log-loss, checking half (coin flip 0.693) | Score near 0: side to move won |
+|---|---|---|---|---|---|
+| 4 (3 and 4) | 996 | 12,000 | 0.0185 | 0.571 | 50.1 % |
+| 5 (4 and 5) | 659 | 4,000 | 0.0136 | 0.574 | 45.5 % |
+| 3 alone, no mean | 622 | 4,000 | 0.0063 | 0.635 | 43.3 % |
+| 4 alone, no mean | 996 | 12,000 | 0.0072 | 0.627 | 59.1 % |
+
+The curve gets flatter with depth (deeper scores are larger for the same chance), and the page usually shows depth
+8-12, so the page uses the deepest fit: **k = 0.0136** (depth 5). A depth-6 run did not finish in 100 minutes.
+
+Depth 5, checking half (1,933 positions, k = 0.0129 from the fitting half):
+
+| Score (side to move) | Positions | Actual result | Estimate |
+|---|---|---|---|
+| −600..−400 | 2 | 0.0 % | 1.0 % |
+| −400..−250 | 42 | 2.4 % | 2.2 % |
+| −250..−150 | 56 | 8.9 % | 6.6 % |
+| −150..−75 | 75 | 14.7 % | 20.5 % |
+| −75..−25 | 118 | 19.5 % | 35.0 % |
+| −25..25 | 1040 | 45.5 % | 52.8 % |
+| 25..75 | 269 | 59.9 % | 63.5 % |
+| 75..150 | 141 | 89.4 % | 78.2 % |
+| 150..250 | 98 | 88.3 % | 93.4 % |
+| 250..400 | 91 | 98.9 % | 97.7 % |
+| 400..600 | 1 | 100.0 % | 99.0 % |
+
+Depth 4, checking half (5,632 positions, k = 0.0196 from the fitting half):
 
 | Score (side to move) | Positions | Actual result | Estimate |
 |---|---|---|---|

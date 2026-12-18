@@ -37,9 +37,10 @@ export const ANALYSIS_LIMITS = Object.freeze({
 /**
  * Steepness of the logistic curve that turns a search score into an estimated winning chance for the side to move:
  * P = 1 / (1 + exp(-k * score)), with the score of AnalysisSearch.estimateScore. Fitted by maximum likelihood on
- * 12,000 positions of 996 stored Classic self-play games (npm run analysis:calibrate, depth 4; ANALYSIS.md).
+ * 4,000 positions of 659 stored Classic self-play games at depth 5 (npm run analysis:calibrate -- --depth 5; the curve
+ * gets flatter with depth, and the page searches deeper still; ANALYSIS.md).
  */
-export const ANALYSIS_LOGISTIC_K = 0.0185;
+export const ANALYSIS_LOGISTIC_K = 0.0136;
 
 /** The estimate is never shown as certain: only a proof gives 0 % or 100 %. */
 export const ANALYSIS_CHANCE_CLAMP = 0.01;
