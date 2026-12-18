@@ -32,6 +32,11 @@ src/replay-session.js    ReplaySession: a finished or loaded game, read-only, wi
 src/bot.js               computer opponent: search and evaluation, four levels (pure, seeded; ARCHITECTURE.md)
 src/bot-worker.js        the computer's Web Worker (in dist/index.html it runs the page's own script)
 src/bot-session.js       BotSession: a local game against the computer (take-back removes your move and the reply)
+src/solver.js            puzzles: exhaustive proof search (forced King in N, only move), shared by miner and page (PUZZLES.md)
+src/puzzles.js           puzzles: format, ids, symmetry, move check, order and progress (pure)
+src/puzzle-session.js    PuzzleSession: one puzzle on the board, with the LocalSession interface
+puzzles/classic.json     the shipped puzzles (npm run puzzles:build); puzzles/blocklist.json: ids to leave out
+scripts/puzzles-*.mjs    puzzles:mine (stored games -> candidates), puzzles:build, puzzles:verify (re-proves every puzzle)
 scripts/bot-ladder.mjs   matches between the computer's levels (npm run bot:ladder, slow, not in CI)
 scripts/bot-check.mjs    the computer plays legal moves inside its time budget (npm run bot:check, slow)
 scripts/bot-scan.mjs     evaluation experiments: changed weights against the defaults, with error bars (npm run bot:scan; BOT.md)
@@ -82,6 +87,20 @@ npm run deploy      # build and publish to Cloudflare (logs you in the first tim
 Choose **New game**, then under **Opponent** pick **Computer**, a level (Beginner, Easy, Medium, Hard) and your
 colour. Mode, points and time control work as usual. The computer thinks in your browser (also in the offline file);
 Hard takes up to about 3 seconds a move. Take-back removes your last move and the computer's reply.
+
+### Puzzles
+Press **Puzzles** in the header. Each puzzle is a position from a real (computer) game: either build a King in a given
+number of moves against every defence, or find the only move that does not lose. Pick a difficulty (Easy, Medium,
+Hard); **Hint** shows which tower to move, **Show solution** plays it through (the puzzle then does not count as
+solved), **Skip** and **Next** go on. Which puzzles you solved stays in your browser; **Reset progress** forgets it.
+A puzzle has its own address (`#puzzle/<id>`). The offline file carries the easiest puzzles; the site loads all of
+them. Adding `?review` to the address shows the solutions and lets you mark bad puzzles (PUZZLES.md).
+
+```
+npm run puzzles:mine -- --minutes 60   # find puzzle candidates in the stored bot games (data/selfplay/)
+npm run puzzles:build                  # rate them with the bot levels and write puzzles/classic.json
+npm run puzzles:verify                 # re-prove every shipped puzzle (CI: a sample of 20 a day)
+```
 
 ### Playing online
 Choose **New game**, then **Online game**, pick your colour (red always moves first) and press **Create and copy link**.

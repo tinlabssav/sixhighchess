@@ -316,6 +316,31 @@ no bot games online, no bots in the lobby, no ratings.
 - **First visit.** With no saved language, the page picks the browser's language if it is one of the six, else
   English (`detectLanguage`, since milestone 1).
 
+## Puzzles (Classic)
+Details, rules and the mining log: PUZZLES.md.
+- `src/solver.js`: exhaustive proof search (AND-OR over the engine's search interface, transposition table, no
+  evaluation). "Win in n", "only move", best defence, and the puzzle analyses used by the miner and the verifier. Two
+  kinds of history: 'strict' (the real rules, Ko and repetition with the game's history; table entries keyed with the
+  previous position and used only where no position has occurred twice) and 'free' (no Ko, no repetition draw). A
+  puzzle must give the same answer under both. Positions with no legal move stop the search (`NO_MOVES`), and an
+  optional node budget stops it with `BUDGET`. Pure; every top-level name starts with `Solver`/`solver`/`SOLVER_` (the
+  page shares one script scope).
+- `src/puzzles.js`: puzzle format and helpers (pure): replay from the move list, id (cyrb53 hash of configuration and
+  moves), the 8 board symmetries and the canonical key, the "obvious King in 1" filter, `PuzzlePlay` (checks a player's
+  move with the solver, the defender's reply: the stored main line, or the solver's best defence off it), order within
+  a band and the cleaned progress object. `PUZZLE_STORAGE_KEY` = `turrifex.puzzles.v1`.
+- `src/puzzle-session.js`: `PuzzleSession`, one puzzle with the session interface (like `ReplaySession`), so the page
+  draws it and takes moves as usual. Phases: play, reply (the page plays the reply after 450 ms), wrong (shown 900 ms,
+  then taken back), solved, shown (Show solution). No timers inside: the page drives them.
+- `src/ui.js`, section "Puzzles": the Puzzles button, `#puzzles` / `#puzzle/<id>` addresses, the panel in the right
+  column (task, difficulty, progress, disks in hand, review tools with `?review`), the actions under the move list,
+  the Solved / Solution shown card, progress in localStorage.
+- `build.mjs`: copies `puzzles/classic.json` to `dist/puzzles/`, embeds the easiest puzzles (at most 50 KB) as
+  `PUZZLES_EMBEDDED`, and sets `PUZZLES_URL` with a version query (the file's hash). The page loads the full file only
+  on http(s).
+- Scripts (not in `npm test`): `puzzles:mine` (stored games → candidates), `puzzles:build` (candidates → the shipped
+  file, with bot-level difficulty), `puzzles:verify` (re-proves the file; CI runs a daily sample of 20).
+
 ## Retention
 Every period is in `src/retention.js` (`RETENTION`), the one place the privacy policy should quote:
 
@@ -332,7 +357,7 @@ Every period is in `src/retention.js` (`RETENTION`), the one place the privacy p
 
 Not on a timer, for completeness: the lobby's per-socket data (browser token, address hash, Play now entry) lives in the
 socket's attachment and goes when the socket closes. In the browser (not on the server), settings and seat tokens
-stay in localStorage until the person clears them; the admin token stays in sessionStorage until its tab closes.
+and puzzle progress (`turrifex.puzzles.v1`) stay in localStorage until the person clears them; the admin token stays in sessionStorage until its tab closes.
 No addresses are stored with games or reports. Logs hold only our own error lines (see milestone 9), never tokens,
 names, game ids, game contents or addresses. A stored finished game still holds the seat tokens (needed for the
 rematch, reports and deletion); they never leave the server. A game is deleted earlier when a player deletes it
