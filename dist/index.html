@@ -12558,7 +12558,7 @@ function renderEngine() {
     html += `<button type="button" id="an-run" class="engrun">${stopped ? t('an.start') : t('an.stop')}</button>`;
   }
   html += `<button type="button" id="an-expand" class="engexpand" aria-expanded="${analysisExpanded}" title="${t('an.expand')}" aria-label="${t('an.expand')}">${analysisExpanded ? '▴' : '▾'}</button></div>`;
-  if (block && block !== 'an.engineOff') html += `<p class="engmsg" id="an-block">${t(block)}</p>`;
+  if (block) html += `<p class="engmsg" id="an-block">${t(block)}</p>`;
   if (!block) {
     // the estimate, labelled as one; a proof says what is certain instead
     if (red !== null) {

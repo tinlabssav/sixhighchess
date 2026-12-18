@@ -188,6 +188,7 @@ async function main() {
         await P.waitForSelector('.app.analysis');
         assert.equal(await P.isChecked('#an-engine'), false, 'touch device: the engine is off by default');
         assert.equal(await P.$$eval('#enginepanel .eline', (els) => els.length), 0);
+        assert.equal(await P.textContent('#an-block'), 'The engine is off');
         await P.tap('label:has(> #an-engine)');
         await P.waitForSelector('#enginepanel .eline.l1 .pvm');
         assert.equal(await P.$$eval('#enginepanel .eline', (els) => els.length), 1);
