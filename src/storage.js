@@ -56,3 +56,24 @@ export function opponentSettings(stored) {
     botColor: ['random', 'r', 'w'].includes(s.botColor) ? s.botColor : 'random',
   };
 }
+
+/**
+ * Version of the saved settings object (its `settingsVersion` field; missing means 1). upgradeSettings() brings older
+ * objects up to date once, and the page saves the result.
+ *   2: the Up arrow key selects fewer disks (Down more) for everyone (`arrowUpMore: false`), and `nameSeen` is set for a
+ *      name that was typed in Settings (not a generated guest name), so the first-visit name window does not ask again.
+ */
+export const SETTINGS_VERSION = 2;
+
+/** A copy of the saved settings brought up to SETTINGS_VERSION (null stays null). Pure. */
+export function upgradeSettings(stored) {
+  if (!stored || typeof stored !== 'object') return null;
+  const s = { ...stored };
+  const version = Number.isInteger(s.settingsVersion) ? s.settingsVersion : 1;
+  if (version < 2) {
+    s.arrowUpMore = false;
+    if (typeof s.name === 'string' && s.name && !/^Guest\d{4}$/.test(s.name)) s.nameSeen = true;
+  }
+  s.settingsVersion = Math.max(version, SETTINGS_VERSION);
+  return s;
+}

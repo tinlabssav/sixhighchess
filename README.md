@@ -253,4 +253,4 @@ field, added in milestone 5 without changing the key); the mode and the Marathon
   (`finish()` in the engine, reason `timeout`); resigning uses reason `resignation`.
 - In timed games history browsing is view-only and "take back" restores both clocks; clocks pause while a dialog is open.
 - Layout: selection panel on the left, board in the middle, on the right the Red/White reserve rows, clocks, names and the move list
-  (two moves per line). Controls: ↑/↓ change the number of selected disks (as do +/−, number keys and clicking a disk). Going below one disk, or pressing 0, puts the tower down. Settings → Game settings holds the rarely needed options (first move, repetition draw, arrow direction); time control lives in New game.
+  (two moves per line). Controls: ↓ selects one disk more and ↑ one fewer (the default since settings version 2; Settings → Game settings swaps them), as do number keys and clicking a disk. Going below one disk, or pressing 0, puts the tower down. Settings → Game settings holds the rarely needed options (first move, repetition draw, arrow direction); time control lives in New game.

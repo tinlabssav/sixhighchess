@@ -9,7 +9,7 @@ import { exportGameText, parseGameText, gameRecordFrom, gameRecordOfSession, gam
 import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl, nearestIndex, parseNumber } from './clock.js';
 import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage, errorKey } from './i18n.js';
 import { isAborted } from './protocol.js';
-import { readStoredSettings, writeStoredSettings, opponentSettings } from './storage.js';
+import { readStoredSettings, writeStoredSettings, opponentSettings, upgradeSettings, SETTINGS_VERSION } from './storage.js';
 import { checkName, guestName } from './names.js';
 import { LOBBY_PRESETS, lobbyPreset } from './lobby-protocol.js';
 import { LobbyConnection, lobbyToken } from './lobby-client.js';
@@ -37,7 +37,7 @@ const DISK = {
 // mode, winPoints, where, onlineColor, opponent, botLevel, botColor: chosen in "New game". size, firstPlayer, drawOnThreefold, language, name: chosen in "Settings".
 // firstPlayer is for local games only: online, red always moves first and the creator's colour decides who that is.
 // name: the player's name for online games (null until the first online game, which makes a guest name such as Guest4821).
-const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: true, where: 'local', onlineColor: 'random', name: null, opponent: 'person', botLevel: 'easy', botColor: 'random' };
+const DEFAULT_SETTINGS = { mode: 'basic', winPoints: 6, size: 5, firstPlayer: 'r', drawOnThreefold: true, language: null, unlimited: true, baseMin: 5, incSec: 3, arrowUpMore: false, where: 'local', onlineColor: 'random', name: null, opponent: 'person', botLevel: 'easy', botColor: 'random', settingsVersion: SETTINGS_VERSION };
 const OVERLAYS = ['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal'];
 const LIFT = 26; // how far selected disks rise above the tower
 
@@ -91,15 +91,18 @@ function browserStorage() {
 function loadSettings() {
   let s = { ...DEFAULT_SETTINGS };
   // Reads turrifex.settings.v1; the first time, moves settings saved under the old sixmaking.settings.v1 key.
-  const stored = readStoredSettings(browserStorage());
+  // Settings saved by an older page are upgraded once (storage.js, SETTINGS_VERSION) and saved again.
+  const raw = readStoredSettings(browserStorage());
+  const stored = upgradeSettings(raw);
   if (stored) s = { ...s, ...stored };
+  if (raw && stored.settingsVersion !== raw.settingsVersion) writeStoredSettings(browserStorage(), stored);
   if (!isSupportedLanguage(s.language)) s.language = detectLanguage(typeof navigator !== 'undefined' ? navigator.language : 'en');
   if (s.mode !== 'basic' && s.mode !== 'sixth') s.mode = 'basic';
   if (s.size !== 4 && s.size !== 5) s.size = 5;
   if (s.firstPlayer !== 'r' && s.firstPlayer !== 'w') s.firstPlayer = 'r';
   s.winPoints = Math.max(1, Math.min(12, parseInt(s.winPoints, 10) || 6));
   s.drawOnThreefold = s.drawOnThreefold !== false; // default: three-fold repetition is a draw
-  s.arrowUpMore = s.arrowUpMore !== false; // default: Up selects more disks
+  s.arrowUpMore = s.arrowUpMore === true; // default (settings version 2): Up selects fewer disks, Down more
   s.unlimited = s.unlimited !== false; // default: no clocks
   s.baseMin = BASE_MINUTES[nearestIndex(BASE_MINUTES, Number(s.baseMin))];
   s.incSec = INCREMENT_SECONDS[nearestIndex(INCREMENT_SECONDS, Number(s.incSec))];
