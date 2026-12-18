@@ -507,3 +507,22 @@ test('the puzzle token lives in the puzzle progress and survives a cleaning', ()
   assert.deepEqual(p.sent, { [EASY.id]: true });
   assert.equal(puzzleProgress({ token: '<script>' }).token, null);
 });
+
+test('the Durable Object wrappers in worker/index.js offer every method the routes call', () => {
+  const src = fs.readFileSync(new URL('../worker/index.js', import.meta.url), 'utf8');
+  const body = (cls) => {
+    const start = src.indexOf(`export class ${cls} extends DurableObject`);
+    assert.ok(start >= 0, cls);
+    const next = src.indexOf('\nexport class ', start + 1);
+    return src.slice(start, next < 0 ? undefined : next);
+  };
+  const wants = {
+    PuzzleDO: ['open', 'result', 'stats', 'setShow', 'deleteToken', 'entryName', 'removeEntry', 'alarm'],
+    LeaderboardDO: ['gate', 'award', 'board', 'setShow', 'deleteToken', 'entryName', 'removeEntry', 'alarm'],
+    ReportsDO: ['add', 'addNameReport', 'markEntryRemoved', 'list', 'setHandled', 'adminAllowed', 'adminFailed'],
+  };
+  for (const [cls, methods] of Object.entries(wants)) {
+    for (const m of methods) assert.match(body(cls), new RegExp(`\\n  async ${m}\\(`), `${cls}.${m}`);
+  }
+  assert.match(fs.readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'), /"tag": "v6", "new_sqlite_classes": \["PuzzleDO", "LeaderboardDO"\]/);
+});

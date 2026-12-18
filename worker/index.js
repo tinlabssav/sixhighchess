@@ -481,6 +481,16 @@ export class ReportsDO extends DurableObject {
     return this.host.setHandled(id, handled);
   }
 
+  /** Milestone 14: a report about a name in a puzzle list or on the leaderboard. */
+  async addNameReport(report, now) {
+    return this.host.addNameReport(report, now ?? Date.now());
+  }
+
+  /** Milestone 14: the admin removed a reported entry. */
+  async markEntryRemoved(kind, puzzleId, entry) {
+    return this.host.markEntryRemoved(kind, puzzleId, entry);
+  }
+
   async adminAllowed(addr, now) {
     return this.host.adminAllowed(addr, now ?? Date.now());
   }
