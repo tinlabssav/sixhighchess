@@ -1,15 +1,19 @@
-import { legalMoves, applyMove, parseMove } from './engine.js';
+import { legalMoves, applyMove, parseMove, formatMove } from './engine.js';
 import { PuzzlePlay } from './puzzles.js';
 
 /**
  * PuzzleSession: one puzzle on the board, with the same interface as LocalSession (see session.js), so the page draws
  * it and takes moves the same way. The player moves the puzzle's side only. A right move (checked by the shared solver,
  * src/puzzles.js PuzzlePlay) stays on the board and the defender's reply follows (the page calls playReply after a
- * short pause, so it is seen); a wrong move is shown for a moment and then taken back (the page calls takeBackWrong).
+ * short pause, so it is seen). A wrong move stays on the board too (phase 'wrong') while the page works out the
+ * opponent's answer (puzzles.js puzzleRefutation, in the worker: `wrongMove` holds what it needs); the page then calls
+ * refute(result), which plays the answer, if any (phase 'refuted'). From there the player steps through the moves,
+ * takes a hint or the solution (both go back to the position before the wrong move), or starts again (restart).
  *
- * Extra members: puzzle, side, phase ('play' | 'reply' | 'wrong' | 'solved' | 'shown'), attempts (wrong moves in this
- * visit), hint() (two steps: first the goal, then the tower to move), hintLevel, goalShown, hintSquare, hintSteps,
- * revealStep() (Show solution), firstTry (solved without a wrong move, the second hint or the solution).
+ * Extra members: puzzle, side, phase ('play' | 'reply' | 'wrong' | 'refuted' | 'solved' | 'shown'), attempts (wrong
+ * moves in this visit), refutation (the result shown in phase 'refuted'), hint() (two steps: first the goal, then the
+ * tower to move), hintLevel, goalShown, hintSquare, hintSteps, revealStep() (Show solution), firstTry (solved without a
+ * wrong move, the second hint or the solution).
  * Pure: no DOM, no timers. Positions before the puzzle position are not shown: index 0 is the puzzle position.
  */
 export class PuzzleSession {
@@ -24,7 +28,8 @@ export class PuzzleSession {
     this.hintLevel = 0; // hint steps taken: 0 none, 1 the goal is shown, 2 the tower to move was shown
     this.hintSquare = null;
     this.revealed = false;
-    this._wrong = null;
+    this.wrongMove = null; // {played, move}: the moves before the wrong move and the wrong move (notation)
+    this.refutation = null; // phase 'refuted': {kind, move?} (puzzles.js puzzleRefutation), or {kind: 'none'}
     this._subs = new Set();
   }
 
@@ -112,7 +117,7 @@ export class PuzzleSession {
 
   /**
    * The player's move. {ok: true, right: true}: it is right (the reply is due: phase 'reply', or the puzzle is solved);
-   * {ok: true, right: false}: it is wrong, shown until takeBackWrong(); {ok: false, code}: not a legal move now.
+   * {ok: true, right: false}: it is wrong (phase 'wrong' until refute()); {ok: false, code}: not a legal move now.
    */
   submit(input) {
     if (!this.canMove(this.state.turn)) return { ok: false, code: 'NOT_YOUR_TURN', error: 'Not now.' };
@@ -128,7 +133,7 @@ export class PuzzleSession {
     this.hintSquare = null;
     if (!res.ok) {
       this.attempts++;
-      this._wrong = next;
+      this.wrongMove = { played: this.play.played.slice(), move: formatMove(this.state, move) };
       this.states.push(next);
       this.index = this.states.length - 1;
       this.phase = 'wrong';
@@ -142,13 +147,51 @@ export class PuzzleSession {
     return { ok: true, right: true };
   }
 
-  /** Takes a wrong move back (the page calls this after showing it). */
-  takeBackWrong() {
-    if (this.phase !== 'wrong') return;
-    this.states.pop();
-    this._wrong = null;
+  /**
+   * The opponent's answer to the wrong move (puzzles.js puzzleRefutation's result, or {kind: 'none'} when it could not
+   * be found in time): a reply is played on the board; the phase becomes 'refuted'. Returns the reply or null.
+   */
+  refute(result) {
+    if (this.phase !== 'wrong') return null;
+    const r = result && typeof result.kind === 'string' ? result : { kind: 'none' };
+    let reply = null;
+    if (r.kind === 'reply') {
+      try {
+        const st = this.finalState;
+        const next = applyMove(st, parseMove(st, r.move));
+        this.states.push(next);
+        reply = r.move;
+      } catch (e) {
+        reply = null; // not a legal move here (cannot happen): shown as no answer
+      }
+    }
+    this.refutation = reply || r.kind !== 'reply' ? r : { kind: 'none' };
+    this.index = this.states.length - 1;
+    this.phase = 'refuted';
+    this._emit();
+    return reply;
+  }
+
+  /** Back to the position before the wrong move (and its answer); used by the second hint and Show solution. */
+  backToPlay() {
+    if (this.phase !== 'wrong' && this.phase !== 'refuted') return;
+    this.states.length = this.play.played.length + 1;
+    this.wrongMove = null;
+    this.refutation = null;
     this.index = this.states.length - 1;
     this.phase = 'play';
+    this._emit();
+  }
+
+  /** Try again: the puzzle from its starting position. Wrong moves and hints used so far still count. */
+  restart() {
+    this.play = new PuzzlePlay(this.puzzle);
+    this.states = [this.play.start];
+    this.index = 0;
+    this.phase = 'play';
+    this.hintSquare = null;
+    this.wrongMove = null;
+    this.refutation = null;
     this._emit();
   }
 
@@ -176,6 +219,7 @@ export class PuzzleSession {
       this._emit();
       return { goal: true };
     }
+    if (this.phase === 'refuted') this.backToPlay();
     if (this.phase !== 'play') return null;
     this.hintLevel = 2;
     this.hintSquare = this.play.hint();
@@ -188,7 +232,7 @@ export class PuzzleSession {
    * solver's move, then the defender's reply); returns the move, or null at the end.
    */
   revealStep() {
-    if (this.phase === 'wrong') this.takeBackWrong();
+    if (this.phase === 'wrong' || this.phase === 'refuted') this.backToPlay();
     if (this.phase === 'solved' && !this.revealed) return null;
     this.revealed = true;
     this.hintSquare = null;

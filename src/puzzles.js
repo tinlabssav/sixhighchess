@@ -265,6 +265,110 @@ export class PuzzlePlay {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// After a move that is not accepted: the opponent's best answer (the page plays it instead of taking the move back)
+// ---------------------------------------------------------------------------------------------
+
+/** Node budget of the refutation search (the page also stops it after PUZZLE_REFUTE_MS, ui.js). */
+export const PUZZLE_REFUTE_NODES = 4000000;
+
+/**
+ * The opponent's answer to a move the puzzle does not accept. `played`: the moves made on the puzzle board before it
+ * (notation, both sides, from the puzzle position); `move`: the move (notation). Pure: the shared solver only.
+ *
+ * Returns one of
+ *   {kind: 'reply', move, defenderWins}  the answer (notation). Win puzzle: a reply after which the puzzle's side has no
+ *     forced King within the moves it has left; preferred: one that builds the opponent's King at once, then one after
+ *     which the opponent forces a King itself (fewest moves first, defenderWins true), then the one after which the
+ *     puzzle's side needs the most moves (counted up to PUZZLE_MAX_N), then the first in move order. Defend puzzle: the
+ *     first move of the opponent's shortest forced King.
+ *   {kind: 'slower'}  win puzzle only: the move does force a King, but needs more moves than are left (no answer shown).
+ *   {kind: 'over'}    the move ends the game (it builds the opponent's King, or it is a repetition draw).
+ *   {kind: 'none'}    no answer was found (the move is not shown to be wrong, or the budget ran out).
+ */
+export function puzzleRefutation(puzzle, played, move, { maxNodes = PUZZLE_REFUTE_NODES } = {}) {
+  let state = puzzleState(puzzle);
+  let step = 0;
+  for (const m of played) {
+    if (state.turn === puzzle.side) step++;
+    state = applyMove(state, m);
+  }
+  const solver = new Solver({ maxNodes });
+  try {
+    const node = solver.root(state);
+    const code = puzzleCode(node, parseMove(state, move));
+    if (code === null) return { kind: 'none' };
+    if (solverKingSign(node, code) < 0) return { kind: 'over' };
+    const after = solver.child(node, code);
+    if (after.result) return { kind: 'over' };
+    const notation = (c) => solverNotation(after, c, state);
+    if (puzzle.type === 'defend') {
+      const k = solver.minWin(after, PUZZLE_MAX_K);
+      if (k === Infinity) return { kind: 'none' };
+      return { kind: 'reply', move: notation(solver.winningMoves(after, k, 1)[0]), defenderWins: true };
+    }
+    const left = puzzle.n - step;
+    const opp = after.turn;
+    const replies = solver.moves(after);
+    for (const r of replies) {
+      if (solverKingSign(after, r) > 0) return { kind: 'reply', move: notation(r), defenderWins: true }; // a King at once
+    }
+    const children = new Map();
+    const childOf = (r) => {
+      if (!children.has(r)) children.set(r, solver.child(after, r));
+      return children.get(r);
+    };
+    // the reply refutes: the puzzle's side cannot force a King within left - 1 moves after it
+    const refutes = (r) => {
+      if (solverKingSign(after, r) < 0) return false;
+      const c = childOf(r);
+      return Boolean(c.result) || left <= 1 || !solver.attackerWins(c, left - 1);
+    };
+    // 1. one refuting reply (the whole budget may be used for this)
+    const first = replies.find(refutes);
+    if (first === undefined) return { kind: 'none' };
+    // 2. does the move force a King, only more slowly? (a part of the budget; not known counts as no)
+    const budgeted = (nodes, fn) => {
+      const was = solver.maxNodes;
+      solver.maxNodes = Math.min(was, solver.nodes + nodes);
+      try {
+        return fn();
+      } catch (e) {
+        if (!(e instanceof SolverError)) throw e;
+        return null;
+      } finally {
+        solver.maxNodes = was;
+      }
+    };
+    if (left + 1 <= PUZZLE_MAX_N && budgeted(maxNodes / 4, () => solver.moveWins(node, code, left + 1))) return { kind: 'slower' };
+    // 3. a better reply, within a part of the budget: one after which the opponent forces a King itself (fewest moves),
+    // else one after which the puzzle's side cannot force a King even within `left` moves
+    const better = budgeted(maxNodes / 4, () => {
+      for (let d = 1; d <= 2; d++) {
+        for (const r of replies) {
+          if (solverKingSign(after, r) !== 0) continue;
+          const c = childOf(r);
+          if (!c.result && solver.dl(c, d, opp) === true) return { code: r, defenderWins: true };
+        }
+      }
+      return null;
+    }) || (left + 1 <= PUZZLE_MAX_N
+      ? budgeted(maxNodes / 4, () => {
+        for (const r of replies) {
+          const c = solverKingSign(after, r) === 0 ? childOf(r) : null;
+          if (c && (c.result || !solver.attackerWins(c, left))) return { code: r, defenderWins: false };
+        }
+        return null;
+      })
+      : null);
+    const best = better || { code: first, defenderWins: false };
+    return { kind: 'reply', move: notation(best.code), defenderWins: best.defenderWins };
+  } catch (e) {
+    if (!(e instanceof SolverError)) throw e;
+    return { kind: 'none' };
+  }
+}
+
 /** The move code of a move object at a search node, or null if it is not legal there. */
 function puzzleCode(node, mv) {
   const size = node.config.size;
