@@ -77,3 +77,18 @@ export function upgradeSettings(stored) {
   s.settingsVersion = Math.max(version, SETTINGS_VERSION);
   return s;
 }
+
+/**
+ * The analysis board's engine settings (ANALYSIS.md), cleaned from saved settings: `stored.analysis` is
+ * {engine: true | false | null, lines: 1 | 2 | 3 | null, arrows: true | false}; null (or missing) means the device's
+ * default: the engine on and three lines on a desktop, off and one line on a touch device. Arrows are on by default.
+ * Returns {engine, lines, arrows} for this device.
+ */
+export function analysisSettings(stored, { touch = false } = {}) {
+  const a = stored && typeof stored === 'object' && stored.analysis && typeof stored.analysis === 'object' ? stored.analysis : {};
+  return {
+    engine: typeof a.engine === 'boolean' ? a.engine : !touch,
+    lines: [1, 2, 3].includes(a.lines) ? a.lines : touch ? 1 : 3,
+    arrows: a.arrows !== false,
+  };
+}

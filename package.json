@@ -18,6 +18,7 @@
     "bot:scan": "node scripts/bot-scan.mjs",
     "bot:selfplay": "node scripts/bot-selfplay.mjs",
     "bot:games": "node scripts/bot-games.mjs",
+    "analysis:calibrate": "node scripts/analysis-calibrate.mjs",
     "bot:fit": "node scripts/bot-fit.mjs",
     "puzzles:mine": "node scripts/puzzles-mine.mjs",
     "puzzles:build": "node scripts/puzzles-build.mjs",

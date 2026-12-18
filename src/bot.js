@@ -32,8 +32,8 @@ export const BUDGET = Object.freeze({
   minMs: 20, // never plan less than this (the two-ply safety search below may take a few milliseconds more)
 });
 
-const MATE = 1000000;
-const MATE_NEAR = MATE - 10000;
+export const MATE = 1000000;
+export const MATE_NEAR = MATE - 10000;
 const POINT = 1000; // Marathon: one point
 
 /** Seedable random numbers in [0, 1) (mulberry32). */
@@ -223,6 +223,8 @@ const EXACT = 0;
 const LOWER = 1;
 const UPPER = 2;
 const ABORT = { abort: true };
+/** What a search that ran out of time throws (the analysis board catches it to pause between time slices). */
+export const SEARCH_ABORT = ABORT;
 const TT_MAX = 400000;
 
 /** A transposition table that can be kept between moves of one game (it is cleared when it grows too large). */
@@ -230,7 +232,7 @@ export function createTable() {
   return new Map();
 }
 
-function ttKey(node) {
+export function ttKey(node) {
   return node.config.mode === 'sixth' ? `${node.key}#${node.score.r},${node.score.w}` : node.key;
 }
 
@@ -253,9 +255,14 @@ function kingSign(node, code) {
   return src[src.length - 1] === node.turn ? 1 : -1;
 }
 
-class Searcher {
-  constructor(table, now, deadline, weights = EVAL_WEIGHTS) {
+/**
+ * The search itself. Exported for the analysis board (src/analysis-engine.js), which runs it on its own table with
+ * its own size cap (ttMax); chooseMove always uses the default cap, so the playing levels are unchanged.
+ */
+export class Searcher {
+  constructor(table, now, deadline, weights = EVAL_WEIGHTS, ttMax = TT_MAX) {
     this.tt = table;
+    this.ttMax = ttMax;
     this.w = weights;
     this.now = now;
     this.deadline = deadline;
@@ -331,7 +338,7 @@ class Searcher {
         break;
       }
     }
-    if (this.tt.size >= TT_MAX) this.tt.clear();
+    if (this.tt.size >= this.ttMax) this.tt.clear();
     const flag = best <= alpha0 ? UPPER : best >= beta ? LOWER : EXACT;
     this.tt.set(key, { depth, score: toTT(best, ply), flag, move: bestMove });
     return best;
