@@ -37,6 +37,11 @@ src/bot-session.js       BotSession: a local game against the computer (take-bac
 src/solver.js            puzzles: exhaustive proof search (forced King in N, only move), shared by miner and page (PUZZLES.md)
 src/puzzles.js           puzzles: format, ids, symmetry, move check, order and progress (pure)
 src/puzzle-session.js    PuzzleSession: one puzzle on the board, with the LocalSession interface
+src/analysis-tree.js     analysis board: the variation tree, position keys and the fair-play guard (pure; ANALYSIS.md)
+src/analysis-session.js  AnalysisSession: the analysis board's game, with the LocalSession interface
+src/analysis-engine.js   analysis board: multi-line search, proof search, estimate curve, result cache (pure; ANALYSIS.md)
+scripts/analysis-calibrate.mjs  fits the estimate curve on the stored self-play games (npm run analysis:calibrate)
+scripts/analysis-perf.cjs       measures how responsive the page stays while the engine analyses
 puzzles/classic.json     the shipped puzzles (npm run puzzles:build); puzzles/blocklist.json: ids to leave out
 scripts/puzzles-*.mjs    puzzles:mine (stored games -> candidates), puzzles:build, puzzles:verify (re-proves every puzzle)
 scripts/bot-ladder.mjs   matches between the computer's levels (npm run bot:ladder, slow, not in CI)
@@ -121,6 +126,16 @@ npm run puzzles:mine -- --minutes 60   # find puzzle candidates in the stored bo
 npm run puzzles:build                  # rate them with the bot levels and write puzzles/classic.json
 npm run puzzles:verify                 # re-prove every shipped puzzle (CI: a sample of 20 a day)
 ```
+
+### Analysis board
+Press **Analyze** on a finished game (its result card or the move panel), on a replay, after a local game or a game
+against the computer is over, or **Analyze this position** after finishing or giving up a puzzle. A game opened with
+**Load game** opens there directly. Any legal move starts a variation; the move list shows them in parentheses;
+**Make main line**, **Delete from here** and **Back to the game** sit under the list. Variations are not saved (Copy
+game and Download game save the game itself). In Classic games the engine shows up to three lines with an estimated
+winning chance, "can force a King in N moves" when it proves one, and arrows on the board; click a move in a line to
+play the line up to it. On a phone the engine is off until you switch it on (the strip under the board). Never
+available while a game is being played or a puzzle is unsolved; everything runs in the browser (ANALYSIS.md).
 
 ### Playing online
 On the front page choose **Play Classic** or **Play Marathon**, pick time control, board size, who can join and your

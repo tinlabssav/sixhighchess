@@ -791,7 +791,13 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   assert.equal(await C.innerHTML('#mactions'), '');
   assert.deepEqual(await names(C), ['Ελένη', 'Bálint']);
   await A.waitForFunction(() => document.querySelector('#netbar').textContent.includes('1 spectator'));
-  step('a third visitor is a spectator without controls; they see the names, the players see "1 spectator"');
+  // fair play (ANALYSIS.md): no Analyze button and no engine while the game is live, for players and spectators
+  for (const P of [A, B, C]) {
+    assert.equal(await P.$('#btn-analyze, #bn-analyze'), null);
+    assert.ok(await P.isHidden('#enginepanel'));
+    assert.equal(await P.$$eval('#anarrows .anarrow', (els) => els.length), 0);
+  }
+  step('a third visitor is a spectator without controls; they see the names, the players see "1 spectator"; nobody gets Analyze during the game');
 
   await click(A, 'a1');
   await moveCount(B, 3);
@@ -964,6 +970,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   assert.equal(await A2.textContent('#banner .bcard h2'), 'White wins');
   assert.equal(await moves(A2), '+c3 +c4');
   assert.ok(await A2.isVisible('#banner #bn-copygame'));
+  assert.ok(await A2.isVisible('#banner #bn-analyze')); // over: Analyze is offered
   await A2.close();
   step('a player opening the finished game sees the same result and moves, with export');
 
@@ -988,16 +995,65 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   await F.click('#btn-loadgame');
   await F.setInputFiles('#loadFile', { name: 'game.txt', mimeType: 'text/plain', buffer: Buffer.from(copied) });
   await F.waitForSelector('#loadgame', { state: 'hidden' });
-  assert.match(await F.textContent('#netbar'), /^Loaded game/);
-  assert.equal(await F.textContent('#banner .bcard h2'), 'White wins');
+  // a loaded game opens on the analysis board (ANALYSIS.md): no result card, the result is in the line above the board
+  assert.match(await F.textContent('#netbar'), /^Analysis board\s*Loaded game · .* · White wins$/);
+  assert.ok(await F.isHidden('#banner'));
   assert.deepEqual(await names(F), ['Ελένη', 'Bálint']);
   assert.equal(await moves(F), '+c3 +c4');
   assert.equal(await F.$('#banner #bn-lobby'), null); // offline: no online play
   assert.equal(await F.evaluate(() => window.__pwned), undefined);
-  step('Load game in the offline page: bad, too new, illegal and hostile texts are refused with a message; a good one is a replay');
+  step('Load game in the offline page: bad, too new, illegal and hostile texts are refused with a message; a good one opens on the analysis board');
+
+  // engine analysis (ANALYSIS.md): on by default on a desktop, three lines, an estimate, arrows; a line's move plays into
+  // the tree; Stop; Lines and Show arrows
+  await F.waitForFunction(() => document.querySelectorAll('#enginepanel:not([hidden]) .eline').length === 3);
+  assert.ok(await F.isVisible('#evalbar'));
+  assert.match(await F.innerText('#enginepanel .engest'), /^\d+ %[\s\S]*\d+ %[\s\S]*estimate$/);
+  assert.ok((await F.$$eval('#anarrows .anarrow', (els) => els.length)) >= 1);
+  if ((await F.textContent('#an-run')) === 'Stop') await F.click('#an-run'); // stopped: the lines stay as they are
+  assert.equal(await F.textContent('#an-run'), 'Analyse');
+  const firstLine = await F.$$eval('#enginepanel .eline.l1 .pvm', (els) => els.map((e) => e.textContent));
+  assert.ok(firstLine.length >= 2, 'a line of several moves');
+  await F.click('#enginepanel .eline.l1 .pvm >> nth=1'); // its first two moves go into the tree
+  assert.equal(await moves(F), `+c3 +c4 ${firstLine[0]} ${firstLine[1]}`);
+  await F.click('#nav-first');
+  await F.click('#nav-next');
+  await click(F, 'a1'); // a variation instead of +c4
+  assert.match(await F.innerText('#moves .atree'), /\(\s*1…\s*\+a1\s*\)/);
+  assert.equal(await F.$$eval('#moves .amv.var', (els) => els.length), 3);
+  await F.waitForFunction(() => document.querySelector('#an-run') && document.querySelector('#an-run').textContent === 'Stop');
+  await F.click('#an-run');
+  assert.equal(await F.textContent('#an-run'), 'Analyse');
+  await F.click('#btn-angame');
+  await F.click('#enginepanel [data-lines="1"]');
+  await F.waitForFunction(() => document.querySelectorAll('#enginepanel .eline').length === 1);
+  await F.uncheck('#an-arrows');
+  assert.equal(await F.$$eval('#anarrows .anarrow', (els) => els.length), 0);
+  await F.check('#an-arrows');
+  await F.click('#enginepanel [data-lines="3"]');
+  step('engine analysis: three lines with an estimate and arrows; a line\'s moves play into the tree; a variation; Stop, Lines, Show arrows');
+
+  // a Marathon game opens on the analysis board for stepping and variations, without the engine
+  const { gameRecordFrom, exportGameText } = await import(path.join(__dirname, '../src/game-record.js'));
+  const marathon = exportGameText(gameRecordFrom({ config: { mode: 'sixth', size: 5, firstPlayer: 'r', drawOnThreefold: true, winPoints: 6 }, moves: ['+c3', '+c4', '+b2'], result: null }));
+  const loadText = async (text) => {
+    await F.click('#btn-home');
+    await openBox(F, 'local');
+    await F.click('#btn-loadgame');
+    await F.fill('#loadText', text);
+    await F.click('#btn-load');
+    await F.waitForSelector('#loadgame', { state: 'hidden' });
+  };
+  await loadText(marathon);
+  assert.equal(await F.textContent('#an-block'), 'Engine analysis is available for Classic games only');
+  assert.ok(await F.isHidden('#evalbar'));
+  assert.equal(await F.$$eval('#anarrows .anarrow, #enginepanel .eline', (els) => els.length), 0);
+  await click(F, 'a1');
+  assert.equal(await moves(F), '+c3 +c4 +b2 +a1');
+  step('a Marathon game opens on the analysis board; the engine says it is for Classic games only');
+  await loadText(copied);
 
   // play on from the position after move 1, as an untimed game on this screen
-  await F.click('#banner #bn-view');
   await F.click('#nav-first');
   await F.click('#nav-next');
   await F.click('#mactions #btn-playon');

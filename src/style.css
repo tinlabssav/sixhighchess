@@ -176,6 +176,8 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
   .rightcol { display: contents; }
   #side-top { order: 1; } .boardcol { order: 2; } #side-bottom { order: 3; } .movespanel { order: 4; } .homepanel { order: 3; }
   .pside, .movespanel, .homepanel { max-width: 760px; width: 100%; margin: 0 auto; }
+  .enginepanel { order: 4; max-width: 760px; width: 100%; margin: 0 auto; }
+  .evalbar { display: none !important; }
   .boardwrap { width: min(100%, 100vw - 32px); min-width: 0; }
   .clock { font-size: 40px; }
   .app { padding: 12px 16px 20px; }
@@ -202,11 +204,74 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .mv { border: 0; background: transparent; text-align: left; padding: 0 10px; font: 500 13px var(--mono); cursor: pointer; border-radius: 0; }
 .mv:hover { background: #292929; }
 .mv.cur { background: #3a3220; color: #fff; }
+/* analysis board (ANALYSIS.md): the move tree flows as text; each variation is an indented line in parentheses */
+.app.analysis .moves { height: 220px; padding: 6px 8px; }
+.atree { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 2px; line-height: 1.7; }
+.atree .avar { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px; margin: 1px 0 1px 14px; padding-left: 8px; border-left: 2px solid var(--line); color: var(--muted); }
+.atree .avar .avar { margin-left: 8px; }
+.atree .anum { font: 500 12px var(--mono); color: #777; padding-left: 4px; }
+.atree .apar { color: #666; font-family: var(--mono); }
+.amv { padding: 1px 5px; border-radius: var(--r); }
+.amv.var { color: #c9c9c9; }
+.avar .amv { font-size: 12.5px; }
+.anote { margin: 8px 0 2px; font-family: var(--body); }
+.mactions .anact { color: var(--ink); border: 1px solid var(--line); padding: 4px 9px; }
+.mactions .anact:disabled { border-color: transparent; }
+.app.analysis .mactions { flex-wrap: wrap; justify-content: flex-start; }
 .mactions { display: flex; justify-content: space-around; align-items: center; gap: 6px; border-top: 1px solid var(--line); min-height: 40px; padding: 4px 8px; font-size: 13px; }
 .mactions button { background: transparent; border: 0; padding: 6px 14px; cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r); }
 .mactions button:hover:not(:disabled) { color: var(--ink); background: #262626; }
 .mactions svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .mactions .ask { color: var(--muted); }
+
+/* analysis board, engine (ANALYSIS.md): the panel in the right column, the estimate bar beside the board (Red from
+   below, White from above, as the players sit), and the best moves as arrows over the board */
+.enginepanel { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; }
+.enginepanel[hidden] { display: none; }
+.enghead { display: flex; align-items: center; gap: 10px; }
+.engtoggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; }
+.engtoggle input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+.enghead .engtoggle span { font-weight: 600; }
+.engrun { margin-left: auto; border: 1px solid var(--line); background: var(--panel-2); border-radius: var(--r); padding: 5px 12px; cursor: pointer; }
+.engrun:hover { border-color: var(--muted); }
+.engexpand { display: none; }
+.engmsg { margin: 0; color: var(--muted); font-size: 14px; }
+.engest { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; font: 600 14px var(--mono); }
+.engest .hbar { height: 10px; background: var(--white); border: 1px solid #000; border-radius: var(--r); overflow: hidden; }
+.engest .hbar i { display: block; height: 100%; background: var(--red); }
+.engest .pr { color: #ff8a93; }
+.engest small { font: 12px var(--body); }
+.engproof { margin: 0; padding: 6px 8px; background: #2a2410; border-left: 3px solid var(--accent); font-weight: 600; font-size: 14px; }
+.engstats { margin: 0; min-height: 18px; }
+.englines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.eline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 3px; padding: 4px 0; border-top: 1px solid var(--line); }
+.eline.l2, .eline.l3 { opacity: 0.72; }
+.eline .eev { min-width: 54px; font: 600 13px var(--mono); padding-right: 4px; }
+.eline .eev::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; background: var(--white); border: 1px solid var(--white-edge); }
+.eline .eev.r::before { background: var(--red); border-color: #6f1b25; }
+.eline .eev.r { color: #ff8a93; }
+.eline .eev.w { color: var(--white); }
+.pvm { border: 0; background: transparent; padding: 2px 4px; font: 500 13px var(--mono); color: var(--ink); cursor: pointer; border-radius: var(--r); }
+.pvm:hover { background: #2c2c2c; }
+.engopts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+.engopts .lab { color: var(--muted); }
+.engn { min-width: 32px; min-height: 30px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); cursor: pointer; font: 600 14px var(--body); }
+.engn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.engopts .engtoggle { margin-left: auto; }
+.evalbar { position: absolute; top: 0; bottom: 0; right: -20px; width: 12px; background: var(--white); border: 1px solid #000; border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column-reverse; }
+.evalbar[hidden] { display: none; }
+.evalbar .evfill { background: var(--red); transition: height 0.3s ease-out; }
+.anarrows { position: absolute; inset: 0; pointer-events: none; }
+.anarrows svg { width: 100%; height: 100%; display: block; }
+.anarrow line { stroke: #f0b429; stroke-width: 11; stroke-linecap: round; }
+.anarrow circle { fill: rgba(240, 180, 41, 0.22); stroke: #f0b429; stroke-width: 5; }
+.anarrow path { stroke: #f0b429; stroke-width: 7; stroke-linecap: round; }
+.anarrow.a1 { opacity: 0.88; }
+.anarrow.a2 { opacity: 0.45; }
+.anarrow.a3 { opacity: 0.32; }
+.anarrow .ancount circle { fill: #1a1a1a; stroke: #f0b429; stroke-width: 3; }
+.anarrow .ancount text { fill: #fff; font: 700 17px var(--body); text-anchor: middle; dominant-baseline: central; }
+@media (prefers-reduced-motion: reduce) { .evalbar .evfill { transition: none; } }
 
 .pside { display: flex; flex-direction: column; gap: 4px; }
 .rrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 22px; font-size: 13px; color: var(--muted); } /* wraps rather than overflow (Marathon score on narrow screens) */
@@ -559,6 +624,21 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .mactions svg { width: 22px; height: 22px; }
   .mactions .ask { padding: 0 6px; color: var(--ink); }
   .movespanel:not(.open) #btn-copygame, .movespanel:not(.open) #btn-download { display: none; }
+  .movespanel:not(.open) .anact, .app.analysis .movespanel:not(.open) #btn-playon { display: none; }
+  .app.analysis .movespanel.open #moves { min-height: 160px; }
+  /* the engine strip under the board: the estimate and the best line; the expand button shows the rest */
+  .enginepanel { order: 3; max-width: none; padding: 4px 8px 6px; gap: 4px; }
+  .engtoggle { min-height: 44px; }
+  .engrun { min-height: 44px; }
+  .engexpand { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); cursor: pointer; }
+  .enginepanel:not(.open) .eline:not(.l1), .enginepanel:not(.open) .engopts, .enginepanel:not(.open) .engstats { display: none; }
+  .enginepanel:not(.open) .eline { border-top: 0; padding: 0; }
+  .pvm { min-height: 44px; min-width: 44px; padding: 0 6px; font-size: 14px; }
+  .engn { min-width: 44px; min-height: 44px; }
+  .app.analysis .boardwrap { width: min(100%, max(220px, calc(100vh - 380px))); width: min(100%, max(220px, calc(100dvh - 380px))); }
+  .atree .mv { min-height: 44px; padding: 0 8px; font-size: 15px; }
+  .atree { line-height: 2.4; }
+  .mactions .anact { min-height: 44px; }
   .movespanel.asking:not(.open) .mnav { display: none; }
   .movespanel.asking .mactions { border-left: 0; justify-content: center; }
 

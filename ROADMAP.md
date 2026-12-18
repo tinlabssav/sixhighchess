@@ -20,6 +20,9 @@ no chat at launch; server is authoritative for rules and clocks.
 | 12 | Puzzles (Classic): miner, proof solver, Puzzles screen, review mode (PUZZLES.md) | Players can solve proved puzzles, also offline | Built; confirm on the live site |
 | 13 | Later: tournaments, Marathon puzzles, a daily puzzle | | |
 | 14 | Puzzle results: who else solved a puzzle (shown after finishing), a puzzle leaderboard (This week, All time) | Players see each other's solves and points | Built; confirm on the live site |
+| 15 | Analysis board, stage 1: variation tree, Analyze on finished games, replays and puzzles, Load game opens there (ANALYSIS.md) | A finished game can be explored with variations | Done |
+| 16 | Analysis board, stage 2: engine analysis for Classic (up to three lines, estimate bar, proved forced Kings, arrows) | The engine explains a position, in the browser | Done |
+| 17 | Analysis board, stage 3: game review that marks "allowed a forced King" and "missed a forced win" in a finished game | Players see their decisive mistakes | Next |
 
 Notes on milestone 1:
 - Deployed on the `turrifex` Worker (workers.dev address); the game is at `/` and the WebSocket echo test at `/echo`.
@@ -194,3 +197,17 @@ Notes on milestone 14 (puzzle results and leaderboard):
   writing in); a player whose record was evicted from a busy puzzle (over 200) and who had given up could earn the
   points by solving later; the per-address limit is shared by people behind one address; one leaderboard object (can
   be split later, ARCHITECTURE.md); no profanity list yet.
+
+Notes on milestones 15 and 16 (analysis board, ANALYSIS.md):
+- Decided (task): entry points (Analyze on finished games and replays, after local and computer games, "Analyze this
+  position" after a puzzle; Load game opens on the board; no front page box); never during a live online game (also
+  not for spectators), a game in progress or an unsolved puzzle; engine for Classic only; variations are not exported;
+  the engine runs in the existing worker without the 3 s limit (60 s desktop, 30 s touch), on by default on a desktop
+  and off on a touch device; nothing is sent to a server.
+- My choices, to confirm: proofs up to 6 moves of the winning side, with node budgets of 4 million (desktop) and
+  1.5 million (touch); the estimate curve has no constant term (no first-move advantage) so it stays antisymmetric;
+  export on the board saves the game as loaded, even after "Make main line"; "Play on from here" is offered on the
+  board for every source; after a puzzle, Hint gives way to "Analyze this position".
+- Stage 3 (next): a review pass over a finished game with the same proof search, marking moves that allowed a forced
+  King or missed one.
+

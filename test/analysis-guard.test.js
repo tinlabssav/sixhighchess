@@ -1,0 +1,57 @@
+// Fair-play guard of the analysis board (ANALYSIS.md), in the page code: the analysis board and its engine can only be
+// reached through the Analyze buttons, and those exist only when analysisAllowed says so (tested in
+// analysis-tree.test.js). A static check of src/ui.js, so a later change cannot add a way round the guard unnoticed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+
+/** The body of a top-level function of ui.js. */
+function body(name) {
+  const start = ui.indexOf(`\nfunction ${name}(`);
+  assert.ok(start >= 0, `function ${name} exists`);
+  const end = ui.indexOf('\n}\n', start);
+  return ui.slice(start, end);
+}
+
+test('the analysis board opens only from Load game, Analyze and "Analyze this position"', () => {
+  const calls = [...ui.matchAll(/openAnalysis\(/g)].length;
+  assert.equal(calls, 4, 'the definition and three callers');
+  assert.match(body('loadGameText'), /openAnalysis\(res\.record, \{ source: 'imported' \}\)/);
+  assert.match(body('analyzeCurrent'), /^\nfunction analyzeCurrent\(\) \{\n  if \(!canAnalyze\(\)\) return;/);
+  assert.match(body('analyzeCurrent'), /analyzePuzzle\(\)/);
+  assert.equal([...ui.matchAll(/analyzePuzzle\(\)/g)].length, 2, 'analyzePuzzle is called only from analyzeCurrent (after its guard)');
+  assert.match(ui, /const canAnalyze = \(\) => !analysisView && analysisAllowed\(analysisContext\(\)\);/);
+});
+
+test('every Analyze button is drawn only when canAnalyze() allows it', () => {
+  assert.match(body('analyzeButton'), /^\nfunction analyzeButton\(where\) \{\n  if \(!canAnalyze\(\)\) return '';/);
+  const ids = [...ui.matchAll(/id="(bn|btn)-analyze"/g)];
+  assert.equal(ids.length, 2, 'both Analyze button ids are made in analyzeButton only');
+  for (const m of ids) assert.ok(body('analyzeButton').includes(m[0]));
+  // the puzzle screen's "Analyze this position" buttons sit in a canAnalyze() condition
+  const pz = [...ui.matchAll(/data-pz="analyze"/g)];
+  assert.equal(pz.length, 2);
+  for (const m of pz) {
+    const before = ui.slice(Math.max(0, m.index - 120), m.index);
+    assert.match(before, /canAnalyze\(\)/, 'guarded');
+  }
+});
+
+test('the analysis context: a live online game, a game in progress and an unsolved puzzle are reported as such', () => {
+  const ctx = body('analysisContext');
+  assert.match(ctx, /kind: 'online', over: Boolean\(session\.finalState && session\.finalState\.result\)/);
+  assert.match(ctx, /kind: vsBot\(\) \? 'computer' : 'local', over: Boolean\(session\.finalState && session\.finalState\.result\)/);
+  assert.match(ctx, /kind: 'puzzle', phase: session\.revealMore \? 'play' : session\.phase/);
+});
+
+test('the engine runs only on the analysis board, and a running online game cannot be exported', () => {
+  assert.match(body('analysisEngineBlock'), /^\nfunction analysisEngineBlock\(\) \{\n  if \(!analysisView\) return 'none';/);
+  const posts = [...ui.matchAll(/type: 'analyse'/g)];
+  assert.equal(posts.length, 1);
+  assert.ok(body('analysisEngineSync').includes("type: 'analyse'"), 'posted only by analysisEngineSync');
+  assert.match(body('analysisEngineSync'), /const want = !block &&/);
+  assert.match(ui, /const canExport = \(\) => Boolean\(session && session\.state && \(!online \|\| session\.finalState\.result\)\);/);
+  assert.match(body('renderEngine'), /if \(!analysisView\) \{\n    panel\.hidden = true;/);
+});

@@ -1,0 +1,148 @@
+# Analysis board and engine analysis
+
+The analysis board (milestones 15 and 16, December 2026) shows a finished or loaded game with any number of
+variations, and for Classic games an engine: up to three lines, an estimated winning chance, proved forced Kings and
+arrows on the board. Everything runs in the browser. Nothing about an analysis is sent to any server.
+Code: ARCHITECTURE.md, "Analysis board and engine analysis".
+
+## Fair-play rules
+- The board is reached only through **Analyze** (finished online games, replays, local and computer games once they
+  are over), **Analyze this position** (a puzzle that was solved or whose solution was shown), and **Load game**.
+- Not reachable, and no button shown: during a live online game (as a player or as a spectator), during a local or
+  computer game in progress, and on a puzzle that is not finished. `analysisAllowed` (`src/analysis-tree.js`) decides;
+  `test/analysis-tree.test.js` checks it, and `test/analysis-guard.test.js` checks that the page has no other way in
+  (every Analyze button and the engine go through it). The browser test checks that players and a spectator of a live
+  game get no Analyze button and no engine.
+- A running online game cannot be exported (Copy game and Download game appear only after the end), and the server
+  answers a request for the record of a live game with `live` and no moves. A spectator still sees the moves on the
+  board, as before: someone could copy them by hand into another tool; that cannot be prevented.
+- Variations are never exported: Copy game and Download game save the game as loaded. The board says so.
+
+## Variation tree
+`AnalysisTree` keeps every position reached (as an engine state, so Ko and repetition are exact). The game line (the
+moves as loaded) is never deleted. A move that was already played from this position (in any line) follows that line;
+any other move starts a new variation. **Make main line** puts the variation shown first at every branch on the
+way; **Delete from here** removes the move shown and everything after it (never the game line); **Back to the game**
+goes to the nearest position of the game line. A position where the side to move has no legal move (BOT.md, "A
+position with no legal move") shows "No legal moves in this position"; stepping back works.
+
+## Engine
+- Search: the computer player's own search and evaluation (`Searcher` and `evaluate` in `src/bot.js`), iterative
+  deepening without the playing levels' 3 s limit. With 2 or 3 lines, the best k root moves get exact scores and every
+  other root move is only shown to be no better than the k-th (a null-window search); line 1 then scores exactly as a
+  one-line search. The playing levels are unchanged: `test/fixtures/bot-levels-2026-12.json` (recorded before the
+  change) holds what every level chose in 48 positions and 3 games with fixed seeds, and the test replays them.
+- It runs in the computer player's Web Worker in 50 ms slices: a stop or a new position takes effect within one
+  slice. It stops by itself when it finds a forced King for the side to move, when every line ends in a King, at depth
+  40, or at the safety limit: 60 s of searching on a desktop, 30 s on a touch device. The time counts only while the
+  tab is visible (the worker pauses when the tab is hidden).
+- Memory caps: the search table is cleared at 300,000 entries (desktop) or 100,000 (touch), the proof tables at
+  400,000 or 150,000 (the memory this takes was not measured). The table is kept while the board is open (stepping back
+  and forth finds the positions again) and dropped when the board is left.
+- Results are kept per position for the session (`AnalysisCache`, at most 400 positions): stepping back to a position
+  shows its analysis at once; a finished one is not searched again (press **Analyse** to search it again).
+- Defaults: engine on with three lines on a desktop, off with one line on a touch device; **Lines** (1, 2, 3), **Show
+  arrows** and the engine switch are remembered (`settings.analysis`).
+- Responsiveness (`node scripts/analysis-perf.cjs`, Chromium, 12 s of analysis while stepping every 1.5 s): no long
+  tasks (main-thread work of 50 ms or more) at full speed, with the CPU slowed 4 times, or as a phone with the CPU
+  slowed 6 times; a 16 ms timer was at most 6, 30 and 46 ms late.
+
+## Proved results
+The proof search is the puzzle solver (`src/solver.js`: exhaustive, no evaluation, exact repetition and Ko). For
+n = 1, 2, ... it asks: can the side to move force a King within n of its own moves ("Red can force a King in n moves",
+shown with 100 %)? Does every move of the side to move let the opponent force a King within n moves ("Every move here
+lets White force a King within n moves", 0 %)? It stops at the first answer.
+
+- Limits: n up to 6; a budget of 4 million positions on a desktop and 1.5 million on a touch device, with 35 % of
+  each time slice until it is done. When the budget runs out nothing is said: the page never claims "no forced win".
+- What that reaches (20 middlegame positions of stored games, no forced King in them): on a desktop every position was
+  checked completely up to n = 4 and the budget ran out during n = 5; on a touch device during n = 5 (17) or n = 4 (3).
+  Forced Kings up to n = 6 can be proved in narrower positions; the shipped puzzles (wins in 1 to 4) were each proved
+  in under a second.
+- A proved line replaces the search's first line when they differ, so the line shown is the forced one.
+
+## Winning chance estimate
+The estimate is a logistic curve of the search score s (from the side to move): P = 1 / (1 + exp(−k·s)), clamped to
+1 %..99 % (only a proof shows 0 % or 100 %). It has no constant term, so it is antisymmetric: P(−s) = 1 − P(s), and
+the two players' chances always add up to 100 %. A line ending in a King found by the search shows "Red: King in n".
+
+### Odd and even depths
+The evaluation favours the player whose turn it is at the end of the search: at depth 4 positions with a score near 0
+were won by the side to move 59 % of the time, at depth 3 only 43 %. The estimate therefore uses the mean of the best
+scores of the last two finished depths (`AnalysisSearch.estimateScore`); each line's percentage is moved by the same
+amount, so line 1 agrees with the bar.
+
+### Calibration
+`npm run analysis:calibrate` (scripts/analysis-calibrate.mjs): the stored Classic self-play games in `data/selfplay/`
+(DATA.md) that ended with a King or a repetition draw (1/2), every 3rd (depth 4) or 6th position after the random opening, scored with
+the analysis search (`estimateScore` at the depth given; positions where the search already sees a forced King are
+left out), k by maximum likelihood on half of the games (split by game id), checked on the other half.
+
+Fits (k on all positions; the table is the checking half, with k from the fitting half):
+
+| Depth (mean of) | Games | Positions | k | Log-loss, checking half (coin flip 0.693) | Score near 0: side to move won |
+|---|---|---|---|---|---|
+| 4 (3 and 4) | 996 | 12,000 | 0.0185 | 0.571 | 50.1 % |
+| 5 (4 and 5) | 659 | 4,000 | 0.0136 | 0.574 | 45.5 % |
+| 3 alone, no mean | 622 | 4,000 | 0.0063 | 0.635 | 43.3 % |
+| 4 alone, no mean | 996 | 12,000 | 0.0072 | 0.627 | 59.1 % |
+
+The curve gets flatter with depth (deeper scores are larger for the same chance). In middlegame positions the page
+reaches depth 5-6 after 5 s and 6-7 after 20 s (measured on this machine, three lines or one alike), so it uses the
+deepest fit: **k = 0.0136** (depth 5). A depth-6 run did not finish in 100 minutes.
+
+Depth 5, checking half (1,933 positions, k = 0.0129 from the fitting half):
+
+| Score (side to move) | Positions | Actual result | Estimate |
+|---|---|---|---|
+| −600..−400 | 2 | 0.0 % | 1.0 % |
+| −400..−250 | 42 | 2.4 % | 2.2 % |
+| −250..−150 | 56 | 8.9 % | 6.6 % |
+| −150..−75 | 75 | 14.7 % | 20.5 % |
+| −75..−25 | 118 | 19.5 % | 35.0 % |
+| −25..25 | 1040 | 45.5 % | 52.8 % |
+| 25..75 | 269 | 59.9 % | 63.5 % |
+| 75..150 | 141 | 89.4 % | 78.2 % |
+| 150..250 | 98 | 88.3 % | 93.4 % |
+| 250..400 | 91 | 98.9 % | 97.7 % |
+| 400..600 | 1 | 100.0 % | 99.0 % |
+
+Depth 4, checking half (5,632 positions, k = 0.0196 from the fitting half):
+
+| Score (side to move) | Positions | Actual result | Estimate |
+|---|---|---|---|
+| −600..−400 | 6 | 0.0 % | 1.0 % |
+| −400..−250 | 200 | 1.5 % | 1.0 % |
+| −250..−150 | 218 | 7.8 % | 1.9 % |
+| −150..−75 | 277 | 15.0 % | 12.1 % |
+| −75..−25 | 414 | 23.7 % | 29.9 % |
+| −25..25 | 3445 | 50.1 % | 50.5 % |
+| 25..75 | 468 | 74.9 % | 69.5 % |
+| 75..150 | 281 | 85.6 % | 87.9 % |
+| 150..250 | 183 | 94.3 % | 98.1 % |
+| 250..400 | 138 | 97.1 % | 99.0 % |
+| 400..600 | 2 | 100.0 % | 99.0 % |
+
+Limits of this estimate: the games are computer self-play (players of equal strength, both sides played by the same
+program), so "winning chance" means "between two equal players of that strength"; after a long search the page shows
+depth 6-7 and more (in simpler positions much more), where the right curve is flatter still, so late estimates are a
+little too confident; positions with large scores are few. It is labelled "estimate".
+
+## Tests
+- `test/analysis-tree.test.js`: tree operations (add, branch, promote, delete, navigate), position keys, positions
+  without legal moves, the session interface, `playLine`, the fair-play guard.
+- `test/analysis-engine.test.js`: playing levels unchanged; every move of every line legal in sequence; multi-line
+  moves distinct and the best line as in a one-line search; shipped puzzles (the search plays the stored solution and
+  scores it as a King in n, the proof finds "King in n" with the solution's first move, defence puzzles); proofs of a
+  lost position and silence when nothing is proved; Marathon never proved; the estimate (monotonic, antisymmetric,
+  never certain) and its averaged score; the time limit; worker messages (replace, pause, resume, stop); the cache;
+  the settings.
+- `test/analysis-guard.test.js`: the guard in the page code.
+- Browser tests (`npm run test:e2e`, `npm run test:e2e:mobile`): a loaded game, stepping, a variation, engine lines and
+  arrows, a line's moves played into the tree, Stop, Lines and Show arrows, a Marathon game with the engine disabled,
+  no Analyze during a live game; on phones the engine strip (off by default, one line and an arrow when switched on,
+  expanded, the move tree in the Moves sheet), with no sideways scrolling and tap targets of at least 44 px.
+
+## Next: game review (stage 3)
+A pass over a finished game with the same proof search, marking each move that allowed a forced King ("allowed a
+forced King in n") or missed one ("missed a forced win in n"), with the line, on the analysis board.

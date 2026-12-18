@@ -59,6 +59,7 @@ async function main() {
   const step = (s) => console.log('ok -', s);
   const { gameRecordFrom, exportGameText } = await import('../src/game-record.js');
   const gameText = exportGameText(gameRecordFrom({ config: { mode: 'sixth', size: 5 }, moves: ['+c3', '+c4', 'c3-c4', '+c1', '1c4-c1'], result: null, date: '2026-12-18' }));
+  const classicText = exportGameText(gameRecordFrom({ config: { mode: 'basic', size: 5 }, moves: ['+c3', '+c4', '+b2'], result: null, date: '2026-12-18' }));
   const skipped = [];
 
   for (const prof of PROFILES) {
@@ -164,8 +165,9 @@ async function main() {
       await check(P, `${lang} load game`);
       await P.fill('#loadText', gameText);
       await P.tap('#btn-load');
-      await P.waitForSelector('#btn-playon');
-      await check(P, `${lang} replay`);
+      await P.waitForSelector('.app.analysis'); // a loaded game opens on the analysis board
+      await check(P, `${lang} analysis board`);
+      assert.ok(await P.isVisible('#an-block'), 'Marathon: the engine is for Classic games only');
       await menu(P, '#btn-settings');
       await check(P, `${lang} settings`);
       await P.tap('#btn-gamesettings');
@@ -175,6 +177,38 @@ async function main() {
       await menu(P, '#btn-rules');
       await check(P, `${lang} rules`);
       await P.tap('#rules-close');
+      if (lang === 'en') {
+        // the engine on a phone (ANALYSIS.md): off by default; switched on, a strip under the board with one line and
+        // its arrow; expanded, all of it; a line's move goes into the move tree in the Moves sheet
+        await P.tap('#btn-home');
+        await P.tap('[data-home="local"]');
+        await P.tap('#btn-loadgame');
+        await P.fill('#loadText', classicText);
+        await P.tap('#btn-load');
+        await P.waitForSelector('.app.analysis');
+        assert.equal(await P.isChecked('#an-engine'), false, 'touch device: the engine is off by default');
+        assert.equal(await P.$$eval('#enginepanel .eline', (els) => els.length), 0);
+        assert.equal(await P.textContent('#an-block'), 'The engine is off');
+        await P.tap('label:has(> #an-engine)');
+        await P.waitForSelector('#enginepanel .eline.l1 .pvm');
+        assert.equal(await P.$$eval('#enginepanel .eline', (els) => els.length), 1);
+        assert.equal(await P.$$eval('#anarrows .anarrow', (els) => els.length), 1);
+        await check(P, 'en engine strip');
+        await P.tap('#an-expand');
+        await check(P, 'en engine strip expanded');
+        if ((await P.textContent('#an-run')) === 'Stop') await P.tap('#an-run'); // the lines stay as they are now
+        assert.equal(await P.textContent('#an-run'), 'Analyse');
+        const first = await P.textContent('#enginepanel .eline.l1 .pvm');
+        await P.tap('#enginepanel .eline.l1 .pvm >> nth=0');
+        await P.tap('#moves-toggle');
+        await P.waitForSelector('.movespanel.open');
+        const treeText = await P.innerText('#moves .atree');
+        assert.ok(treeText.includes(first), `the line's move ${first} is in the tree: ${treeText}`);
+        await check(P, 'en analysis Moves sheet');
+        await P.tap('#sheetback', { position: { x: 20, y: 20 } });
+        await P.waitForSelector('#enginepanel .eline.l1 .pvm'); // the new position is analysed at once
+        step(`${prof.name}: the engine on a phone: off by default, one line and an arrow when on, Stop, its move into the tree`);
+      }
 
       // a timed local game: everything that matters is on screen without scrolling
       await P.tap('#btn-home');
