@@ -423,11 +423,12 @@ function startGame(config, restore, clock = null, bot = null) {
   resignOpen = false;
   abortOpen = false;
   render();
+  navGo();
 }
 
-/** Opens online game `id` (the page is already at /g/<id>). */
+/** Opens online game `id` (its address /g/<id> becomes a history entry, or replaces the current one). */
 function startOnline(id) {
-  leaveOnline(false);
+  leaveOnline();
   const remote = new RemoteSession({ send: (m) => (online ? online.conn.send(m) : false), onEvent: onServerEvent });
   online = { id, status: 'connecting', conn: null };
   online.conn = new OnlineConnection({
@@ -460,28 +461,179 @@ function startOnline(id) {
   claimShown = '';
   online.conn.start();
   render();
+  navGo();
 }
 
 /** Moves to another online game (a rematch): this browser keeps its seat token for it. */
 function goToGame(id, keepToken) {
   if (keepToken && online) rememberToken(id, tokenFor(online.id));
-  history.pushState(null, '', `/g/${id}`);
   startOnline(id);
 }
 
 /**
- * Closes the online game or replay, if one is open, the puzzle screen and the front page. toRoot: also change the
- * address back to "/". An online game's seat stays this browser's (its token is kept), so its link leads back to it.
+ * Closes the online game or replay, if one is open, the puzzle screen and the front page. The address is changed by
+ * the caller (navGo, navHome). An online game's seat stays this browser's (its token is kept), so its link leads back.
  */
-function leaveOnline(toRoot = true) {
+function leaveOnline() {
   openTicket++;
   homeView = false;
   leavePuzzles();
-  const atGame = Boolean(online || (replayView && replayView.id));
   if (online) online.conn.stop();
   online = null;
   replayView = null;
-  if (toRoot && atGame && GAME_PATH.test(location.pathname)) history.pushState(null, '', '/');
+}
+
+// ------------------------------------------------------------------------------------------------
+// Browser history: the Back button (the browser's, or Android's) returns to the previous screen. Each history entry
+// of this page carries {s, back, overlay?}: s is its screen ('home', 'local' (a local or computer game, or an imported
+// replay), 'game' (online game or replay, /g/<id>), 'puzzle' (#puzzle/<id>)), back the screen of the entry below it
+// (if that one is this page's too), overlay a window opened over the screen. A new screen pushes an entry; the same
+// kind of screen again (Next puzzle, a rematch, New game) replaces it; a window replaces its own entry when the next
+// screen opens from it. Back to the front page from a screen right above it goes back in history (navHome), so the
+// history does not grow with every visit. Closing a window by X, Esc or a click outside goes back too, which is
+// asynchronous: navPending runs when its popstate arrives, and navigation asked for meanwhile waits for it (navRun).
+// Leaving a local or computer game in progress by Back puts the game's entry back and asks first ("Leave this game?").
+// ------------------------------------------------------------------------------------------------
+
+let navPending = null; // what to do when the popstate of our own history.back() arrives
+let navBooting = true; // boot sets the first entry itself
+let navLeaveBack = false; // "Leave this game?" was opened by Back
+let navForce = false; // Back once more after "Leave" was confirmed there: do not ask again
+// windows Back closes (the confirmations "Leave this game?" and "Your name" are not entries of their own)
+const NAV_OVERLAYS = new Set(['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal', 'leaderboard']);
+const navOk = () => typeof history !== 'undefined' && typeof location !== 'undefined' && !isAdminPath(location.pathname);
+
+/** The screen shown now. */
+function screenKind() {
+  if (homeView) return 'home';
+  if (puzzleView) return 'puzzle';
+  if (online || (replayView && replayView.id)) return 'game';
+  return 'local';
+}
+
+/** The screen of a history entry (an entry the page did not write, such as the first one, by its address). */
+function entryKind(st) {
+  if (st && st.s) return st.s;
+  if (GAME_PATH.test(location.pathname) && onlineAvailable()) return 'game';
+  if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles') return 'puzzle';
+  return 'home';
+}
+
+/** The address of the front page and of local games: this page without a game path or a #puzzle part. */
+const navBase = () => (GAME_PATH.test(location.pathname) ? '/' : location.pathname + location.search);
+
+function navUrl() {
+  const k = screenKind();
+  if (k === 'puzzle') return `${navBase()}#puzzle/${session.puzzle.id}`;
+  if (k === 'game') return `/g/${online ? online.id : replayView.id}`;
+  return navBase();
+}
+
+/** Runs fn now, or after the popstate of a history.back() still on its way. */
+function navRun(fn) {
+  if (!navOk()) return;
+  if (navPending) {
+    const before = navPending;
+    navPending = () => {
+      before();
+      fn();
+    };
+  } else fn();
+}
+
+/** Goes back one entry (ours); then runs fn. */
+function navBack(fn = () => {}) {
+  navPending = fn;
+  history.back();
+}
+
+/** The screen shown now gets its history entry: a new one if its kind changed, else the current one is replaced. */
+function navGo() {
+  if (navBooting) return;
+  navRun(() => {
+    const now = history.state || {};
+    const kind = screenKind();
+    const url = navUrl();
+    const was = entryKind(now);
+    if (now.overlay && kind === was) navBack(() => history.replaceState({ s: kind, back: (history.state || {}).back }, '', url));
+    else if (now.overlay) history.replaceState({ s: kind, back: was }, '', url);
+    else if (kind === was) history.replaceState({ s: kind, back: now.back }, '', url);
+    else history.pushState({ s: kind, back: was }, '', url);
+  });
+}
+
+/** After showHome() from the title, Home or N: back in history if the front page is the entry below, else a new one. */
+function navHome() {
+  navRun(() => {
+    const now = history.state || {};
+    if (!now.overlay && now.back === 'home' && entryKind(now) !== 'home') navBack();
+    else navGo();
+  });
+}
+
+/** A window that Back closes was opened: it gets an entry (or takes over the entry of the window it replaces). */
+function navOverlay(id) {
+  if (navBooting || !NAV_OVERLAYS.has(id)) return;
+  navRun(() => {
+    const now = history.state || {};
+    const st = { s: entryKind(now), back: now.back, overlay: id };
+    if (now.overlay) history.replaceState(st, '');
+    else history.pushState(st, '');
+  });
+}
+
+/** A window was closed by the page (X, Esc, a click outside, or before the next screen): its entry goes. */
+function navOverlayClosed() {
+  navRun(() => {
+    if ((history.state || {}).overlay) navBack();
+  });
+}
+
+/** The first entry, at the end of boot: its screen by the address (a reload forgets an open window). */
+function navStart(restoring) {
+  navBooting = false;
+  if (!navOk()) return;
+  const now = history.state || {};
+  const kind = restoring ? 'local' : entryKind({});
+  // a screen already open (#puzzles became #puzzle/<id>) gets its address now; one still loading does it itself
+  if (screenKind() === kind) history.replaceState({ s: kind, back: now.back }, '', navUrl());
+  else history.replaceState({ s: kind, back: now.back }, '');
+}
+
+/** Back or Forward. */
+function onPopState() {
+  if (navPending) {
+    const fn = navPending;
+    navPending = null;
+    fn();
+    return;
+  }
+  if (!navOk()) return;
+  const st = history.state || {};
+  const kind = entryKind(st);
+  if (st.overlay) history.replaceState({ s: kind, back: st.back }, ''); // Forward into a closed window: not reopened
+  const ask = screenKind() === 'local' && kind !== 'local' && localGameInProgress() && !navForce;
+  navForce = false;
+  if (ask) {
+    history.pushState({ s: 'local', back: kind }, '', navBase()); // the game's entry again; Leave goes back for real
+    showOverlay('leavegame');
+    navLeaveBack = true;
+    return;
+  }
+  if (anyOverlayOpen()) hideOverlays();
+  if (kind === 'game') {
+    const id = GAME_PATH.exec(location.pathname)[1];
+    if ((!online || online.id !== id) && !(replayView && replayView.id === id)) openGame(id);
+  } else if (kind === 'puzzle') {
+    const m = PUZZLE_HASH.exec(location.hash);
+    if (!puzzleView || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
+  } else if (kind === 'local') {
+    if (screenKind() !== 'local') {
+      // Forward to a game that is gone (left, or lost by a reload): the front page instead
+      showHome();
+      history.replaceState({ s: 'home', back: st.back }, '', navBase());
+    }
+  } else if (!homeView) showHome();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -522,7 +674,7 @@ function startReplay(data, { id = null, imported = false } = {}) {
   } catch (e) {
     return false;
   }
-  leaveOnline(imported); // an imported game is not at a game's address
+  leaveOnline();
   replayView = { id, imported };
   session = next;
   session.subscribe(() => {
@@ -537,12 +689,13 @@ function startReplay(data, { id = null, imported = false } = {}) {
   abortOpen = false;
   claimShown = '';
   render();
+  if (imported) navGo(); // an imported game is not at a game's address
   return true;
 }
 
 /** A game page that has nothing to show but a message (status: as OnlineConnection's, or 'replayfailed'). */
 function showGameMessage(id, status) {
-  leaveOnline(false);
+  leaveOnline();
   online = { id, status, conn: { stop() {}, send: () => false, reconnect() {} } };
   session = new RemoteSession({ send: () => false });
   render();
@@ -714,7 +867,6 @@ async function createOnline(body, isPublic) {
   const extra = isPublic ? { public: true, lobbyToken: lobbyToken(), name: myName() } : {};
   const id = await createOnlineGame({ ...body, token, ...extra });
   rememberToken(id, token);
-  history.pushState(null, '', `/g/${id}`);
   return id;
 }
 
@@ -813,7 +965,6 @@ function enterLobbyGame(id, token) {
   if (typeof id !== 'string' || !GAME_PATH.test(`/g/${id}`)) return;
   rememberToken(id, token);
   closeOverlays();
-  history.pushState(null, '', `/g/${id}`);
   startOnline(id);
 }
 
@@ -1245,7 +1396,7 @@ function puzzlePick(band, current) {
  */
 function startPuzzle(p, note = '', { intro = true } = {}) {
   const review = puzzleReviewMode();
-  leaveOnline(false);
+  leaveOnline();
   clearTimeout(puzzleView && puzzleView.timer);
   cancelRefute();
   session = new PuzzleSession(p);
@@ -1258,7 +1409,6 @@ function startPuzzle(p, note = '', { intro = true } = {}) {
     pr.band = p.band;
     puzzleProgressSave();
   }
-  if (location.hash !== `#puzzle/${p.id}`) history.replaceState(null, '', `${location.pathname}${location.search}#puzzle/${p.id}`);
   session.subscribe(() => {
     selection = null;
     render();
@@ -1271,6 +1421,7 @@ function startPuzzle(p, note = '', { intro = true } = {}) {
   abortOpen = false;
   closeOverlays();
   render();
+  navGo();
 }
 
 /** The opening animation's second step: the opponent's last move (the board's drop-in), then input. */
@@ -1301,7 +1452,6 @@ function leavePuzzles() {
   clearTimeout(puzzleView.timer);
   cancelRefute();
   puzzleView = null;
-  if (location.hash) history.replaceState(null, '', `${location.pathname}${location.search}`);
 }
 
 /** After the player's move on the puzzle board. */
@@ -1799,10 +1949,16 @@ function goHome() {
   if (homeView) return;
   if (localGameInProgress()) {
     showOverlay('leavegame');
+    navLeaveBack = false;
     return;
   }
+  goHomeNow();
+}
+
+function goHomeNow() {
   closeOverlays();
   showHome();
+  navHome();
 }
 
 /** "New game" on a result card: the same kind of window again for a local or computer game, else the front page. */
@@ -2776,6 +2932,7 @@ function showOverlay(id, visible = true) {
     else session.resume();
   }
   if (visible) {
+    navOverlay(id);
     const el = byId(id);
     const focusable = el.querySelector('[data-autofocus]') || el.querySelector('button.primary') || el.querySelector('button');
     if (focusable) focusable.focus();
@@ -2783,12 +2940,19 @@ function showOverlay(id, visible = true) {
 }
 
 const anyOverlayOpen = () => OVERLAYS.some((o) => !byId(o).hidden);
-const closeOverlays = () => {
+/** Closes the open window without touching the history (Back already did). */
+const hideOverlays = () => {
   if (!byId('settings').hidden) commitName(); // a name typed but not yet confirmed (Esc or Close while in the field)
   if (!byId('namepop').hidden) markNameSeen(); // X, Esc or a click outside: the shown (generated) name stays
   OVERLAYS.forEach((o) => (byId(o).hidden = true));
+  navLeaveBack = false;
   syncLobby();
   if (session) session.resume();
+};
+/** Closes the open window; its history entry goes too. */
+const closeOverlays = () => {
+  hideOverlays();
+  navOverlayClosed();
 };
 
 function onKeyDown(e) {
@@ -2907,8 +3071,12 @@ function bindEvents() {
   byId('leavegame-close').addEventListener('click', closeOverlays);
   byId('leavegame-cancel').addEventListener('click', closeOverlays);
   byId('btn-leavegame').addEventListener('click', () => {
-    closeOverlays();
-    showHome();
+    if (navLeaveBack) {
+      // asked because of Back: now go back for real, to whatever screen that was
+      hideOverlays();
+      navForce = true;
+      history.back();
+    } else goHomeNow();
   });
   // the puzzle's opening animation: a tap or a key skips it (capture phase, before anything else sees it). A tap on the
   // board only skips; a tap on a button skips and then does what the button does.
@@ -2941,11 +3109,6 @@ function bindEvents() {
   });
   document.addEventListener('change', (e) => {
     if (e.target && e.target.name === 'pzband' && puzzleView) puzzleSetBand(e.target.value);
-  });
-  window.addEventListener('hashchange', () => {
-    const m = PUZZLE_HASH.exec(location.hash);
-    if (m && !(puzzleView && session.puzzle.id === m[1])) openPuzzles(m[1]);
-    else if (location.hash === '#puzzles' && !puzzleView) openPuzzles();
   });
   byId('lobby-close').addEventListener('click', closeOverlays);
   byId('lobby-create').addEventListener('click', lobbyCreate);
@@ -3086,15 +3249,7 @@ function bindEvents() {
     else if (b.dataset.net === 'new' || b.dataset.net === 'leave') goHome();
   });
   byId('newgame').addEventListener('change', onNewGameChange);
-  window.addEventListener('popstate', () => {
-    const m = GAME_PATH.exec(location.pathname);
-    if (m && onlineAvailable()) {
-      if ((!online || online.id !== m[1]) && !(replayView && replayView.id === m[1])) openGame(m[1]);
-    } else if (online || (replayView && replayView.id)) {
-      leaveOnline(false);
-      showHome();
-    }
-  });
+  window.addEventListener('popstate', onPopState); // also for a changed #puzzle/<id> part (typed, or a link)
 
   // Settings: take effect immediately (language) or from the next new game (the rest) and are remembered.
   document.querySelectorAll('input[name="lang"]').forEach((el) => el.addEventListener('change', () => changeLanguage(el.value)));
@@ -3167,6 +3322,7 @@ function boot(data) {
   } else {
     showHome(); // the New game window no longer opens by itself
   }
+  navStart(restoring);
   if (namePopupWanted({ nameSeen: settings.nameSeen, deepLink, gameInProgress: restoring })) openNamePopup();
 }
 
