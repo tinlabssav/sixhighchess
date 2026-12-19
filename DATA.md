@@ -40,3 +40,11 @@ that the weight hashes match the stored sets.
 
 ## Size
 See CALIBRATION.md ("Stored games") for the sizes measured per 1000 games and what is committed.
+
+## Large runs (not on main)
+Large self-play runs are kept on the branch `data/selfplay-cloud-1` only, never merged into main (main stays small;
+CALIBRATION.md, "Stored games"). On that branch: `data/selfplay-cloud-1/` (cloud, seeds 200001-230000),
+`data/selfplay-cloud-2/` (cloud, seeds 500001-530000), `data/selfplay-laptop2/` (laptop, seeds 100001-130000), all
+Classic with the default `bot:games` settings, and `data/selfplay-laptop1/` (1000 games, Classic and Marathon, seeds
+1-1000; 285 of its Classic games repeat `games-puzzles-1` here). Each folder has a README; the tools that wrote and
+checked the cloud runs are in `tools/` there. Use a new seed range for every new run (each seed gives the same game).
