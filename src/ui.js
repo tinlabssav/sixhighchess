@@ -1861,7 +1861,9 @@ function startPuzzle(p, note = '', { intro = true } = {}) {
   clearTimeout(puzzleView && puzzleView.timer);
   cancelRefute();
   session = new PuzzleSession(p);
-  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null };
+  // card: the result card's state once the puzzle is over: 'auto' (shown once, when it ends), 'closed' (View board: the
+  // compact result bar under the board instead, also while stepping through the moves), 'open' (reopened from the bar)
+  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto' };
   const animate = intro && !reducedMotion() && session.startIntro(); // before subscribe: no render yet
   if (animate) puzzleView.timer = setTimeout(puzzleIntroMove, PUZZLE_INTRO_WAIT_MS);
   else puzzleResultOpened(p);
@@ -2005,6 +2007,7 @@ function cancelRefute() {
 function puzzleTryAgain() {
   cancelRefute();
   clearTimeout(puzzleView.timer);
+  puzzleView.card = 'auto';
   setNotice('');
   pulsePly = -1;
   session.restart();
@@ -2166,6 +2169,12 @@ function renderPuzzlePanel() {
 function renderPuzzleActions() {
   const el = byId('mactions');
   const s = session;
+  if (puzzleOver(s)) {
+    // over: Next, Try again, Analyze and the leaderboard are on the result card or the result bar under the board; the
+    // move panel keeps only the step buttons (on phones too: .app.pzover shows them, CSS)
+    el.innerHTML = '';
+    return;
+  }
   const playing = s.phase === 'play' || s.phase === 'wrong' || s.phase === 'reply' || s.phase === 'refuted';
   // one button for both hint steps: "Hint" (the goal), then "Second hint" (the tower to move; after a wrong move it
   // first goes back to the position before it)
@@ -2205,23 +2214,48 @@ function puzzleRefutedKey(r) {
   return r && r.unknown ? 'pz.unknown' : 'pz.wrong';
 }
 
+/** Solved, or the solution shown to its end: the result card (once) or the result bar. */
+const puzzleOver = (s) => Boolean(s.solved || (s.phase === 'shown' && !s.revealMore));
+
+/**
+ * The puzzle's result: when the puzzle ends, the result card over the board, once. "View board" closes it for good (for
+ * this puzzle, until Try again): the compact result bar under the board then holds the same actions (Next, Try again,
+ * Analyze this position, Leaderboard) and "Show result" to reopen the card. Stepping through the moves changes neither.
+ */
 function renderPuzzleBanner() {
   const el = byId('banner');
+  const bar = byId('resultbar');
   const s = session;
-  if (!(s.solved || (s.phase === 'shown' && !s.revealMore)) || dismissedBannerPly === s.state.plies) {
-    el.hidden = true;
-    return;
-  }
-  el.hidden = false;
+  const over = puzzleOver(s);
+  document.querySelector('.app').classList.toggle('pzover', over);
+  const card = over && puzzleView.card !== 'closed';
+  el.hidden = !card;
+  bar.hidden = !over || card;
+  if (!over) return;
   const title = s.solved ? t('pz.solved') : t('pz.shown');
   const sub = s.solved ? t(s.firstTry ? 'pz.solvedFirst' : 'pz.solvedSub') : t('pz.shownSub');
-  el.innerHTML =
-    `<div class="bcard ${s.solved ? s.puzzle.side : 'draw'}"><h2>${title}</h2><p>${sub}</p>` +
-    `<div class="brow"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
-    `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div>` +
-    (canAnalyze() ? `<div class="brow"><button type="button" data-pz="analyze">${t('an.puzzle')}</button></div>` : '') +
-    (onlineAvailable() ? `<p class="small"><button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button></p>` : '') +
-    `</div>`;
+  const tone = s.solved ? s.puzzle.side : 'draw';
+  const analyze = canAnalyze() ? `<button type="button" data-pz="analyze">${t('an.puzzle')}</button>` : '';
+  const board = onlineAvailable() ? `<button type="button" data-pz="leaderboard">${t('btn.leaderboard')}</button>` : '';
+  if (card) {
+    el.innerHTML =
+      `<div class="bcard ${tone}"><h2>${title}</h2><p>${sub}</p>` +
+      `<div class="brow"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
+      `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" data-pz="view">${t('btn.view')}</button></div>` +
+      (analyze ? `<div class="brow">${analyze}</div>` : '') +
+      (board ? `<p class="small"><button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button></p>` : '') +
+      `</div>`;
+    bar.innerHTML = '';
+    return;
+  }
+  el.innerHTML = '';
+  bar.className = `resultbar ${tone}`;
+  bar.innerHTML =
+    `<p class="rbtext"><span class="chip ${s.solved ? s.puzzle.side : 'none'}"></span><strong>${title}</strong>` +
+    (s.solved && s.firstTry ? `<span class="rbsub">${t('pz.solvedFirst')}</span>` : '') + `</p>` +
+    `<div class="rbbtns"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
+    `<button type="button" data-pz="retry">${t('btn.retry')}</button>${analyze}${board}` +
+    `<button type="button" data-pz="card">${t('pz.showResult')}</button></div>`;
 }
 
 function onPuzzleClick(b) {
@@ -2243,6 +2277,13 @@ function onPuzzleClick(b) {
   else if (what === 'export') puzzleExportMarks();
   else if (what === 'leaderboard') openLeaderboard();
   else if (what === 'analyze') analyzeCurrent();
+  else if (what === 'view' || what === 'card') {
+    puzzleView.card = what === 'view' ? 'closed' : 'open';
+    renderPuzzleBanner();
+    renderActions();
+    const next = document.querySelector(what === 'view' ? '#resultbar [data-pz="card"]' : '#banner [data-pz="view"]');
+    if (next && document.activeElement && document.activeElement.closest('#banner, #resultbar') === null) next.focus({ preventScroll: true });
+  }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -2512,6 +2553,7 @@ function render() {
   if (homeView) {
     // the front page: the board is decoration; the status line, the square line and the game panels are hidden (CSS)
     byId('banner').hidden = true;
+    byId('resultbar').hidden = true;
     byId('notice').textContent = noticeText;
     return;
   }
@@ -3209,6 +3251,8 @@ function renderNav() {
 
 function renderBanner() {
   if (puzzleView) return renderPuzzleBanner();
+  byId('resultbar').hidden = true;
+  document.querySelector('.app').classList.remove('pzover');
   const el = byId('banner');
   if (analysisView) {
     el.hidden = true; // the analysis board has no result card: the game's result is in the line above the board

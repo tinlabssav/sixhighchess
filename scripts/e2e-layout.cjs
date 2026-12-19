@@ -185,6 +185,62 @@ checks.sheet = async ({ newPage, project, tag }) => {
   return 'name window, Settings and Load game stay visible with the keyboard (both keyboard modes)';
 };
 
+/** Solves the test puzzle by mouse or touch (1c5-d3, the defender's reply, c5-d5#). */
+async function solvePuzzle(page, project, query = '') {
+  await page.goto(`${BASE}/${query}#puzzle/${PUZZLE}`);
+  await page.waitForSelector('.puzzlepanel');
+  const press = (sel) => (project.touch ? page.tap(sel, { force: true }) : page.click(sel, { force: true }));
+  const sq = (s) => press(`.cell[data-sq="${s}"] rect.sq`);
+  await page.waitForFunction(() => document.querySelector('#board').dataset.intro === 'before');
+  await sq('c5'); // skips the opening animation
+  await page.waitForFunction(() => document.querySelector('#board').dataset.intro === '');
+  const pick = async (from, n) => {
+    await sq(from);
+    if (!project.touch) return page.keyboard.press(String(n)); // keys 1-9 set the number of disks
+    for (let i = 0; i < 6; i++) {
+      const c = await page.evaluate(() => (document.querySelector('#step-count b') || {}).textContent);
+      if (c === undefined || Number(c) === n) break;
+      await press(Number(c) > n ? '#step-down' : '#step-up');
+    }
+  };
+  await pick('c5', 1);
+  await sq('d3');
+  await page.waitForFunction(() => document.querySelectorAll('#moves .mv').length === 2);
+  await page.waitForTimeout(400);
+  const h = await page.$$eval('.cell[data-sq="c5"] .disk', (x) => x.length);
+  await pick('c5', h);
+  await sq('d5');
+  await page.waitForSelector('#banner:not([hidden]) .bcard');
+}
+
+// 3. After a puzzle: the result card appears once; after View board it stays away while stepping through the moves, and
+// the result bar under the board (not over it) has Next, Try again, Analyze this position and Show result. Review mode too.
+checks.puzzleResult = async ({ page, project, tag }) => {
+  for (const query of ['', '?review']) {
+    await solvePuzzle(page, project, query);
+    const press = (sel) => (project.touch ? page.tap(sel) : page.click(sel));
+    assert.ok(await page.isHidden('#resultbar'), `${tag}: the result bar while the card is shown`);
+    await press('#banner [data-pz="view"]');
+    for (const id of ['#nav-prev', '#nav-prev', '#nav-next', '#nav-prev', '#nav-next', '#nav-next']) {
+      await press(id);
+      await page.waitForTimeout(60);
+      assert.ok(await page.isHidden('#banner .bcard'), `${tag} ${query}: the result card came back after ${id}`);
+      assert.ok(await page.isVisible('#resultbar'), `${tag} ${query}: no result bar after ${id}`);
+    }
+    for (const what of ['next', 'retry', 'analyze', 'card']) assert.ok(await page.isVisible(`#resultbar [data-pz="${what}"]`), `${tag}: result bar without ${what}`);
+    const bar = await box(page, '#resultbar');
+    const board = await box(page, '.boardwrap');
+    assert.ok(bar.top >= board.bottom - 0.5, `${tag}: the result bar overlaps the board`);
+    await press('#resultbar [data-pz="card"]');
+    assert.ok(await page.isVisible('#banner .bcard'), `${tag}: Show result does not reopen the card`);
+    await press('#banner [data-pz="view"]');
+    await press('#resultbar [data-pz="retry"]');
+    await page.waitForTimeout(100);
+    assert.ok((await page.isHidden('#resultbar')) && (await page.isHidden('#banner .bcard')), `${tag}: Try again keeps the result`);
+  }
+  return 'result card once, result bar under the board while stepping (normal and review mode)';
+};
+
 let BASE = '';
 
 async function main() {

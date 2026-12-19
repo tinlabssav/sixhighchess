@@ -145,6 +145,14 @@ to place a disk). "Solved at the first try" allows the first hint (the goal used
 the second hint or the solution. Show solution: plays it through; the puzzle then does not count as solved. Skip,
 Next, Try again. Difficulty choice (Easy, Medium, Hard); puzzles come easiest first, unsolved ones first.
 
+**The result** (December 2026): when a puzzle is solved, or its solution has been shown to the end, the result card
+("Solved", "Solved at the first try.", "Solution shown") appears over the board once. **View board** closes it for this
+puzzle: stepping through the moves never brings it back. Instead a compact result bar under the board (beside it on a
+phone held sideways; never over the board) shows the result and keeps the card's actions: **Next**, **Try again**,
+**Analyze this position**, **Leaderboard** (on the site) and **Show result**, which reopens the card. While the puzzle is
+over the move panel keeps only the step buttons (on phones they replace the puzzle's buttons in the control bar). Try
+again starts afresh, so the card shows once more after the next solve. Review mode (`?review`) behaves the same.
+
 A move is checked with the shared solver: any move that still wins within the moves left is right (with the
 uniqueness rule above that is the main line's move except at the last step), and off the main line the defender's
 reply is the solver's best defence. Measured: median 0.3 ms per check, slowest 176 ms (Node 22 on a loaded 4-core

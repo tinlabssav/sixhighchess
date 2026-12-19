@@ -518,6 +518,23 @@ label.stacked { display: block; margin: 12px 0 6px; }
   .nglabel { margin-top: 8px; }
 }
 
+/* Puzzles: the result bar under the board after "View board" (the result card is shown once; this row keeps its actions) */
+.resultbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; width: 100%; max-width: max(300px, min(calc(100vh - 200px), 760px)); padding: 6px 8px 6px 10px;
+  background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: var(--r);
+}
+.resultbar[hidden] { display: none; }
+.resultbar.r { border-left-color: var(--red); }
+.resultbar.w { border-left-color: var(--white); }
+.rbtext { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.rbtext strong { font: 600 16px var(--body); }
+.rbsub { color: var(--muted); font-size: 14px; }
+.rbbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.rbbtns button { border: 1px solid var(--line); background: var(--panel-2); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }
+.rbbtns button:hover { border-color: var(--muted); }
+.rbbtns button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.app.pzover .mactions:empty { display: none; }
+
 /* Puzzles: the small waiting sign while the opponent's answer to a wrong move is worked out (over half a second) */
 .spinner { align-self: center; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted); border-top-color: transparent; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -739,6 +756,10 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .app.puzzle #side-bottom { order: 6; }
   .app.puzzle #hint { order: 9; }
   .app.puzzle .mnav { display: none; }
+  .app.puzzle.pzover .mnav { display: flex; } /* over: step through the moves (the actions are in the result bar) */
+  .resultbar { order: 3; max-width: none; padding: 4px 4px 4px 10px; }
+  .rbbtns { margin-left: 0; width: 100%; }
+  .rbbtns button { flex: 1 1 auto; }
   .app.puzzle .mactions { border-left: 0; justify-content: stretch; gap: 6px; padding: 2px; }
   .app.puzzle .mactions button { flex: 1 1 auto; border: 1px solid var(--line); color: var(--ink); }
   .app.puzzle .mactions button.primary { background: var(--ink); color: var(--bg); }
