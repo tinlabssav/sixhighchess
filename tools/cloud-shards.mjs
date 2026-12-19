@@ -116,10 +116,13 @@ function commitAndPush(reason) {
   if (!push) return;
   try {
     git('add', '-A', '--', '.');
-    if (!git('status', '--porcelain', '--', '.').trim()) return;
-    const m = JSON.parse(fs.readFileSync(path.join(out, 'MANIFEST.json'), 'utf8'));
-    git('commit', '-q', '-m', `Self-play data: ${m.games} Classic games, ${m.completeShards} shards (${reason})`, '-m',
-      'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01B6nFYpZRH7dHGeoR5L5JXH');
+    if (git('status', '--porcelain', '--', '.').trim()) {
+      const m = JSON.parse(fs.readFileSync(path.join(out, 'MANIFEST.json'), 'utf8'));
+      git('commit', '-q', '-m', `Self-play data (${label}): ${m.games} Classic games, ${m.completeShards} shards (${reason})`, '-m',
+        'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01B6nFYpZRH7dHGeoR5L5JXH');
+    }
+    // nothing committed and nothing left unpushed from an earlier failed push: done
+    if (git('rev-list', '--count', '@{u}..HEAD').trim() === '0') return;
   } catch (e) {
     log(`commit failed: ${e.stderr || e.message}`);
     return;
@@ -135,6 +138,13 @@ function commitAndPush(reason) {
     } catch (e) {
       log(`push attempt ${i + 1} failed: ${(e.stderr || e.message).trim()}`);
       execFileSync('sleep', [String(wait)]);
+      // others may have added files to the branch meanwhile (uploads in other folders): merge them, never rewrite
+      try {
+        git('pull', '-q', '--no-rebase', '--no-edit', 'origin', branch);
+      } catch (e2) {
+        log(`pull failed: ${(e2.stderr || e2.message).trim()}`);
+        try { git('merge', '--abort'); } catch {}
+      }
     }
   }
   log('push failed 5 times; will try again at the next shard or timer tick');
