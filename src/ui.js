@@ -21,6 +21,7 @@ import { LobbyConnection, lobbyToken } from './lobby-client.js';
 import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
+import { watchViewport } from './viewport.js';
 import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard } from './puzzle-social.js';
 import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
 
@@ -3793,6 +3794,7 @@ function boot(data) {
   settings = loadSettings();
   setLanguage(settings.language);
   bindEvents();
+  watchViewport(window, document); // --vvh / --vvtop: windows follow the visible part of the screen (keyboard)
   setInterval(() => {
     if (!session) return;
     if (online) updateClaim();

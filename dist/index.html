@@ -176,8 +176,15 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .kingmsg.good { color: var(--good); }
 .kingmsg.bad { color: var(--bad); }
 
-.overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.7); overflow-y: auto; }
-.card { width: min(520px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 32px); overflow-y: auto; }
+/* Windows cover exactly the visible part of the screen (--vvh, --vvtop from window.visualViewport, src/viewport.js), so an
+   on-screen keyboard never hides the lower part of a window; without the script, the whole layout viewport. A card is
+   as tall as its content, at most the visible height, and scrolls rather than squeezing or clipping its content. */
+.overlay {
+  position: fixed; left: 0; right: 0; top: var(--vvtop, 0px); bottom: auto; height: var(--vvh, 100%); z-index: 10;
+  display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.7); overflow-y: auto;
+}
+.card { width: min(520px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; max-height: calc(var(--vvh, 100vh) - 32px); overflow-y: auto; }
+.card > :not(.ngbody) { flex-shrink: 0; }
 .card.wide { width: min(640px, 100%); }
 .card h2 { margin: 0; font: 600 30px/1 var(--title); letter-spacing: 0.04em; text-transform: uppercase; font-synthesis: none; }
 .card h3 { margin: 10px 0 2px; font: 600 15px var(--body); }
@@ -691,9 +698,9 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .mv { font-size: 15px; }
 
   /* result card and the waiting screen: a sheet at the bottom of the screen over the dimmed page */
-  .banner { position: fixed; inset: 0; z-index: 8; place-items: end stretch; padding: 0; border-radius: 0; background: rgba(0, 0, 0, 0.55); }
+  .banner { position: fixed; inset: 0; top: var(--vvtop, 0px); bottom: auto; height: var(--vvh, 100%); z-index: 8; place-items: end stretch; padding: 0; border-radius: 0; background: rgba(0, 0, 0, 0.55); }
   .bcard, .bcard.wait {
-    max-width: none; width: 100%; max-height: 88dvh; overflow-y: auto; border-bottom: 0;
+    max-width: none; width: 100%; max-height: 88dvh; max-height: calc(var(--vvh, 100dvh) * 0.88); overflow-y: auto; border-bottom: 0;
     padding: 18px max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
   .brow button, .linkrow button { min-height: 44px; }
@@ -701,7 +708,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   /* windows: full-width sheets from the bottom; their body scrolls, the title row stays */
   .overlay { place-items: end stretch; padding: max(10px, env(safe-area-inset-top)) 0 0; }
   .card, .card.wide, .card.small, .card.ngcard {
-    width: 100%; max-height: calc(100dvh - max(10px, env(safe-area-inset-top))); gap: 12px; border-bottom: 0;
+    width: 100%; max-height: calc(100dvh - max(10px, env(safe-area-inset-top))); max-height: calc(var(--vvh, 100dvh) - max(10px, env(safe-area-inset-top)));
+    gap: 12px; border-bottom: 0; overscroll-behavior: contain;
     padding: 0 max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
   .card > :first-child { margin-top: 0; }
@@ -11463,6 +11471,68 @@ function puzzleSocialRenderBoard(container, board, opts) {
   if (board.me && !board.me.shown) container.appendChild(puzzleSocialEl('p', 'small muted', t('lb.hiddenNote')));
 }
 
+// The visible part of the screen, for windows and bottom sheets that hold a text field (tester feedback, December
+// 2026). On phones the on-screen keyboard either shrinks the layout viewport ("resizes-content", older Firefox for
+// Android) or only the visual viewport ("resizes-visual", Chrome for Android and Safari): then a sheet fixed to the
+// bottom of the layout viewport stays behind the keyboard. 100dvh does not follow the keyboard in either mode.
+// So the page keeps two custom properties on <html>, from window.visualViewport:
+//   --vvh    the visible height in CSS px     --vvtop  how far the visible part is scrolled down the layout viewport
+// The CSS places every window (.overlay) on exactly that area and caps the window (.card) at its height; the card's
+// height otherwise comes from its content, and it scrolls instead of clipping. After every change (keyboard shown or
+// hidden, rotation, focus moving in or out of a field) the focused field is scrolled into view inside its card.
+// Pinch zoom (scale > 1) is ignored: then the layout viewport is used, as without the API.
+
+/** The visible area from a visualViewport-like object and the window size: {height, top} in CSS px. */
+function visibleArea(vv, innerHeight) {
+  if (!vv || !(vv.height > 0) || (vv.scale && vv.scale > 1.01)) return { height: innerHeight, top: 0 };
+  return { height: vv.height, top: Math.max(0, vv.offsetTop || 0) };
+}
+
+/** Scrolls the card holding the focused field so that the field is visible (below a sticky title row). */
+function revealFocused(doc) {
+  const el = doc.activeElement;
+  if (!el || !el.matches || !el.matches('input, textarea, select')) return;
+  const card = el.closest('.overlay .card');
+  if (!card || card.scrollHeight <= card.clientHeight) return;
+  const c = card.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  const head = card.querySelector('.cardhead');
+  const headH = head && getComputedStyle(head).position === 'sticky' ? head.getBoundingClientRect().height : 0;
+  if (r.top < c.top + headH) card.scrollTop -= c.top + headH - r.top + 8;
+  else if (r.bottom > c.bottom) card.scrollTop += r.bottom - c.bottom + 8;
+}
+
+/** Starts keeping --vvh and --vvtop up to date. */
+function watchViewport(win, doc) {
+  const root = doc.documentElement;
+  let frame = 0;
+  const apply = () => {
+    frame = 0;
+    const a = visibleArea(win.visualViewport, win.innerHeight);
+    root.style.setProperty('--vvh', `${Math.round(a.height * 100) / 100}px`);
+    root.style.setProperty('--vvtop', `${Math.round(a.top * 100) / 100}px`);
+    revealFocused(doc);
+  };
+  const schedule = () => {
+    if (!frame) frame = win.requestAnimationFrame(apply);
+  };
+  // the keyboard opens and closes with an animation, and some browsers report the end late: look again after it
+  const settle = () => {
+    schedule();
+    setTimeout(schedule, 250);
+    setTimeout(schedule, 600);
+  };
+  if (win.visualViewport) {
+    win.visualViewport.addEventListener('resize', schedule);
+    win.visualViewport.addEventListener('scroll', schedule);
+  }
+  win.addEventListener('resize', schedule);
+  win.addEventListener('orientationchange', settle);
+  doc.addEventListener('focusin', settle);
+  doc.addEventListener('focusout', settle);
+  apply();
+}
+
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -15233,6 +15303,7 @@ function boot(data) {
   settings = loadSettings();
   setLanguage(settings.language);
   bindEvents();
+  watchViewport(window, document); // --vvh / --vvtop: windows follow the visible part of the screen (keyboard)
   setInterval(() => {
     if (!session) return;
     if (online) updateClaim();

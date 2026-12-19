@@ -490,6 +490,17 @@ bot, clock, server and protocol did not.
   `touch-action: manipulation` (no double-tap zoom delay; pinch zoom stays), `html.ingame` stops pull-to-refresh with
   `overscroll-behavior-y: contain`, tap targets are at least 44 px and inputs 16 px in the compact layout, the viewport
   tag has `viewport-fit=cover` for `env(safe-area-inset-*)` padding.
+- Windows and the keyboard (`src/viewport.js`): the page keeps `--vvh` and `--vvtop` on `<html>` from
+  `window.visualViewport` (updated on its resize and scroll, on window resize and rotation, and 0, 250 and 600 ms after
+  focus enters or leaves a field; pinch zoom ignored). Every window (`.overlay`) covers exactly that area, so a bottom
+  sheet sits above the on-screen keyboard in both keyboard modes ("resizes-content": the layout viewport shrinks;
+  "resizes-visual": only the visual viewport does). A card is as tall as its content and at most the visible height;
+  its children never shrink (it scrolls instead), and the focused field is scrolled into view inside it. `100dvh` is
+  only the fallback without the script: it does not follow the keyboard. The viewport tag does not set
+  `interactive-widget=resizes-content`: Chrome for Android documents it, but its behaviour in Firefox for Android could
+  not be verified here (no real phone; desktop engines have no on-screen keyboard), and the script works in either mode.
+  `scripts/e2e-layout.cjs` opens the name window and shrinks and grows the viewport repeatedly in both modes (the second
+  with a stand-in `visualViewport`), also for the Settings name field and the Load game text area.
 - Screen Wake Lock (`syncWakeLock` in ui.js): held while this browser plays an unfinished online game, or a timed local
   or computer game, and the page is visible; released otherwise. Missing API or a refusal is ignored silently.
 - Waking up: `RemoteSession` and `LobbyClient` listen to `visibilitychange` and `online`. A socket waiting to reconnect

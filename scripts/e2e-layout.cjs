@@ -52,6 +52,12 @@ async function setHeight(p, width, height) {
   await p.waitForTimeout(120);
 }
 
+const SETTINGS = () => {
+  if (!localStorage.getItem('turrifex.settings.v1')) {
+    localStorage.setItem('turrifex.settings.v1', JSON.stringify({ settingsVersion: 2, nameSeen: true, name: 'Tester', language: 'en' }));
+  }
+};
+
 const checks = {};
 
 // 1. The home button beside the title: vertically centred on the title (box centres within 2 px), the same in every
@@ -75,6 +81,110 @@ checks.home = async ({ page, project, tag }) => {
   return 'home button centred on the title';
 };
 
+// A stand-in window.visualViewport: the keyboard in "resizes-visual" mode (Chrome for Android, Safari), where only the
+// visual viewport shrinks and the layout viewport stays. window.__kb(px) shows a keyboard of px pixels, __kb(0) hides it.
+const FAKE_VISUAL_VIEWPORT = () => {
+  const vv = new EventTarget();
+  let kb = 0;
+  const def = (k, f) => Object.defineProperty(vv, k, { get: f });
+  def('height', () => innerHeight - kb);
+  def('width', () => innerWidth);
+  def('offsetTop', () => 0);
+  def('offsetLeft', () => 0);
+  def('pageTop', () => scrollY);
+  def('pageLeft', () => scrollX);
+  def('scale', () => 1);
+  window.__kb = (px) => {
+    kb = px;
+    vv.dispatchEvent(new Event('resize'));
+  };
+  Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => vv });
+};
+
+/** Is the element inside the visible part of the screen and not covered (hit-tested at its middle)? */
+const VISIBLE = (sel) => {
+  const el = document.querySelector(sel);
+  if (!el) return { sel, missing: true };
+  const vv = window.visualViewport;
+  const top = vv ? vv.offsetTop : 0;
+  const height = vv ? vv.height : innerHeight;
+  const r = el.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + Math.min(r.width / 2, 20), r.top + r.height / 2);
+  const inside = r.height > 0 && r.top >= top - 0.5 && r.bottom <= top + height + 0.5;
+  return { sel, ok: inside && Boolean(hit) && (hit === el || el.contains(hit)), top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(height) };
+};
+
+// 2. Windows with a text field and the keyboard: the name window (on the first visit) keeps its hint and Save button
+// visible and inside the visible area while the keyboard opens and closes again and again, in both keyboard modes;
+// the Settings name field and the Load game text area stay visible and their window inside the screen.
+checks.sheet = async ({ newPage, project, tag }) => {
+  const { width, height } = project.viewport;
+  const steps = [80, 300, 150, 220, 120, 260];
+  for (const mode of ['resize', 'visual']) {
+    const page = await newPage({ fresh: true, init: mode === 'visual' ? FAKE_VISUAL_VIEWPORT : null });
+    await page.goto(`${BASE}/`);
+    await page.waitForSelector('#namepop:not([hidden])');
+    await page.click('#popName');
+    const expect = async (label, sels) => {
+      for (const sel of sels) {
+        const r = await page.evaluate(VISIBLE, sel);
+        assert.ok(r.ok, `${tag} ${mode} ${label}: ${sel} not visible: ${JSON.stringify(r)}`);
+      }
+    };
+    const names = ['#popName', '#popNameHint', '#namepop button[type="submit"]'];
+    await expect('start', names);
+    for (const d of steps) {
+      if (mode === 'resize') await setHeight(page, width, height - d);
+      else {
+        await page.evaluate((px) => window.__kb(px), d);
+        await page.waitForTimeout(120);
+      }
+      await expect(`keyboard ${d}px`, names);
+      if (mode === 'resize') await setHeight(page, width, height);
+      else {
+        await page.evaluate(() => window.__kb(0));
+        await page.waitForTimeout(120);
+      }
+      await expect(`keyboard ${d}px closed`, names);
+    }
+    await page.evaluate(() => document.activeElement.blur());
+    await page.waitForTimeout(700);
+    await expect('after blur', names);
+    // the other windows with a text field
+    await page.click('#popName');
+    await page.keyboard.press('Enter'); // Save: closes the name window
+    await page.waitForSelector('#namepop', { state: 'hidden' });
+    for (const [open, field] of [
+      [() => document.getElementById('btn-settings').click(), '#playerName'],
+      [() => { document.getElementById('btn-settings').click(); document.getElementById('settings-close').click(); document.querySelector('[data-home="local"]').click(); document.getElementById('btn-loadgame').click(); }, '#loadText'],
+    ]) {
+      await page.evaluate(open);
+      await page.waitForTimeout(150);
+      await page.click(field);
+      for (const d of steps) {
+        if (mode === 'resize') await setHeight(page, width, height - d);
+        else {
+          await page.evaluate((px) => window.__kb(px), d);
+          await page.waitForTimeout(120);
+        }
+        const r = await page.evaluate(VISIBLE, field);
+        assert.ok(r.ok, `${tag} ${mode} keyboard ${d}px: ${field} not visible: ${JSON.stringify(r)}`);
+        const card = await page.evaluate((f) => {
+          const c = document.querySelector(f).closest('.card').getBoundingClientRect();
+          const vv = window.visualViewport;
+          return { top: c.top, bottom: c.bottom, vtop: vv.offsetTop, vbottom: vv.offsetTop + vv.height };
+        }, field);
+        assert.ok(card.top >= card.vtop - 0.5 && card.bottom <= card.vbottom + 0.5, `${tag} ${mode} ${field}: window outside the visible area ${JSON.stringify(card)}`);
+        if (mode === 'resize') await setHeight(page, width, height);
+        else await page.evaluate(() => window.__kb(0));
+      }
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(100);
+    }
+  }
+  return 'name window, Settings and Load game stay visible with the keyboard (both keyboard modes)';
+};
+
 let BASE = '';
 
 async function main() {
@@ -94,22 +204,30 @@ async function main() {
     for (const project of PROJECTS) {
       for (const [name, fn] of Object.entries(checks)) {
         if (ONLY && !ONLY.includes(name)) continue;
-        const ctx = await browser.newContext({
+        const ctxOptions = {
           viewport: project.viewport,
           hasTouch: project.touch,
           ...(project.touch && engine !== 'firefox' ? { isMobile: true, deviceScaleFactor: 2 } : {}),
-        });
-        await ctx.addInitScript(() => {
-          if (!localStorage.getItem('turrifex.settings.v1')) {
-            localStorage.setItem('turrifex.settings.v1', JSON.stringify({ settingsVersion: 2, nameSeen: true, name: 'Tester', language: 'en' }));
-          }
-        });
+        };
+        const ctx = await browser.newContext(ctxOptions);
+        await ctx.addInitScript(SETTINGS);
         const page = await ctx.newPage();
         const errors = [];
         page.on('pageerror', (e) => errors.push(e.message));
         const tag = `${engine}/${project.name}/${name}`;
+        const extra = [];
+        // a page in a context of its own: fresh (first visit, the name window opens) and/or with an init script
+        const newPage = async ({ fresh = false, init = null } = {}) => {
+          const c = await browser.newContext(ctxOptions);
+          extra.push(c);
+          if (!fresh) await c.addInitScript(SETTINGS);
+          if (init) await c.addInitScript(init);
+          const p = await c.newPage();
+          p.on('pageerror', (e) => errors.push(e.message));
+          return p;
+        };
         try {
-          const what = await fn({ page, ctx, engine, project, tag });
+          const what = await fn({ page, ctx, newPage, engine, project, tag });
           assert.deepEqual(errors, [], `${tag}: page errors`);
           console.log(`ok - ${tag}: ${what}`);
           results.push(tag);
@@ -117,6 +235,7 @@ async function main() {
           console.log(`not ok - ${tag}: ${e.message}`);
           failures.push(`${tag}: ${e.message}`);
         }
+        for (const c of extra) await c.close();
         await ctx.close();
       }
     }
