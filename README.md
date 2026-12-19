@@ -136,7 +136,8 @@ solution and the game it came from are not shown, and Copy game and Download gam
 **Make main line**, **Delete from here** and **Back to the game** sit under the list. Variations are not saved (Copy
 game and Download game save the game itself). In Classic games the engine shows up to three lines with an estimated
 winning chance, "can force a King in N moves" when it proves one, and arrows on the board; click a move in a line to
-play the line up to it. Lines offers only as many lines as the position really has (for example one when there is a
+play the line up to it. Draw your own arrows and circles (green): right-drag and right click with a mouse, or the
+pencil button on a touch screen. Lines offers only as many lines as the position really has (for example one when there is a
 single King in one). On a phone the engine is off until you switch it on (the strip under the board). Never
 available while a game is being played or a puzzle is unsolved; everything runs in the browser (ANALYSIS.md).
 

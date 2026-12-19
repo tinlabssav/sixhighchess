@@ -35,6 +35,19 @@ goes to the nearest position of the game line. Every move has a small disk in it
 a game against the computer the moves are labelled "You" and "Computer". A position where the side to move has no legal move (BOT.md, "A
 position with no legal move") shows "No legal moves in this position"; stepping back works.
 
+## Your own arrows and circles
+Tester feedback (December 2026). Drawings are green, the engine's arrows gold; both are shown together.
+- Mouse: drag with the right button from one square to another for an arrow; right click a square for a circle.
+  Drawing the same arrow or circle again removes it. The right button never makes a move (the context menu is off on
+  the board of the analysis board only).
+- Touch: the pencil in the toolbar (the control bar under the board on phones, under the move list on a desktop) turns
+  drawing on: drag between squares for an arrow, tap a square for a circle; moves are off while it is on, and the hint
+  line says so. Tap the pencil again to play moves. It works with a mouse too (left button).
+- **Clear drawings** (next to the pencil) removes the drawings of the position shown.
+- Drawings belong to a position (the same key as the engine's cache) and stay while the board is open: stepping away
+  and back shows them again. They are never exported and go when the board is left.
+- Touch targets: the pencil and Clear drawings are 44 x 44 px on phones. `scripts/e2e-layout.cjs` check `draw`.
+
 ## Engine
 - Search: the computer player's own search and evaluation (`Searcher` and `evaluate` in `src/bot.js`), iterative
   deepening without the playing levels' 3 s limit. With 2 or 3 lines, the best k root moves get exact scores and every

@@ -342,6 +342,12 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .anarrow.enter, .anarrow.gone { opacity: 0; }
 .anarrow .ancount circle { fill: #1a1a1a; stroke: #f0b429; stroke-width: 3; }
 .anarrow .ancount text { fill: #fff; font: 700 17px var(--body); text-anchor: middle; dominant-baseline: central; }
+/* the person's own drawings (analysis board): green, so they never look like the engine's gold arrows */
+.andraw .uarrow { stroke: #3fbf6f; stroke-width: 10; stroke-linecap: round; opacity: 0.85; }
+.andraw .ucircle { fill: none; stroke: #3fbf6f; stroke-width: 6; opacity: 0.85; }
+#board.drawing { touch-action: none; cursor: crosshair; }
+.mactions .andrawbtn.on { color: #3fbf6f; background: #16281c; box-shadow: inset 0 0 0 1px #3fbf6f; }
+.mactions .andrawbtn:disabled { opacity: 0.4; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .evalbar .evfill, .engest .hbar i, .anarrow { transition: none; } }
 
 .pside { display: flex; flex-direction: column; gap: 4px; }
@@ -888,6 +894,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
         <div id="board"></div>
         <!-- analysis board (ANALYSIS.md): the engine's arrows over the board, and the estimate bar beside it -->
         <div id="anarrows" class="anarrows" aria-hidden="true"></div>
+        <!-- the person's own arrows and circles (green), over the engine's -->
+        <div id="andraw" class="anarrows andraw" aria-hidden="true"></div>
         <div id="evalbar" class="evalbar" hidden><div class="evfill"></div></div>
         <div id="banner" class="banner" hidden></div>
       </div>
@@ -2286,6 +2294,10 @@ const STRINGS = {
     'an.noMoves': 'No legal moves in this position',
     'an.hint': 'Make any move to try a variation; step through the moves with the arrows or the arrow keys.',
     'an.hintTouch': 'Tap a tower or a square to try a move; step through the moves with the arrows.',
+    'an.hintDraw': 'Drag with the right mouse button for your own arrow, right-click a square for a circle.',
+    'an.draw': 'Draw arrows and circles',
+    'an.clearDraw': 'Clear drawings',
+    'an.drawHint': 'Drawing: drag from one square to another for an arrow, tap a square for a circle; the same again removes it. Moves are off until you turn the pencil off.',
     'an.source.imported': 'Loaded game',
     'an.source.replay': 'Replay',
     'an.source.online': 'Online game',
@@ -2837,6 +2849,10 @@ const STRINGS = {
     'an.noMoves': 'Ebben az állásban nincs szabályos lépés',
     'an.hint': 'Bármilyen lépéssel új változatot próbálhatsz; a nyilakkal vagy a nyílbillentyűkkel léptethetsz.',
     'an.hintTouch': 'Koppints egy toronyra vagy mezőre egy lépés kipróbálásához; a nyilakkal léptethetsz.',
+    'an.hintDraw': 'Saját nyílhoz húzd az egeret a jobb gombbal, körhöz kattints jobb gombbal egy mezőre.',
+    'an.draw': 'Nyilak és körök rajzolása',
+    'an.clearDraw': 'Rajzok törlése',
+    'an.drawHint': 'Rajzolás: húzd az ujjad egyik mezőről a másikra egy nyílhoz, koppints egy mezőre egy körhöz; ugyanez még egyszer törli. Amíg a ceruza be van kapcsolva, nem lehet lépni.',
     'an.source.imported': 'Betöltött játszma',
     'an.source.replay': 'Visszajátszás',
     'an.source.online': 'Online játszma',
@@ -3388,6 +3404,10 @@ const STRINGS = {
     'an.noMoves': 'In dieser Stellung gibt es keinen erlaubten Zug',
     'an.hint': 'Mach einen beliebigen Zug, um eine Variante zu probieren; mit den Pfeilen oder Pfeiltasten gehst du durch die Züge.',
     'an.hintTouch': 'Tippe auf einen Turm oder ein Feld, um einen Zug zu probieren; mit den Pfeilen gehst du durch die Züge.',
+    'an.hintDraw': 'Ziehe mit der rechten Maustaste für einen eigenen Pfeil, Rechtsklick auf ein Feld für einen Kreis.',
+    'an.draw': 'Pfeile und Kreise zeichnen',
+    'an.clearDraw': 'Zeichnungen löschen',
+    'an.drawHint': 'Zeichnen: von einem Feld zum anderen ziehen für einen Pfeil, auf ein Feld tippen für einen Kreis; dasselbe noch einmal entfernt es. Züge sind aus, bis du den Stift ausschaltest.',
     'an.source.imported': 'Geladene Partie',
     'an.source.replay': 'Wiedergabe',
     'an.source.online': 'Online-Partie',
@@ -3939,6 +3959,10 @@ const STRINGS = {
     'an.noMoves': 'Aucun coup légal dans cette position',
     'an.hint': 'Jouez n’importe quel coup pour essayer une variante ; parcourez les coups avec les flèches ou les touches fléchées.',
     'an.hintTouch': 'Touchez une tour ou une case pour essayer un coup ; parcourez les coups avec les flèches.',
+    'an.hintDraw': 'Faites glisser avec le bouton droit pour tracer votre flèche, clic droit sur une case pour un cercle.',
+    'an.draw': 'Dessiner des flèches et des cercles',
+    'an.clearDraw': 'Effacer les dessins',
+    'an.drawHint': 'Dessin : glissez d’une case à une autre pour une flèche, touchez une case pour un cercle ; la même chose une seconde fois l’efface. Les coups sont désactivés tant que le crayon est activé.',
     'an.source.imported': 'Partie chargée',
     'an.source.replay': 'Relecture',
     'an.source.online': 'Partie en ligne',
@@ -4490,6 +4514,10 @@ const STRINGS = {
     'an.noMoves': 'В этой позиции нет допустимых ходов',
     'an.hint': 'Сделайте любой ход, чтобы попробовать вариант; листайте ходы стрелками или клавишами со стрелками.',
     'an.hintTouch': 'Коснитесь башни или клетки, чтобы попробовать ход; листайте ходы стрелками.',
+    'an.hintDraw': 'Тяните правой кнопкой мыши, чтобы нарисовать стрелку; щелчок правой кнопкой по клетке рисует круг.',
+    'an.draw': 'Рисовать стрелки и круги',
+    'an.clearDraw': 'Стереть рисунки',
+    'an.drawHint': 'Рисование: проведите от клетки к клетке для стрелки, коснитесь клетки для круга; повтор удаляет. Пока карандаш включён, ходить нельзя.',
     'an.source.imported': 'Загруженная партия',
     'an.source.replay': 'Запись партии',
     'an.source.online': 'Онлайн-партия',
@@ -5041,6 +5069,10 @@ const STRINGS = {
     'an.noMoves': 'No hay jugadas legales en esta posición',
     'an.hint': 'Haz cualquier jugada para probar una variante; recorre las jugadas con las flechas o las teclas de flecha.',
     'an.hintTouch': 'Toca una torre o una casilla para probar una jugada; recorre las jugadas con las flechas.',
+    'an.hintDraw': 'Arrastra con el botón derecho para dibujar tu flecha; clic derecho en una casilla para un círculo.',
+    'an.draw': 'Dibujar flechas y círculos',
+    'an.clearDraw': 'Borrar dibujos',
+    'an.drawHint': 'Dibujo: arrastra de una casilla a otra para una flecha, toca una casilla para un círculo; repetirlo lo borra. No se puede jugar mientras el lápiz esté activado.',
     'an.source.imported': 'Partida cargada',
     'an.source.replay': 'Reproducción',
     'an.source.online': 'Partida en línea',
@@ -12750,6 +12782,9 @@ function analyzePuzzle() {
 function leaveAnalysis() {
   if (!analysisView) return;
   analysisView = null;
+  analysisDrawings.clear();
+  analysisDrawMode = false;
+  analysisDrawStart = null;
   analysisEngineStop(true);
   analysisStoppedKey = null;
   analysisExpanded = false;
@@ -12826,7 +12861,8 @@ function renderAnalysisActions(el) {
     `<button type="button" class="anact" id="btn-andelete"${tree.canDelete(cur) ? '' : ' disabled'}>${t('an.delete')}</button>` +
     (analysisFromPuzzle() ? '' : `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>`) +
     (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '') +
-    exportButtons();
+    exportButtons() +
+    analysisDrawButtons();
 }
 
 /** The Analyze button for the move panel (icon) or the result card (text). */
@@ -13160,6 +13196,105 @@ function analysisArrowSvg(text, i, n) {
     svg += `<g class="ancount"><circle cx="${a.x}" cy="${a.y}" r="14"/><text x="${a.x}" y="${a.y + 0.5}">${m[1]}</text></g>`;
   }
   return svg + '</g>';
+}
+
+// ------------------------------------------------------------------------------------------------
+// Analysis board, the person's own drawings (tester feedback): arrows and circles in green, over the engine's (gold)
+// arrows, kept per position for as long as the board is open (stepping away and back keeps them), never exported.
+// Mouse: drag with the right button from one square to another for an arrow, right click a square for a circle;
+// drawing the same again removes it. Touch: the pencil in the toolbar turns drawing on (moves are off meanwhile):
+// drag for an arrow, tap for a circle. "Clear drawings" removes those of the position shown.
+// ------------------------------------------------------------------------------------------------
+
+const analysisDrawings = new Map(); // position key -> {arrows: Set of 'c3>d4', circles: Set of 'c3'}
+let analysisDrawMode = false; // the pencil is on
+let analysisDrawStart = null; // {sq, id}: a drawing gesture started on this square (pointer id)
+
+const ICON_PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>';
+const ICON_CLEARDRAW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h9"/><path d="M11 8l4 4-4 4"/><path d="M17 5l3 3M20 5l-3 3"/></svg>';
+
+/** The pencil and "Clear drawings" for the analysis board's toolbar (at least 44 px each on phones). */
+function analysisDrawButtons() {
+  const here = analysisDrawings.get(analysisPositionKey(session.state));
+  const any = Boolean(here && (here.arrows.size || here.circles.size));
+  return (
+    `<button type="button" class="andrawbtn${analysisDrawMode ? ' on' : ''}" id="btn-anpen" aria-pressed="${analysisDrawMode}" title="${t('an.draw')}" aria-label="${t('an.draw')}">${ICON_PEN}</button>` +
+    `<button type="button" class="andrawbtn" id="btn-anclear"${any ? '' : ' disabled'} title="${t('an.clearDraw')}" aria-label="${t('an.clearDraw')}">${ICON_CLEARDRAW}</button>`
+  );
+}
+
+/** The board square under a point of the screen, or null. */
+function analysisSquareAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  const cell = el && el.closest ? el.closest('#board .cell') : null;
+  return cell ? cell.dataset.sq : null;
+}
+
+/** pointerdown on the board and pointerup anywhere: a drawing gesture (right button, or the pencil). */
+function analysisDrawPointer(e) {
+  if (!analysisView || !session.state) return;
+  if (e.type === 'pointerdown') {
+    const pen = analysisDrawMode && e.button === 0;
+    if (e.button !== 2 && !pen) return;
+    const sq = analysisSquareAt(e.clientX, e.clientY);
+    if (!sq) return;
+    analysisDrawStart = { sq, id: e.pointerId };
+    if (pen) e.preventDefault();
+    return;
+  }
+  const start = analysisDrawStart;
+  if (!start || e.pointerId !== start.id) return;
+  analysisDrawStart = null;
+  const sq = analysisSquareAt(e.clientX, e.clientY);
+  if (sq) analysisToggleDrawing(start.sq, sq);
+}
+
+/** Draws an arrow from `from` to `to` (a circle when they are the same square), or removes it if it is there. */
+function analysisToggleDrawing(from, to) {
+  const key = analysisPositionKey(session.state);
+  let d = analysisDrawings.get(key);
+  if (!d) {
+    d = { arrows: new Set(), circles: new Set() };
+    analysisDrawings.set(key, d);
+  }
+  const set = from === to ? d.circles : d.arrows;
+  const item = from === to ? from : `${from}>${to}`;
+  if (set.has(item)) set.delete(item);
+  else set.add(item);
+  if (!d.arrows.size && !d.circles.size) analysisDrawings.delete(key);
+  render();
+}
+
+/** The person's drawings for the position shown (#andraw, over the board, under nothing that takes clicks). */
+function renderDrawings() {
+  const layer = byId('andraw');
+  byId('board').classList.toggle('drawing', Boolean(analysisView && analysisDrawMode));
+  const d = analysisView && session.state ? analysisDrawings.get(analysisPositionKey(session.state)) : null;
+  if (!d) {
+    layer.innerHTML = '';
+    return;
+  }
+  const n = session.state.config.size;
+  const S = n * CELL;
+  const centre = (sq) => {
+    const k = squareIndex(sq, n);
+    return { x: (k % n) * CELL + CELL / 2, y: (n - 1 - Math.floor(k / n)) * CELL + CELL / 2 };
+  };
+  let svg = `<svg viewBox="0 0 ${S} ${S}"><defs><marker id="anuhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3fbf6f"/></marker></defs>`;
+  for (const sq of d.circles) {
+    const c = centre(sq);
+    svg += `<circle class="ucircle" data-sq="${sq}" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/>`;
+  }
+  for (const item of d.arrows) {
+    const [from, to] = item.split('>');
+    const a = centre(from);
+    const b = centre(to);
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const ux = (b.x - a.x) / len;
+    const uy = (b.y - a.y) / len;
+    svg += `<line class="uarrow" data-move="${item}" x1="${a.x + ux * 14}" y1="${a.y + uy * 14}" x2="${b.x - ux * 26}" y2="${b.y - uy * 26}" marker-end="url(#anuhead)"/>`;
+  }
+  layer.innerHTML = svg + '</svg>';
 }
 
 /** A click in the engine panel. */
@@ -14492,6 +14627,7 @@ function render() {
   renderNet();
   analysisEngineSync(); // the analysis board's engine, panel, estimate bar and arrows (hidden on every other screen)
   renderEngine();
+  renderDrawings();
   if (!session.state) {
     renderNotReady();
     return;
@@ -15278,7 +15414,8 @@ function defaultHint() {
     if (session.phase === 'solved' || session.phase === 'shown') return t('pz.hintDone');
   }
   if (replayView) return t('hint.replay');
-  if (analysisView && !st.result && !selection) return t(touchFirst() ? 'an.hintTouch' : 'an.hint');
+  if (analysisView && analysisDrawMode) return t('an.drawHint');
+  if (analysisView && !st.result && !selection) return touchFirst() ? t('an.hintTouch') : `${t('an.hint')} ${t('an.hintDraw')}`;
   if (st.result) return t('hint.over');
   if ((session.timed || online || vsBot()) && session.viewing) return t('hint.viewing');
   if (vsBot() && session.botToMove) return t('hint.opponentTurn');
@@ -15337,6 +15474,7 @@ function submitMove(move) {
 function onBoardClick(e) {
   const cellEl = e.target.closest('.cell');
   if (!cellEl || !session || homeView) return;
+  if (analysisView && analysisDrawMode) return; // drawing: taps draw (analysisDrawPointer), they do not move
   const st = session.state;
   if (st.result) return;
   if ((session.timed || online || vsBot() || puzzleView) && session.viewing) {
@@ -15509,6 +15647,10 @@ function bindEvents() {
   const board = byId('board');
   board.addEventListener('pointerdown', (e) => (lastPointer = e.pointerType || 'mouse'));
   board.addEventListener('click', onBoardClick);
+  board.addEventListener('pointerdown', analysisDrawPointer);
+  window.addEventListener('pointerup', analysisDrawPointer);
+  window.addEventListener('pointercancel', () => (analysisDrawStart = null));
+  board.addEventListener('contextmenu', (e) => analysisView && e.preventDefault()); // the right button draws there
   // phones: the menu button (Lobby, Settings, Rules), the Moves sheet and the disk stepper
   byId('btn-menu').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -15641,6 +15783,14 @@ function bindEvents() {
     else if (b.id === 'btn-anpromote') session.promote();
     else if (b.id === 'btn-andelete') session.deleteVariation();
     else if (b.id === 'btn-angame') session.backToGameLine();
+    else if (b.id === 'btn-anpen') {
+      analysisDrawMode = !analysisDrawMode;
+      if (analysisDrawMode) selection = null;
+      render();
+    } else if (b.id === 'btn-anclear') {
+      analysisDrawings.delete(analysisPositionKey(session.state));
+      render();
+    }
     else if (b.id === 'btn-report') openReport();
     else if (b.id === 'btn-delgame-open') openDeleteGame();
     else if (b.id === 'btn-abort') {

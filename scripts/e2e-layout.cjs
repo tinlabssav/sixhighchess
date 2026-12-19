@@ -708,6 +708,102 @@ checks.lines = async ({ newPage, project, tag }) => {
   return 'engine off hides its controls; Lines limited to real lines (King in one, two and one legal moves), updated when stepping';
 };
 
+// 9. The person's own arrows and circles: mouse right-drag and right click on a desktop, the pencil (drag, tap) on a
+// phone; the same again removes it; kept per position while stepping away and back; shown together with the engine's
+// arrows; Clear drawings; no moves while drawing; touch targets of 44 px.
+checks.draw = async ({ newPage, project, tag }) => {
+  const page = await newPage({ init: FAKE_WORKER });
+  await page.addInitScript(() => {
+    if (!/^https?:$/.test(location.protocol)) return;
+    const s = JSON.parse(localStorage.getItem('turrifex.settings.v1') || '{}');
+    s.analysis = { engine: true, lines: 1, arrows: true };
+    localStorage.setItem('turrifex.settings.v1', JSON.stringify(s));
+  });
+  await openLoadedGame(page);
+  await page.evaluate((d) => window.__feed(d), snapshot({ depth: 8, n: 1, stopped: 'done' }));
+  const centre = (sq) => page.evaluate((x) => {
+    const r = document.querySelector(`.cell[data-sq="${x}"] rect.sq`).getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, sq);
+  const drawn = () => page.evaluate(() => ({
+    arrows: [...document.querySelectorAll('#andraw .uarrow')].map((e) => e.dataset.move).sort(),
+    circles: [...document.querySelectorAll('#andraw .ucircle')].map((e) => e.dataset.sq).sort(),
+    engine: document.querySelectorAll('#anarrows .anarrow:not(.gone)').length,
+    moves: document.querySelectorAll('#moves .amv').length,
+    selecting: document.querySelector('.app').classList.contains('selecting'),
+  }));
+  // a gesture as the page sees it: pointerdown on the board, pointerup where it ends (touch or the right mouse button)
+  const gesture = (from, to, { touch = false } = {}) =>
+    page.evaluate(([a, b, t]) => {
+      const opt = (p) => ({ bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, pointerId: t ? 7 : 1, pointerType: t ? 'touch' : 'mouse', button: t ? 0 : 2, buttons: t ? 1 : 2, isPrimary: true });
+      document.elementFromPoint(a.x, a.y).dispatchEvent(new PointerEvent('pointerdown', opt(a)));
+      document.elementFromPoint(b.x, b.y).dispatchEvent(new PointerEvent('pointerup', opt(b)));
+      if (t) document.elementFromPoint(b.x, b.y).dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: b.x, clientY: b.y }));
+    }, [from, to, touch]);
+  const c3 = await centre('c3');
+  const d4 = await centre('d4');
+  const e5 = await centre('e5');
+  const before = (await drawn()).moves;
+  if (project.name === 'desktop') {
+    // real mouse: drag with the right button, then a right click
+    await page.mouse.move(c3.x, c3.y);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(d4.x, d4.y, { steps: 4 });
+    await page.mouse.up({ button: 'right' });
+    await page.mouse.click(e5.x, e5.y, { button: 'right' });
+  } else {
+    const pen = await box(page, '#btn-anpen');
+    assert.ok(pen.w >= 44 && pen.h >= 44, `${tag}: pencil ${pen.w}x${pen.h}`);
+    await page.tap('#btn-anpen');
+    assert.match(await page.textContent('#hint'), /^Drawing:/, `${tag}: drawing hint`);
+    await gesture(c3, d4, { touch: true });
+    await page.tap('.cell[data-sq="e5"] rect.sq', { force: true });
+  }
+  await page.waitForTimeout(80);
+  let d = await drawn();
+  assert.deepEqual([d.arrows, d.circles], [['c3>d4'], ['e5']], `${tag}: drawn ${JSON.stringify(d)}`);
+  assert.equal(d.engine, 1, `${tag}: the engine's arrow is not shown with the drawings`);
+  assert.equal(d.moves, before, `${tag}: drawing made a move`);
+  assert.ok(!d.selecting, `${tag}: drawing selected a tower`);
+  const colours = await page.evaluate(() => [getComputedStyle(document.querySelector('#andraw .uarrow')).stroke, getComputedStyle(document.querySelector('#anarrows .anarrow line, #anarrows .anarrow path')).stroke]);
+  assert.notEqual(colours[0], colours[1], `${tag}: same colour as the engine's arrows`);
+  // the same circle again removes it
+  if (project.name === 'desktop') await page.mouse.click(e5.x, e5.y, { button: 'right' });
+  else await page.tap('.cell[data-sq="e5"] rect.sq', { force: true });
+  await page.waitForTimeout(60);
+  assert.deepEqual((await drawn()).circles, [], `${tag}: the circle was not removed`);
+  // stepping away and back keeps them
+  if (project.name === 'phone') await page.tap('#btn-anpen'); // pencil off: normal again
+  const press = (sel) => (project.touch ? page.tap(sel) : page.click(sel));
+  await press('#nav-prev');
+  await page.waitForTimeout(60);
+  assert.deepEqual((await drawn()).arrows, [], `${tag}: drawings shown on another position`);
+  await press('#nav-next');
+  await page.waitForTimeout(60);
+  assert.deepEqual((await drawn()).arrows, ['c3>d4'], `${tag}: drawings lost after stepping back`);
+  const clear = await box(page, '#btn-anclear');
+  if (project.name === 'phone') assert.ok(clear.w >= 44 && clear.h >= 44, `${tag}: clear ${clear.w}x${clear.h}`);
+  await press('#btn-anclear');
+  await page.waitForTimeout(60);
+  d = await drawn();
+  assert.deepEqual([d.arrows, d.circles], [[], []], `${tag}: Clear drawings`);
+  assert.ok(await page.isDisabled('#btn-anclear'), `${tag}: Clear drawings enabled with nothing drawn`);
+  // the pencil on a desktop too (touch screens on laptops): a left drag draws, a click on a tower does not select it
+  if (project.name === 'desktop') {
+    await page.click('#btn-anpen');
+    await page.mouse.move(d4.x, d4.y);
+    await page.mouse.down();
+    await page.mouse.move(c3.x, c3.y, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(60);
+    d = await drawn();
+    assert.deepEqual(d.arrows, ['d4>c3'], `${tag}: pencil with the mouse ${JSON.stringify(d)}`);
+    assert.ok(!d.selecting && d.moves === before, `${tag}: the pencil let a move through`);
+    await page.click('#btn-anpen');
+  }
+  return 'own arrows and circles (green), toggled, per position, with the engine arrows, Clear drawings, no moves while drawing';
+};
+
 let BASE = '';
 
 async function main() {

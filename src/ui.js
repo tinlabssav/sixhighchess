@@ -921,6 +921,9 @@ function analyzePuzzle() {
 function leaveAnalysis() {
   if (!analysisView) return;
   analysisView = null;
+  analysisDrawings.clear();
+  analysisDrawMode = false;
+  analysisDrawStart = null;
   analysisEngineStop(true);
   analysisStoppedKey = null;
   analysisExpanded = false;
@@ -997,7 +1000,8 @@ function renderAnalysisActions(el) {
     `<button type="button" class="anact" id="btn-andelete"${tree.canDelete(cur) ? '' : ' disabled'}>${t('an.delete')}</button>` +
     (analysisFromPuzzle() ? '' : `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>`) +
     (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '') +
-    exportButtons();
+    exportButtons() +
+    analysisDrawButtons();
 }
 
 /** The Analyze button for the move panel (icon) or the result card (text). */
@@ -1331,6 +1335,105 @@ function analysisArrowSvg(text, i, n) {
     svg += `<g class="ancount"><circle cx="${a.x}" cy="${a.y}" r="14"/><text x="${a.x}" y="${a.y + 0.5}">${m[1]}</text></g>`;
   }
   return svg + '</g>';
+}
+
+// ------------------------------------------------------------------------------------------------
+// Analysis board, the person's own drawings (tester feedback): arrows and circles in green, over the engine's (gold)
+// arrows, kept per position for as long as the board is open (stepping away and back keeps them), never exported.
+// Mouse: drag with the right button from one square to another for an arrow, right click a square for a circle;
+// drawing the same again removes it. Touch: the pencil in the toolbar turns drawing on (moves are off meanwhile):
+// drag for an arrow, tap for a circle. "Clear drawings" removes those of the position shown.
+// ------------------------------------------------------------------------------------------------
+
+const analysisDrawings = new Map(); // position key -> {arrows: Set of 'c3>d4', circles: Set of 'c3'}
+let analysisDrawMode = false; // the pencil is on
+let analysisDrawStart = null; // {sq, id}: a drawing gesture started on this square (pointer id)
+
+const ICON_PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>';
+const ICON_CLEARDRAW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h9"/><path d="M11 8l4 4-4 4"/><path d="M17 5l3 3M20 5l-3 3"/></svg>';
+
+/** The pencil and "Clear drawings" for the analysis board's toolbar (at least 44 px each on phones). */
+function analysisDrawButtons() {
+  const here = analysisDrawings.get(analysisPositionKey(session.state));
+  const any = Boolean(here && (here.arrows.size || here.circles.size));
+  return (
+    `<button type="button" class="andrawbtn${analysisDrawMode ? ' on' : ''}" id="btn-anpen" aria-pressed="${analysisDrawMode}" title="${t('an.draw')}" aria-label="${t('an.draw')}">${ICON_PEN}</button>` +
+    `<button type="button" class="andrawbtn" id="btn-anclear"${any ? '' : ' disabled'} title="${t('an.clearDraw')}" aria-label="${t('an.clearDraw')}">${ICON_CLEARDRAW}</button>`
+  );
+}
+
+/** The board square under a point of the screen, or null. */
+function analysisSquareAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  const cell = el && el.closest ? el.closest('#board .cell') : null;
+  return cell ? cell.dataset.sq : null;
+}
+
+/** pointerdown on the board and pointerup anywhere: a drawing gesture (right button, or the pencil). */
+function analysisDrawPointer(e) {
+  if (!analysisView || !session.state) return;
+  if (e.type === 'pointerdown') {
+    const pen = analysisDrawMode && e.button === 0;
+    if (e.button !== 2 && !pen) return;
+    const sq = analysisSquareAt(e.clientX, e.clientY);
+    if (!sq) return;
+    analysisDrawStart = { sq, id: e.pointerId };
+    if (pen) e.preventDefault();
+    return;
+  }
+  const start = analysisDrawStart;
+  if (!start || e.pointerId !== start.id) return;
+  analysisDrawStart = null;
+  const sq = analysisSquareAt(e.clientX, e.clientY);
+  if (sq) analysisToggleDrawing(start.sq, sq);
+}
+
+/** Draws an arrow from `from` to `to` (a circle when they are the same square), or removes it if it is there. */
+function analysisToggleDrawing(from, to) {
+  const key = analysisPositionKey(session.state);
+  let d = analysisDrawings.get(key);
+  if (!d) {
+    d = { arrows: new Set(), circles: new Set() };
+    analysisDrawings.set(key, d);
+  }
+  const set = from === to ? d.circles : d.arrows;
+  const item = from === to ? from : `${from}>${to}`;
+  if (set.has(item)) set.delete(item);
+  else set.add(item);
+  if (!d.arrows.size && !d.circles.size) analysisDrawings.delete(key);
+  render();
+}
+
+/** The person's drawings for the position shown (#andraw, over the board, under nothing that takes clicks). */
+function renderDrawings() {
+  const layer = byId('andraw');
+  byId('board').classList.toggle('drawing', Boolean(analysisView && analysisDrawMode));
+  const d = analysisView && session.state ? analysisDrawings.get(analysisPositionKey(session.state)) : null;
+  if (!d) {
+    layer.innerHTML = '';
+    return;
+  }
+  const n = session.state.config.size;
+  const S = n * CELL;
+  const centre = (sq) => {
+    const k = squareIndex(sq, n);
+    return { x: (k % n) * CELL + CELL / 2, y: (n - 1 - Math.floor(k / n)) * CELL + CELL / 2 };
+  };
+  let svg = `<svg viewBox="0 0 ${S} ${S}"><defs><marker id="anuhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3fbf6f"/></marker></defs>`;
+  for (const sq of d.circles) {
+    const c = centre(sq);
+    svg += `<circle class="ucircle" data-sq="${sq}" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/>`;
+  }
+  for (const item of d.arrows) {
+    const [from, to] = item.split('>');
+    const a = centre(from);
+    const b = centre(to);
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const ux = (b.x - a.x) / len;
+    const uy = (b.y - a.y) / len;
+    svg += `<line class="uarrow" data-move="${item}" x1="${a.x + ux * 14}" y1="${a.y + uy * 14}" x2="${b.x - ux * 26}" y2="${b.y - uy * 26}" marker-end="url(#anuhead)"/>`;
+  }
+  layer.innerHTML = svg + '</svg>';
 }
 
 /** A click in the engine panel. */
@@ -2663,6 +2766,7 @@ function render() {
   renderNet();
   analysisEngineSync(); // the analysis board's engine, panel, estimate bar and arrows (hidden on every other screen)
   renderEngine();
+  renderDrawings();
   if (!session.state) {
     renderNotReady();
     return;
@@ -3449,7 +3553,8 @@ function defaultHint() {
     if (session.phase === 'solved' || session.phase === 'shown') return t('pz.hintDone');
   }
   if (replayView) return t('hint.replay');
-  if (analysisView && !st.result && !selection) return t(touchFirst() ? 'an.hintTouch' : 'an.hint');
+  if (analysisView && analysisDrawMode) return t('an.drawHint');
+  if (analysisView && !st.result && !selection) return touchFirst() ? t('an.hintTouch') : `${t('an.hint')} ${t('an.hintDraw')}`;
   if (st.result) return t('hint.over');
   if ((session.timed || online || vsBot()) && session.viewing) return t('hint.viewing');
   if (vsBot() && session.botToMove) return t('hint.opponentTurn');
@@ -3508,6 +3613,7 @@ function submitMove(move) {
 function onBoardClick(e) {
   const cellEl = e.target.closest('.cell');
   if (!cellEl || !session || homeView) return;
+  if (analysisView && analysisDrawMode) return; // drawing: taps draw (analysisDrawPointer), they do not move
   const st = session.state;
   if (st.result) return;
   if ((session.timed || online || vsBot() || puzzleView) && session.viewing) {
@@ -3680,6 +3786,10 @@ function bindEvents() {
   const board = byId('board');
   board.addEventListener('pointerdown', (e) => (lastPointer = e.pointerType || 'mouse'));
   board.addEventListener('click', onBoardClick);
+  board.addEventListener('pointerdown', analysisDrawPointer);
+  window.addEventListener('pointerup', analysisDrawPointer);
+  window.addEventListener('pointercancel', () => (analysisDrawStart = null));
+  board.addEventListener('contextmenu', (e) => analysisView && e.preventDefault()); // the right button draws there
   // phones: the menu button (Lobby, Settings, Rules), the Moves sheet and the disk stepper
   byId('btn-menu').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -3812,6 +3922,14 @@ function bindEvents() {
     else if (b.id === 'btn-anpromote') session.promote();
     else if (b.id === 'btn-andelete') session.deleteVariation();
     else if (b.id === 'btn-angame') session.backToGameLine();
+    else if (b.id === 'btn-anpen') {
+      analysisDrawMode = !analysisDrawMode;
+      if (analysisDrawMode) selection = null;
+      render();
+    } else if (b.id === 'btn-anclear') {
+      analysisDrawings.delete(analysisPositionKey(session.state));
+      render();
+    }
     else if (b.id === 'btn-report') openReport();
     else if (b.id === 'btn-delgame-open') openDeleteGame();
     else if (b.id === 'btn-abort') {

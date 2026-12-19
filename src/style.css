@@ -325,6 +325,12 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .anarrow.enter, .anarrow.gone { opacity: 0; }
 .anarrow .ancount circle { fill: #1a1a1a; stroke: #f0b429; stroke-width: 3; }
 .anarrow .ancount text { fill: #fff; font: 700 17px var(--body); text-anchor: middle; dominant-baseline: central; }
+/* the person's own drawings (analysis board): green, so they never look like the engine's gold arrows */
+.andraw .uarrow { stroke: #3fbf6f; stroke-width: 10; stroke-linecap: round; opacity: 0.85; }
+.andraw .ucircle { fill: none; stroke: #3fbf6f; stroke-width: 6; opacity: 0.85; }
+#board.drawing { touch-action: none; cursor: crosshair; }
+.mactions .andrawbtn.on { color: #3fbf6f; background: #16281c; box-shadow: inset 0 0 0 1px #3fbf6f; }
+.mactions .andrawbtn:disabled { opacity: 0.4; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .evalbar .evfill, .engest .hbar i, .anarrow { transition: none; } }
 
 .pside { display: flex; flex-direction: column; gap: 4px; }
