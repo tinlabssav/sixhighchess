@@ -26,18 +26,18 @@
   230000
  ],
  "shardSize": 1000,
- "updated": "2026-12-19T04:04:47.010Z",
- "completeShards": 9,
- "games": 9000,
- "bytes": 1211298,
+ "updated": "2026-12-19T04:17:33.124Z",
+ "completeShards": 10,
+ "games": 10000,
+ "bytes": 1345727,
  "results": {
-  "r": 4852,
-  "w": 4137,
-  "draw": 11,
+  "r": 5383,
+  "w": 4604,
+  "draw": 13,
   "noMoves": 0,
   "limit": 0
  },
- "plies": 315090,
+ "plies": 349956,
  "shards": [
   {
    "file": "cloud1-s200001-201000.jsonl.gz",
@@ -137,6 +137,17 @@
    "bytes": 134810,
    "sha256": "e3cddcc6b558e9cae7dca7563197e50ce36ffb41d8fba41962d783e81dc37e67",
    "date": "2026-12-19T04:04:47.010Z"
+  },
+  {
+   "file": "cloud1-s209001-210000.jsonl.gz",
+   "seeds": [
+    209001,
+    210000
+   ],
+   "games": 1000,
+   "bytes": 134429,
+   "sha256": "3970e4f1be86eea745e924227b18a7fc3ff46dbb9370b37725e6669e989ac981",
+   "date": "2026-12-19T04:17:33.123Z"
   }
  ]
 }
