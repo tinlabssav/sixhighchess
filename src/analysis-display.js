@@ -1,4 +1,5 @@
-import { MATE_NEAR } from './bot.js';
+import { MATE, MATE_NEAR } from './bot.js';
+import { analysisWinChance } from './analysis-engine.js';
 
 /**
  * What the analysis board shows of a running analysis (tester feedback, December 2026: the arrows jumped around in the
@@ -82,4 +83,54 @@ export class AnalysisSmoother {
     const old = data.lines.find((l) => l.notation === held); // the shown move's exact score at this depth, if searched
     return Boolean(old) && top - old.score >= this.clearlyBetter;
   }
+}
+
+/**
+ * Which engine lines are worth showing (tester feedback: "Lines 2 and 3" often showed nothing new). Every line is a
+ * different first move. When the side to move can build a King at once, only such moves are shown. When the best line
+ * is a forced King for the side to move (found by the search or proved), only other forced Kings. Otherwise a further
+ * line is shown only if it is not a forced King for the opponent (unless every line is) and its estimated chance is at
+ * least `minChance`, or its score is at most `nearBest` points below the best line's (so that in a lost position the
+ * best defences can still be compared).
+ */
+export const ANALYSIS_LINE_RULE = Object.freeze({ minChance: 0.1, nearBest: 150 });
+
+/**
+ * @param data   a settled snapshot (or null)
+ * @param o      {wanted: lines the person chose, legal: number of legal moves, kingMoves: notations of the moves that
+ *               build a King for the side to move at once, chance: score -> estimated chance of the side to move}
+ * @returns      {lines: [{score, pv, proof?}], max: the most lines this position can show (for the Lines choice)}
+ */
+export function analysisLinesToShow(data, { wanted = 3, legal = 3, kingMoves = [], chance = analysisWinChance } = {}) {
+  const cap = Math.max(0, Math.min(3, legal));
+  if (kingMoves.length) {
+    // a King at once: only the moves that build it (the search's line for each, else the move alone)
+    const found = data ? [].concat(data.proof && data.proof.kind === 'win' ? [{ proof: true, score: MATE - 1, pv: data.proof.line }] : [], data.lines) : [];
+    const order = [];
+    const add = (m) => kingMoves.includes(m) && !order.includes(m) && order.push(m);
+    found.forEach((l) => l.pv && add(l.pv[0])); // the proof's move first, then the search's order
+    kingMoves.forEach(add);
+    const lines = order.slice(0, cap).map((m) => found.find((l) => l.pv && l.pv[0] === m) || { score: MATE - 1, pv: [m] });
+    return { lines: data ? lines.slice(0, wanted) : [], max: Math.max(1, Math.min(cap, kingMoves.length)) };
+  }
+  if (!data) return { lines: [], max: cap };
+  const proofWin = data.proof && data.proof.kind === 'win';
+  const all = (proofWin ? [{ proof: true, score: data.lines[0] ? data.lines[0].score : 0, pv: data.proof.line }] : []).concat(data.lines);
+  const seen = new Set();
+  const distinct = all.filter((l) => l.pv && l.pv.length && !seen.has(l.pv[0]) && seen.add(l.pv[0]));
+  if (!distinct.length) return { lines: [], max: cap };
+  const best = distinct[0];
+  const win = (l) => l.proof || l.score > MATE_NEAR;
+  const lost = (l) => !l.proof && l.score < -MATE_NEAR;
+  let keep;
+  if (win(best)) keep = distinct.filter(win);
+  else {
+    const allLost = lost(best) || (data.proof && data.proof.kind === 'loss');
+    keep = distinct.filter((l, i) => i === 0 || allLost || (!lost(l) && (chance(l.score) >= ANALYSIS_LINE_RULE.minChance || l.score >= best.score - ANALYSIS_LINE_RULE.nearBest)));
+  }
+  keep = keep.slice(0, cap);
+  // fewer lines than were searched for: the others are not worth showing, so asking for more cannot show more
+  const searched = Math.min(cap, data.linesAsked || 1);
+  const max = keep.length < searched ? Math.max(1, keep.length) : cap;
+  return { lines: keep.slice(0, wanted), max };
 }

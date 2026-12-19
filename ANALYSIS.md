@@ -56,7 +56,25 @@ position with no legal move") shows "No legal moves in this position"; stepping 
   stays above the move list at that fixed height; between 700 and 1100 px and on phones it comes after the move panel,
   so the step buttons (◀ ▶) sit directly under the board and the player rows. `scripts/e2e-layout.cjs` (check
   `engine`) feeds results of every size and checks that the board and the step buttons stay exactly in place.
-- Defaults: engine on with three lines on a desktop, off with one line on a touch device; **Lines** (1, 2, 3), **Show
+- **Lines** (tester feedback, December 2026: choosing 2 or 3 often showed no new line). The cause: the result cache
+  kept the deeper result of the earlier one-line search, and a result with more lines replaced it only once the new
+  search was deeper still, which within the time limit it often never was (measured: one line reached depth 11 in
+  4 s; three lines then reached depth 8 in the next 4 s, and the page kept showing the single line). The second line
+  was searched; it was neither cut off nor a duplicate. Now a result asked for with more lines replaces one with fewer
+  (`AnalysisCache.put`). Searching more lines costs time: to depth 6 on 8 open positions, 2 lines took 1.24 times and
+  3 lines 1.69 times as long as one line (the search itself is unchanged).
+  What is shown (`analysisLinesToShow`, `src/analysis-display.js`): different first moves only; never more lines than
+  legal moves; when the side to move can build a King at once, only the moves that do (from the legal moves, about
+  0.6 ms once per position); when the best line is a forced King (found or proved), only other forced Kings;
+  otherwise a further line only if it is not a forced King for the opponent (unless every line is) and its estimated
+  chance is at least **10 %** or its score at most **150 points** below the best line's (so the best defences in a lost
+  position can still be compared). The Lines choice offers only what can be shown: none with one legal move; 2 and 3
+  are disabled, with "No other lines in this position", when the position cannot show them (fewer legal moves, a
+  single King in one, or fewer lines worth showing than were searched). The person's choice is kept and used again
+  where it makes sense.
+- With the engine off, nothing that needs it is shown (Lines, Show arrows, Analyse/Stop, the expand button on phones);
+  the panel keeps its height, so the board and the step buttons do not move. (There is no "Show errors" option.)
+, off with one line on a touch device; **Lines** (1, 2, 3), **Show
   arrows** and the engine switch are remembered (`settings.analysis`).
 - Responsiveness (`node scripts/analysis-perf.cjs`, Chromium, 12 s of analysis while stepping every 1.5 s): no long
   tasks (main-thread work of 50 ms or more) at full speed, with the CPU slowed 4 times, or as a phone with the CPU

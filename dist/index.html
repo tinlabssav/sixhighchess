@@ -325,6 +325,8 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .engn { min-width: 32px; min-height: 30px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); cursor: pointer; font: 600 14px var(--body); }
 .engn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .engopts .engtoggle { margin-left: auto; }
+.engn:disabled { opacity: 0.38; cursor: default; }
+.englines .enote { height: var(--eng-line); line-height: var(--eng-line); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .evalbar { position: absolute; top: 0; bottom: 0; right: -20px; width: 12px; background: var(--white); border: 1px solid #000; border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column-reverse; }
 .evalbar[hidden] { display: none; }
 .evalbar .evfill { background: var(--red); transition: height 0.6s ease-out; }
@@ -732,7 +734,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .engtoggle { min-height: 44px; }
   .engrun { min-height: 44px; }
   .engexpand { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); cursor: pointer; }
-  .enginepanel:not(.open) .eline:not(.l1), .enginepanel:not(.open) .engopts { display: none; }
+  .enginepanel:not(.open) .eline:not(.l1), .enginepanel:not(.open) .engopts, .enginepanel:not(.open) .enote { display: none; }
   .enginepanel:not(.open) .eline { border-top: 0; }
   .pvm { min-height: 44px; min-width: 44px; padding: 0 6px; font-size: 14px; vertical-align: top; }
   .engn { min-width: 44px; min-height: 44px; }
@@ -2259,6 +2261,7 @@ const STRINGS = {
     'an.estimate': 'estimate',
     'an.chanceAria': 'Estimated winning chance: Red {r} %, White {w} %',
     'an.lines': 'Lines',
+    'an.noOtherLines': 'No other lines in this position',
     'an.arrows': 'Show arrows',
     'an.forceWin.r': { one: 'Red can force a King in {n} move', other: 'Red can force a King in {n} moves' },
     'an.forceWin.w': { one: 'White can force a King in {n} move', other: 'White can force a King in {n} moves' },
@@ -2809,6 +2812,7 @@ const STRINGS = {
     'an.estimate': 'becslés',
     'an.chanceAria': 'Becsült nyerési esély: Piros {r} %, Fehér {w} %',
     'an.lines': 'Változatok',
+    'an.noOtherLines': 'Ebben az állásban nincs más változat',
     'an.arrows': 'Nyilak',
     'an.forceWin.r': { one: 'Piros {n} lépésben kikényszeríti a királyt', other: 'Piros {n} lépésben kikényszeríti a királyt' },
     'an.forceWin.w': { one: 'Fehér {n} lépésben kikényszeríti a királyt', other: 'Fehér {n} lépésben kikényszeríti a királyt' },
@@ -3359,6 +3363,7 @@ const STRINGS = {
     'an.estimate': 'Schätzung',
     'an.chanceAria': 'Geschätzte Gewinnchance: Rot {r} %, Weiß {w} %',
     'an.lines': 'Varianten',
+    'an.noOtherLines': 'Keine weiteren Varianten in dieser Stellung',
     'an.arrows': 'Pfeile zeigen',
     'an.forceWin.r': { one: 'Rot erzwingt einen König in {n} Zug', other: 'Rot erzwingt einen König in {n} Zügen' },
     'an.forceWin.w': { one: 'Weiß erzwingt einen König in {n} Zug', other: 'Weiß erzwingt einen König in {n} Zügen' },
@@ -3909,6 +3914,7 @@ const STRINGS = {
     'an.estimate': 'estimation',
     'an.chanceAria': 'Chance de gain estimée : Rouge {r} %, Blanc {w} %',
     'an.lines': 'Lignes',
+    'an.noOtherLines': 'Pas d’autre ligne dans cette position',
     'an.arrows': 'Afficher les flèches',
     'an.forceWin.r': { one: 'Rouge peut forcer un roi en {n} coup', other: 'Rouge peut forcer un roi en {n} coups' },
     'an.forceWin.w': { one: 'Blanc peut forcer un roi en {n} coup', other: 'Blanc peut forcer un roi en {n} coups' },
@@ -4459,6 +4465,7 @@ const STRINGS = {
     'an.estimate': 'оценка',
     'an.chanceAria': 'Оценка шансов на победу: красные {r} %, белые {w} %',
     'an.lines': 'Линии',
+    'an.noOtherLines': 'Других линий в этой позиции нет',
     'an.arrows': 'Показывать стрелки',
     'an.forceWin.r': { one: 'Красные форсируют короля за {n} ход', few: 'Красные форсируют короля за {n} хода', many: 'Красные форсируют короля за {n} ходов', other: 'Красные форсируют короля за {n} хода' },
     'an.forceWin.w': { one: 'Белые форсируют короля за {n} ход', few: 'Белые форсируют короля за {n} хода', many: 'Белые форсируют короля за {n} ходов', other: 'Белые форсируют короля за {n} хода' },
@@ -5009,6 +5016,7 @@ const STRINGS = {
     'an.estimate': 'estimación',
     'an.chanceAria': 'Probabilidad de ganar estimada: Rojo {r} %, Blanco {w} %',
     'an.lines': 'Líneas',
+    'an.noOtherLines': 'No hay otras líneas en esta posición',
     'an.arrows': 'Mostrar flechas',
     'an.forceWin.r': { one: 'Rojo puede forzar un rey en {n} jugada', other: 'Rojo puede forzar un rey en {n} jugadas' },
     'an.forceWin.w': { one: 'Blanco puede forzar un rey en {n} jugada', other: 'Blanco puede forzar un rey en {n} jugadas' },
@@ -9053,7 +9061,7 @@ class AnalysisJob {
 /**
  * The page's memory of analyses, by position (analysisPositionKey in src/analysis-tree.js), for the session: stepping
  * back to a position shows its last analysis at once. A newer result replaces a kept one only if it is at least as
- * deep, or proved, or final; the oldest entries go above `max`.
+ * deep, or proved, or final, or asked for more lines; the oldest entries go above `max`.
  */
 class AnalysisCache {
   constructor(max = 400) {
@@ -9068,7 +9076,10 @@ class AnalysisCache {
   /** Keeps `data` (an AnalysisJob snapshot, with `lines` asked for) for `key` if it is better; returns what is kept. */
   put(key, data) {
     const old = this.map.get(key);
-    const better = !old || Boolean(data.proof) || (!old.proof && (data.depth > old.depth || (data.depth === old.depth && (Boolean(data.stopped) || data.lines.length >= old.lines.length))));
+    // more lines asked for than the kept result has: the new result, even if shallower (otherwise a deeper one-line
+    // result would hide the extra lines until the new search got deeper still, which it often never did)
+    const more = Boolean(old) && (data.linesAsked || 1) > (old.linesAsked || 1);
+    const better = !old || Boolean(data.proof) || (!old.proof && (more || data.depth > old.depth || (data.depth === old.depth && (Boolean(data.stopped) || data.lines.length >= old.lines.length))));
     const kept = better ? data : old;
     this.map.delete(key);
     this.map.set(key, kept);
@@ -9170,6 +9181,56 @@ class AnalysisSmoother {
     const old = data.lines.find((l) => l.notation === held); // the shown move's exact score at this depth, if searched
     return Boolean(old) && top - old.score >= this.clearlyBetter;
   }
+}
+
+/**
+ * Which engine lines are worth showing (tester feedback: "Lines 2 and 3" often showed nothing new). Every line is a
+ * different first move. When the side to move can build a King at once, only such moves are shown. When the best line
+ * is a forced King for the side to move (found by the search or proved), only other forced Kings. Otherwise a further
+ * line is shown only if it is not a forced King for the opponent (unless every line is) and its estimated chance is at
+ * least `minChance`, or its score is at most `nearBest` points below the best line's (so that in a lost position the
+ * best defences can still be compared).
+ */
+const ANALYSIS_LINE_RULE = Object.freeze({ minChance: 0.1, nearBest: 150 });
+
+/**
+ * @param data   a settled snapshot (or null)
+ * @param o      {wanted: lines the person chose, legal: number of legal moves, kingMoves: notations of the moves that
+ *               build a King for the side to move at once, chance: score -> estimated chance of the side to move}
+ * @returns      {lines: [{score, pv, proof?}], max: the most lines this position can show (for the Lines choice)}
+ */
+function analysisLinesToShow(data, { wanted = 3, legal = 3, kingMoves = [], chance = analysisWinChance } = {}) {
+  const cap = Math.max(0, Math.min(3, legal));
+  if (kingMoves.length) {
+    // a King at once: only the moves that build it (the search's line for each, else the move alone)
+    const found = data ? [].concat(data.proof && data.proof.kind === 'win' ? [{ proof: true, score: MATE - 1, pv: data.proof.line }] : [], data.lines) : [];
+    const order = [];
+    const add = (m) => kingMoves.includes(m) && !order.includes(m) && order.push(m);
+    found.forEach((l) => l.pv && add(l.pv[0])); // the proof's move first, then the search's order
+    kingMoves.forEach(add);
+    const lines = order.slice(0, cap).map((m) => found.find((l) => l.pv && l.pv[0] === m) || { score: MATE - 1, pv: [m] });
+    return { lines: data ? lines.slice(0, wanted) : [], max: Math.max(1, Math.min(cap, kingMoves.length)) };
+  }
+  if (!data) return { lines: [], max: cap };
+  const proofWin = data.proof && data.proof.kind === 'win';
+  const all = (proofWin ? [{ proof: true, score: data.lines[0] ? data.lines[0].score : 0, pv: data.proof.line }] : []).concat(data.lines);
+  const seen = new Set();
+  const distinct = all.filter((l) => l.pv && l.pv.length && !seen.has(l.pv[0]) && seen.add(l.pv[0]));
+  if (!distinct.length) return { lines: [], max: cap };
+  const best = distinct[0];
+  const win = (l) => l.proof || l.score > MATE_NEAR;
+  const lost = (l) => !l.proof && l.score < -MATE_NEAR;
+  let keep;
+  if (win(best)) keep = distinct.filter(win);
+  else {
+    const allLost = lost(best) || (data.proof && data.proof.kind === 'loss');
+    keep = distinct.filter((l, i) => i === 0 || allLost || (!lost(l) && (chance(l.score) >= ANALYSIS_LINE_RULE.minChance || l.score >= best.score - ANALYSIS_LINE_RULE.nearBest)));
+  }
+  keep = keep.slice(0, cap);
+  // fewer lines than were searched for: the others are not worth showing, so asking for more cannot show more
+  const searched = Math.min(cap, data.linesAsked || 1);
+  const max = keep.length < searched ? Math.max(1, keep.length) : cap;
+  return { lines: keep.slice(0, wanted), max };
 }
 
 
@@ -12831,6 +12892,26 @@ function analysisDisplayed() {
   return { live, shown: sm.shown };
 }
 
+// What a position allows, for the Lines choice: the number of legal moves and the moves that build a King for the
+// side to move at once (then only those are shown). Worked out once per position.
+const analysisFacts = new Map();
+function analysisPositionFacts(state) {
+  const key = analysisPositionKey(state);
+  let f = analysisFacts.get(key);
+  if (!f) {
+    const moves = state.result ? [] : legalMoves(state);
+    const kingMoves = [];
+    for (const m of moves) {
+      const next = applyMove(state, m);
+      if (next.result && next.result.reason === 'king' && next.result.winner === state.turn) kingMoves.push(next.last.notation);
+    }
+    f = { legal: moves.length, kingMoves };
+    analysisFacts.set(key, f);
+    while (analysisFacts.size > 400) analysisFacts.delete(analysisFacts.keys().next().value);
+  }
+  return f;
+}
+
 /** Starts, keeps or stops the engine so that it matches the position shown. Called after every render. */
 function analysisEngineSync() {
   const block = analysisEngineBlock();
@@ -12907,7 +12988,7 @@ function analysisEstimateOf(data, score) {
 /** The text of a line's evaluation: "Red: King in 3" for a forced King, else the side to move's chance. */
 function analysisLineEval(data, score, turn) {
   const n = analysisKingDistance(score);
-  if (n) return { text: t('an.kingFor.' + (score > 0 ? turn : otherColor(turn)), { n }), side: score > 0 ? turn : otherColor(turn) };
+  if (n) return { text: t('an.kingFor.' + (score > 0 ? turn : otherColor(turn)), { n: Math.abs(n) }), side: score > 0 ? turn : otherColor(turn) };
   return { text: `${analysisPct(analysisWinChance(analysisEstimateOf(data, score)))} %`, side: turn };
 }
 
@@ -12928,14 +13009,11 @@ function renderEngine() {
   const disp = block ? { live: null, shown: null } : analysisDisplayed();
   const data = disp.shown; // the settled analysis (null while it settles: "Thinking…")
   const live = disp.live; // the newest snapshot (depth and speed in the head)
-  const lines = data ? (data.proof && data.proof.kind === 'win' ? [{ proof: true, score: data.lines[0] ? data.lines[0].score : 0, pv: data.proof.line }] : []).concat(data.lines) : [];
-  // a proved line replaces the search's first line when they start differently; otherwise it is the first line
-  const shownLines = [];
-  for (const l of lines) {
-    if (shownLines.length >= prefs.lines) break;
-    if (!l.proof && shownLines.length && shownLines[0].pv[0] === l.pv[0]) continue;
-    shownLines.push(l);
-  }
+  // the lines worth showing (src/analysis-display.js): different moves only, only winning moves when there is a forced
+  // King, never more than the legal moves; `max` is what the Lines choice can offer here
+  const facts = block ? { legal: 0, kingMoves: [] } : analysisPositionFacts(st);
+  const pick = analysisLinesToShow(data, { wanted: prefs.lines, legal: facts.legal, kingMoves: facts.kingMoves, chance: (score) => analysisWinChance(analysisEstimateOf(data, score)) });
+  const shownLines = pick.lines;
   const running = Boolean(analysisRun) && analysisRun.posKey === analysisPositionKey(st);
   const red = analysisRedChance(data, st.turn);
 
@@ -12960,7 +13038,8 @@ function renderEngine() {
   else if (data && data.proof) {
     // a proof says what is certain instead of an estimate
     const key = data.proof.kind === 'win' ? 'an.forceWin.' : 'an.allLose.';
-    html += `<p class="engproof" id="an-proof">${t(key + data.proof.side, { n: data.proof.n })}</p>`;
+    const text = t(key + data.proof.side, { n: data.proof.n });
+    html += `<p class="engproof" id="an-proof" title="${escapeAttr(text)}">${text}</p>`;
   } else if (red !== null) {
     html +=
       `<div class="engest" role="img" aria-label="${t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) })}">` +
@@ -12979,11 +13058,21 @@ function renderEngine() {
       });
       html += '</li>';
     });
+    // why 2 or 3 lines are not offered here: in the first free line row (the rows are there anyway)
+    if (facts.legal > 1 && pick.max < 3 && shownLines.length < 3) html += `<li class="enote muted" id="an-nolines">${t('an.noOtherLines')}</li>`;
   }
   html += '</ol><div class="engopts">';
-  if (!block || block === 'an.engineOff') {
-    html += `<span class="lab">${t('an.lines')}</span>`;
-    for (const n of [1, 2, 3]) html += `<button type="button" class="engn${n === prefs.lines ? ' on' : ''}" data-lines="${n}" aria-pressed="${n === prefs.lines}">${n}</button>`;
+  if (!block) {
+    // engine options only while the engine can run (its row keeps its height, so nothing moves). Lines: only as many
+    // as this position can show; the person's choice is kept and comes back where it makes sense.
+    if (facts.legal > 1) {
+      const on = Math.min(prefs.lines, pick.max);
+      html += `<span class="lab">${t('an.lines')}</span>`;
+      for (const n of [1, 2, 3]) {
+        const off = n > pick.max;
+        html += `<button type="button" class="engn${n === on ? ' on' : ''}" data-lines="${n}" aria-pressed="${n === on}"${off ? ` disabled title="${t('an.noOtherLines')}"` : ''}>${n}</button>`;
+      }
+    }
     html += `<label class="engtoggle"><input type="checkbox" id="an-arrows"${prefs.arrows ? ' checked' : ''}> <span>${t('an.arrows')}</span></label>`;
   }
   html += '</div>';
@@ -13104,6 +13193,7 @@ function onEngineClick(e) {
 function onEngineChange(e) {
   if (e.target.id === 'an-engine') {
     setAnalysisPref('engine', e.target.checked);
+    if (!e.target.checked) analysisExpanded = false; // nothing more to show
     analysisStoppedKey = null;
     render();
   } else if (e.target.id === 'an-arrows') {

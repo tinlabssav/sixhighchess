@@ -159,3 +159,71 @@ test('snapshots carry the best move of the last finished depths', () => {
   assert.equal(last.move, s.lines[0].notation);
   s.history.forEach((h, i) => i && assert.equal(h.depth, s.history[i - 1].depth + 1));
 });
+
+// "Lines" (tester feedback): only different moves, only winning moves when there is a forced King, never more than
+// the legal moves, and `max` says what the Lines choice can offer (src/analysis-display.js, analysisLinesToShow).
+import { analysisLinesToShow, ANALYSIS_LINE_RULE } from '../src/analysis-display.js';
+import { AnalysisCache } from '../src/analysis-engine.js';
+
+const L = (notation, score, rest = []) => ({ notation, score, pv: [notation, ...rest] });
+const firsts = (r) => r.lines.map((l) => l.pv[0]);
+
+test('lines: a King at once shows only the moves that build it', () => {
+  const data = { depth: 1, lines: [L('c5-d5#', MATE - 1), L('+a1', 40), L('+b2', 30)], proof: { kind: 'win', n: 1, side: 'r', line: ['c5-d5#'] }, linesAsked: 3 };
+  const one = analysisLinesToShow(data, { wanted: 3, legal: 30, kingMoves: ['c5-d5#'] });
+  assert.deepEqual(firsts(one), ['c5-d5#']);
+  assert.equal(one.max, 1, 'options 2 and 3 cannot show anything');
+  const two = analysisLinesToShow(data, { wanted: 3, legal: 30, kingMoves: ['c5-d5#', 'b4-d5#'] });
+  assert.deepEqual(firsts(two), ['c5-d5#', 'b4-d5#'], 'a second winning move, even if the search did not list it');
+  assert.equal(two.max, 2);
+  assert.deepEqual(firsts(analysisLinesToShow(null, { wanted: 3, legal: 30, kingMoves: ['c5-d5#'] })), [], 'nothing before the analysis');
+  assert.equal(analysisLinesToShow(null, { wanted: 3, legal: 30, kingMoves: ['c5-d5#'] }).max, 1, 'but the choice already knows');
+});
+
+test('lines: a forced King keeps only other forced Kings', () => {
+  const proof = { kind: 'win', n: 2, side: 'r', line: ['1c5-d3', '+b1', 'c5-d5#'] };
+  const data = { depth: 5, lines: [L('1c5-d3', MATE - 3), L('+a1', 60), L('+b2', 50)], proof, linesAsked: 3 };
+  const r = analysisLinesToShow(data, { wanted: 3, legal: 30 });
+  assert.deepEqual(firsts(r), ['1c5-d3'], 'the proof and the same move from the search count once');
+  assert.ok(r.lines[0].proof);
+  assert.equal(r.max, 1);
+  const data2 = { depth: 5, lines: [L('+a1', MATE - 3), L('+b2', MATE - 5), L('+c3', 20)], proof: null, linesAsked: 3 };
+  const r2 = analysisLinesToShow(data2, { wanted: 3, legal: 30 });
+  assert.deepEqual(firsts(r2), ['+a1', '+b2']);
+  assert.equal(r2.max, 2);
+});
+
+test('lines: otherwise a further line must not be clearly lost', () => {
+  const data = { depth: 8, lines: [L('+a1', 60), L('+b2', -400), L('+c3', 0)], linesAsked: 3 };
+  const r = analysisLinesToShow(data, { wanted: 3, legal: 30 });
+  assert.deepEqual(firsts(r), ['+a1', '+c3'], `-400 is about ${Math.round(100 / (1 + Math.exp(0.0136 * 400)))} %, below ${ANALYSIS_LINE_RULE.minChance * 100} %`);
+  assert.equal(r.max, 2);
+  const lostKing = { depth: 8, lines: [L('+a1', 20), L('+b2', -(MATE - 4))], linesAsked: 2 };
+  assert.deepEqual(firsts(analysisLinesToShow(lostKing, { wanted: 3, legal: 30 })), ['+a1'], 'a King for the opponent');
+  // a lost position: the best defences are still compared
+  const bad = { depth: 8, lines: [L('+a1', -250), L('+b2', -300), L('+c3', -900)], linesAsked: 3 };
+  assert.deepEqual(firsts(analysisLinesToShow(bad, { wanted: 3, legal: 30 })), ['+a1', '+b2']);
+  const allLose = { depth: 8, lines: [L('+a1', -(MATE - 6)), L('+b2', -(MATE - 4))], linesAsked: 2 };
+  assert.deepEqual(firsts(analysisLinesToShow(allLose, { wanted: 3, legal: 2 })), ['+a1', '+b2'], 'every move loses: all are shown');
+});
+
+test('lines: never more than the legal moves, never the same move twice, never an empty line', () => {
+  const data = { depth: 8, lines: [L('+a1', 20), L('+a1', 20), L('+b2', 10), { notation: '+c3', score: 5, pv: [] }], linesAsked: 3 };
+  const r = analysisLinesToShow(data, { wanted: 3, legal: 2 });
+  assert.deepEqual(firsts(r), ['+a1', '+b2']);
+  assert.equal(r.max, 2);
+  assert.equal(analysisLinesToShow(data, { wanted: 3, legal: 1 }).lines.length, 1);
+  assert.equal(analysisLinesToShow(data, { wanted: 3, legal: 1 }).max, 1);
+  assert.equal(analysisLinesToShow(data, { wanted: 1, legal: 30 }).lines.length, 1, 'the choice is respected');
+  // one line asked for: more might exist, so 2 and 3 stay on offer
+  assert.equal(analysisLinesToShow({ depth: 8, lines: [L('+a1', 20)], linesAsked: 1 }, { wanted: 1, legal: 30 }).max, 3);
+});
+
+test('cache: asking for more lines replaces a deeper result with fewer lines', () => {
+  const c = new AnalysisCache();
+  c.put('k', { depth: 11, lines: [L('+a1', 20)], linesAsked: 1, stopped: 'limit' });
+  assert.equal(c.isFinal('k', 3), false);
+  const three = { depth: 3, lines: [L('+a1', 20), L('+b2', 10), L('+c3', 5)], linesAsked: 3 };
+  assert.equal(c.put('k', three), three, 'before: the one-line result stayed until the new search was deeper');
+  assert.equal(c.put('k', { depth: 2, lines: [L('+a1', 20)], linesAsked: 1 }).linesAsked, 3, 'fewer lines and shallower: kept');
+});

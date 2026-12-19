@@ -373,7 +373,7 @@ export class AnalysisJob {
 /**
  * The page's memory of analyses, by position (analysisPositionKey in src/analysis-tree.js), for the session: stepping
  * back to a position shows its last analysis at once. A newer result replaces a kept one only if it is at least as
- * deep, or proved, or final; the oldest entries go above `max`.
+ * deep, or proved, or final, or asked for more lines; the oldest entries go above `max`.
  */
 export class AnalysisCache {
   constructor(max = 400) {
@@ -388,7 +388,10 @@ export class AnalysisCache {
   /** Keeps `data` (an AnalysisJob snapshot, with `lines` asked for) for `key` if it is better; returns what is kept. */
   put(key, data) {
     const old = this.map.get(key);
-    const better = !old || Boolean(data.proof) || (!old.proof && (data.depth > old.depth || (data.depth === old.depth && (Boolean(data.stopped) || data.lines.length >= old.lines.length))));
+    // more lines asked for than the kept result has: the new result, even if shallower (otherwise a deeper one-line
+    // result would hide the extra lines until the new search got deeper still, which it often never did)
+    const more = Boolean(old) && (data.linesAsked || 1) > (old.linesAsked || 1);
+    const better = !old || Boolean(data.proof) || (!old.proof && (more || data.depth > old.depth || (data.depth === old.depth && (Boolean(data.stopped) || data.lines.length >= old.lines.length))));
     const kept = better ? data : old;
     this.map.delete(key);
     this.map.set(key, kept);

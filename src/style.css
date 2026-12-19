@@ -308,6 +308,8 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .engn { min-width: 32px; min-height: 30px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); cursor: pointer; font: 600 14px var(--body); }
 .engn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .engopts .engtoggle { margin-left: auto; }
+.engn:disabled { opacity: 0.38; cursor: default; }
+.englines .enote { height: var(--eng-line); line-height: var(--eng-line); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .evalbar { position: absolute; top: 0; bottom: 0; right: -20px; width: 12px; background: var(--white); border: 1px solid #000; border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column-reverse; }
 .evalbar[hidden] { display: none; }
 .evalbar .evfill { background: var(--red); transition: height 0.6s ease-out; }
@@ -715,7 +717,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .engtoggle { min-height: 44px; }
   .engrun { min-height: 44px; }
   .engexpand { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); cursor: pointer; }
-  .enginepanel:not(.open) .eline:not(.l1), .enginepanel:not(.open) .engopts { display: none; }
+  .enginepanel:not(.open) .eline:not(.l1), .enginepanel:not(.open) .engopts, .enginepanel:not(.open) .enote { display: none; }
   .enginepanel:not(.open) .eline { border-top: 0; }
   .pvm { min-height: 44px; min-width: 44px; padding: 0 6px; font-size: 14px; vertical-align: top; }
   .engn { min-width: 44px; min-height: 44px; }

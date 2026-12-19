@@ -625,6 +625,89 @@ checks.puzzleRoot = async ({ newPage, project, tag }) => {
   return 'only the puzzle position: root label, no solution or game moves, no export, Ko from the hidden history';
 };
 
+/** A Classic 5x5 game record (Red first, repetition draw on) with these moves, for Load game. */
+function gameText(moves) {
+  const rows = [];
+  for (let i = 0; i < moves.length; i += 2) rows.push(`${i / 2 + 1}. ${moves.slice(i, i + 2).join(' ')}`);
+  return GAME_TEXT.split('\n').slice(0, 14).join('\n') + '\n' + rows.join('\n');
+}
+// found by a search over random games: Red to move with exactly two legal moves (a2-a1, b5-a5), and with one (e2-e1)
+const TWO_MOVES = '+c1 +e2 +b3 +e4 +a2 +d5 +a4 +d3 +c4 +b5 +e1 +a1 +b2 a2-b2 +e5 b2-e2 e2-c1 +a2 +c2 e5-e4 +e2 e4-c4 +e4 +a5 c2-c1 1c1-a1 b5-a5 e1-e2 +c5 2c4-a5 +e3 e3-e2 a2-a1 c5-d5 1d5-d3 +a3 1e2-c1 +a2 1c1-a1 a3-b3 +b1 b3-b1 e2-e4 1d3-d5 +b3 +d4 d4-d5 +e2 +c2 +b5 c2-c1 1c1-c4 c4-a4 +c4'.split(' ');
+const ONE_MOVE = '+d2 +e4 +e5 +b5 +e1 +b1 +a4 +b3 +c1 +a2 +c2 c2-d2 d2-a2 +d3 a2-c1 +a2 +c2 +c4 c2-c1 1c1-e1 +c2 e1-e4 +e2 +d1 +a1 +d5 +c3 c3-d3 +b2 b2-b1 a1-b1 +e1 d3-d1 +c5 +a5 e4-c5 +d3 a5-a4 +e4 1a4-a2 a2-c2 c2-e1 e5-d5 +b4 +d2 b4-a4 d2-e2 a4-c4 1e2-e4 e4-c4 2c4-b5 +a2 1d5-d3 d3-d5'.split(' ');
+
+// 11. Engine controls and Lines: with the engine off no engine-only control is shown; Lines offers only what exists
+// (a King in one: one line, 2 and 3 disabled with "No other lines in this position"; two legal moves: at most two
+// lines; one legal move: no Lines choice), and stepping between positions updates what is offered. Real engine.
+checks.lines = async ({ newPage, project, tag }) => {
+  const page = await newPage();
+  await page.addInitScript(() => {
+    if (!/^https?:$/.test(location.protocol)) return;
+    const s = JSON.parse(localStorage.getItem('turrifex.settings.v1') || '{}');
+    s.analysis = { engine: true, lines: 3, arrows: true };
+    localStorage.setItem('turrifex.settings.v1', JSON.stringify(s));
+  });
+  const press = (sel) => (project.touch ? page.tap(sel, { force: true }) : page.click(sel, { force: true }));
+  const offered = () =>
+    page.evaluate(() => ({
+      buttons: [...document.querySelectorAll('#enginepanel [data-lines]')].map((b) => (b.disabled ? 'off' : 'on')),
+      note: (document.querySelector('#an-nolines') || {}).textContent || '',
+      lines: [...document.querySelectorAll('#enginepanel .eline')].map((l) => (l.querySelector('.pvm') || {}).textContent),
+    }));
+  const visibleEngineControls = () =>
+    page.evaluate(() => ['[data-lines]', '#an-arrows', '#an-run', '#an-expand', '#an-nolines', '.eline'].filter((sel) => [...document.querySelectorAll(`#enginepanel ${sel}`)].some((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')));
+  // the puzzle, then Analyze: 1c5-d3 +b1 leaves Red a single King in one (c5-d5#)
+  await solvePuzzle(page, project);
+  await press('#banner [data-pz="analyze"]');
+  await page.waitForSelector('.app.analysis');
+  if (project.touch) await press('#an-expand');
+  const sq = (x) => press(`.cell[data-sq="${x}"] rect.sq`);
+  const pick = async (from, n) => {
+    await sq(from);
+    if (!project.touch) return page.keyboard.press(String(n));
+    for (let i = 0; i < 6; i++) {
+      const c = await page.evaluate(() => (document.querySelector('#step-count b') || {}).textContent);
+      if (c === undefined || Number(c) === n) break;
+      await press(Number(c) > n ? '#step-down' : '#step-up');
+    }
+  };
+  await pick('c5', 1);
+  await sq('d3');
+  await page.waitForFunction(() => document.querySelectorAll('#moves .amv:not(.aroot)').length === 1);
+  // White to move after 1c5-d3: every move loses, the best defences can be compared
+  await page.waitForFunction(() => document.querySelector('#an-proof'), null, { timeout: 20000 });
+  let o = await offered();
+  assert.deepEqual(o.buttons, ['on', 'on', 'on'], `${tag}: White to move ${JSON.stringify(o)}`);
+  await sq('b1');
+  await page.waitForFunction(() => document.querySelectorAll('#moves .amv:not(.aroot)').length === 2);
+  await page.waitForFunction(() => document.querySelector('#an-proof') && document.querySelectorAll('#enginepanel .eline').length, null, { timeout: 20000 });
+  o = await offered();
+  assert.deepEqual(o.buttons, ['on', 'off', 'off'], `${tag}: King in one ${JSON.stringify(o)}`);
+  assert.equal(o.lines.length, 1, `${tag}: King in one shows ${o.lines.length} lines`);
+  assert.equal(o.note, 'No other lines in this position');
+  // stepping back and forward updates what is offered
+  await press('#nav-prev');
+  await page.waitForFunction(() => document.querySelectorAll('#enginepanel [data-lines]:not(:disabled)').length === 3, null, { timeout: 20000 });
+  await press('#nav-next');
+  await page.waitForFunction(() => document.querySelectorAll('#enginepanel [data-lines]:not(:disabled)').length === 1);
+  // the engine off: no engine-only control at all; on again: back
+  await press('label:has(> #an-engine)');
+  await page.waitForTimeout(100);
+  assert.deepEqual(await visibleEngineControls(), [], `${tag}: engine off`);
+  await press('label:has(> #an-engine)');
+  await page.waitForSelector('#enginepanel [data-lines]', { state: 'attached' });
+  // two legal moves: at most two lines, 3 disabled; one legal move: no Lines choice
+  await openLoadedGame(page, gameText(TWO_MOVES));
+  await page.waitForFunction(() => document.querySelectorAll('#enginepanel .eline').length > 0, null, { timeout: 20000 });
+  o = await offered();
+  assert.ok(o.lines.length <= 2 && new Set(o.lines).size === o.lines.length, `${tag}: two legal moves ${JSON.stringify(o)}`);
+  assert.equal(o.buttons[2], 'off', `${tag}: 3 lines offered with two legal moves`);
+  await openLoadedGame(page, gameText(ONE_MOVE));
+  await page.waitForTimeout(300);
+  o = await offered();
+  assert.equal(o.buttons.length, 0, `${tag}: Lines offered with one legal move ${JSON.stringify(o)}`);
+  return 'engine off hides its controls; Lines limited to real lines (King in one, two and one legal moves), updated when stepping';
+};
+
 let BASE = '';
 
 async function main() {

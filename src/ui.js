@@ -1,4 +1,4 @@
-import { KING_HEIGHT, squareIndex, squareName, pieceName } from './engine.js';
+import { KING_HEIGHT, squareIndex, squareName, pieceName, legalMoves, applyMove } from './engine.js';
 import { LocalSession } from './session.js';
 import { BotSession } from './bot-session.js';
 import { chooseMove, moveBudget, botLevel } from './bot.js';
@@ -8,7 +8,7 @@ import { ReplaySession } from './replay-session.js';
 import { AnalysisSession } from './analysis-session.js';
 import { analysisAllowed, analysisPositionKey } from './analysis-tree.js';
 import { AnalysisCache, ANALYSIS_LIMITS, analysisWinChance, analysisKingDistance } from './analysis-engine.js';
-import { AnalysisSmoother, ANALYSIS_STABLE } from './analysis-display.js';
+import { AnalysisSmoother, ANALYSIS_STABLE, analysisLinesToShow } from './analysis-display.js';
 import { exportGameText, parseGameText, gameRecordFrom, gameRecordOfSession, gameRecordDate, gameTextFileName, GAME_TEXT_MAX_LENGTH } from './game-record.js';
 import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl, nearestIndex, parseNumber } from './clock.js';
 import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage, errorKey } from './i18n.js';
@@ -1063,6 +1063,26 @@ function analysisDisplayed() {
   return { live, shown: sm.shown };
 }
 
+// What a position allows, for the Lines choice: the number of legal moves and the moves that build a King for the
+// side to move at once (then only those are shown). Worked out once per position.
+const analysisFacts = new Map();
+function analysisPositionFacts(state) {
+  const key = analysisPositionKey(state);
+  let f = analysisFacts.get(key);
+  if (!f) {
+    const moves = state.result ? [] : legalMoves(state);
+    const kingMoves = [];
+    for (const m of moves) {
+      const next = applyMove(state, m);
+      if (next.result && next.result.reason === 'king' && next.result.winner === state.turn) kingMoves.push(next.last.notation);
+    }
+    f = { legal: moves.length, kingMoves };
+    analysisFacts.set(key, f);
+    while (analysisFacts.size > 400) analysisFacts.delete(analysisFacts.keys().next().value);
+  }
+  return f;
+}
+
 /** Starts, keeps or stops the engine so that it matches the position shown. Called after every render. */
 function analysisEngineSync() {
   const block = analysisEngineBlock();
@@ -1139,7 +1159,7 @@ function analysisEstimateOf(data, score) {
 /** The text of a line's evaluation: "Red: King in 3" for a forced King, else the side to move's chance. */
 function analysisLineEval(data, score, turn) {
   const n = analysisKingDistance(score);
-  if (n) return { text: t('an.kingFor.' + (score > 0 ? turn : otherColor(turn)), { n }), side: score > 0 ? turn : otherColor(turn) };
+  if (n) return { text: t('an.kingFor.' + (score > 0 ? turn : otherColor(turn)), { n: Math.abs(n) }), side: score > 0 ? turn : otherColor(turn) };
   return { text: `${analysisPct(analysisWinChance(analysisEstimateOf(data, score)))} %`, side: turn };
 }
 
@@ -1160,14 +1180,11 @@ function renderEngine() {
   const disp = block ? { live: null, shown: null } : analysisDisplayed();
   const data = disp.shown; // the settled analysis (null while it settles: "Thinking…")
   const live = disp.live; // the newest snapshot (depth and speed in the head)
-  const lines = data ? (data.proof && data.proof.kind === 'win' ? [{ proof: true, score: data.lines[0] ? data.lines[0].score : 0, pv: data.proof.line }] : []).concat(data.lines) : [];
-  // a proved line replaces the search's first line when they start differently; otherwise it is the first line
-  const shownLines = [];
-  for (const l of lines) {
-    if (shownLines.length >= prefs.lines) break;
-    if (!l.proof && shownLines.length && shownLines[0].pv[0] === l.pv[0]) continue;
-    shownLines.push(l);
-  }
+  // the lines worth showing (src/analysis-display.js): different moves only, only winning moves when there is a forced
+  // King, never more than the legal moves; `max` is what the Lines choice can offer here
+  const facts = block ? { legal: 0, kingMoves: [] } : analysisPositionFacts(st);
+  const pick = analysisLinesToShow(data, { wanted: prefs.lines, legal: facts.legal, kingMoves: facts.kingMoves, chance: (score) => analysisWinChance(analysisEstimateOf(data, score)) });
+  const shownLines = pick.lines;
   const running = Boolean(analysisRun) && analysisRun.posKey === analysisPositionKey(st);
   const red = analysisRedChance(data, st.turn);
 
@@ -1192,7 +1209,8 @@ function renderEngine() {
   else if (data && data.proof) {
     // a proof says what is certain instead of an estimate
     const key = data.proof.kind === 'win' ? 'an.forceWin.' : 'an.allLose.';
-    html += `<p class="engproof" id="an-proof">${t(key + data.proof.side, { n: data.proof.n })}</p>`;
+    const text = t(key + data.proof.side, { n: data.proof.n });
+    html += `<p class="engproof" id="an-proof" title="${escapeAttr(text)}">${text}</p>`;
   } else if (red !== null) {
     html +=
       `<div class="engest" role="img" aria-label="${t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) })}">` +
@@ -1211,11 +1229,21 @@ function renderEngine() {
       });
       html += '</li>';
     });
+    // why 2 or 3 lines are not offered here: in the first free line row (the rows are there anyway)
+    if (facts.legal > 1 && pick.max < 3 && shownLines.length < 3) html += `<li class="enote muted" id="an-nolines">${t('an.noOtherLines')}</li>`;
   }
   html += '</ol><div class="engopts">';
-  if (!block || block === 'an.engineOff') {
-    html += `<span class="lab">${t('an.lines')}</span>`;
-    for (const n of [1, 2, 3]) html += `<button type="button" class="engn${n === prefs.lines ? ' on' : ''}" data-lines="${n}" aria-pressed="${n === prefs.lines}">${n}</button>`;
+  if (!block) {
+    // engine options only while the engine can run (its row keeps its height, so nothing moves). Lines: only as many
+    // as this position can show; the person's choice is kept and comes back where it makes sense.
+    if (facts.legal > 1) {
+      const on = Math.min(prefs.lines, pick.max);
+      html += `<span class="lab">${t('an.lines')}</span>`;
+      for (const n of [1, 2, 3]) {
+        const off = n > pick.max;
+        html += `<button type="button" class="engn${n === on ? ' on' : ''}" data-lines="${n}" aria-pressed="${n === on}"${off ? ` disabled title="${t('an.noOtherLines')}"` : ''}>${n}</button>`;
+      }
+    }
     html += `<label class="engtoggle"><input type="checkbox" id="an-arrows"${prefs.arrows ? ' checked' : ''}> <span>${t('an.arrows')}</span></label>`;
   }
   html += '</div>';
@@ -1336,6 +1364,7 @@ function onEngineClick(e) {
 function onEngineChange(e) {
   if (e.target.id === 'an-engine') {
     setAnalysisPref('engine', e.target.checked);
+    if (!e.target.checked) analysisExpanded = false; // nothing more to show
     analysisStoppedKey = null;
     render();
   } else if (e.target.id === 'an-arrows') {
