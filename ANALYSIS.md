@@ -42,6 +42,12 @@ position with no legal move") shows "No legal moves in this position"; stepping 
   and forth finds the positions again) and dropped when the board is left.
 - Results are kept per position for the session (`AnalysisCache`, at most 400 positions): stepping back to a position
   shows its analysis at once; a finished one is not searched again (press **Analyse** to search it again).
+- The panel does not move anything (tester feedback, December 2026): its rows have fixed heights (the head with the
+  engine switch, depth and speed, Analyse/Stop; one status row for the estimate, a proof or a message; room for three
+  lines, each cut off after one row; the options), so its height never follows what the engine finds. On a desktop it
+  stays above the move list at that fixed height; between 700 and 1100 px and on phones it comes after the move panel,
+  so the step buttons (◀ ▶) sit directly under the board and the player rows. `scripts/e2e-layout.cjs` (check
+  `engine`) feeds results of every size and checks that the board and the step buttons stay exactly in place.
 - Defaults: engine on with three lines on a desktop, off with one line on a touch device; **Lines** (1, 2, 3), **Show
   arrows** and the engine switch are remembered (`settings.analysis`).
 - Responsiveness (`node scripts/analysis-perf.cjs`, Chromium, 12 s of analysis while stepping every 1.5 s): no long

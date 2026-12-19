@@ -509,6 +509,10 @@ bot, clock, server and protocol did not.
   (tall phones) or by that stable height (short phones, so the board and both player rows still fit at 360 x 640).
   `scripts/e2e-layout.cjs` changes the height by 50 to 150 px again and again on a game, a puzzle and the analysis board
   (upright and sideways) and checks that the board's box does not move.
+- Engine panel (analysis board): fixed row heights in CSS (`grid-template-rows` from `--eng-head`, `--eng-row`,
+  `--eng-line`, `--eng-opts`), every line one row with an ellipsis; on phones and between 700 and 1100 px it is ordered
+  after the move panel (control bar), so the step buttons never depend on it. `scripts/e2e-layout.cjs` check `engine`
+  answers the page's engine requests with a stand-in Worker and compares the boxes.
 - Who moved (`moverWho`, `moveTitle`, `moverDisc` in ui.js): every move in the move list, the Moves strip and the
   analysis tree starts with a small disk in the mover's colour, and its chip is tinted lightly in that colour (the
   current move keeps its highlight, with a stripe in the mover's colour). Against the computer, and on the analysis

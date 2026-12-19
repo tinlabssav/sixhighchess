@@ -204,7 +204,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
   .rightcol { display: contents; }
   #side-top { order: 1; } .boardcol { order: 2; } #side-bottom { order: 3; } .movespanel { order: 4; } .homepanel { order: 3; }
   .pside, .movespanel, .homepanel { max-width: 760px; width: 100%; margin: 0 auto; }
-  .enginepanel { order: 4; max-width: 760px; width: 100%; margin: 0 auto; }
+  .enginepanel { order: 5; max-width: 760px; width: 100%; margin: 0 auto; } /* after the move panel: the step buttons never move */
   .evalbar { display: none !important; }
   .boardwrap { width: min(100%, 100vw - 32px); min-width: 0; }
   .clock { font-size: 40px; }
@@ -267,34 +267,40 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 
 /* analysis board, engine (ANALYSIS.md): the panel in the right column, the estimate bar beside the board (Red from
    below, White from above, as the players sit), and the best moves as arrows over the board */
-.enginepanel { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; }
+/* Fixed rows, so the panel never changes height while the engine works (tester feedback): head, status row, lines (room
+   for three, each one row, cut off at the end), options. Nothing outside the panel moves when its content changes. */
+.enginepanel { --eng-head: 32px; --eng-row: 24px; --eng-line: 26px; --eng-opts: 32px; display: grid; gap: 6px; padding: 10px 12px; align-content: start;
+  grid-template-rows: var(--eng-head) var(--eng-row) calc(3 * var(--eng-line) + 2 * 4px) var(--eng-opts); }
+.enginepanel > * { min-width: 0; overflow: hidden; }
 .enginepanel[hidden] { display: none; }
 .enghead { display: flex; align-items: center; gap: 10px; }
-.engtoggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; }
+.engtoggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; flex: none; }
 .engtoggle input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
 .enghead .engtoggle span { font-weight: 600; }
-.engrun { margin-left: auto; border: 1px solid var(--line); background: var(--panel-2); border-radius: var(--r); padding: 5px 12px; cursor: pointer; }
+.enghead .engstats { flex: 1 1 auto; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.engrun { flex: none; margin-left: auto; border: 1px solid var(--line); background: var(--panel-2); border-radius: var(--r); padding: 5px 12px; cursor: pointer; }
 .engrun:hover { border-color: var(--muted); }
 .engexpand { display: none; }
-.engmsg { margin: 0; color: var(--muted); font-size: 14px; }
+.engrow { display: flex; align-items: center; }
+.engrow > * { flex: 1 1 auto; min-width: 0; }
+.engmsg { margin: 0; color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .engest { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; font: 600 14px var(--mono); }
 .engest .hbar { height: 10px; background: var(--white); border: 1px solid #000; border-radius: var(--r); overflow: hidden; }
-.engest .hbar i { display: block; height: 100%; background: var(--red); }
+.engest .hbar i { display: block; height: 100%; background: var(--red); transition: width 0.6s ease-out; }
 .engest .pr { color: #ff8a93; }
 .engest small { font: 12px var(--body); }
-.engproof { margin: 0; padding: 6px 8px; background: #2a2410; border-left: 3px solid var(--accent); font-weight: 600; font-size: 14px; }
-.engstats { margin: 0; min-height: 18px; }
-.englines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.eline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 3px; padding: 4px 0; border-top: 1px solid var(--line); }
+.engproof { margin: 0; padding: 2px 8px; background: #2a2410; border-left: 3px solid var(--accent); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.englines { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: var(--eng-line); gap: 4px; align-content: start; }
+.eline { display: block; height: var(--eng-line); line-height: var(--eng-line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--line); }
 .eline.l2, .eline.l3 { opacity: 0.72; }
-.eline .eev { min-width: 54px; font: 600 13px var(--mono); padding-right: 4px; }
+.eline .eev { display: inline-block; min-width: 54px; font: 600 13px var(--mono); padding-right: 4px; }
 .eline .eev::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; background: var(--white); border: 1px solid var(--white-edge); }
 .eline .eev.r::before { background: var(--red); border-color: #6f1b25; }
 .eline .eev.r { color: #ff8a93; }
 .eline .eev.w { color: var(--white); }
 .pvm { border: 0; background: transparent; padding: 2px 4px; font: 500 13px var(--mono); color: var(--ink); cursor: pointer; border-radius: var(--r); }
 .pvm:hover { background: #2c2c2c; }
-.engopts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+.engopts { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; font-size: 14px; white-space: nowrap; }
 .engopts .lab { color: var(--muted); }
 .engn { min-width: 32px; min-height: 30px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); cursor: pointer; font: 600 14px var(--body); }
 .engn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -695,13 +701,18 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .movespanel:not(.open) .anact, .app.analysis .movespanel:not(.open) #btn-playon { display: none; }
   .app.analysis .movespanel.open #moves { min-height: 160px; }
   /* the engine strip under the board: the estimate and the best line; the expand button shows the rest */
-  .enginepanel { order: 3; max-width: none; padding: 4px 8px 6px; gap: 4px; }
+  /* The control bar (previous, Moves, next) comes before the engine strip, so the strip's content never moves the step
+     buttons; the strip's rows have fixed heights (closed: head, status row, the best line; open: three lines and the
+     options as well). */
+  .enginepanel { order: 6; max-width: none; padding: 4px 8px 6px; gap: 4px; --eng-head: 44px; --eng-row: 22px; --eng-line: 44px; --eng-opts: 44px; }
+  .enginepanel:not(.open) { grid-template-rows: var(--eng-head) var(--eng-row) var(--eng-line); }
+  .app.analysis #hint { order: 7; }
   .engtoggle { min-height: 44px; }
   .engrun { min-height: 44px; }
-  .engexpand { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); cursor: pointer; }
-  .enginepanel:not(.open) .eline:not(.l1), .enginepanel:not(.open) .engopts, .enginepanel:not(.open) .engstats { display: none; }
-  .enginepanel:not(.open) .eline { border-top: 0; padding: 0; }
-  .pvm { min-height: 44px; min-width: 44px; padding: 0 6px; font-size: 14px; }
+  .engexpand { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); cursor: pointer; }
+  .enginepanel:not(.open) .eline:not(.l1), .enginepanel:not(.open) .engopts { display: none; }
+  .enginepanel:not(.open) .eline { border-top: 0; }
+  .pvm { min-height: 44px; min-width: 44px; padding: 0 6px; font-size: 14px; vertical-align: top; }
   .engn { min-width: 44px; min-height: 44px; }
   .app.analysis .boardwrap { width: min(100%, max(220px, calc(100vh - 380px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 380px))); }
   .atree .mv { min-height: 44px; padding: 0 8px; font-size: 15px; }

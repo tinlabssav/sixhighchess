@@ -265,7 +265,7 @@ To try it on your phone:
   `npm run test:e2e:layout` (no server needed: it serves `dist/` itself). A desktop window and a phone in Chromium,
   Firefox and WebKit: the home button centred on the title, the name window with the keyboard opening and closing,
   the board not changing size when the address bar shows or hides, the puzzle result bar, the puzzle side and move
-  colours. `ENGINES=firefox`, `PROJECTS=phone` or `ONLY=home,sheet` run a part.
+  colours, the engine panel not moving the board or the step buttons. `ENGINES=firefox`, `PROJECTS=phone` or `ONLY=home,sheet` run a part.
 
 ## Using the engine
 

@@ -1146,29 +1146,29 @@ function renderEngine() {
     bar.title = t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) });
   }
 
+  // Fixed rows (no layout shift, tester feedback): the head (switch, statistics, Analyse/Stop, expand), one status row
+  // (the estimate, a proof, "Thinking…" or why the engine is not running), the lines (room for the most lines, each
+  // one row, cut off at the end) and the options. The panel's height is set by CSS and never follows its content.
+  const stats = !block && data ? t('an.stats', { d: data.depth, k: Math.round(data.nps / 1000) }) : '';
+  const note = block ? '' : running ? t('an.searching') : data && data.stopped === 'limit' ? t('an.limitNote') : data && !data.stopped && !data.proof ? t('an.stoppedNote') : '';
   let html = `<div class="enghead"><label class="engtoggle"><input type="checkbox" id="an-engine"${prefs.engine ? ' checked' : ''}${block === 'an.classicOnly' || block === 'an.noWorker' ? ' disabled' : ''}> <span>${t('an.engine')}</span></label>`;
-  if (!block) {
-    const stopped = !running;
-    html += `<button type="button" id="an-run" class="engrun">${stopped ? t('an.start') : t('an.stop')}</button>`;
-  }
-  html += `<button type="button" id="an-expand" class="engexpand" aria-expanded="${analysisExpanded}" title="${t('an.expand')}" aria-label="${t('an.expand')}">${analysisExpanded ? '▴' : '▾'}</button></div>`;
+  html += `<span class="engstats muted small">${[stats, note].filter(Boolean).join(' · ')}</span>`;
+  if (!block) html += `<button type="button" id="an-run" class="engrun">${running ? t('an.stop') : t('an.start')}</button>`;
+  if (!block) html += `<button type="button" id="an-expand" class="engexpand" aria-expanded="${analysisExpanded}" title="${t('an.expand')}" aria-label="${t('an.expand')}">${analysisExpanded ? '▴' : '▾'}</button>`;
+  html += '</div><div class="engrow">';
   if (block) html += `<p class="engmsg" id="an-block">${t(block)}</p>`;
+  else if (data && data.proof) {
+    // a proof says what is certain instead of an estimate
+    const key = data.proof.kind === 'win' ? 'an.forceWin.' : 'an.allLose.';
+    html += `<p class="engproof" id="an-proof">${t(key + data.proof.side, { n: data.proof.n })}</p>`;
+  } else if (red !== null) {
+    html +=
+      `<div class="engest" role="img" aria-label="${t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) })}">` +
+      `<span class="pr">${analysisPct(red)} %</span><span class="hbar"><i style="width:${(red * 100).toFixed(1)}%"></i></span><span class="pw">${analysisPct(1 - red)} %</span>` +
+      `<small class="muted">${t('an.estimate')}</small></div>`;
+  }
+  html += `</div><ol class="englines" title="${t('an.lineTitle')}">`;
   if (!block) {
-    // the estimate, labelled as one; a proof says what is certain instead
-    if (red !== null) {
-      html +=
-        `<div class="engest" role="img" aria-label="${t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) })}">` +
-        `<span class="pr">${analysisPct(red)} %</span><span class="hbar"><i style="width:${(red * 100).toFixed(1)}%"></i></span><span class="pw">${analysisPct(1 - red)} %</span>` +
-        `<small class="muted">${data.proof ? '' : t('an.estimate')}</small></div>`;
-    }
-    if (data && data.proof) {
-      const key = data.proof.kind === 'win' ? 'an.forceWin.' : 'an.allLose.';
-      html += `<p class="engproof" id="an-proof">${t(key + data.proof.side, { n: data.proof.n })}</p>`;
-    }
-    const stats = data ? t('an.stats', { d: data.depth, k: Math.round(data.nps / 1000) }) : '';
-    const note = running ? t('an.searching') : data && data.stopped === 'limit' ? t('an.limitNote') : data && !data.stopped && !data.proof ? t('an.stoppedNote') : '';
-    html += `<p class="engstats muted small">${[stats, note].filter(Boolean).join(' · ')}</p>`;
-    html += `<ol class="englines" title="${t('an.lineTitle')}">`;
     shownLines.forEach((l, i) => {
       const ev = l.proof ? { text: t('an.kingFor.' + data.proof.side, { n: data.proof.n }), side: data.proof.side } : analysisLineEval(data, l.score, st.turn);
       html += `<li class="eline l${i + 1}"><span class="eev ${ev.side}">${ev.text}</span>`;
@@ -1177,13 +1177,14 @@ function renderEngine() {
       });
       html += '</li>';
     });
-    html += '</ol>';
   }
+  html += '</ol><div class="engopts">';
   if (!block || block === 'an.engineOff') {
-    html += `<div class="engopts"><span class="lab">${t('an.lines')}</span>`;
+    html += `<span class="lab">${t('an.lines')}</span>`;
     for (const n of [1, 2, 3]) html += `<button type="button" class="engn${n === prefs.lines ? ' on' : ''}" data-lines="${n}" aria-pressed="${n === prefs.lines}">${n}</button>`;
-    html += `<label class="engtoggle"><input type="checkbox" id="an-arrows"${prefs.arrows ? ' checked' : ''}> <span>${t('an.arrows')}</span></label></div>`;
+    html += `<label class="engtoggle"><input type="checkbox" id="an-arrows"${prefs.arrows ? ' checked' : ''}> <span>${t('an.arrows')}</span></label>`;
   }
+  html += '</div>';
   panel.innerHTML = html;
   panel.hidden = false;
   panel.classList.toggle('open', analysisExpanded);

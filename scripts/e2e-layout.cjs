@@ -409,6 +409,114 @@ checks.moves = async ({ page, project, tag }) => {
   return 'mover disks and tinted chips in the list, the strip and the analysis tree; You/Computer against the computer';
 };
 
+// A stand-in Web Worker for the analysis checks: the page's engine requests are recorded and answered only by the test,
+// with window.__feed(snapshot) (an AnalysisJob snapshot, src/analysis-engine.js). window.__jobs counts the requests.
+const FAKE_WORKER = () => {
+  window.__jobs = [];
+  window.Worker = class {
+    constructor() {
+      this.onmessage = null;
+      window.__worker = this;
+    }
+    postMessage(msg) {
+      if (msg && msg.type === 'analyse') window.__jobs.push({ id: msg.id, lines: msg.lines });
+    }
+    terminate() {}
+  };
+  window.__feed = (data) => {
+    const job = window.__jobs[window.__jobs.length - 1];
+    if (job && window.__worker && window.__worker.onmessage) window.__worker.onmessage({ data: { type: 'analysis', id: job.id, data } });
+  };
+};
+
+// A loaded Classic game (Load game): 15 moves, White to move, many legal moves.
+const GAME_TEXT = [
+  'Turrifex game record', 'Format: 1', 'Mode: Classic', 'Win points: 6', 'Board: 5x5', 'First move: Red', 'Repetition draw: yes',
+  'Time control: none', 'Red: -', 'White: -', 'Result: Unfinished', 'Reason: -', 'Date: -', '',
+  '1. +e3 +a2', '2. +d2 +c5', '3. +c2 +d3', '4. e3-d3 1d3-d2', '5. d2-d3 +d2', '6. c2-d2 1d2-d3', '7. +e3 +d5', '8. +e4',
+].join('\n');
+
+async function openLoadedGame(page, text = GAME_TEXT) {
+  await page.goto('about:blank');
+  await page.goto(`${BASE}/`);
+  await page.evaluate(() => document.querySelector('[data-home="local"]').click());
+  await page.waitForTimeout(200);
+  await page.evaluate(() => document.getElementById('btn-loadgame').click());
+  await page.fill('#loadText', text);
+  await page.evaluate(() => document.getElementById('btn-load').click());
+  await page.waitForSelector('.app.analysis');
+  await page.evaluate(() => {
+    const n = document.getElementById('notice');
+    if (n) n.textContent = ''; // "Game loaded." floats over the bottom of a phone's screen
+  });
+}
+
+/** An engine snapshot as the worker sends it: `n` lines of `len` moves, at depth `depth`. */
+function snapshot({ depth = 6, n = 3, len = 8, score = 40, stopped = null, proof = null, elapsedMs = 5000 } = {}) {
+  const pvs = [
+    ['+c2', 'e4-e3', '3d3-c2', '2c2-d3', 'c5-d5', '+b4', '2d3-c3', '+a1'],
+    ['1d3-e4', '1e4-e3', '+a3', 'd5-c5', '+c2', '+b1', '2c5-b4', '+a5'],
+    ['+e2', 'e3-e4', '2d3-e2', '+d4', 'd4-d3', '+b2', '+b3', '+a4'],
+  ];
+  const lines = pvs.slice(0, n).map((pv, i) => ({ code: i, notation: pv[0], score: score - i * 15, pv: pv.slice(0, len) }));
+  return { depth, nodes: 1e6, nps: 400000, elapsedMs, lines, estimateScore: score, proof, proofDone: Boolean(proof), stopped, noMoves: false, linesAsked: 3, history: lines.length ? [{ depth: depth - 1, move: lines[0].notation }, { depth, move: lines[0].notation }] : [] };
+}
+
+// 5. The engine panel never moves the step buttons or the board: results of different lengths and line counts, a proof,
+// the engine switched off and on, and (phones) the strip expanded; the boxes of the board and the step buttons stay
+// exactly where they were. With a mouse the panel's own height does not change either.
+checks.engine = async ({ newPage, project, tag }) => {
+  const page = await newPage({ init: FAKE_WORKER });
+  await page.addInitScript(() => {
+    if (!/^https?:$/.test(location.protocol)) return;
+    const s = JSON.parse(localStorage.getItem('turrifex.settings.v1') || '{}');
+    s.analysis = { engine: true, lines: 3, arrows: true };
+    localStorage.setItem('turrifex.settings.v1', JSON.stringify(s));
+  });
+  await openLoadedGame(page);
+  const watch = project.name === 'phone' ? ['.boardwrap', '#nav-prev', '#nav-next', '#moves-toggle'] : ['.boardwrap', '#nav-first', '#nav-prev', '#nav-next', '#nav-last', '#enginepanel'];
+  const boxes = () => Promise.all(watch.map((s) => box(page, s)));
+  const same = (a, b, label) => {
+    watch.forEach((sel, i) => {
+      for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(a[i][k] - b[i][k]) < 0.5, `${tag} ${label}: ${sel} ${k} ${a[i][k]} -> ${b[i][k]}`);
+    });
+  };
+  const feeds = [
+    snapshot({ depth: 1, n: 1, len: 1 }),
+    snapshot({ depth: 3, n: 3, len: 8 }),
+    snapshot({ depth: 4, n: 2, len: 3 }),
+    snapshot({ depth: 9, n: 3, len: 8, score: 900 }),
+    snapshot({ depth: 12, n: 1, len: 8, stopped: 'limit' }),
+    snapshot({ depth: 2, n: 0, len: 0 }),
+    snapshot({ depth: 7, n: 3, len: 8, proof: { kind: 'win', n: 3, side: 'w', line: ['+c2', 'e4-e3', '3d3-c2', '2c2-d3', 'c5-d5'] }, stopped: 'proof' }),
+  ];
+  for (const expanded of project.name === 'phone' ? [false, true] : [false]) {
+    if (expanded) {
+      await page.tap('#an-expand');
+      await page.waitForTimeout(100);
+    }
+    const first = await boxes();
+    for (const [i, f] of feeds.entries()) {
+      await page.evaluate((d) => window.__feed(d), f);
+      await page.waitForTimeout(60);
+      same(first, await boxes(), `${expanded ? 'expanded, ' : ''}feed ${i + 1}`);
+      const rows = await page.evaluate(() => [...document.querySelectorAll('#enginepanel .eline')].filter((l) => l.getClientRects().length).map((l) => Math.round(l.getBoundingClientRect().height)));
+      assert.ok(new Set(rows).size <= 1, `${tag}: engine lines of different heights ${rows}`);
+    }
+    // the engine switched off and on again
+    await page.click('label:has(> #an-engine)');
+    await page.waitForTimeout(80);
+    same(first, await boxes(), `${expanded ? 'expanded, ' : ''}engine off`);
+    await page.click('label:has(> #an-engine)');
+    await page.waitForTimeout(80);
+    if (expanded && !(await page.evaluate(() => document.getElementById('enginepanel').classList.contains('open')))) await page.tap('#an-expand');
+    await page.evaluate((d) => window.__feed(d), feeds[1]);
+    await page.waitForTimeout(60);
+    same(first, await boxes(), `${expanded ? 'expanded, ' : ''}engine on again`);
+  }
+  return 'board and step buttons unchanged by engine results of every size, a proof, and the engine switched off and on';
+};
+
 let BASE = '';
 
 async function main() {
