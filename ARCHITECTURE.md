@@ -509,6 +509,12 @@ bot, clock, server and protocol did not.
   (tall phones) or by that stable height (short phones, so the board and both player rows still fit at 360 x 640).
   `scripts/e2e-layout.cjs` changes the height by 50 to 150 px again and again on a game, a puzzle and the analysis board
   (upright and sideways) and checks that the board's box does not move.
+- Who moved (`moverWho`, `moveTitle`, `moverDisc` in ui.js): every move in the move list, the Moves strip and the
+  analysis tree starts with a small disk in the mover's colour, and its chip is tinted lightly in that colour (the
+  current move keeps its highlight, with a stripe in the mover's colour). Against the computer, and on the analysis
+  board opened from such a game, the tooltips and labels say "You, move 3" / "Computer, move 3", and the Moves strip's
+  label says "You" or "Computer". The last move on the board keeps its neutral gold ring: a red or white ring would
+  vanish on red or white disks and on the light squares, and the mover is now shown next to the move itself.
 - Screen Wake Lock (`syncWakeLock` in ui.js): held while this browser plays an unfinished online game, or a timed local
   or computer game, and the page is visible; released otherwise. Missing API or a refusal is ignored silently.
 - Waking up: `RemoteSession` and `LobbyClient` listen to `visibilitychange` and `online`. A socket waiting to reconnect

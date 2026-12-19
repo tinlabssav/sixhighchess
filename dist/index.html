@@ -249,6 +249,19 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .mv { border: 0; background: transparent; text-align: left; padding: 0 10px; font: 500 13px var(--mono); cursor: pointer; border-radius: 0; }
 .mv:hover { background: #292929; }
 .mv.cur { background: #3a3220; color: #fff; }
+/* who played each move (tester feedback): a small disk in the mover's colour before every move, and the move's chip
+   tinted lightly in that colour (move list, the phones' Moves strip, the analysis tree) */
+.mdisc { display: inline-block; flex: none; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; vertical-align: 0; background: var(--white); border: 1px solid var(--white-edge); }
+.mdisc.r { background: var(--red); border-color: #6f1b25; }
+.mv.by-r:not(.cur) { background: rgba(220, 74, 85, 0.09); }
+.mv.by-w:not(.cur) { background: rgba(248, 245, 238, 0.05); }
+.mv.by-r:not(.cur):hover { background: rgba(220, 74, 85, 0.18); }
+.mv.by-w:not(.cur):hover { background: rgba(248, 245, 238, 0.12); }
+.mv.cur.by-r { box-shadow: inset 3px 0 0 var(--red); }
+.mv.cur.by-w { box-shadow: inset 3px 0 0 var(--white); }
+.mrow .mv { display: flex; align-items: center; }
+.mtoggle .mcur { display: inline-flex; align-items: center; }
+.mtoggle .mcur .mdisc { margin-right: 4px; }
 /* analysis board (ANALYSIS.md): the move tree flows as text; each variation is an indented line in parentheses */
 .app.analysis .moves { height: 220px; padding: 6px 8px; }
 .atree { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 2px; line-height: 1.7; }
@@ -2605,6 +2618,10 @@ const STRINGS = {
     'notice.noMoves': 'No legal moves from {sq} right now.',
     'mv.title.r': 'Red, move {n}',
     'mv.title.w': 'White, move {n}',
+    'mv.title.you': 'You, move {n}',
+    'mv.title.computer': 'Computer, move {n}',
+    'mv.you': 'You',
+    'mv.computer': 'Computer',
     'err.GAME_OVER': 'The game is over.',
     'err.MALFORMED': 'That move is not valid.',
     'err.SQUARE_OCCUPIED': 'That square is not empty.',
@@ -3149,6 +3166,10 @@ const STRINGS = {
     'notice.noMoves': 'A(z) {sq} mezőről most nincs szabályos lépés.',
     'mv.title.r': 'Piros, {n}. lépés',
     'mv.title.w': 'Fehér, {n}. lépés',
+    'mv.title.you': 'Te, {n}. lépés',
+    'mv.title.computer': 'Számítógép, {n}. lépés',
+    'mv.you': 'Te',
+    'mv.computer': 'Számítógép',
     'err.GAME_OVER': 'A játék véget ért.',
     'err.MALFORMED': 'Érvénytelen lépés.',
     'err.SQUARE_OCCUPIED': 'Ez a mező nem üres.',
@@ -3693,6 +3714,10 @@ const STRINGS = {
     'notice.noMoves': 'Von {sq} aus ist gerade kein Zug möglich.',
     'mv.title.r': 'Rot, Zug {n}',
     'mv.title.w': 'Weiß, Zug {n}',
+    'mv.title.you': 'Du, Zug {n}',
+    'mv.title.computer': 'Computer, Zug {n}',
+    'mv.you': 'Du',
+    'mv.computer': 'Computer',
     'err.GAME_OVER': 'Das Spiel ist beendet.',
     'err.MALFORMED': 'Dieser Zug ist ungültig.',
     'err.SQUARE_OCCUPIED': 'Dieses Feld ist nicht leer.',
@@ -4237,6 +4262,10 @@ const STRINGS = {
     'notice.noMoves': 'Aucun coup possible depuis {sq} pour le moment.',
     'mv.title.r': 'Rouge, coup {n}',
     'mv.title.w': 'Blanc, coup {n}',
+    'mv.title.you': 'Vous, coup {n}',
+    'mv.title.computer': 'Ordinateur, coup {n}',
+    'mv.you': 'Vous',
+    'mv.computer': 'Ordinateur',
     'err.GAME_OVER': 'La partie est terminée.',
     'err.MALFORMED': 'Ce coup n\'est pas valide.',
     'err.SQUARE_OCCUPIED': 'Cette case n\'est pas vide.',
@@ -4781,6 +4810,10 @@ const STRINGS = {
     'notice.noMoves': 'С поля {sq} сейчас нет допустимых ходов.',
     'mv.title.r': 'Красные, ход {n}',
     'mv.title.w': 'Белые, ход {n}',
+    'mv.title.you': 'Вы, ход {n}',
+    'mv.title.computer': 'Компьютер, ход {n}',
+    'mv.you': 'Вы',
+    'mv.computer': 'Компьютер',
     'err.GAME_OVER': 'Игра окончена.',
     'err.MALFORMED': 'Недопустимый ход.',
     'err.SQUARE_OCCUPIED': 'Эта клетка не пуста.',
@@ -5325,6 +5358,10 @@ const STRINGS = {
     'notice.noMoves': 'Ahora mismo no hay jugadas legales desde {sq}.',
     'mv.title.r': 'Rojas, jugada {n}',
     'mv.title.w': 'Blancas, jugada {n}',
+    'mv.title.you': 'Tú, jugada {n}',
+    'mv.title.computer': 'Ordenador, jugada {n}',
+    'mv.you': 'Tú',
+    'mv.computer': 'Ordenador',
     'err.GAME_OVER': 'La partida ha terminado.',
     'err.MALFORMED': 'Esa jugada no es válida.',
     'err.SQUARE_OCCUPIED': 'Esa casilla no está vacía.',
@@ -11778,6 +11815,22 @@ const playerName = (c) => {
   if (vsBot()) return c === session.bot ? botName(session.level) : colourName(c);
   return (showsNames() && session && session.names && session.names[c]) || colourName(c);
 };
+/**
+ * Who made the moves of colour c, when the page knows it: 'you' or 'computer' in a game against the computer (and on the
+ * analysis board opened from one), otherwise null (the colour says it).
+ */
+function moverWho(c) {
+  const bot = vsBot() ? session : analysisView && analysisView.source === 'computer' && analysisView.prev && analysisView.prev.session.vsBot ? analysisView.prev.session : null;
+  if (!bot) return null;
+  return c === bot.bot ? 'computer' : 'you';
+}
+/** A move's label for tooltips and screen readers: "Red, move 3", or "You, move 3" / "Computer, move 3". */
+const moveTitle = (c, n) => {
+  const who = moverWho(c);
+  return who ? t('mv.title.' + who, { n }) : t('mv.title.' + c, { n });
+};
+/** The mover's colour as a small disk before a move (move list, Moves strip, analysis tree). */
+const moverDisc = (c) => `<span class="mdisc ${c === 'w' ? 'w' : 'r'}" aria-hidden="true"></span>`;
 /** Placeholder for a player's name in HTML that is built as a string; fillNames() puts the name in as text. */
 const nameSlot = (c) => `<bdi class="pname" data-c="${c === 'w' ? 'w' : 'r'}"></bdi>`;
 /** Fills every name placeholder under `root` with the name, as text (never HTML). */
@@ -12544,12 +12597,12 @@ function renderAnalysisMoves() {
     } else {
       const num = analysisMoveNumber(it, fresh);
       fresh = false;
-      const cls = ['mv', 'amv'];
+      const cls = ['mv', 'amv', 'by-' + it.player];
       if (it.id === tree.current) cls.push('cur');
       if (!it.game) cls.push('var');
       html +=
         (num ? `<span class="anum">${num}</span>` : '') +
-        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${t('mv.title.' + it.player, { n: it.depth })}">${showNotation(it.notation)}</button>`;
+        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${escapeAttr(moveTitle(it.player, it.depth))}">${moverDisc(it.player)}${showNotation(it.notation)}</button>`;
     }
   }
   html += '</div>';
@@ -14205,7 +14258,13 @@ function renderMovesSheet() {
   btn.setAttribute('aria-expanded', String(open));
   const i = session && session.state ? session.index : 0;
   const m = i > 0 && session.moves[i - 1];
-  byId('mcur').textContent = m ? `${Math.ceil(i / 2)}. ${showNotation(m.notation)}` : '';
+  // the move shown, with its mover's colour; against the computer the label above it says who: "You" or "Computer"
+  const who = m && moverWho(m.player);
+  btn.querySelector('.mlabel').textContent = who ? t('mv.' + who) : t('btn.moves');
+  btn.classList.toggle('by-r', Boolean(m) && m.player === 'r');
+  btn.classList.toggle('by-w', Boolean(m) && m.player === 'w');
+  byId('mcur').innerHTML = m ? `${moverDisc(m.player)}${Math.ceil(i / 2)}. ${escapeAttr(showNotation(m.notation))}` : '';
+  btn.setAttribute('aria-label', m ? `${t('btn.moves')}: ${moveTitle(m.player, i)}, ${m.notation}` : t('btn.moves'));
 }
 
 function setMovesSheet(open) {
@@ -14615,8 +14674,10 @@ function renderMoves() {
   if (analysisView) return renderAnalysisMoves();
   const el = byId('moves');
   const moves = session.moves;
-  const cell = (i) =>
-    `<button type="button" class="mv${session.index === i + 1 ? ' cur' : ''}" data-i="${i + 1}" title="${t('mv.title.' + moves[i].player, { n: i + 1 })}">${showNotation(moves[i].notation)}</button>`;
+  const cell = (i) => {
+    const title = escapeAttr(moveTitle(moves[i].player, i + 1));
+    return `<button type="button" class="mv by-${moves[i].player}${session.index === i + 1 ? ' cur' : ''}" data-i="${i + 1}" title="${title}" aria-label="${title}: ${escapeAttr(moves[i].notation)}">${moverDisc(moves[i].player)}${showNotation(moves[i].notation)}</button>`;
+  };
   let html = '';
   for (let i = 0; i < moves.length; i += 2) {
     html += `<div class="mrow"><span class="n">${i / 2 + 1}</span>${cell(i)}${i + 1 < moves.length ? cell(i + 1) : '<span></span>'}</div>`;

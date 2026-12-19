@@ -172,6 +172,22 @@ const playerName = (c) => {
   if (vsBot()) return c === session.bot ? botName(session.level) : colourName(c);
   return (showsNames() && session && session.names && session.names[c]) || colourName(c);
 };
+/**
+ * Who made the moves of colour c, when the page knows it: 'you' or 'computer' in a game against the computer (and on the
+ * analysis board opened from one), otherwise null (the colour says it).
+ */
+function moverWho(c) {
+  const bot = vsBot() ? session : analysisView && analysisView.source === 'computer' && analysisView.prev && analysisView.prev.session.vsBot ? analysisView.prev.session : null;
+  if (!bot) return null;
+  return c === bot.bot ? 'computer' : 'you';
+}
+/** A move's label for tooltips and screen readers: "Red, move 3", or "You, move 3" / "Computer, move 3". */
+const moveTitle = (c, n) => {
+  const who = moverWho(c);
+  return who ? t('mv.title.' + who, { n }) : t('mv.title.' + c, { n });
+};
+/** The mover's colour as a small disk before a move (move list, Moves strip, analysis tree). */
+const moverDisc = (c) => `<span class="mdisc ${c === 'w' ? 'w' : 'r'}" aria-hidden="true"></span>`;
 /** Placeholder for a player's name in HTML that is built as a string; fillNames() puts the name in as text. */
 const nameSlot = (c) => `<bdi class="pname" data-c="${c === 'w' ? 'w' : 'r'}"></bdi>`;
 /** Fills every name placeholder under `root` with the name, as text (never HTML). */
@@ -938,12 +954,12 @@ function renderAnalysisMoves() {
     } else {
       const num = analysisMoveNumber(it, fresh);
       fresh = false;
-      const cls = ['mv', 'amv'];
+      const cls = ['mv', 'amv', 'by-' + it.player];
       if (it.id === tree.current) cls.push('cur');
       if (!it.game) cls.push('var');
       html +=
         (num ? `<span class="anum">${num}</span>` : '') +
-        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${t('mv.title.' + it.player, { n: it.depth })}">${showNotation(it.notation)}</button>`;
+        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${escapeAttr(moveTitle(it.player, it.depth))}">${moverDisc(it.player)}${showNotation(it.notation)}</button>`;
     }
   }
   html += '</div>';
@@ -2599,7 +2615,13 @@ function renderMovesSheet() {
   btn.setAttribute('aria-expanded', String(open));
   const i = session && session.state ? session.index : 0;
   const m = i > 0 && session.moves[i - 1];
-  byId('mcur').textContent = m ? `${Math.ceil(i / 2)}. ${showNotation(m.notation)}` : '';
+  // the move shown, with its mover's colour; against the computer the label above it says who: "You" or "Computer"
+  const who = m && moverWho(m.player);
+  btn.querySelector('.mlabel').textContent = who ? t('mv.' + who) : t('btn.moves');
+  btn.classList.toggle('by-r', Boolean(m) && m.player === 'r');
+  btn.classList.toggle('by-w', Boolean(m) && m.player === 'w');
+  byId('mcur').innerHTML = m ? `${moverDisc(m.player)}${Math.ceil(i / 2)}. ${escapeAttr(showNotation(m.notation))}` : '';
+  btn.setAttribute('aria-label', m ? `${t('btn.moves')}: ${moveTitle(m.player, i)}, ${m.notation}` : t('btn.moves'));
 }
 
 function setMovesSheet(open) {
@@ -3009,8 +3031,10 @@ function renderMoves() {
   if (analysisView) return renderAnalysisMoves();
   const el = byId('moves');
   const moves = session.moves;
-  const cell = (i) =>
-    `<button type="button" class="mv${session.index === i + 1 ? ' cur' : ''}" data-i="${i + 1}" title="${t('mv.title.' + moves[i].player, { n: i + 1 })}">${showNotation(moves[i].notation)}</button>`;
+  const cell = (i) => {
+    const title = escapeAttr(moveTitle(moves[i].player, i + 1));
+    return `<button type="button" class="mv by-${moves[i].player}${session.index === i + 1 ? ' cur' : ''}" data-i="${i + 1}" title="${title}" aria-label="${title}: ${escapeAttr(moves[i].notation)}">${moverDisc(moves[i].player)}${showNotation(moves[i].notation)}</button>`;
+  };
   let html = '';
   for (let i = 0; i < moves.length; i += 2) {
     html += `<div class="mrow"><span class="n">${i / 2 + 1}</span>${cell(i)}${i + 1 < moves.length ? cell(i + 1) : '<span></span>'}</div>`;

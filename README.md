@@ -241,7 +241,8 @@ this text on touch screens.
 Below 700 px width (and on phones held sideways) the page switches to a phone layout: a compact header with a menu
 button for Lobby, Settings and Rules; the board as wide as the screen with a player row above and below (name, clock,
 reserve); a control bar under the board (last move, history arrows, take back, resign, report, abort) whose
-**Moves** button opens the whole game as a sheet from the bottom. Windows and the result card open as bottom sheets.
+**Moves** button opens the whole game as a sheet from the bottom. Every move, in the list and on the Moves button, has a
+small disk in the colour of the player who made it; against the computer the Moves button says "You" or "Computer". Windows and the result card open as bottom sheets.
 Sideways the board fills the height on the left and everything else is on the right. The board keeps its size while the browser's address bar shows and hides; only turning the phone resizes it. Between 700 and 1100 px the
 stacked layout stays, with the − / + buttons under the board. From 1100 px up nothing changed.
 

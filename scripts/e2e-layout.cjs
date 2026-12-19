@@ -338,6 +338,77 @@ checks.side = async ({ page, project, tag }) => {
   return '"You play Red/White", tinted panel with a stripe, own row marked';
 };
 
+// 7. Who played each move: a disk in the mover's colour before every move (move list, Moves strip, analysis tree), the
+// chip tinted to match; against the computer the moves say "You" and "Computer"; the last move on the board stays
+// marked in the neutral gold.
+checks.moves = async ({ page, project, tag }) => {
+  const press = (sel) => (project.touch ? page.tap(sel, { force: true }) : page.click(sel, { force: true }));
+  const list = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('#moves .mv')].map((b) => ({ cls: b.className, title: b.title, disc: (b.querySelector('.mdisc') || {}).className || '' })),
+    );
+  const strip = () => page.evaluate(() => ({ label: document.querySelector('#moves-toggle .mlabel').textContent, disc: (document.querySelector('#mcur .mdisc') || {}).className || '' }));
+  // a game against the computer, the person playing Red
+  await page.goto(`${BASE}/`);
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('turrifex.settings.v1'));
+    Object.assign(s, { opponent: 'computer', botLevel: 'beginner', botColor: 'r' });
+    localStorage.setItem('turrifex.settings.v1', JSON.stringify(s));
+  });
+  await page.reload();
+  await press('[data-home="computer"]');
+  await press('#btn-start');
+  for (const sq of ['c3', 'a1']) {
+    const n = (await list()).length;
+    await press(`.cell[data-sq="${sq}"] rect.sq`);
+    await page.waitForFunction((k) => document.querySelectorAll('#moves .mv').length >= k + 2, n, { timeout: 20000 });
+  }
+  const moves = await list();
+  assert.equal(moves.length, 4, `${tag}: ${moves.length} moves`);
+  moves.forEach((m, i) => {
+    const c = i % 2 === 0 ? 'r' : 'w';
+    assert.match(m.cls, new RegExp(`by-${c}`), `${tag}: move ${i + 1} chip ${m.cls}`);
+    assert.match(m.disc, new RegExp(`mdisc ${c}`), `${tag}: move ${i + 1} disk ${m.disc}`);
+    assert.equal(m.title, c === 'r' ? `You, move ${i + 1}` : `Computer, move ${i + 1}`, `${tag}: move ${i + 1}`);
+  });
+  if (project.name === 'phone') {
+    assert.deepEqual(await strip(), { label: 'Computer', disc: 'mdisc w' }, `${tag}: Moves strip after the computer's move`);
+    await press('#nav-prev');
+    assert.deepEqual(await strip(), { label: 'You', disc: 'mdisc r' }, `${tag}: Moves strip after your move`);
+    await press('#nav-next');
+  }
+  const ring = await page.evaluate(() => {
+    const r = document.querySelector('.lastring');
+    return r && getComputedStyle(r).stroke;
+  });
+  assert.match(ring || '', /255, 208, 110/, `${tag}: the last-move ring is ${ring}`);
+  // resign, then Analyze: the analysis board still says who was who
+  await press('#btn-resign');
+  await press('[data-resign="r"]');
+  await page.waitForSelector('#banner:not([hidden]) #bn-analyze');
+  await press('#bn-analyze');
+  await page.waitForSelector('.app.analysis');
+  const an = await page.evaluate(() => [...document.querySelectorAll('#moves .amv')].map((b) => b.title));
+  assert.deepEqual(an.slice(0, 2), ['You, move 1', 'Computer, move 2'], `${tag}: analysis of a computer game`);
+  // a game on one screen: the colours name the movers
+  await page.goto('about:blank');
+  await page.goto(`${BASE}/`);
+  await press('[data-home="local"]');
+  if (await page.isVisible('#btn-start')) await press('#btn-start');
+  await press('.cell[data-sq="c3"] rect.sq');
+  await press('.cell[data-sq="c4"] rect.sq');
+  const local = await list();
+  assert.deepEqual(local.map((m) => m.title), ['Red, move 1', 'White, move 2'], `${tag}: local game titles`);
+  if (project.name === 'phone') assert.deepEqual(await strip(), { label: 'Moves', disc: 'mdisc w' }, `${tag}: local Moves strip`);
+  // the analysis board: the move tree has the disks too
+  await solvePuzzle(page, project);
+  await press('#banner [data-pz="analyze"]');
+  await page.waitForSelector('.app.analysis');
+  const tree = await page.evaluate(() => [...document.querySelectorAll('#moves .amv')].map((b) => [b.className, (b.querySelector('.mdisc') || {}).className]));
+  assert.ok(tree.length > 0 && tree.every(([cls, disc]) => /by-(r|w)/.test(cls) && disc && disc.endsWith(cls.match(/by-(r|w)/)[1])), `${tag}: analysis tree ${JSON.stringify(tree.slice(0, 4))}`);
+  return 'mover disks and tinted chips in the list, the strip and the analysis tree; You/Computer against the computer';
+};
+
 let BASE = '';
 
 async function main() {

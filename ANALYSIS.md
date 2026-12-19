@@ -23,7 +23,8 @@ Code: ARCHITECTURE.md, "Analysis board and engine analysis".
 moves as loaded) is never deleted. A move that was already played from this position (in any line) follows that line;
 any other move starts a new variation. **Make main line** puts the variation shown first at every branch on the
 way; **Delete from here** removes the move shown and everything after it (never the game line); **Back to the game**
-goes to the nearest position of the game line. A position where the side to move has no legal move (BOT.md, "A
+goes to the nearest position of the game line. Every move has a small disk in its mover's colour; on a board opened from
+a game against the computer the moves are labelled "You" and "Computer". A position where the side to move has no legal move (BOT.md, "A
 position with no legal move") shows "No legal moves in this position"; stepping back works.
 
 ## Engine
