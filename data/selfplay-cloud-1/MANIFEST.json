@@ -1,0 +1,54 @@
+{
+ "description": "Classic self-play games from bot:games settings, generated in a Claude Code cloud session (resumable shards).",
+ "engine": "3ad91d8ca95cecfb5579f6fb173b514913eface2",
+ "command": "node tools/cloud-shards.mjs --repo /home/user/sixhighchess --out data/selfplay-cloud-1 --seed 200001 --games 30000 --shard 1000 --threads 4 --label cloud1 --max-mb 300 --expect-commit 3ad91d8ca95cecfb5579f6fb173b514913eface2 --push",
+ "settings": {
+  "equivalentTo": "npm run bot:games -- --games 30000 --seed 200001",
+  "script": "scripts/bot-games.mjs (gameSpec, worker) + scripts/bot-match-lib.mjs (playGame)",
+  "mix": "strong:3,noisy:5,mixed:2",
+  "modes": [
+   "basic"
+  ],
+  "depthStrong": 5,
+  "noisyDepths": [
+   3,
+   4
+  ],
+  "noisyTemperature": "20-60",
+  "strongNoise": 4,
+  "openingPlies": "2-6 random (seeded)",
+  "maxPlies": 400,
+  "weights": "mode defaults (defaultWeights(\"basic\"))",
+  "lineFormat": "DATA.md version 1, gzip members of 50 lines"
+ },
+ "plannedSeeds": [
+  200001,
+  230000
+ ],
+ "shardSize": 1000,
+ "updated": "2026-12-19T02:25:42.826Z",
+ "completeShards": 1,
+ "games": 1000,
+ "bytes": 135068,
+ "results": {
+  "r": 567,
+  "w": 431,
+  "draw": 2,
+  "noMoves": 0,
+  "limit": 0
+ },
+ "plies": 35128,
+ "shards": [
+  {
+   "file": "cloud1-s200001-201000.jsonl.gz",
+   "seeds": [
+    200001,
+    201000
+   ],
+   "games": 1000,
+   "bytes": 135068,
+   "sha256": "32d07f27e2118dc3f9a48854452b8a73c6ec73b5096bf26a147a325610c4b685",
+   "date": "2026-12-19T02:25:42.826Z"
+  }
+ ]
+}
