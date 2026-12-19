@@ -21,6 +21,7 @@ import { LobbyConnection, lobbyToken } from './lobby-client.js';
 import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
+import { watchViewport } from './viewport.js';
 import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard } from './puzzle-social.js';
 import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
 
@@ -171,6 +172,22 @@ const playerName = (c) => {
   if (vsBot()) return c === session.bot ? botName(session.level) : colourName(c);
   return (showsNames() && session && session.names && session.names[c]) || colourName(c);
 };
+/**
+ * Who made the moves of colour c, when the page knows it: 'you' or 'computer' in a game against the computer (and on the
+ * analysis board opened from one), otherwise null (the colour says it).
+ */
+function moverWho(c) {
+  const bot = vsBot() ? session : analysisView && analysisView.source === 'computer' && analysisView.prev && analysisView.prev.session.vsBot ? analysisView.prev.session : null;
+  if (!bot) return null;
+  return c === bot.bot ? 'computer' : 'you';
+}
+/** A move's label for tooltips and screen readers: "Red, move 3", or "You, move 3" / "Computer, move 3". */
+const moveTitle = (c, n) => {
+  const who = moverWho(c);
+  return who ? t('mv.title.' + who, { n }) : t('mv.title.' + c, { n });
+};
+/** The mover's colour as a small disk before a move (move list, Moves strip, analysis tree). */
+const moverDisc = (c) => `<span class="mdisc ${c === 'w' ? 'w' : 'r'}" aria-hidden="true"></span>`;
 /** Placeholder for a player's name in HTML that is built as a string; fillNames() puts the name in as text. */
 const nameSlot = (c) => `<bdi class="pname" data-c="${c === 'w' ? 'w' : 'r'}"></bdi>`;
 /** Fills every name placeholder under `root` with the name, as text (never HTML). */
@@ -937,12 +954,12 @@ function renderAnalysisMoves() {
     } else {
       const num = analysisMoveNumber(it, fresh);
       fresh = false;
-      const cls = ['mv', 'amv'];
+      const cls = ['mv', 'amv', 'by-' + it.player];
       if (it.id === tree.current) cls.push('cur');
       if (!it.game) cls.push('var');
       html +=
         (num ? `<span class="anum">${num}</span>` : '') +
-        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${t('mv.title.' + it.player, { n: it.depth })}">${showNotation(it.notation)}</button>`;
+        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${escapeAttr(moveTitle(it.player, it.depth))}">${moverDisc(it.player)}${showNotation(it.notation)}</button>`;
     }
   }
   html += '</div>';
@@ -1860,7 +1877,9 @@ function startPuzzle(p, note = '', { intro = true } = {}) {
   clearTimeout(puzzleView && puzzleView.timer);
   cancelRefute();
   session = new PuzzleSession(p);
-  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null };
+  // card: the result card's state once the puzzle is over: 'auto' (shown once, when it ends), 'closed' (View board: the
+  // compact result bar under the board instead, also while stepping through the moves), 'open' (reopened from the bar)
+  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto' };
   const animate = intro && !reducedMotion() && session.startIntro(); // before subscribe: no render yet
   if (animate) puzzleView.timer = setTimeout(puzzleIntroMove, PUZZLE_INTRO_WAIT_MS);
   else puzzleResultOpened(p);
@@ -2004,6 +2023,7 @@ function cancelRefute() {
 function puzzleTryAgain() {
   cancelRefute();
   clearTimeout(puzzleView.timer);
+  puzzleView.card = 'auto';
   setNotice('');
   pulsePly = -1;
   session.restart();
@@ -2125,9 +2145,12 @@ function renderPuzzlePanel() {
   const bands = PUZZLE_BANDS.map(
     (b) => `<label><input type="radio" name="pzband" value="${b}"${b === pr.band ? ' checked' : ''}><span>${t('pz.band.' + b)}</span></label>`,
   ).join('');
-  top.className = `pside puzzlepanel ${session.intro === 'before' ? session.state.turn : p.side}`;
+  // which side the player plays: the panel is tinted in that colour with a stripe, and says it in words ("You play Red");
+  // the player's own row of disks in hand matches. The side is not a hint: the status line says whose turn it is anyway.
+  const you = `<p class="pzyou ${p.side}"><span class="disc"></span><b>${t('pz.youPlay.' + p.side)}</b></p>`;
+  top.className = `pside puzzlepanel side-${p.side} ${session.intro === 'before' ? session.state.turn : p.side}`;
   top.innerHTML =
-    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` +
+    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you +
     `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>` +
     `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>` +
     (puzzleView.resetAsk
@@ -2140,19 +2163,19 @@ function renderPuzzlePanel() {
     (puzzleView.allSolved ? `<p class="pznote small">${t('pz.allSolved')}</p>` : '');
   // the disks in hand of both colours (whether a disk can be placed matters), the puzzle's side first
   const hands = [p.side, otherColor(p.side)]
-    .map((c) => `<div class="pzhand ${c}"><span class="disc"></span><b>${colourName(c)}</b>${reserveHtml(c)}</div>`)
+    .map((c) => `<div class="pzhand ${c}${c === p.side ? ' mine' : ''}"><span class="disc"></span><b>${colourName(c)}</b>${c === p.side ? `<small class="stag you">${t('pz.you')}</small>` : ''}${reserveHtml(c)}</div>`)
     .join('');
   if (!puzzleView.review) {
-    bottom.className = 'pside pzhands';
-    bottom.innerHTML = hands + '<div class="pzstats" id="pzstats" aria-live="polite"></div>';
+    bottom.className = `pside pzhands side-${p.side}`;
+    bottom.innerHTML = you + hands + '<div class="pzstats" id="pzstats" aria-live="polite"></div>';
     renderPuzzleStats();
     return;
   }
   const bad = Boolean(pr.bad[p.id]);
   const nBad = Object.keys(pr.bad).length;
   const kind = p.type === 'win' ? `win ${p.n}` : `defend ${p.m}`;
-  bottom.className = 'pside pzhands';
-  bottom.innerHTML = hands +
+  bottom.className = `pside pzhands side-${p.side}`;
+  bottom.innerHTML = you + hands +
     `<div class="pzreview"><div class="nameline"><b>${t('pz.review')}</b><small class="stag">${escapeAttr(p.id)}</small></div>` +
     `<p class="small">${t('pz.review.solution')} <code>${p.line.map((m) => escapeAttr(showNotation(m))).join(' ')}</code></p>` +
     `<p class="small muted">${escapeAttr(kind)} · ${t('pz.band.' + p.band)} · level ${p.level === null || p.level === undefined ? '-' : p.level} · ${escapeAttr(p.source || '')}</p>` +
@@ -2165,6 +2188,12 @@ function renderPuzzlePanel() {
 function renderPuzzleActions() {
   const el = byId('mactions');
   const s = session;
+  if (puzzleOver(s)) {
+    // over: Next, Try again, Analyze and the leaderboard are on the result card or the result bar under the board; the
+    // move panel keeps only the step buttons (on phones too: .app.pzover shows them, CSS)
+    el.innerHTML = '';
+    return;
+  }
   const playing = s.phase === 'play' || s.phase === 'wrong' || s.phase === 'reply' || s.phase === 'refuted';
   // one button for both hint steps: "Hint" (the goal), then "Second hint" (the tower to move; after a wrong move it
   // first goes back to the position before it)
@@ -2204,23 +2233,48 @@ function puzzleRefutedKey(r) {
   return r && r.unknown ? 'pz.unknown' : 'pz.wrong';
 }
 
+/** Solved, or the solution shown to its end: the result card (once) or the result bar. */
+const puzzleOver = (s) => Boolean(s.solved || (s.phase === 'shown' && !s.revealMore));
+
+/**
+ * The puzzle's result: when the puzzle ends, the result card over the board, once. "View board" closes it for good (for
+ * this puzzle, until Try again): the compact result bar under the board then holds the same actions (Next, Try again,
+ * Analyze this position, Leaderboard) and "Show result" to reopen the card. Stepping through the moves changes neither.
+ */
 function renderPuzzleBanner() {
   const el = byId('banner');
+  const bar = byId('resultbar');
   const s = session;
-  if (!(s.solved || (s.phase === 'shown' && !s.revealMore)) || dismissedBannerPly === s.state.plies) {
-    el.hidden = true;
-    return;
-  }
-  el.hidden = false;
+  const over = puzzleOver(s);
+  document.querySelector('.app').classList.toggle('pzover', over);
+  const card = over && puzzleView.card !== 'closed';
+  el.hidden = !card;
+  bar.hidden = !over || card;
+  if (!over) return;
   const title = s.solved ? t('pz.solved') : t('pz.shown');
   const sub = s.solved ? t(s.firstTry ? 'pz.solvedFirst' : 'pz.solvedSub') : t('pz.shownSub');
-  el.innerHTML =
-    `<div class="bcard ${s.solved ? s.puzzle.side : 'draw'}"><h2>${title}</h2><p>${sub}</p>` +
-    `<div class="brow"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
-    `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div>` +
-    (canAnalyze() ? `<div class="brow"><button type="button" data-pz="analyze">${t('an.puzzle')}</button></div>` : '') +
-    (onlineAvailable() ? `<p class="small"><button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button></p>` : '') +
-    `</div>`;
+  const tone = s.solved ? s.puzzle.side : 'draw';
+  const analyze = canAnalyze() ? `<button type="button" data-pz="analyze">${t('an.puzzle')}</button>` : '';
+  const board = onlineAvailable() ? `<button type="button" data-pz="leaderboard">${t('btn.leaderboard')}</button>` : '';
+  if (card) {
+    el.innerHTML =
+      `<div class="bcard ${tone}"><h2>${title}</h2><p>${sub}</p>` +
+      `<div class="brow"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
+      `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" data-pz="view">${t('btn.view')}</button></div>` +
+      (analyze ? `<div class="brow">${analyze}</div>` : '') +
+      (board ? `<p class="small"><button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button></p>` : '') +
+      `</div>`;
+    bar.innerHTML = '';
+    return;
+  }
+  el.innerHTML = '';
+  bar.className = `resultbar ${tone}`;
+  bar.innerHTML =
+    `<p class="rbtext"><span class="chip ${s.solved ? s.puzzle.side : 'none'}"></span><strong>${title}</strong>` +
+    (s.solved && s.firstTry ? `<span class="rbsub">${t('pz.solvedFirst')}</span>` : '') + `</p>` +
+    `<div class="rbbtns"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
+    `<button type="button" data-pz="retry">${t('btn.retry')}</button>${analyze}${board}` +
+    `<button type="button" data-pz="card">${t('pz.showResult')}</button></div>`;
 }
 
 function onPuzzleClick(b) {
@@ -2242,6 +2296,13 @@ function onPuzzleClick(b) {
   else if (what === 'export') puzzleExportMarks();
   else if (what === 'leaderboard') openLeaderboard();
   else if (what === 'analyze') analyzeCurrent();
+  else if (what === 'view' || what === 'card') {
+    puzzleView.card = what === 'view' ? 'closed' : 'open';
+    renderPuzzleBanner();
+    renderActions();
+    const next = document.querySelector(what === 'view' ? '#resultbar [data-pz="card"]' : '#banner [data-pz="view"]');
+    if (next && document.activeElement && document.activeElement.closest('#banner, #resultbar') === null) next.focus({ preventScroll: true });
+  }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -2511,6 +2572,7 @@ function render() {
   if (homeView) {
     // the front page: the board is decoration; the status line, the square line and the game panels are hidden (CSS)
     byId('banner').hidden = true;
+    byId('resultbar').hidden = true;
     byId('notice').textContent = noticeText;
     return;
   }
@@ -2553,7 +2615,13 @@ function renderMovesSheet() {
   btn.setAttribute('aria-expanded', String(open));
   const i = session && session.state ? session.index : 0;
   const m = i > 0 && session.moves[i - 1];
-  byId('mcur').textContent = m ? `${Math.ceil(i / 2)}. ${showNotation(m.notation)}` : '';
+  // the move shown, with its mover's colour; against the computer the label above it says who: "You" or "Computer"
+  const who = m && moverWho(m.player);
+  btn.querySelector('.mlabel').textContent = who ? t('mv.' + who) : t('btn.moves');
+  btn.classList.toggle('by-r', Boolean(m) && m.player === 'r');
+  btn.classList.toggle('by-w', Boolean(m) && m.player === 'w');
+  byId('mcur').innerHTML = m ? `${moverDisc(m.player)}${Math.ceil(i / 2)}. ${escapeAttr(showNotation(m.notation))}` : '';
+  btn.setAttribute('aria-label', m ? `${t('btn.moves')}: ${moveTitle(m.player, i)}, ${m.notation}` : t('btn.moves'));
 }
 
 function setMovesSheet(open) {
@@ -2963,8 +3031,10 @@ function renderMoves() {
   if (analysisView) return renderAnalysisMoves();
   const el = byId('moves');
   const moves = session.moves;
-  const cell = (i) =>
-    `<button type="button" class="mv${session.index === i + 1 ? ' cur' : ''}" data-i="${i + 1}" title="${t('mv.title.' + moves[i].player, { n: i + 1 })}">${showNotation(moves[i].notation)}</button>`;
+  const cell = (i) => {
+    const title = escapeAttr(moveTitle(moves[i].player, i + 1));
+    return `<button type="button" class="mv by-${moves[i].player}${session.index === i + 1 ? ' cur' : ''}" data-i="${i + 1}" title="${title}" aria-label="${title}: ${escapeAttr(moves[i].notation)}">${moverDisc(moves[i].player)}${showNotation(moves[i].notation)}</button>`;
+  };
   let html = '';
   for (let i = 0; i < moves.length; i += 2) {
     html += `<div class="mrow"><span class="n">${i / 2 + 1}</span>${cell(i)}${i + 1 < moves.length ? cell(i + 1) : '<span></span>'}</div>`;
@@ -3208,6 +3278,8 @@ function renderNav() {
 
 function renderBanner() {
   if (puzzleView) return renderPuzzleBanner();
+  byId('resultbar').hidden = true;
+  document.querySelector('.app').classList.remove('pzover');
   const el = byId('banner');
   if (analysisView) {
     el.hidden = true; // the analysis board has no result card: the game's result is in the line above the board
@@ -3793,6 +3865,7 @@ function boot(data) {
   settings = loadSettings();
   setLanguage(settings.language);
   bindEvents();
+  watchViewport(window, document); // --vvh / --vvtop: windows follow the visible part of the screen (keyboard)
   setInterval(() => {
     if (!session) return;
     if (online) updateClaim();

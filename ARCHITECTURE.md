@@ -479,6 +479,10 @@ bot, clock, server and protocol did not.
   are too wide for it); tapping the selected tower again puts it down. `touchFirst()` (`pointer: coarse`) picks the
   touch texts for the hint line and Rules → Controls.
 - Header: `#btn-menu` shows Lobby, Settings and Rules as a dropdown (`.top.menuopen`); Esc and an outside tap close it.
+- Home button (`#btn-gohome`): a 44 x 44 px tap target centred on the title's capital letters, not on its line box: the
+  title row aligns baselines and the button is moved by `calc(22px - 0.5cap)` (`cap` = the title font's cap height), so
+  font metrics, a fallback font or text scaling cannot move it; the box drawn (`::before`) is 1.4 cap heights (30 to
+  44 px). `scripts/e2e-layout.cjs` checks the centres in Chromium, Firefox and WebKit.
 - Lobby: below 700 px the open games table becomes cards (`tr` as a grid; the Colour cell labels itself with
   `data-label`); the eight Play now buttons are a two-column grid.
 - No `overflow-x: hidden` on the page: the overflow seen on phones had three causes, each fixed where it was (the waiting
@@ -486,6 +490,31 @@ bot, clock, server and protocol did not.
   `touch-action: manipulation` (no double-tap zoom delay; pinch zoom stays), `html.ingame` stops pull-to-refresh with
   `overscroll-behavior-y: contain`, tap targets are at least 44 px and inputs 16 px in the compact layout, the viewport
   tag has `viewport-fit=cover` for `env(safe-area-inset-*)` padding.
+- Windows and the keyboard (`src/viewport.js`): the page keeps `--vvh` and `--vvtop` on `<html>` from
+  `window.visualViewport` (updated on its resize and scroll, on window resize and rotation, and 0, 250 and 600 ms after
+  focus enters or leaves a field; pinch zoom ignored). Every window (`.overlay`) covers exactly that area, so a bottom
+  sheet sits above the on-screen keyboard in both keyboard modes ("resizes-content": the layout viewport shrinks;
+  "resizes-visual": only the visual viewport does). A card is as tall as its content and at most the visible height;
+  its children never shrink (it scrolls instead), and the focused field is scrolled into view inside it. `100dvh` is
+  only the fallback without the script: it does not follow the keyboard. The viewport tag does not set
+  `interactive-widget=resizes-content`: Chrome for Android documents it, but its behaviour in Firefox for Android could
+  not be verified here (no real phone; desktop engines have no on-screen keyboard), and the script works in either mode.
+  `scripts/e2e-layout.cjs` opens the name window and shrinks and grows the viewport repeatedly in both modes (the second
+  with a stand-in `visualViewport`), also for the Settings name field and the Load game text area.
+- Board size and the address bar: the board's width never follows a change of the height alone. Its height terms use
+  `--stable-h` (`src/viewport.js`, `stableHeight`): on touch devices the window height measured at load and again only
+  when the width or the device's orientation (`screen.orientation`) changes; the address bar showing and hiding while
+  scrolling (Chrome for Android) and the keyboard are ignored. With a mouse it follows the window. Without the script:
+  `100svh` (the height with the browser's bars shown), else `100vh`. Portrait phones are then sized by the width
+  (tall phones) or by that stable height (short phones, so the board and both player rows still fit at 360 x 640).
+  `scripts/e2e-layout.cjs` changes the height by 50 to 150 px again and again on a game, a puzzle and the analysis board
+  (upright and sideways) and checks that the board's box does not move.
+- Who moved (`moverWho`, `moveTitle`, `moverDisc` in ui.js): every move in the move list, the Moves strip and the
+  analysis tree starts with a small disk in the mover's colour, and its chip is tinted lightly in that colour (the
+  current move keeps its highlight, with a stripe in the mover's colour). Against the computer, and on the analysis
+  board opened from such a game, the tooltips and labels say "You, move 3" / "Computer, move 3", and the Moves strip's
+  label says "You" or "Computer". The last move on the board keeps its neutral gold ring: a red or white ring would
+  vanish on red or white disks and on the light squares, and the mover is now shown next to the move itself.
 - Screen Wake Lock (`syncWakeLock` in ui.js): held while this browser plays an unfinished online game, or a timed local
   or computer game, and the page is visible; released otherwise. Missing API or a refusal is ignored silently.
 - Waking up: `RemoteSession` and `LobbyClient` listen to `visibilitychange` and `online`. A socket waiting to reconnect

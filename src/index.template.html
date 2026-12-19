@@ -56,6 +56,8 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
         <button type="button" id="step-up" class="stepbtn" data-i18n-title="step.more">+</button>
         <button type="button" id="step-cancel" class="stepcancel" data-i18n="step.cancel">Put down</button>
       </div>
+      <!-- puzzles: after "View board", the result and its actions in one row under the board (not over it) -->
+      <div id="resultbar" class="resultbar" role="group" data-i18n-aria="pz.resultAria" hidden></div>
       <div id="notice" class="notice" role="alert"></div>
       <div id="hint" class="hint"></div>
     </section>

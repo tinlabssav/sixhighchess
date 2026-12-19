@@ -67,17 +67,35 @@ button { font: inherit; color: inherit; }
 .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .brand { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
 .wordmark {
-  margin: 0; font: 600 52px/0.95 var(--title); font-synthesis: none; letter-spacing: 0.03em; text-transform: uppercase;
+  margin: 0; font: 600 var(--title-size, 52px)/0.95 var(--title); font-synthesis: none; letter-spacing: 0.03em; text-transform: uppercase;
 }
 .tag { color: var(--muted); font-size: 13.5px; }
-.titlerow { display: flex; align-items: center; gap: 12px; min-width: 0; }
+/* The home button beside the title (every screen but the front page). It is centred on the title's capital letters, not
+   on the line box: the row aligns baselines, the button (no in-flow content, so its baseline is its bottom edge) sits on
+   the title's baseline and moves down by half its height minus half the cap height (`cap`, the title font's own cap
+   height; 0.344em is that height in Turrifex Title for browsers without the unit). So font metrics, a fallback font or
+   text scaling cannot move it off the letters, in any browser. The element is the 44 x 44 px tap target; the box drawn
+   (::before) and the icon are sized from the title's cap height. */
+.titlerow { display: flex; align-items: baseline; gap: 12px; min-width: 0; --title-size: 52px; }
 .homebtn {
-  display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: var(--r);
-  background: var(--panel); color: var(--ink); cursor: pointer; align-self: center;
+  position: relative; display: block; flex: none; align-self: baseline; width: 44px; height: 44px; margin: 0 -2px;
+  font: 600 var(--title-size)/1 var(--title); color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  top: calc(22px - 0.344em); top: calc(22px - 0.5cap);
+  margin-top: calc(0.344em - 22px); margin-top: calc(0.5cap - 22px); /* the shift takes no room above the title */
+  --hb: clamp(30px, 0.96em, 44px); --hb: clamp(30px, 1.4cap, 44px);
 }
-.homebtn:hover { border-color: var(--muted); color: #fff; }
-.homebtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.homebtn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.homebtn::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: var(--hb); height: var(--hb); transform: translate(-50%, -50%);
+  box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel);
+}
+.homebtn svg {
+  position: absolute; left: 50%; top: 50%; width: calc(var(--hb) * 0.6); height: calc(var(--hb) * 0.6); transform: translate(-50%, -50%);
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.homebtn:hover { color: #fff; }
+.homebtn:hover::before { border-color: var(--muted); }
+.homebtn:focus { outline: none; }
+.homebtn:focus-visible::before { outline: 2px solid var(--accent); outline-offset: 2px; }
 .app.home .homebtn { display: none; }
 .actions { display: flex; gap: 8px; }
 
@@ -100,7 +118,10 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .chip.w { background: var(--white); }
 .chip.none { background: transparent; }
 
-.boardwrap { position: relative; width: min(100%, calc(100vh - 200px), 760px); min-width: 300px; aspect-ratio: 1; }
+/* The board's size never follows a height change by itself (the address bar showing and hiding, the keyboard): heights come
+   from --stable-h (src/viewport.js: on touch devices it changes only with the width or the orientation), else from the
+   small viewport height (svh: the height with the browser's bars shown), else vh. */
+.boardwrap { position: relative; width: min(100%, calc(100vh - 200px), 760px); width: min(100%, calc(var(--stable-h, 100svh) - 200px), 760px); min-width: 300px; aspect-ratio: 1; }
 #board { width: 100%; height: 100%; }
 .board { overflow: visible; display: block; width: 100%; height: 100%; border-radius: var(--r); user-select: none; outline: 1px solid #000; box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.9); }
 .sq { fill: rgba(0, 0, 0, 0); stroke: rgba(0, 0, 0, 0.3); stroke-width: 1; }
@@ -158,8 +179,15 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .kingmsg.good { color: var(--good); }
 .kingmsg.bad { color: var(--bad); }
 
-.overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.7); overflow-y: auto; }
-.card { width: min(520px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 32px); overflow-y: auto; }
+/* Windows cover exactly the visible part of the screen (--vvh, --vvtop from window.visualViewport, src/viewport.js), so an
+   on-screen keyboard never hides the lower part of a window; without the script, the whole layout viewport. A card is
+   as tall as its content, at most the visible height, and scrolls rather than squeezing or clipping its content. */
+.overlay {
+  position: fixed; left: 0; right: 0; top: var(--vvtop, 0px); bottom: auto; height: var(--vvh, 100%); z-index: 10;
+  display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.7); overflow-y: auto;
+}
+.card { width: min(520px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; max-height: calc(var(--vvh, 100vh) - 32px); overflow-y: auto; }
+.card > :not(.ngbody) { flex-shrink: 0; }
 .card.wide { width: min(640px, 100%); }
 .card h2 { margin: 0; font: 600 30px/1 var(--title); letter-spacing: 0.04em; text-transform: uppercase; font-synthesis: none; }
 .card h3 { margin: 10px 0 2px; font: 600 15px var(--body); }
@@ -198,7 +226,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
   .boardwrap { width: min(100%, 100vw - 32px); min-width: 0; }
   .clock { font-size: 40px; }
   .app { padding: 12px 16px 20px; }
-  .wordmark { font-size: 40px; }
+  .titlerow { --title-size: 40px; }
   .top { align-items: flex-start; flex-direction: column; }
 }
 
@@ -221,6 +249,19 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .mv { border: 0; background: transparent; text-align: left; padding: 0 10px; font: 500 13px var(--mono); cursor: pointer; border-radius: 0; }
 .mv:hover { background: #292929; }
 .mv.cur { background: #3a3220; color: #fff; }
+/* who played each move (tester feedback): a small disk in the mover's colour before every move, and the move's chip
+   tinted lightly in that colour (move list, the phones' Moves strip, the analysis tree) */
+.mdisc { display: inline-block; flex: none; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; vertical-align: 0; background: var(--white); border: 1px solid var(--white-edge); }
+.mdisc.r { background: var(--red); border-color: #6f1b25; }
+.mv.by-r:not(.cur) { background: rgba(220, 74, 85, 0.09); }
+.mv.by-w:not(.cur) { background: rgba(248, 245, 238, 0.05); }
+.mv.by-r:not(.cur):hover { background: rgba(220, 74, 85, 0.18); }
+.mv.by-w:not(.cur):hover { background: rgba(248, 245, 238, 0.12); }
+.mv.cur.by-r { box-shadow: inset 3px 0 0 var(--red); }
+.mv.cur.by-w { box-shadow: inset 3px 0 0 var(--white); }
+.mrow .mv { display: flex; align-items: center; }
+.mtoggle .mcur { display: inline-flex; align-items: center; }
+.mtoggle .mcur .mdisc { margin-right: 4px; }
 /* analysis board (ANALYSIS.md): the move tree flows as text; each variation is an indented line in parentheses */
 .app.analysis .moves { height: 220px; padding: 6px 8px; }
 .atree { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 2px; line-height: 1.7; }
@@ -464,6 +505,18 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .pzhand.r .dots i.on { background: var(--red); border-color: #6f1b25; }
 .pzhand.w .dots i.on { background: var(--white); }
 .pzhand .rrow { flex: 1 1 100%; }
+/* which side the player plays (tester feedback): the panel tinted in that colour, with a stripe and the words "You play
+   Red"; the own row of disks in hand marked the same way. Subtle tints keep the text's contrast (light text on dark). */
+.pzyou { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 10px; border-left: 4px solid var(--white); border-radius: var(--r); background: rgba(248, 245, 238, 0.09); font-size: 15px; }
+.pzyou.r { border-left-color: var(--red); background: rgba(220, 74, 85, 0.16); }
+.pzyou .disc { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--white-edge); background: var(--white); flex: none; }
+.pzyou.r .disc { background: var(--red); border-color: #6f1b25; }
+.puzzlepanel.side-r, .puzzlepanel.side-w { border: 1px solid var(--line); border-left: 4px solid var(--white); border-radius: var(--r); padding: 10px 12px; background: linear-gradient(rgba(248, 245, 238, 0.045), rgba(248, 245, 238, 0.045)), var(--panel); }
+.puzzlepanel.side-r { border-left-color: var(--red); background: linear-gradient(rgba(220, 74, 85, 0.08), rgba(220, 74, 85, 0.08)), var(--panel); }
+.pzhands .pzyou { display: none; } /* desktop: said in the panel above; phones: in the panel under the board (below) */
+.pzhand.mine { padding: 3px 6px 3px 6px; margin-left: -6px; border-left: 3px solid var(--white); background: rgba(248, 245, 238, 0.07); border-radius: var(--r); }
+.pzhand.r.mine { border-left-color: var(--red); background: rgba(220, 74, 85, 0.12); }
+.pzhand .stag.you { font-size: 12px; color: var(--ink); border: 1px solid var(--muted); border-radius: 9px; padding: 0 7px; }
 .pzhand .disc { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--white-edge); background: var(--white); }
 .pzhand.r .disc { background: var(--red); border-color: #6f1b25; }
 
@@ -509,6 +562,23 @@ label.stacked { display: block; margin: 12px 0 6px; }
   .ngbody { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .nglabel { margin-top: 8px; }
 }
+
+/* Puzzles: the result bar under the board after "View board" (the result card is shown once; this row keeps its actions) */
+.resultbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; width: 100%; max-width: max(300px, min(calc(var(--stable-h, 100vh) - 200px), 760px)); padding: 6px 8px 6px 10px;
+  background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: var(--r);
+}
+.resultbar[hidden] { display: none; }
+.resultbar.r { border-left-color: var(--red); }
+.resultbar.w { border-left-color: var(--white); }
+.rbtext { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.rbtext strong { font: 600 16px var(--body); }
+.rbsub { color: var(--muted); font-size: 14px; }
+.rbbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.rbbtns button { border: 1px solid var(--line); background: var(--panel-2); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }
+.rbbtns button:hover { border-color: var(--muted); }
+.rbbtns button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.app.pzover .mactions:empty { display: none; }
 
 /* Puzzles: the small waiting sign while the opponent's answer to a wrong move is worked out (over half a second) */
 .spinner { align-self: center; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted); border-top-color: transparent; animation: spin 0.8s linear infinite; }
@@ -566,11 +636,9 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   /* header: title and credit line, one menu button for Lobby, Settings and Rules */
   .top { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; position: relative; }
   .brand { flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; }
-  .wordmark { font-size: 32px; }
+  .titlerow { --title-size: 32px; gap: 6px; }
   .wordmark a { display: inline-block; min-height: 44px; line-height: 44px; }
   .tag { font-size: 14px; margin-top: -6px; }
-  .titlerow { gap: 8px; }
-  .homebtn { width: 44px; height: 44px; }
   .menubtn { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); cursor: pointer; }
   .menubtn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .actions {
@@ -591,7 +659,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .movespanel { order: 5; }
   #hint { order: 6; }
   .homepanel { order: 1; }
-  .boardwrap { justify-self: center; min-width: 0; width: min(100%, max(220px, calc(100vh - 296px))); width: min(100%, max(220px, calc(100dvh - 296px))); }
+  .boardwrap { justify-self: center; min-width: 0; width: min(100%, max(220px, calc(100vh - 296px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 296px))); }
   .status { min-height: 24px; font-size: 16px; line-height: 1.3; }
   .status strong { font-size: 16px; }
   .status .evt { font-size: 14px; }
@@ -652,7 +720,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .enginepanel:not(.open) .eline { border-top: 0; padding: 0; }
   .pvm { min-height: 44px; min-width: 44px; padding: 0 6px; font-size: 14px; }
   .engn { min-width: 44px; min-height: 44px; }
-  .app.analysis .boardwrap { width: min(100%, max(220px, calc(100vh - 380px))); width: min(100%, max(220px, calc(100dvh - 380px))); }
+  .app.analysis .boardwrap { width: min(100%, max(220px, calc(100vh - 380px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 380px))); }
   .atree .mv { min-height: 44px; padding: 0 8px; font-size: 15px; }
   .atree { line-height: 2.4; }
   .mactions .anact { min-height: 44px; }
@@ -675,9 +743,9 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .mv { font-size: 15px; }
 
   /* result card and the waiting screen: a sheet at the bottom of the screen over the dimmed page */
-  .banner { position: fixed; inset: 0; z-index: 8; place-items: end stretch; padding: 0; border-radius: 0; background: rgba(0, 0, 0, 0.55); }
+  .banner { position: fixed; inset: 0; top: var(--vvtop, 0px); bottom: auto; height: var(--vvh, 100%); z-index: 8; place-items: end stretch; padding: 0; border-radius: 0; background: rgba(0, 0, 0, 0.55); }
   .bcard, .bcard.wait {
-    max-width: none; width: 100%; max-height: 88dvh; overflow-y: auto; border-bottom: 0;
+    max-width: none; width: 100%; max-height: 88dvh; max-height: calc(var(--vvh, 100dvh) * 0.88); overflow-y: auto; border-bottom: 0;
     padding: 18px max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
   .brow button, .linkrow button { min-height: 44px; }
@@ -685,7 +753,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   /* windows: full-width sheets from the bottom; their body scrolls, the title row stays */
   .overlay { place-items: end stretch; padding: max(10px, env(safe-area-inset-top)) 0 0; }
   .card, .card.wide, .card.small, .card.ngcard {
-    width: 100%; max-height: calc(100dvh - max(10px, env(safe-area-inset-top))); gap: 12px; border-bottom: 0;
+    width: 100%; max-height: calc(100dvh - max(10px, env(safe-area-inset-top))); max-height: calc(var(--vvh, 100dvh) - max(10px, env(safe-area-inset-top)));
+    gap: 12px; border-bottom: 0; overscroll-behavior: contain;
     padding: 0 max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
   .card > :first-child { margin-top: 0; }
@@ -727,11 +796,21 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   /* puzzles: the task is in the status line; difficulty and progress go below the board and its buttons */
   .app.puzzle #side-top { display: contents; }
   .app.puzzle .puzzlepanel .nameline { display: none; }
+  .app.puzzle .puzzlepanel > .pzyou { display: none; }
+  .pzhands .pzyou { display: flex; }
+  .pzhands.side-r, .pzhands.side-w { border: 1px solid var(--line); border-left: 4px solid var(--white); border-radius: var(--r); padding: 6px 8px; background: linear-gradient(rgba(248, 245, 238, 0.045), rgba(248, 245, 238, 0.045)), var(--panel); }
+  .pzhands.side-r { border-left-color: var(--red); background: linear-gradient(rgba(220, 74, 85, 0.08), rgba(220, 74, 85, 0.08)), var(--panel); }
+  .pzhands .pzyou { background: none; border-left: 0; padding: 2px 0 4px; }
+  .pzhand.mine { margin-left: 0; }
   .app.puzzle .pzbands { order: 7; }
   .app.puzzle .pzprog, .app.puzzle .pznote { order: 8; }
   .app.puzzle #side-bottom { order: 6; }
   .app.puzzle #hint { order: 9; }
   .app.puzzle .mnav { display: none; }
+  .app.puzzle.pzover .mnav { display: flex; } /* over: step through the moves (the actions are in the result bar) */
+  .resultbar { order: 3; max-width: none; padding: 4px 4px 4px 10px; }
+  .rbbtns { margin-left: 0; width: 100%; }
+  .rbbtns button { flex: 1 1 auto; }
   .app.puzzle .mactions { border-left: 0; justify-content: stretch; gap: 6px; padding: 2px; }
   .app.puzzle .mactions button { flex: 1 1 auto; border: 1px solid var(--line); color: var(--ink); }
   .app.puzzle .mactions button.primary { background: var(--ink); color: var(--bg); }
@@ -750,11 +829,11 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 @media (orientation: landscape) and (max-height: 499.98px) and (max-width: 1099.98px) {
   .app { gap: 4px; padding-top: max(2px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
   .brand { flex-direction: row; align-items: baseline; gap: 12px; }
-  .wordmark { font-size: 28px; }
+  .titlerow { --title-size: 28px; }
   .tag { margin-top: 0; }
   .stage { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; row-gap: 6px; align-items: start; align-content: start; }
   .stage > * , .boardcol > *, .rightcol > * { grid-column: 2; }
-  .boardwrap { grid-column: 1; grid-row: 1 / span 9; align-self: start; width: max(200px, calc(100vh - 66px)); width: max(200px, calc(100dvh - 66px)); }
+  .boardwrap { grid-column: 1; grid-row: 1 / span 9; align-self: start; width: max(200px, calc(100vh - 66px)); width: max(200px, calc(var(--stable-h, 100svh) - 66px)); }
   .app.home .homepanel { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
   .app.home .stage { grid-template-columns: minmax(0, 1fr); }
   .stepbar { justify-content: flex-start; }
@@ -801,6 +880,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
         <button type="button" id="step-up" class="stepbtn" data-i18n-title="step.more">+</button>
         <button type="button" id="step-cancel" class="stepcancel" data-i18n="step.cancel">Put down</button>
       </div>
+      <!-- puzzles: after "View board", the result and its actions in one row under the board (not over it) -->
+      <div id="resultbar" class="resultbar" role="group" data-i18n-aria="pz.resultAria" hidden></div>
       <div id="notice" class="notice" role="alert"></div>
       <div id="hint" class="hint"></div>
     </section>
@@ -2249,6 +2330,11 @@ const STRINGS = {
     'pz.showing': 'Showing the solution…',
     'pz.shown': 'Solution shown',
     'pz.shownSub': 'This puzzle does not count as solved. Try it again later, or go on to the next one.',
+    'pz.showResult': 'Show result',
+    'pz.resultAria': 'Puzzle result',
+    'pz.youPlay.r': 'You play Red',
+    'pz.youPlay.w': 'You play White',
+    'pz.you': 'You',
     'pz.allSolved': 'You have solved every puzzle of this difficulty; they come round again.',
     'pz.loading': 'Loading puzzles…',
     'pz.none': 'No puzzles are available.',
@@ -2532,6 +2618,10 @@ const STRINGS = {
     'notice.noMoves': 'No legal moves from {sq} right now.',
     'mv.title.r': 'Red, move {n}',
     'mv.title.w': 'White, move {n}',
+    'mv.title.you': 'You, move {n}',
+    'mv.title.computer': 'Computer, move {n}',
+    'mv.you': 'You',
+    'mv.computer': 'Computer',
     'err.GAME_OVER': 'The game is over.',
     'err.MALFORMED': 'That move is not valid.',
     'err.SQUARE_OCCUPIED': 'That square is not empty.',
@@ -2788,6 +2878,11 @@ const STRINGS = {
     'pz.showing': 'A megoldás lejátszása…',
     'pz.shown': 'Megoldás megmutatva',
     'pz.shownSub': 'Ez a feladvány nem számít megoldottnak. Próbáld meg később újra, vagy lépj tovább a következőre.',
+    'pz.showResult': 'Eredmény mutatása',
+    'pz.resultAria': 'A feladvány eredménye',
+    'pz.youPlay.r': 'Te vagy a Piros',
+    'pz.youPlay.w': 'Te vagy a Fehér',
+    'pz.you': 'Te',
     'pz.allSolved': 'Ennek a nehézségnek minden feladványát megoldottad; most elölről jönnek.',
     'pz.loading': 'Feladványok betöltése…',
     'pz.none': 'Nincs elérhető feladvány.',
@@ -3071,6 +3166,10 @@ const STRINGS = {
     'notice.noMoves': 'A(z) {sq} mezőről most nincs szabályos lépés.',
     'mv.title.r': 'Piros, {n}. lépés',
     'mv.title.w': 'Fehér, {n}. lépés',
+    'mv.title.you': 'Te, {n}. lépés',
+    'mv.title.computer': 'Számítógép, {n}. lépés',
+    'mv.you': 'Te',
+    'mv.computer': 'Számítógép',
     'err.GAME_OVER': 'A játék véget ért.',
     'err.MALFORMED': 'Érvénytelen lépés.',
     'err.SQUARE_OCCUPIED': 'Ez a mező nem üres.',
@@ -3327,6 +3426,11 @@ const STRINGS = {
     'pz.showing': 'Die Lösung wird gezeigt …',
     'pz.shown': 'Lösung gezeigt',
     'pz.shownSub': 'Dieses Rätsel zählt nicht als gelöst. Versuche es später noch einmal oder gehe zum nächsten.',
+    'pz.showResult': 'Ergebnis zeigen',
+    'pz.resultAria': 'Ergebnis des Rätsels',
+    'pz.youPlay.r': 'Du spielst Rot',
+    'pz.youPlay.w': 'Du spielst Weiß',
+    'pz.you': 'Du',
     'pz.allSolved': 'Du hast alle Rätsel dieser Schwierigkeit gelöst; sie kommen jetzt von vorn.',
     'pz.loading': 'Rätsel werden geladen …',
     'pz.none': 'Es sind keine Rätsel verfügbar.',
@@ -3610,6 +3714,10 @@ const STRINGS = {
     'notice.noMoves': 'Von {sq} aus ist gerade kein Zug möglich.',
     'mv.title.r': 'Rot, Zug {n}',
     'mv.title.w': 'Weiß, Zug {n}',
+    'mv.title.you': 'Du, Zug {n}',
+    'mv.title.computer': 'Computer, Zug {n}',
+    'mv.you': 'Du',
+    'mv.computer': 'Computer',
     'err.GAME_OVER': 'Das Spiel ist beendet.',
     'err.MALFORMED': 'Dieser Zug ist ungültig.',
     'err.SQUARE_OCCUPIED': 'Dieses Feld ist nicht leer.',
@@ -3866,6 +3974,11 @@ const STRINGS = {
     'pz.showing': 'La solution est jouée…',
     'pz.shown': 'Solution montrée',
     'pz.shownSub': 'Ce problème ne compte pas comme résolu. Réessayez plus tard ou passez au suivant.',
+    'pz.showResult': 'Voir le résultat',
+    'pz.resultAria': 'Résultat du problème',
+    'pz.youPlay.r': 'Vous jouez Rouge',
+    'pz.youPlay.w': 'Vous jouez Blanc',
+    'pz.you': 'Vous',
     'pz.allSolved': 'Vous avez résolu tous les problèmes de cette difficulté ; ils recommencent.',
     'pz.loading': 'Chargement des problèmes…',
     'pz.none': 'Aucun problème n’est disponible.',
@@ -4149,6 +4262,10 @@ const STRINGS = {
     'notice.noMoves': 'Aucun coup possible depuis {sq} pour le moment.',
     'mv.title.r': 'Rouge, coup {n}',
     'mv.title.w': 'Blanc, coup {n}',
+    'mv.title.you': 'Vous, coup {n}',
+    'mv.title.computer': 'Ordinateur, coup {n}',
+    'mv.you': 'Vous',
+    'mv.computer': 'Ordinateur',
     'err.GAME_OVER': 'La partie est terminée.',
     'err.MALFORMED': 'Ce coup n\'est pas valide.',
     'err.SQUARE_OCCUPIED': 'Cette case n\'est pas vide.',
@@ -4405,6 +4522,11 @@ const STRINGS = {
     'pz.showing': 'Показываем решение…',
     'pz.shown': 'Решение показано',
     'pz.shownSub': 'Эта задача не засчитана как решённая. Попробуйте её позже или переходите к следующей.',
+    'pz.showResult': 'Показать результат',
+    'pz.resultAria': 'Результат задачи',
+    'pz.youPlay.r': 'Вы играете за красных',
+    'pz.youPlay.w': 'Вы играете за белых',
+    'pz.you': 'Вы',
     'pz.allSolved': 'Вы решили все задачи этой сложности; они пойдут по второму кругу.',
     'pz.loading': 'Загрузка задач…',
     'pz.none': 'Задач нет.',
@@ -4688,6 +4810,10 @@ const STRINGS = {
     'notice.noMoves': 'С поля {sq} сейчас нет допустимых ходов.',
     'mv.title.r': 'Красные, ход {n}',
     'mv.title.w': 'Белые, ход {n}',
+    'mv.title.you': 'Вы, ход {n}',
+    'mv.title.computer': 'Компьютер, ход {n}',
+    'mv.you': 'Вы',
+    'mv.computer': 'Компьютер',
     'err.GAME_OVER': 'Игра окончена.',
     'err.MALFORMED': 'Недопустимый ход.',
     'err.SQUARE_OCCUPIED': 'Эта клетка не пуста.',
@@ -4944,6 +5070,11 @@ const STRINGS = {
     'pz.showing': 'Mostrando la solución…',
     'pz.shown': 'Solución mostrada',
     'pz.shownSub': 'Este problema no cuenta como resuelto. Vuelve a intentarlo más tarde o pasa al siguiente.',
+    'pz.showResult': 'Ver resultado',
+    'pz.resultAria': 'Resultado del problema',
+    'pz.youPlay.r': 'Juegas con las rojas',
+    'pz.youPlay.w': 'Juegas con las blancas',
+    'pz.you': 'Tú',
     'pz.allSolved': 'Has resuelto todos los problemas de esta dificultad; vuelven a empezar.',
     'pz.loading': 'Cargando problemas…',
     'pz.none': 'No hay problemas disponibles.',
@@ -5227,6 +5358,10 @@ const STRINGS = {
     'notice.noMoves': 'Ahora mismo no hay jugadas legales desde {sq}.',
     'mv.title.r': 'Rojas, jugada {n}',
     'mv.title.w': 'Blancas, jugada {n}',
+    'mv.title.you': 'Tú, jugada {n}',
+    'mv.title.computer': 'Ordenador, jugada {n}',
+    'mv.you': 'Tú',
+    'mv.computer': 'Ordenador',
     'err.GAME_OVER': 'La partida ha terminado.',
     'err.MALFORMED': 'Esa jugada no es válida.',
     'err.SQUARE_OCCUPIED': 'Esa casilla no está vacía.',
@@ -11447,6 +11582,91 @@ function puzzleSocialRenderBoard(container, board, opts) {
   if (board.me && !board.me.shown) container.appendChild(puzzleSocialEl('p', 'small muted', t('lb.hiddenNote')));
 }
 
+// The visible part of the screen, for windows and bottom sheets that hold a text field (tester feedback, December
+// 2026). On phones the on-screen keyboard either shrinks the layout viewport ("resizes-content", older Firefox for
+// Android) or only the visual viewport ("resizes-visual", Chrome for Android and Safari): then a sheet fixed to the
+// bottom of the layout viewport stays behind the keyboard. 100dvh does not follow the keyboard in either mode.
+// So the page keeps two custom properties on <html>, from window.visualViewport:
+//   --vvh    the visible height in CSS px     --vvtop  how far the visible part is scrolled down the layout viewport
+// The CSS places every window (.overlay) on exactly that area and caps the window (.card) at its height; the card's
+// height otherwise comes from its content, and it scrolls instead of clipping. After every change (keyboard shown or
+// hidden, rotation, focus moving in or out of a field) the focused field is scrolled into view inside its card.
+// Pinch zoom (scale > 1) is ignored: then the layout viewport is used, as without the API.
+// It also keeps --stable-h, the height the board is sized from (stableHeight below).
+
+/** The visible area from a visualViewport-like object and the window size: {height, top} in CSS px. */
+function visibleArea(vv, innerHeight) {
+  if (!vv || !(vv.height > 0) || (vv.scale && vv.scale > 1.01)) return { height: innerHeight, top: 0 };
+  return { height: vv.height, top: Math.max(0, vv.offsetTop || 0) };
+}
+
+/** Scrolls the card holding the focused field so that the field is visible (below a sticky title row). */
+function revealFocused(doc) {
+  const el = doc.activeElement;
+  if (!el || !el.matches || !el.matches('input, textarea, select')) return;
+  const card = el.closest('.overlay .card');
+  if (!card || card.scrollHeight <= card.clientHeight) return;
+  const c = card.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  const head = card.querySelector('.cardhead');
+  const headH = head && getComputedStyle(head).position === 'sticky' ? head.getBoundingClientRect().height : 0;
+  if (r.top < c.top + headH) card.scrollTop -= c.top + headH - r.top + 8;
+  else if (r.bottom > c.bottom) card.scrollTop += r.bottom - c.bottom + 8;
+}
+
+/**
+ * The height the board is sized from (--stable-h). On touch devices it changes only when the width or the orientation
+ * changes: the address bar showing and hiding while scrolling, or the keyboard, change only the height and are ignored,
+ * so the board never jumps. With a mouse (a desktop window being resized) it follows the height.
+ * prev and now are {w, h, landscape}; returns the one to use.
+ */
+function stableHeight(prev, now, touch) {
+  if (!prev || !touch || now.w !== prev.w || now.landscape !== prev.landscape) return now;
+  return prev;
+}
+
+/** Starts keeping --vvh, --vvtop and --stable-h up to date. */
+function watchViewport(win, doc) {
+  const root = doc.documentElement;
+  let frame = 0;
+  let stable = null;
+  const touch = () => Boolean((win.matchMedia && win.matchMedia('(pointer: coarse)').matches) || (win.navigator && win.navigator.maxTouchPoints > 0));
+  const orientation = () => {
+    const o = win.screen && win.screen.orientation && win.screen.orientation.type;
+    return o ? o.startsWith('landscape') : win.innerWidth > win.innerHeight; // the device's, not the window's shape
+  };
+  const apply = () => {
+    frame = 0;
+    const next = stableHeight(stable, { w: win.innerWidth, h: win.innerHeight, landscape: orientation() }, touch());
+    if (next !== stable) {
+      stable = next;
+      root.style.setProperty('--stable-h', `${stable.h}px`);
+    }
+    const a = visibleArea(win.visualViewport, win.innerHeight);
+    root.style.setProperty('--vvh', `${Math.round(a.height * 100) / 100}px`);
+    root.style.setProperty('--vvtop', `${Math.round(a.top * 100) / 100}px`);
+    revealFocused(doc);
+  };
+  const schedule = () => {
+    if (!frame) frame = win.requestAnimationFrame(apply);
+  };
+  // the keyboard opens and closes with an animation, and some browsers report the end late: look again after it
+  const settle = () => {
+    schedule();
+    setTimeout(schedule, 250);
+    setTimeout(schedule, 600);
+  };
+  if (win.visualViewport) {
+    win.visualViewport.addEventListener('resize', schedule);
+    win.visualViewport.addEventListener('scroll', schedule);
+  }
+  win.addEventListener('resize', schedule);
+  win.addEventListener('orientationchange', settle);
+  doc.addEventListener('focusin', settle);
+  doc.addEventListener('focusout', settle);
+  apply();
+}
+
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -11595,6 +11815,22 @@ const playerName = (c) => {
   if (vsBot()) return c === session.bot ? botName(session.level) : colourName(c);
   return (showsNames() && session && session.names && session.names[c]) || colourName(c);
 };
+/**
+ * Who made the moves of colour c, when the page knows it: 'you' or 'computer' in a game against the computer (and on the
+ * analysis board opened from one), otherwise null (the colour says it).
+ */
+function moverWho(c) {
+  const bot = vsBot() ? session : analysisView && analysisView.source === 'computer' && analysisView.prev && analysisView.prev.session.vsBot ? analysisView.prev.session : null;
+  if (!bot) return null;
+  return c === bot.bot ? 'computer' : 'you';
+}
+/** A move's label for tooltips and screen readers: "Red, move 3", or "You, move 3" / "Computer, move 3". */
+const moveTitle = (c, n) => {
+  const who = moverWho(c);
+  return who ? t('mv.title.' + who, { n }) : t('mv.title.' + c, { n });
+};
+/** The mover's colour as a small disk before a move (move list, Moves strip, analysis tree). */
+const moverDisc = (c) => `<span class="mdisc ${c === 'w' ? 'w' : 'r'}" aria-hidden="true"></span>`;
 /** Placeholder for a player's name in HTML that is built as a string; fillNames() puts the name in as text. */
 const nameSlot = (c) => `<bdi class="pname" data-c="${c === 'w' ? 'w' : 'r'}"></bdi>`;
 /** Fills every name placeholder under `root` with the name, as text (never HTML). */
@@ -12361,12 +12597,12 @@ function renderAnalysisMoves() {
     } else {
       const num = analysisMoveNumber(it, fresh);
       fresh = false;
-      const cls = ['mv', 'amv'];
+      const cls = ['mv', 'amv', 'by-' + it.player];
       if (it.id === tree.current) cls.push('cur');
       if (!it.game) cls.push('var');
       html +=
         (num ? `<span class="anum">${num}</span>` : '') +
-        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${t('mv.title.' + it.player, { n: it.depth })}">${showNotation(it.notation)}</button>`;
+        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${escapeAttr(moveTitle(it.player, it.depth))}">${moverDisc(it.player)}${showNotation(it.notation)}</button>`;
     }
   }
   html += '</div>';
@@ -13284,7 +13520,9 @@ function startPuzzle(p, note = '', { intro = true } = {}) {
   clearTimeout(puzzleView && puzzleView.timer);
   cancelRefute();
   session = new PuzzleSession(p);
-  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null };
+  // card: the result card's state once the puzzle is over: 'auto' (shown once, when it ends), 'closed' (View board: the
+  // compact result bar under the board instead, also while stepping through the moves), 'open' (reopened from the bar)
+  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto' };
   const animate = intro && !reducedMotion() && session.startIntro(); // before subscribe: no render yet
   if (animate) puzzleView.timer = setTimeout(puzzleIntroMove, PUZZLE_INTRO_WAIT_MS);
   else puzzleResultOpened(p);
@@ -13428,6 +13666,7 @@ function cancelRefute() {
 function puzzleTryAgain() {
   cancelRefute();
   clearTimeout(puzzleView.timer);
+  puzzleView.card = 'auto';
   setNotice('');
   pulsePly = -1;
   session.restart();
@@ -13549,9 +13788,12 @@ function renderPuzzlePanel() {
   const bands = PUZZLE_BANDS.map(
     (b) => `<label><input type="radio" name="pzband" value="${b}"${b === pr.band ? ' checked' : ''}><span>${t('pz.band.' + b)}</span></label>`,
   ).join('');
-  top.className = `pside puzzlepanel ${session.intro === 'before' ? session.state.turn : p.side}`;
+  // which side the player plays: the panel is tinted in that colour with a stripe, and says it in words ("You play Red");
+  // the player's own row of disks in hand matches. The side is not a hint: the status line says whose turn it is anyway.
+  const you = `<p class="pzyou ${p.side}"><span class="disc"></span><b>${t('pz.youPlay.' + p.side)}</b></p>`;
+  top.className = `pside puzzlepanel side-${p.side} ${session.intro === 'before' ? session.state.turn : p.side}`;
   top.innerHTML =
-    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` +
+    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you +
     `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>` +
     `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>` +
     (puzzleView.resetAsk
@@ -13564,19 +13806,19 @@ function renderPuzzlePanel() {
     (puzzleView.allSolved ? `<p class="pznote small">${t('pz.allSolved')}</p>` : '');
   // the disks in hand of both colours (whether a disk can be placed matters), the puzzle's side first
   const hands = [p.side, otherColor(p.side)]
-    .map((c) => `<div class="pzhand ${c}"><span class="disc"></span><b>${colourName(c)}</b>${reserveHtml(c)}</div>`)
+    .map((c) => `<div class="pzhand ${c}${c === p.side ? ' mine' : ''}"><span class="disc"></span><b>${colourName(c)}</b>${c === p.side ? `<small class="stag you">${t('pz.you')}</small>` : ''}${reserveHtml(c)}</div>`)
     .join('');
   if (!puzzleView.review) {
-    bottom.className = 'pside pzhands';
-    bottom.innerHTML = hands + '<div class="pzstats" id="pzstats" aria-live="polite"></div>';
+    bottom.className = `pside pzhands side-${p.side}`;
+    bottom.innerHTML = you + hands + '<div class="pzstats" id="pzstats" aria-live="polite"></div>';
     renderPuzzleStats();
     return;
   }
   const bad = Boolean(pr.bad[p.id]);
   const nBad = Object.keys(pr.bad).length;
   const kind = p.type === 'win' ? `win ${p.n}` : `defend ${p.m}`;
-  bottom.className = 'pside pzhands';
-  bottom.innerHTML = hands +
+  bottom.className = `pside pzhands side-${p.side}`;
+  bottom.innerHTML = you + hands +
     `<div class="pzreview"><div class="nameline"><b>${t('pz.review')}</b><small class="stag">${escapeAttr(p.id)}</small></div>` +
     `<p class="small">${t('pz.review.solution')} <code>${p.line.map((m) => escapeAttr(showNotation(m))).join(' ')}</code></p>` +
     `<p class="small muted">${escapeAttr(kind)} · ${t('pz.band.' + p.band)} · level ${p.level === null || p.level === undefined ? '-' : p.level} · ${escapeAttr(p.source || '')}</p>` +
@@ -13589,6 +13831,12 @@ function renderPuzzlePanel() {
 function renderPuzzleActions() {
   const el = byId('mactions');
   const s = session;
+  if (puzzleOver(s)) {
+    // over: Next, Try again, Analyze and the leaderboard are on the result card or the result bar under the board; the
+    // move panel keeps only the step buttons (on phones too: .app.pzover shows them, CSS)
+    el.innerHTML = '';
+    return;
+  }
   const playing = s.phase === 'play' || s.phase === 'wrong' || s.phase === 'reply' || s.phase === 'refuted';
   // one button for both hint steps: "Hint" (the goal), then "Second hint" (the tower to move; after a wrong move it
   // first goes back to the position before it)
@@ -13628,23 +13876,48 @@ function puzzleRefutedKey(r) {
   return r && r.unknown ? 'pz.unknown' : 'pz.wrong';
 }
 
+/** Solved, or the solution shown to its end: the result card (once) or the result bar. */
+const puzzleOver = (s) => Boolean(s.solved || (s.phase === 'shown' && !s.revealMore));
+
+/**
+ * The puzzle's result: when the puzzle ends, the result card over the board, once. "View board" closes it for good (for
+ * this puzzle, until Try again): the compact result bar under the board then holds the same actions (Next, Try again,
+ * Analyze this position, Leaderboard) and "Show result" to reopen the card. Stepping through the moves changes neither.
+ */
 function renderPuzzleBanner() {
   const el = byId('banner');
+  const bar = byId('resultbar');
   const s = session;
-  if (!(s.solved || (s.phase === 'shown' && !s.revealMore)) || dismissedBannerPly === s.state.plies) {
-    el.hidden = true;
-    return;
-  }
-  el.hidden = false;
+  const over = puzzleOver(s);
+  document.querySelector('.app').classList.toggle('pzover', over);
+  const card = over && puzzleView.card !== 'closed';
+  el.hidden = !card;
+  bar.hidden = !over || card;
+  if (!over) return;
   const title = s.solved ? t('pz.solved') : t('pz.shown');
   const sub = s.solved ? t(s.firstTry ? 'pz.solvedFirst' : 'pz.solvedSub') : t('pz.shownSub');
-  el.innerHTML =
-    `<div class="bcard ${s.solved ? s.puzzle.side : 'draw'}"><h2>${title}</h2><p>${sub}</p>` +
-    `<div class="brow"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
-    `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" id="bn-view">${t('btn.view')}</button></div>` +
-    (canAnalyze() ? `<div class="brow"><button type="button" data-pz="analyze">${t('an.puzzle')}</button></div>` : '') +
-    (onlineAvailable() ? `<p class="small"><button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button></p>` : '') +
-    `</div>`;
+  const tone = s.solved ? s.puzzle.side : 'draw';
+  const analyze = canAnalyze() ? `<button type="button" data-pz="analyze">${t('an.puzzle')}</button>` : '';
+  const board = onlineAvailable() ? `<button type="button" data-pz="leaderboard">${t('btn.leaderboard')}</button>` : '';
+  if (card) {
+    el.innerHTML =
+      `<div class="bcard ${tone}"><h2>${title}</h2><p>${sub}</p>` +
+      `<div class="brow"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
+      `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" data-pz="view">${t('btn.view')}</button></div>` +
+      (analyze ? `<div class="brow">${analyze}</div>` : '') +
+      (board ? `<p class="small"><button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button></p>` : '') +
+      `</div>`;
+    bar.innerHTML = '';
+    return;
+  }
+  el.innerHTML = '';
+  bar.className = `resultbar ${tone}`;
+  bar.innerHTML =
+    `<p class="rbtext"><span class="chip ${s.solved ? s.puzzle.side : 'none'}"></span><strong>${title}</strong>` +
+    (s.solved && s.firstTry ? `<span class="rbsub">${t('pz.solvedFirst')}</span>` : '') + `</p>` +
+    `<div class="rbbtns"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
+    `<button type="button" data-pz="retry">${t('btn.retry')}</button>${analyze}${board}` +
+    `<button type="button" data-pz="card">${t('pz.showResult')}</button></div>`;
 }
 
 function onPuzzleClick(b) {
@@ -13666,6 +13939,13 @@ function onPuzzleClick(b) {
   else if (what === 'export') puzzleExportMarks();
   else if (what === 'leaderboard') openLeaderboard();
   else if (what === 'analyze') analyzeCurrent();
+  else if (what === 'view' || what === 'card') {
+    puzzleView.card = what === 'view' ? 'closed' : 'open';
+    renderPuzzleBanner();
+    renderActions();
+    const next = document.querySelector(what === 'view' ? '#resultbar [data-pz="card"]' : '#banner [data-pz="view"]');
+    if (next && document.activeElement && document.activeElement.closest('#banner, #resultbar') === null) next.focus({ preventScroll: true });
+  }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -13935,6 +14215,7 @@ function render() {
   if (homeView) {
     // the front page: the board is decoration; the status line, the square line and the game panels are hidden (CSS)
     byId('banner').hidden = true;
+    byId('resultbar').hidden = true;
     byId('notice').textContent = noticeText;
     return;
   }
@@ -13977,7 +14258,13 @@ function renderMovesSheet() {
   btn.setAttribute('aria-expanded', String(open));
   const i = session && session.state ? session.index : 0;
   const m = i > 0 && session.moves[i - 1];
-  byId('mcur').textContent = m ? `${Math.ceil(i / 2)}. ${showNotation(m.notation)}` : '';
+  // the move shown, with its mover's colour; against the computer the label above it says who: "You" or "Computer"
+  const who = m && moverWho(m.player);
+  btn.querySelector('.mlabel').textContent = who ? t('mv.' + who) : t('btn.moves');
+  btn.classList.toggle('by-r', Boolean(m) && m.player === 'r');
+  btn.classList.toggle('by-w', Boolean(m) && m.player === 'w');
+  byId('mcur').innerHTML = m ? `${moverDisc(m.player)}${Math.ceil(i / 2)}. ${escapeAttr(showNotation(m.notation))}` : '';
+  btn.setAttribute('aria-label', m ? `${t('btn.moves')}: ${moveTitle(m.player, i)}, ${m.notation}` : t('btn.moves'));
 }
 
 function setMovesSheet(open) {
@@ -14387,8 +14674,10 @@ function renderMoves() {
   if (analysisView) return renderAnalysisMoves();
   const el = byId('moves');
   const moves = session.moves;
-  const cell = (i) =>
-    `<button type="button" class="mv${session.index === i + 1 ? ' cur' : ''}" data-i="${i + 1}" title="${t('mv.title.' + moves[i].player, { n: i + 1 })}">${showNotation(moves[i].notation)}</button>`;
+  const cell = (i) => {
+    const title = escapeAttr(moveTitle(moves[i].player, i + 1));
+    return `<button type="button" class="mv by-${moves[i].player}${session.index === i + 1 ? ' cur' : ''}" data-i="${i + 1}" title="${title}" aria-label="${title}: ${escapeAttr(moves[i].notation)}">${moverDisc(moves[i].player)}${showNotation(moves[i].notation)}</button>`;
+  };
   let html = '';
   for (let i = 0; i < moves.length; i += 2) {
     html += `<div class="mrow"><span class="n">${i / 2 + 1}</span>${cell(i)}${i + 1 < moves.length ? cell(i + 1) : '<span></span>'}</div>`;
@@ -14632,6 +14921,8 @@ function renderNav() {
 
 function renderBanner() {
   if (puzzleView) return renderPuzzleBanner();
+  byId('resultbar').hidden = true;
+  document.querySelector('.app').classList.remove('pzover');
   const el = byId('banner');
   if (analysisView) {
     el.hidden = true; // the analysis board has no result card: the game's result is in the line above the board
@@ -15217,6 +15508,7 @@ function boot(data) {
   settings = loadSettings();
   setLanguage(settings.language);
   bindEvents();
+  watchViewport(window, document); // --vvh / --vvtop: windows follow the visible part of the screen (keyboard)
   setInterval(() => {
     if (!session) return;
     if (online) updateClaim();

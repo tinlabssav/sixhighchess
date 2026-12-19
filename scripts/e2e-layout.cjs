@@ -1,0 +1,479 @@
+// Layout-stability, keyboard and clarity checks in three browser engines (tester feedback, December 2026).
+// Not part of `npm test` (needs browsers). Serves dist/ itself, so no local Worker is needed:
+//   once:  npm install --no-save playwright && npx playwright install chromium firefox webkit
+//   then:  node build.mjs && npm run test:e2e:layout
+//          ENGINES=firefox,webkit   only some engines      PROJECTS=phone   only the phone (or desktop) projects
+//          ONLY=home,sheet          only some checks       ENGINES_REQUIRED=1  fail instead of skipping a missing engine
+// Projects: a desktop window (1280 x 800) and a phone (393 x 851, touch; Chromium and WebKit also emulate a mobile
+// viewport, Firefox has no such mode). The keyboard and the browser address bar are simulated by changing the viewport
+// height (Playwright fires resize on window and on window.visualViewport).
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const playwright = require('playwright');
+
+const DIST = path.join(__dirname, '..', 'dist');
+const ENGINES = (process.env.ENGINES || 'chromium,firefox,webkit').split(',');
+const PROJECTS = [
+  { name: 'desktop', viewport: { width: 1280, height: 800 }, touch: false },
+  { name: 'phone', viewport: { width: 393, height: 851 }, touch: true },
+].filter((p) => !process.env.PROJECTS || process.env.PROJECTS.split(',').includes(p.name));
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
+const PUZZLE = '15130b1802'; // easy, win in 2: 1c5-d3, +b1, c5-d5# (PUZZLES.md, also used by e2e-mobile.cjs)
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain' };
+function serve() {
+  const server = http.createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    const file = path.join(DIST, p);
+    if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      res.writeHead(404);
+      return res.end();
+    }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+const box = (p, sel) =>
+  p.evaluate((s) => {
+    const el = document.querySelector(s);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, w: r.width, h: r.height, top: r.top, bottom: r.bottom, cy: r.top + r.height / 2 };
+  }, sel);
+
+/** Changes the viewport height step by step (the keyboard or the address bar) and lets the page react. */
+async function setHeight(p, width, height) {
+  await p.setViewportSize({ width, height });
+  await p.waitForTimeout(120);
+}
+
+const SETTINGS = () => {
+  if (!/^https?:$/.test(location.protocol)) return; // about:blank has no storage
+  if (!localStorage.getItem('turrifex.settings.v1')) {
+    localStorage.setItem('turrifex.settings.v1', JSON.stringify({ settingsVersion: 2, nameSeen: true, name: 'Tester', language: 'en' }));
+  }
+};
+
+const checks = {};
+
+// 1. The home button beside the title: vertically centred on the title (box centres within 2 px), the same in every
+// engine, at least 44 x 44 px.
+checks.home = async ({ page, project, tag }) => {
+  await page.goto(`${BASE}/#puzzles`);
+  await page.waitForSelector('.app.puzzle');
+  const sizes = project.name === 'phone' ? [project.viewport, { width: 844, height: 390 }] : [project.viewport, { width: 900, height: 800 }];
+  for (const vp of sizes) {
+    await page.setViewportSize(vp);
+    await page.waitForTimeout(150);
+    const t = await box(page, '.wordmark');
+    const b = await box(page, '#btn-gohome');
+    assert.ok(Math.abs(t.cy - b.cy) <= 2, `${tag} ${vp.width}x${vp.height}: title centre ${t.cy.toFixed(1)}, home button centre ${b.cy.toFixed(1)}`);
+    assert.ok(b.w >= 44 && b.h >= 44, `${tag}: home button ${b.w}x${b.h}`);
+    // the drawn box is not taller than the title's capital letters plus a margin, and never a 44 px block on a 22 px word
+    const drawn = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#btn-gohome'), '::before').height));
+    assert.ok(drawn <= 44 && drawn >= 30, `${tag}: drawn box ${drawn}`);
+  }
+  await page.setViewportSize(project.viewport);
+  return 'home button centred on the title';
+};
+
+// A stand-in window.visualViewport: the keyboard in "resizes-visual" mode (Chrome for Android, Safari), where only the
+// visual viewport shrinks and the layout viewport stays. window.__kb(px) shows a keyboard of px pixels, __kb(0) hides it.
+const FAKE_VISUAL_VIEWPORT = () => {
+  const vv = new EventTarget();
+  let kb = 0;
+  const def = (k, f) => Object.defineProperty(vv, k, { get: f });
+  def('height', () => innerHeight - kb);
+  def('width', () => innerWidth);
+  def('offsetTop', () => 0);
+  def('offsetLeft', () => 0);
+  def('pageTop', () => scrollY);
+  def('pageLeft', () => scrollX);
+  def('scale', () => 1);
+  window.__kb = (px) => {
+    kb = px;
+    vv.dispatchEvent(new Event('resize'));
+  };
+  Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => vv });
+};
+
+/** Is the element inside the visible part of the screen and not covered (hit-tested at its middle)? */
+const VISIBLE = (sel) => {
+  const el = document.querySelector(sel);
+  if (!el) return { sel, missing: true };
+  const vv = window.visualViewport;
+  const top = vv ? vv.offsetTop : 0;
+  const height = vv ? vv.height : innerHeight;
+  const r = el.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + Math.min(r.width / 2, 20), r.top + r.height / 2);
+  const inside = r.height > 0 && r.top >= top - 0.5 && r.bottom <= top + height + 0.5;
+  return { sel, ok: inside && Boolean(hit) && (hit === el || el.contains(hit)), top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(height) };
+};
+
+// 2. Windows with a text field and the keyboard: the name window (on the first visit) keeps its hint and Save button
+// visible and inside the visible area while the keyboard opens and closes again and again, in both keyboard modes;
+// the Settings name field and the Load game text area stay visible and their window inside the screen.
+checks.sheet = async ({ newPage, project, tag }) => {
+  const { width, height } = project.viewport;
+  const steps = [80, 300, 150, 220, 120, 260];
+  for (const mode of ['resize', 'visual']) {
+    const page = await newPage({ fresh: true, init: mode === 'visual' ? FAKE_VISUAL_VIEWPORT : null });
+    await page.goto(`${BASE}/`);
+    await page.waitForSelector('#namepop:not([hidden])');
+    await page.click('#popName');
+    const expect = async (label, sels) => {
+      for (const sel of sels) {
+        const r = await page.evaluate(VISIBLE, sel);
+        assert.ok(r.ok, `${tag} ${mode} ${label}: ${sel} not visible: ${JSON.stringify(r)}`);
+      }
+    };
+    const names = ['#popName', '#popNameHint', '#namepop button[type="submit"]'];
+    await expect('start', names);
+    for (const d of steps) {
+      if (mode === 'resize') await setHeight(page, width, height - d);
+      else {
+        await page.evaluate((px) => window.__kb(px), d);
+        await page.waitForTimeout(120);
+      }
+      await expect(`keyboard ${d}px`, names);
+      if (mode === 'resize') await setHeight(page, width, height);
+      else {
+        await page.evaluate(() => window.__kb(0));
+        await page.waitForTimeout(120);
+      }
+      await expect(`keyboard ${d}px closed`, names);
+    }
+    await page.evaluate(() => document.activeElement.blur());
+    await page.waitForTimeout(700);
+    await expect('after blur', names);
+    // the other windows with a text field
+    await page.click('#popName');
+    await page.keyboard.press('Enter'); // Save: closes the name window
+    await page.waitForSelector('#namepop', { state: 'hidden' });
+    for (const [open, field] of [
+      [() => document.getElementById('btn-settings').click(), '#playerName'],
+      [() => { document.getElementById('btn-settings').click(); document.getElementById('settings-close').click(); document.querySelector('[data-home="local"]').click(); document.getElementById('btn-loadgame').click(); }, '#loadText'],
+    ]) {
+      await page.evaluate(open);
+      await page.waitForTimeout(150);
+      await page.click(field);
+      for (const d of steps) {
+        if (mode === 'resize') await setHeight(page, width, height - d);
+        else {
+          await page.evaluate((px) => window.__kb(px), d);
+          await page.waitForTimeout(120);
+        }
+        const r = await page.evaluate(VISIBLE, field);
+        assert.ok(r.ok, `${tag} ${mode} keyboard ${d}px: ${field} not visible: ${JSON.stringify(r)}`);
+        const card = await page.evaluate((f) => {
+          const c = document.querySelector(f).closest('.card').getBoundingClientRect();
+          const vv = window.visualViewport;
+          return { top: c.top, bottom: c.bottom, vtop: vv.offsetTop, vbottom: vv.offsetTop + vv.height };
+        }, field);
+        assert.ok(card.top >= card.vtop - 0.5 && card.bottom <= card.vbottom + 0.5, `${tag} ${mode} ${field}: window outside the visible area ${JSON.stringify(card)}`);
+        if (mode === 'resize') await setHeight(page, width, height);
+        else await page.evaluate(() => window.__kb(0));
+      }
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(100);
+    }
+  }
+  return 'name window, Settings and Load game stay visible with the keyboard (both keyboard modes)';
+};
+
+/** Solves the test puzzle by mouse or touch (1c5-d3, the defender's reply, c5-d5#). */
+async function solvePuzzle(page, project, query = '') {
+  await page.goto('about:blank'); // a new address that differs only in its #part would not load the page again
+  await page.goto(`${BASE}/${query}#puzzle/${PUZZLE}`);
+  await page.waitForSelector('.puzzlepanel');
+  const press = (sel) => (project.touch ? page.tap(sel, { force: true }) : page.click(sel, { force: true }));
+  const sq = (s) => press(`.cell[data-sq="${s}"] rect.sq`);
+  await page.waitForFunction(() => document.querySelector('#board').dataset.intro === 'before');
+  await sq('c5'); // skips the opening animation
+  await page.waitForFunction(() => document.querySelector('#board').dataset.intro === '');
+  const pick = async (from, n) => {
+    await sq(from);
+    if (!project.touch) return page.keyboard.press(String(n)); // keys 1-9 set the number of disks
+    for (let i = 0; i < 6; i++) {
+      const c = await page.evaluate(() => (document.querySelector('#step-count b') || {}).textContent);
+      if (c === undefined || Number(c) === n) break;
+      await press(Number(c) > n ? '#step-down' : '#step-up');
+    }
+  };
+  await pick('c5', 1);
+  await sq('d3');
+  await page.waitForFunction(() => document.querySelectorAll('#moves .mv').length === 2);
+  await page.waitForTimeout(400);
+  const h = await page.$$eval('.cell[data-sq="c5"] .disk', (x) => x.length);
+  await pick('c5', h);
+  await sq('d5');
+  await page.waitForSelector('#banner:not([hidden]) .bcard');
+}
+
+// 3. After a puzzle: the result card appears once; after View board it stays away while stepping through the moves, and
+// the result bar under the board (not over it) has Next, Try again, Analyze this position and Show result. Review mode too.
+checks.puzzleResult = async ({ page, project, tag }) => {
+  for (const query of ['', '?review']) {
+    await solvePuzzle(page, project, query);
+    const press = (sel) => (project.touch ? page.tap(sel) : page.click(sel));
+    assert.ok(await page.isHidden('#resultbar'), `${tag}: the result bar while the card is shown`);
+    await press('#banner [data-pz="view"]');
+    for (const id of ['#nav-prev', '#nav-prev', '#nav-next', '#nav-prev', '#nav-next', '#nav-next']) {
+      await press(id);
+      await page.waitForTimeout(60);
+      assert.ok(await page.isHidden('#banner .bcard'), `${tag} ${query}: the result card came back after ${id}`);
+      assert.ok(await page.isVisible('#resultbar'), `${tag} ${query}: no result bar after ${id}`);
+    }
+    for (const what of ['next', 'retry', 'analyze', 'card']) assert.ok(await page.isVisible(`#resultbar [data-pz="${what}"]`), `${tag}: result bar without ${what}`);
+    const bar = await box(page, '#resultbar');
+    const board = await box(page, '.boardwrap');
+    assert.ok(bar.top >= board.bottom - 0.5, `${tag}: the result bar overlaps the board`);
+    await press('#resultbar [data-pz="card"]');
+    assert.ok(await page.isVisible('#banner .bcard'), `${tag}: Show result does not reopen the card`);
+    await press('#banner [data-pz="view"]');
+    await press('#resultbar [data-pz="retry"]');
+    await page.waitForTimeout(100);
+    assert.ok((await page.isHidden('#resultbar')) && (await page.isHidden('#banner .bcard')), `${tag}: Try again keeps the result`);
+  }
+  return 'result card once, result bar under the board while stepping (normal and review mode)';
+};
+
+// 4. The board's size does not follow height changes (the address bar showing and hiding while scrolling, Chrome for
+// Android): on a phone, changing the height by 50 to 150 px again and again leaves the board's box exactly as it was,
+// on a game, a puzzle and the analysis board, upright and sideways; turning the phone does resize it. On the desktop
+// (a mouse) the board follows the window's height as before.
+checks.board = async ({ page, project, tag }) => {
+  const sizes = project.name === 'phone' ? [{ width: 360, height: 640 }, project.viewport, { width: 844, height: 390 }] : [project.viewport];
+  const screens = [
+    ['game', async () => {
+      await page.goto(`${BASE}/`);
+      await page.click('[data-home="local"]');
+      if (await page.isVisible('#btn-start')) await page.click('#btn-start');
+    }],
+    ['puzzle', async () => {
+      await page.goto(`${BASE}/#puzzle/${PUZZLE}`);
+      await page.waitForSelector('.puzzlepanel');
+    }],
+    ['analysis', async () => {
+      await solvePuzzle(page, project);
+      await page.click('#banner [data-pz="analyze"]', { force: true });
+      await page.waitForSelector('.app.analysis');
+    }],
+  ];
+  const deltas = [50, 150, 90, 120, 60, 140, 100];
+  for (const vp of sizes) {
+    await page.setViewportSize(vp);
+    for (const [name, open] of screens) {
+      await open();
+      await page.waitForTimeout(250);
+      const first = await box(page, '.boardwrap');
+      for (const d of deltas) {
+        await setHeight(page, vp.width, vp.height - d);
+        const b = await box(page, '.boardwrap');
+        if (project.name === 'phone') {
+          for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(b[k] - first[k]) < 0.5, `${tag} ${vp.width}x${vp.height} ${name}: board ${k} ${first[k]} -> ${b[k]} with the height ${d} px smaller`);
+        }
+        await setHeight(page, vp.width, vp.height);
+      }
+      if (project.name === 'desktop') {
+        await setHeight(page, vp.width, vp.height - 150);
+        const b = await box(page, '.boardwrap');
+        assert.ok(b.w < first.w - 100, `${tag} ${name}: on the desktop the board should follow the height (${first.w} -> ${b.w})`);
+        await setHeight(page, vp.width, vp.height);
+      }
+    }
+  }
+  if (project.name === 'phone') {
+    // turning the phone: the board is sized again
+    await page.setViewportSize({ width: 360, height: 640 });
+    await screens[0][1]();
+    await page.waitForTimeout(200);
+    const up = await box(page, '.boardwrap');
+    await page.setViewportSize({ width: 640, height: 360 });
+    await page.waitForTimeout(300);
+    const side = await box(page, '.boardwrap');
+    assert.ok(Math.abs(up.w - side.w) > 20, `${tag}: turning the phone did not resize the board (${up.w} -> ${side.w})`);
+    await page.setViewportSize(project.viewport);
+  }
+  return project.name === 'phone' ? 'board box unchanged while the height changes (game, puzzle, analysis; upright and sideways)' : 'board follows the window height with a mouse';
+};
+
+// 6. Puzzles say which side the player plays: "You play Red" / "You play White" in words, the panel (desktop: on the
+// right; phone: under the board) tinted with a stripe in that colour, the own row of disks in hand marked; no goal shown.
+checks.side = async ({ page, project, tag }) => {
+  for (const [id, side, words] of [[PUZZLE, 'r', 'You play Red'], ['070cd814ee', 'w', 'You play White']]) {
+    await page.goto('about:blank');
+    await page.goto(`${BASE}/#puzzle/${id}`);
+    await page.waitForSelector('.puzzlepanel');
+    await page.waitForTimeout(200);
+    const r = await page.evaluate(() => {
+      const you = [...document.querySelectorAll('.pzyou')].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none');
+      const panel = you[0] && you[0].closest('.pside');
+      const cs = panel && getComputedStyle(panel);
+      const mine = document.querySelector('.pzhand.mine');
+      return {
+        n: you.length,
+        text: you[0] && you[0].textContent,
+        panel: panel && panel.className,
+        stripe: cs && cs.borderLeftColor,
+        bg: cs && cs.backgroundImage,
+        mine: mine && mine.className,
+        status: document.querySelector('#status').textContent,
+      };
+    });
+    assert.equal(r.n, 1, `${tag}: "You play" shown ${r.n} times`);
+    assert.equal(r.text, words, `${tag}: ${r.text}`);
+    assert.match(r.panel, new RegExp(`side-${side}`), `${tag}: panel ${r.panel}`);
+    assert.match(r.mine, new RegExp(`\\b${side}\\b`), `${tag}: own row ${r.mine}`);
+    const red = side === 'r';
+    assert.ok(red ? /220, 74, 85/.test(r.stripe) : /248, 245, 238/.test(r.stripe), `${tag}: stripe ${r.stripe}`);
+    assert.ok(red ? /220, 74, 85/.test(r.bg) : /248, 245, 238/.test(r.bg), `${tag}: tint ${r.bg}`);
+    assert.doesNotMatch(r.status + r.text, /King|only move/i, `${tag}: the goal is not given away`);
+  }
+  return '"You play Red/White", tinted panel with a stripe, own row marked';
+};
+
+// 7. Who played each move: a disk in the mover's colour before every move (move list, Moves strip, analysis tree), the
+// chip tinted to match; against the computer the moves say "You" and "Computer"; the last move on the board stays
+// marked in the neutral gold.
+checks.moves = async ({ page, project, tag }) => {
+  const press = (sel) => (project.touch ? page.tap(sel, { force: true }) : page.click(sel, { force: true }));
+  const list = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('#moves .mv')].map((b) => ({ cls: b.className, title: b.title, disc: (b.querySelector('.mdisc') || {}).className || '' })),
+    );
+  const strip = () => page.evaluate(() => ({ label: document.querySelector('#moves-toggle .mlabel').textContent, disc: (document.querySelector('#mcur .mdisc') || {}).className || '' }));
+  // a game against the computer, the person playing Red
+  await page.goto(`${BASE}/`);
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('turrifex.settings.v1'));
+    Object.assign(s, { opponent: 'computer', botLevel: 'beginner', botColor: 'r' });
+    localStorage.setItem('turrifex.settings.v1', JSON.stringify(s));
+  });
+  await page.reload();
+  await press('[data-home="computer"]');
+  await press('#btn-start');
+  for (const sq of ['c3', 'a1']) {
+    const n = (await list()).length;
+    await press(`.cell[data-sq="${sq}"] rect.sq`);
+    await page.waitForFunction((k) => document.querySelectorAll('#moves .mv').length >= k + 2, n, { timeout: 20000 });
+  }
+  const moves = await list();
+  assert.equal(moves.length, 4, `${tag}: ${moves.length} moves`);
+  moves.forEach((m, i) => {
+    const c = i % 2 === 0 ? 'r' : 'w';
+    assert.match(m.cls, new RegExp(`by-${c}`), `${tag}: move ${i + 1} chip ${m.cls}`);
+    assert.match(m.disc, new RegExp(`mdisc ${c}`), `${tag}: move ${i + 1} disk ${m.disc}`);
+    assert.equal(m.title, c === 'r' ? `You, move ${i + 1}` : `Computer, move ${i + 1}`, `${tag}: move ${i + 1}`);
+  });
+  if (project.name === 'phone') {
+    assert.deepEqual(await strip(), { label: 'Computer', disc: 'mdisc w' }, `${tag}: Moves strip after the computer's move`);
+    await press('#nav-prev');
+    assert.deepEqual(await strip(), { label: 'You', disc: 'mdisc r' }, `${tag}: Moves strip after your move`);
+    await press('#nav-next');
+  }
+  const ring = await page.evaluate(() => {
+    const r = document.querySelector('.lastring');
+    return r && getComputedStyle(r).stroke;
+  });
+  assert.match(ring || '', /255, 208, 110/, `${tag}: the last-move ring is ${ring}`);
+  // resign, then Analyze: the analysis board still says who was who
+  await press('#btn-resign');
+  await press('[data-resign="r"]');
+  await page.waitForSelector('#banner:not([hidden]) #bn-analyze');
+  await press('#bn-analyze');
+  await page.waitForSelector('.app.analysis');
+  const an = await page.evaluate(() => [...document.querySelectorAll('#moves .amv')].map((b) => b.title));
+  assert.deepEqual(an.slice(0, 2), ['You, move 1', 'Computer, move 2'], `${tag}: analysis of a computer game`);
+  // a game on one screen: the colours name the movers
+  await page.goto('about:blank');
+  await page.goto(`${BASE}/`);
+  await press('[data-home="local"]');
+  if (await page.isVisible('#btn-start')) await press('#btn-start');
+  await press('.cell[data-sq="c3"] rect.sq');
+  await press('.cell[data-sq="c4"] rect.sq');
+  const local = await list();
+  assert.deepEqual(local.map((m) => m.title), ['Red, move 1', 'White, move 2'], `${tag}: local game titles`);
+  if (project.name === 'phone') assert.deepEqual(await strip(), { label: 'Moves', disc: 'mdisc w' }, `${tag}: local Moves strip`);
+  // the analysis board: the move tree has the disks too
+  await solvePuzzle(page, project);
+  await press('#banner [data-pz="analyze"]');
+  await page.waitForSelector('.app.analysis');
+  const tree = await page.evaluate(() => [...document.querySelectorAll('#moves .amv')].map((b) => [b.className, (b.querySelector('.mdisc') || {}).className]));
+  assert.ok(tree.length > 0 && tree.every(([cls, disc]) => /by-(r|w)/.test(cls) && disc && disc.endsWith(cls.match(/by-(r|w)/)[1])), `${tag}: analysis tree ${JSON.stringify(tree.slice(0, 4))}`);
+  return 'mover disks and tinted chips in the list, the strip and the analysis tree; You/Computer against the computer';
+};
+
+let BASE = '';
+
+async function main() {
+  const server = await serve();
+  BASE = `http://127.0.0.1:${server.address().port}`;
+  const failures = [];
+  const results = [];
+  for (const engine of ENGINES) {
+    let browser;
+    try {
+      browser = await playwright[engine].launch();
+    } catch (e) {
+      if (process.env.ENGINES_REQUIRED) throw e;
+      console.log(`SKIPPED - ${engine} is not installed (npx playwright install ${engine})`);
+      continue;
+    }
+    for (const project of PROJECTS) {
+      for (const [name, fn] of Object.entries(checks)) {
+        if (ONLY && !ONLY.includes(name)) continue;
+        const ctxOptions = {
+          viewport: project.viewport,
+          hasTouch: project.touch,
+          ...(project.touch && engine !== 'firefox' ? { isMobile: true, deviceScaleFactor: 2 } : {}),
+        };
+        const ctx = await browser.newContext(ctxOptions);
+        await ctx.addInitScript(SETTINGS);
+        const page = await ctx.newPage();
+        const errors = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        const tag = `${engine}/${project.name}/${name}`;
+        const extra = [];
+        // a page in a context of its own: fresh (first visit, the name window opens) and/or with an init script
+        const newPage = async ({ fresh = false, init = null } = {}) => {
+          const c = await browser.newContext(ctxOptions);
+          extra.push(c);
+          if (!fresh) await c.addInitScript(SETTINGS);
+          if (init) await c.addInitScript(init);
+          const p = await c.newPage();
+          p.on('pageerror', (e) => errors.push(e.message));
+          return p;
+        };
+        try {
+          const what = await fn({ page, ctx, newPage, engine, project, tag });
+          assert.deepEqual(errors, [], `${tag}: page errors: ${errors.join(" | ")}`);
+          console.log(`ok - ${tag}: ${what}`);
+          results.push(tag);
+        } catch (e) {
+          console.log(`not ok - ${tag}: ${e.message}`);
+          failures.push(`${tag}: ${e.message}`);
+        }
+        for (const c of extra) await c.close();
+        await ctx.close();
+      }
+    }
+    await browser.close();
+  }
+  server.close();
+  console.log(`\n${results.length} passed, ${failures.length} failed`);
+  if (failures.length) process.exit(1);
+}
+
+module.exports = { checks, setHeight, box };
+if (require.main === module) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}
