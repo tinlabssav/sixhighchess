@@ -432,7 +432,8 @@ Details, limits, calibration and the fair-play rules: ANALYSIS.md. Everything ru
 involved.
 
 - `src/analysis-tree.js` (pure): `AnalysisTree`, the variation tree. Nodes hold engine states; the game line (the moves
-  as loaded) is never deleted; `play` continues the current line or adds a variation; `promote`, `deleteFrom`,
+  as loaded) is never deleted; option `hidden`: the first moves are history only (a puzzle's game), the root is the
+  position after them; `play` continues the current line or adds a variation; `promote`, `deleteFrom`,
   `backToGameLine`, `listItems` (the move list with nested variations). `analysisPositionKey(state)` identifies a
   position for the cache (board, side to move, Ko, repetition history, reserves, score). `analysisAllowed(context)`
   is the fair-play guard.
@@ -445,12 +446,17 @@ involved.
   opponent against every move, N = 1..6), `AnalysisJob` (both in one time budget), `AnalysisCache`, and the estimate
   curve `analysisWinChance`. `src/bot.js` only gained exports (`Searcher`, `MATE`, ...) and a table size parameter;
   `test/fixtures/bot-levels-2026-12.json` checks that every playing level still chooses the same moves.
+- `src/analysis-display.js` (pure): `AnalysisSmoother`, what the page shows of a running analysis (shown only once it
+  has settled, then the best move changes only after two depths in a row or when clearly better); `ANALYSIS_STABLE`
+  holds the thresholds (ANALYSIS.md, "What is shown while the engine works").
 - `src/bot-worker.js`: messages `analyse` / `analysisStop` / `analysisPause` / `analysisResume` in, `analysis`
   (snapshots) out. The job runs in 50 ms slices (`setTimeout(0)` between them), so a stop or a new position is read
   within one slice; a snapshot goes out when the lines change (a new depth, a proof), otherwise every 400 ms (for
   the speed shown), and at the end.
 - `src/ui.js`: `analysisView` while the board is shown; `openAnalysis`, `analyzeCurrent`, `analyzePuzzle`;
   `analysisEngineSync()` after every render starts, keeps or stops the job for the position shown;
+  `renderDrawings()` draws the person's own arrows and circles (`#andraw`, kept per position in
+  `analysisDrawings`; right button or the pencil, `analysisDrawPointer`);
   `renderEngine()` draws the panel (`#enginepanel`), the estimate bar (`#evalbar`) and the arrows (`#anarrows`, an
   SVG over the board with the board's coordinates). Settings: `settings.analysis` holds only the user's choices
   (`analysisSettings` in `src/storage.js` adds the device defaults).
@@ -509,6 +515,10 @@ bot, clock, server and protocol did not.
   (tall phones) or by that stable height (short phones, so the board and both player rows still fit at 360 x 640).
   `scripts/e2e-layout.cjs` changes the height by 50 to 150 px again and again on a game, a puzzle and the analysis board
   (upright and sideways) and checks that the board's box does not move.
+- Engine panel (analysis board): fixed row heights in CSS (`grid-template-rows` from `--eng-head`, `--eng-row`,
+  `--eng-line`, `--eng-opts`), every line one row with an ellipsis; on phones and between 700 and 1100 px it is ordered
+  after the move panel (control bar), so the step buttons never depend on it. `scripts/e2e-layout.cjs` check `engine`
+  answers the page's engine requests with a stand-in Worker and compares the boxes.
 - Who moved (`moverWho`, `moveTitle`, `moverDisc` in ui.js): every move in the move list, the Moves strip and the
   analysis tree starts with a small disk in the mover's colour, and its chip is tinted lightly in that colour (the
   current move keeps its highlight, with a stripe in the mover's colour). Against the computer, and on the analysis

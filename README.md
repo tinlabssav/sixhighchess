@@ -131,11 +131,14 @@ npm run puzzles:verify                 # re-prove every shipped puzzle (CI: a sa
 ### Analysis board
 Press **Analyze** on a finished game (its result card or the move panel), on a replay, after a local game or a game
 against the computer is over, or **Analyze this position** after finishing or giving up a puzzle. A game opened with
-**Load game** opens there directly. Any legal move starts a variation; the move list shows them in parentheses;
+**Load game** opens there directly. From a puzzle it shows only the puzzle position (labelled "Puzzle position"; the
+solution and the game it came from are not shown, and Copy game and Download game are not offered). Any legal move starts a variation; the move list shows them in parentheses;
 **Make main line**, **Delete from here** and **Back to the game** sit under the list. Variations are not saved (Copy
 game and Download game save the game itself). In Classic games the engine shows up to three lines with an estimated
 winning chance, "can force a King in N moves" when it proves one, and arrows on the board; click a move in a line to
-play the line up to it. On a phone the engine is off until you switch it on (the strip under the board). Never
+play the line up to it. Draw your own arrows and circles (green): right-drag and right click with a mouse, or the
+pencil button on a touch screen. Lines offers only as many lines as the position really has (for example one when there is a
+single King in one). On a phone the engine is off until you switch it on (the strip under the board). Never
 available while a game is being played or a puzzle is unsolved; everything runs in the browser (ANALYSIS.md).
 
 ### Playing online
@@ -265,7 +268,7 @@ To try it on your phone:
   `npm run test:e2e:layout` (no server needed: it serves `dist/` itself). A desktop window and a phone in Chromium,
   Firefox and WebKit: the home button centred on the title, the name window with the keyboard opening and closing,
   the board not changing size when the address bar shows or hides, the puzzle result bar, the puzzle side and move
-  colours. `ENGINES=firefox`, `PROJECTS=phone` or `ONLY=home,sheet` run a part.
+  colours, the engine panel not moving the board or the step buttons. `ENGINES=firefox`, `PROJECTS=phone` or `ONLY=home,sheet` run a part.
 
 ## Using the engine
 

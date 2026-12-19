@@ -18,11 +18,12 @@ import { AnalysisTree } from './analysis-tree.js';
 export class AnalysisSession {
   /**
    * @param record  a game record (config, names, moves, result, ...)
-   * @param o       {at: moves into the game to show first (default: the end), source}
+   * @param o       {at: moves into the game to show first (default: the end), source, hidden: the first `hidden` moves
+   *                 are history only (AnalysisTree): a puzzle's position is the root; its game is not kept in `record`}
    */
-  constructor(record, { at = null, source = 'imported' } = {}) {
-    this.record = record;
-    this.tree = new AnalysisTree(record.config, record.moves, at);
+  constructor(record, { at = null, source = 'imported', hidden = 0 } = {}) {
+    this.tree = new AnalysisTree(record.config, record.moves, at, { hidden });
+    this.record = hidden ? { ...record, moves: record.moves.slice(hidden) } : record;
     this.names = { r: (record.names && record.names.r) || null, w: (record.names && record.names.w) || null };
     this.timeControl = record.timeControl || null;
     this.source = source;

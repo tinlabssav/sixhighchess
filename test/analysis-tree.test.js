@@ -225,3 +225,48 @@ test('fair-play guard: analysis only after the game or puzzle is over', () => {
   assert.equal(analysisAllowed({ kind: 'home' }), false);
   assert.equal(analysisAllowed({}), false);
 });
+
+// Analysis opened from a puzzle ("Analyze this position"): the puzzle position is the root; the game before it is
+// history only (Ko and repetition), never listed or stepped to. Puzzle 15130b1802 (shipped, easy): at its position the
+// move 2d1-b2 would undo White's last move 2b2-d1, so only the Ko rule (that is, the hidden history) forbids it.
+test('puzzle root: the puzzle position is the root, its history stays for Ko', async () => {
+  const fs = await import('node:fs');
+  const { legalMoves, formatMove } = await import('../src/engine.js');
+  const { AnalysisSearch } = await import('../src/analysis-engine.js');
+  const { searchMoves } = await import('../src/engine.js');
+  const p = JSON.parse(fs.readFileSync(new URL('../puzzles/classic.json', import.meta.url), 'utf8')).puzzles.find((x) => x.id === '15130b1802');
+  const before = p.moves.split(' ');
+  const cfg = { mode: 'basic', ...p.config, winPoints: 6 };
+  const record = gameRecordFrom({ config: cfg, moves: before, result: null });
+  const s = new AnalysisSession(record, { source: 'puzzle', hidden: before.length });
+  assert.equal(s.index, 0, 'shown: the root');
+  assert.equal(s.canUndo, false, 'nothing before the root');
+  assert.equal(s.undo(), false);
+  assert.deepEqual(s.moves, [], 'no moves after the root: no solution, nothing of the game');
+  assert.deepEqual(s.tree.listItems(), []);
+  assert.deepEqual(s.record.moves, [], 'the record keeps nothing of the game');
+  let full = newGame(cfg);
+  for (const m of before) full = applyMove(full, m);
+  assert.equal(analysisPositionKey(s.state), analysisPositionKey(full), 'the root is the puzzle position, with its history');
+  const legal = legalMoves(s.state).map((m) => formatMove(s.state, m));
+  assert.ok(!legal.includes('2d1-b2'), 'Ko: 2d1-b2 is not legal at the root');
+  assert.ok(legalMoves({ ...s.state, prevKey: null }).some((m) => formatMove(s.state, m) === '2d1-b2'), 'it would be without the history');
+  assert.equal(s.submit({ type: 'move', from: 'd1', to: 'b2', count: 2 }).ok, false, 'refused on the board');
+  const search = new AnalysisSearch(s.state, { lines: 3 });
+  const codes = searchMoves(search.root);
+  assert.equal(codes.length, legal.length, 'the engine analyses the same legal moves');
+  // explore from the root: moves, a variation, stepping back stops at the root
+  assert.ok(s.submit('1c5-d3').ok);
+  s.goto(0);
+  const other = legal.find((m) => m !== '1c5-d3');
+  assert.ok(s.submit(other).ok);
+  const items = s.tree.listItems().filter((x) => x.type === 'move');
+  assert.deepEqual(items.map((x) => x.notation), ['1c5-d3', other]);
+  assert.equal(items[0].ply, before.length + 1, 'move numbers continue the game');
+  assert.equal(s.index, 1);
+  s.undo();
+  assert.equal(s.index, 0);
+  assert.equal(s.undo(), false, 'stops at the root');
+  s.goto(-5);
+  assert.equal(s.tree.current, 0);
+});

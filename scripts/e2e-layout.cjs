@@ -400,13 +400,421 @@ checks.moves = async ({ page, project, tag }) => {
   const local = await list();
   assert.deepEqual(local.map((m) => m.title), ['Red, move 1', 'White, move 2'], `${tag}: local game titles`);
   if (project.name === 'phone') assert.deepEqual(await strip(), { label: 'Moves', disc: 'mdisc w' }, `${tag}: local Moves strip`);
-  // the analysis board: the move tree has the disks too
-  await solvePuzzle(page, project);
-  await press('#banner [data-pz="analyze"]');
-  await page.waitForSelector('.app.analysis');
+  // the analysis board: the move tree has the disks too (a loaded game: from a puzzle the tree starts empty)
+  await openLoadedGame(page);
   const tree = await page.evaluate(() => [...document.querySelectorAll('#moves .amv')].map((b) => [b.className, (b.querySelector('.mdisc') || {}).className]));
   assert.ok(tree.length > 0 && tree.every(([cls, disc]) => /by-(r|w)/.test(cls) && disc && disc.endsWith(cls.match(/by-(r|w)/)[1])), `${tag}: analysis tree ${JSON.stringify(tree.slice(0, 4))}`);
   return 'mover disks and tinted chips in the list, the strip and the analysis tree; You/Computer against the computer';
+};
+
+// A stand-in Web Worker for the analysis checks: the page's engine requests are recorded and answered only by the test,
+// with window.__feed(snapshot) (an AnalysisJob snapshot, src/analysis-engine.js). window.__jobs counts the requests.
+const FAKE_WORKER = () => {
+  window.__jobs = [];
+  window.Worker = class {
+    constructor() {
+      this.onmessage = null;
+      window.__worker = this;
+    }
+    postMessage(msg) {
+      if (msg && msg.type === 'analyse') window.__jobs.push({ id: msg.id, lines: msg.lines, plies: msg.state.plies, prevKey: msg.state.prevKey });
+    }
+    terminate() {}
+  };
+  window.__feed = (data) => {
+    const job = window.__jobs[window.__jobs.length - 1];
+    if (job && window.__worker && window.__worker.onmessage) window.__worker.onmessage({ data: { type: 'analysis', id: job.id, data } });
+  };
+};
+
+// A loaded Classic game (Load game): 15 moves, White to move, many legal moves.
+const GAME_TEXT = [
+  'Turrifex game record', 'Format: 1', 'Mode: Classic', 'Win points: 6', 'Board: 5x5', 'First move: Red', 'Repetition draw: yes',
+  'Time control: none', 'Red: -', 'White: -', 'Result: Unfinished', 'Reason: -', 'Date: -', '',
+  '1. +e3 +a2', '2. +d2 +c5', '3. +c2 +d3', '4. e3-d3 1d3-d2', '5. d2-d3 +d2', '6. c2-d2 1d2-d3', '7. +e3 +d5', '8. +e4',
+].join('\n');
+
+async function openLoadedGame(page, text = GAME_TEXT) {
+  await page.goto('about:blank');
+  await page.goto(`${BASE}/`);
+  await page.evaluate(() => document.querySelector('[data-home="local"]').click());
+  await page.waitForTimeout(200);
+  await page.evaluate(() => document.getElementById('btn-loadgame').click());
+  await page.fill('#loadText', text);
+  await page.evaluate(() => document.getElementById('btn-load').click());
+  await page.waitForSelector('.app.analysis');
+  await page.evaluate(() => {
+    const n = document.getElementById('notice');
+    if (n) n.textContent = ''; // "Game loaded." floats over the bottom of a phone's screen
+  });
+}
+
+/** An engine snapshot as the worker sends it: `n` lines of `len` moves, at depth `depth`. */
+function snapshot({ depth = 6, n = 3, len = 8, score = 40, stopped = null, proof = null, elapsedMs = 5000 } = {}) {
+  const pvs = [
+    ['+c2', 'e4-e3', '3d3-c2', '2c2-d3', 'c5-d5', '+b4', '2d3-c3', '+a1'],
+    ['1d3-e4', '1e4-e3', '+a3', 'd5-c5', '+c2', '+b1', '2c5-b4', '+a5'],
+    ['+e2', 'e3-e4', '2d3-e2', '+d4', 'd4-d3', '+b2', '+b3', '+a4'],
+  ];
+  const lines = pvs.slice(0, n).map((pv, i) => ({ code: i, notation: pv[0], score: score - i * 15, pv: pv.slice(0, len) }));
+  return { depth, nodes: 1e6, nps: 400000, elapsedMs, lines, estimateScore: score, proof, proofDone: Boolean(proof), stopped, noMoves: false, linesAsked: 3, history: lines.length ? [{ depth: depth - 1, move: lines[0].notation }, { depth, move: lines[0].notation }] : [] };
+}
+
+// 5. The engine panel never moves the step buttons or the board: results of different lengths and line counts, a proof,
+// the engine switched off and on, and (phones) the strip expanded; the boxes of the board and the step buttons stay
+// exactly where they were. With a mouse the panel's own height does not change either.
+checks.engine = async ({ newPage, project, tag }) => {
+  const page = await newPage({ init: FAKE_WORKER });
+  await page.addInitScript(() => {
+    if (!/^https?:$/.test(location.protocol)) return;
+    const s = JSON.parse(localStorage.getItem('turrifex.settings.v1') || '{}');
+    s.analysis = { engine: true, lines: 3, arrows: true };
+    localStorage.setItem('turrifex.settings.v1', JSON.stringify(s));
+  });
+  await openLoadedGame(page);
+  const watch = project.name === 'phone' ? ['.boardwrap', '#nav-prev', '#nav-next', '#moves-toggle'] : ['.boardwrap', '#nav-first', '#nav-prev', '#nav-next', '#nav-last', '#enginepanel'];
+  const boxes = () => Promise.all(watch.map((s) => box(page, s)));
+  const same = (a, b, label) => {
+    watch.forEach((sel, i) => {
+      for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(a[i][k] - b[i][k]) < 0.5, `${tag} ${label}: ${sel} ${k} ${a[i][k]} -> ${b[i][k]}`);
+    });
+  };
+  const feeds = [
+    snapshot({ depth: 1, n: 1, len: 1 }),
+    snapshot({ depth: 3, n: 3, len: 8 }),
+    snapshot({ depth: 4, n: 2, len: 3 }),
+    snapshot({ depth: 9, n: 3, len: 8, score: 900 }),
+    snapshot({ depth: 12, n: 1, len: 8, stopped: 'limit' }),
+    snapshot({ depth: 2, n: 0, len: 0 }),
+    snapshot({ depth: 7, n: 3, len: 8, proof: { kind: 'win', n: 3, side: 'w', line: ['+c2', 'e4-e3', '3d3-c2', '2c2-d3', 'c5-d5'] }, stopped: 'proof' }),
+  ];
+  for (const expanded of project.name === 'phone' ? [false, true] : [false]) {
+    if (expanded) {
+      await page.tap('#an-expand');
+      await page.waitForTimeout(100);
+    }
+    const first = await boxes();
+    for (const [i, f] of feeds.entries()) {
+      await page.evaluate((d) => window.__feed(d), f);
+      await page.waitForTimeout(60);
+      same(first, await boxes(), `${expanded ? 'expanded, ' : ''}feed ${i + 1}`);
+      const rows = await page.evaluate(() => [...document.querySelectorAll('#enginepanel .eline')].filter((l) => l.getClientRects().length).map((l) => Math.round(l.getBoundingClientRect().height)));
+      assert.ok(new Set(rows).size <= 1, `${tag}: engine lines of different heights ${rows}`);
+    }
+    // the engine switched off and on again
+    await page.click('label:has(> #an-engine)');
+    await page.waitForTimeout(80);
+    same(first, await boxes(), `${expanded ? 'expanded, ' : ''}engine off`);
+    await page.click('label:has(> #an-engine)');
+    await page.waitForTimeout(80);
+    if (expanded && !(await page.evaluate(() => document.getElementById('enginepanel').classList.contains('open')))) await page.tap('#an-expand');
+    await page.evaluate((d) => window.__feed(d), feeds[1]);
+    await page.waitForTimeout(60);
+    same(first, await boxes(), `${expanded ? 'expanded, ' : ''}engine on again`);
+  }
+  // phones: the address bar and the keyboard (height changes) while results keep coming
+  if (project.name === 'phone') {
+    const { width, height } = project.viewport;
+    const first = await boxes();
+    for (const [i, d] of [80, 150, 300, 120, 60].entries()) {
+      await setHeight(page, width, height - d);
+      await page.evaluate((x) => window.__feed(x), feeds[i % feeds.length]);
+      await page.waitForTimeout(40);
+      same(first, await boxes(), `height -${d} px`);
+      await setHeight(page, width, height);
+      same(first, await boxes(), `height restored after -${d} px`);
+    }
+  }
+  return 'board and step buttons unchanged by engine results of every size, a proof, the engine switched off and on, and (phone) height changes';
+};
+
+// 8. The engine's arrows and percentages wait until the analysis has settled ("Thinking…" meanwhile), and alternating
+// best moves afterwards do not make the arrow flicker.
+checks.settle = async ({ newPage, project, tag }) => {
+  const page = await newPage({ init: FAKE_WORKER });
+  await page.addInitScript(() => {
+    if (!/^https?:$/.test(location.protocol)) return;
+    const s = JSON.parse(localStorage.getItem('turrifex.settings.v1') || '{}');
+    s.analysis = { engine: true, lines: 1, arrows: true };
+    localStorage.setItem('turrifex.settings.v1', JSON.stringify(s));
+  });
+  await openLoadedGame(page);
+  const state = () =>
+    page.evaluate(() => ({
+      arrows: [...document.querySelectorAll('#anarrows .anarrow:not(.gone)')].map((g) => g.dataset.move),
+      thinking: Boolean(document.querySelector('#an-thinking')) && document.querySelector('#an-thinking').getClientRects().length > 0,
+      lines: document.querySelectorAll('#enginepanel .eline').length,
+      est: Boolean(document.querySelector('#enginepanel .engest')),
+      bar: !document.getElementById('evalbar').hidden,
+    }));
+  const one = (depth, elapsedMs, bests, score = 30) => {
+    const best = bests[bests.length - 1];
+    return {
+      depth, nodes: 1e5, nps: 200000, elapsedMs, estimateScore: score, proof: null, proofDone: false, stopped: null, noMoves: false, linesAsked: 1,
+      lines: [{ code: 0, notation: best, score, pv: [best, '+a1'] }],
+      history: bests.slice(-4).map((m, i, a) => ({ depth: depth - a.length + 1 + i, move: m, score })),
+    };
+  };
+  const early = [one(1, 20, ['+c2']), one(2, 60, ['+c2', '+e2']), one(3, 200, ['+c2', '+e2', '+c2']), one(4, 500, ['+c2', '+e2', '+c2', '+e2']), one(5, 900, ['+c2', '+e2', '+c2', '+e2', '+c2'])];
+  for (const f of early) {
+    await page.evaluate((d) => window.__feed(d), f);
+    await page.waitForTimeout(40);
+    const s = await state();
+    assert.deepEqual([s.arrows.length, s.lines, s.est, s.bar], [0, 0, false, false], `${tag}: shown before settling at depth ${f.depth}: ${JSON.stringify(s)}`);
+    assert.ok(s.thinking, `${tag}: no "Thinking…" at depth ${f.depth}`);
+  }
+  const bests = ['+c2', '+e2', '+c2', '+e2', '+c2', '+e2', '+e2'];
+  await page.evaluate((d) => window.__feed(d), one(7, 1800, bests));
+  await page.waitForTimeout(500);
+  let s = await state();
+  assert.deepEqual(s.arrows, ['+e2'], `${tag}: settled: ${JSON.stringify(s)}`);
+  assert.ok(s.est && s.bar && !s.thinking && s.lines === 1, `${tag}: settled panel ${JSON.stringify(s)}`);
+  for (let d = 8; d <= 13; d++) {
+    bests.push(d % 2 ? '+e2' : '+c2');
+    await page.evaluate((x) => window.__feed(x), one(d, 1800 + d * 300, bests));
+    await page.waitForTimeout(40);
+    s = await state();
+    assert.deepEqual(s.arrows, ['+e2'], `${tag}: the arrow flickered at depth ${d}: ${JSON.stringify(s)}`);
+  }
+  return 'arrows and percentages only after settling ("Thinking…" before), no flicker on alternating best moves';
+};
+
+// 10. "Analyze this position" after a puzzle shows only the puzzle position: the move list starts there (labelled
+// "Puzzle position"), stepping back stops there, no solution and nothing of the game appear, Copy and Download are not
+// offered, and a move that only the Ko rule (the hidden history) forbids is refused and not given to the engine as a
+// position without history. A loaded game still shows the whole game.
+checks.puzzleRoot = async ({ newPage, project, tag }) => {
+  const page = await newPage({ init: FAKE_WORKER });
+  const press = (sel) => (project.touch ? page.tap(sel, { force: true }) : page.click(sel, { force: true }));
+  await solvePuzzle(page, project);
+  await press('#banner [data-pz="analyze"]');
+  await page.waitForSelector('.app.analysis');
+  const moves = () => page.evaluate(() => [...document.querySelectorAll('#moves .amv:not(.aroot)')].map((b) => b.textContent));
+  const text = () =>
+    page.evaluate(() => {
+      const c = document.body.cloneNode(true);
+      c.querySelectorAll('script').forEach((x) => x.remove());
+      return c.innerHTML;
+    });
+  assert.deepEqual(await moves(), [], `${tag}: moves after the puzzle position are listed`);
+  assert.equal(await page.textContent('#moves .aroot'), 'Puzzle position');
+  assert.ok((await page.isDisabled('#nav-prev')) && (await page.isDisabled('#nav-first')), `${tag}: stepping back from the root`);
+  // the solution (1c5-d3 +b1 c5-d5#) and the game's last moves (+d3 2b2-d1) appear nowhere on the page
+  for (const m of ['1c5-d3', 'c5-d5', '2b2-d1', 'a2-d5', '1d5-c5']) assert.ok(!(await text()).includes(m), `${tag}: "${m}" is on the page`);
+  assert.equal(await page.$$eval('#btn-copygame, #btn-download, #bn-copygame, #bn-download, #btn-playon', (x) => x.length), 0, `${tag}: Copy, Download or Play on offered`);
+  // the engine gets the position with its history (Ko, repetition)
+  const job = await page.evaluate(() => window.__jobs[window.__jobs.length - 1]);
+  if (project.name === 'desktop') assert.ok(job, `${tag}: the engine did not start`);
+  if (job) assert.ok(job.plies === 30 && job.prevKey, `${tag}: engine position without history ${JSON.stringify(job)}`);
+  // 2d1-b2 would undo White's last move: forbidden by Ko, so not played
+  const sq = (s) => press(`.cell[data-sq="${s}"] rect.sq`);
+  const pick = async (from, n) => {
+    await sq(from);
+    if (!project.touch) return page.keyboard.press(String(n));
+    for (let i = 0; i < 6; i++) {
+      const c = await page.evaluate(() => (document.querySelector('#step-count b') || {}).textContent);
+      if (c === undefined || Number(c) === n) break;
+      await press(Number(c) > n ? '#step-down' : '#step-up');
+    }
+  };
+  await pick('d1', 2);
+  await sq('b2');
+  await page.waitForTimeout(150);
+  assert.deepEqual(await moves(), [], `${tag}: the Ko move was played`);
+  if (await page.isVisible('#step-cancel')) await press('#step-cancel');
+  await page.keyboard.press('Escape');
+  // explore from the root: a move, then back to the root
+  await pick('c5', 1);
+  await sq('d3');
+  await page.waitForFunction(() => document.querySelectorAll('#moves .amv:not(.aroot)').length === 1);
+  assert.ok(!(await page.isDisabled('#nav-prev')), `${tag}: no step back after a move`);
+  await press('#nav-prev');
+  await page.waitForTimeout(80);
+  assert.ok(await page.isDisabled('#nav-prev'), `${tag}: stepping back went past the root`);
+  // a loaded game still shows the whole game, with Copy and Download
+  await openLoadedGame(page);
+  assert.equal((await moves()).length, 15, `${tag}: loaded game`);
+  assert.equal(await page.$$eval('#moves .aroot', (x) => x.length), 0);
+  return 'only the puzzle position: root label, no solution or game moves, no export, Ko from the hidden history';
+};
+
+/** A Classic 5x5 game record (Red first, repetition draw on) with these moves, for Load game. */
+function gameText(moves) {
+  const rows = [];
+  for (let i = 0; i < moves.length; i += 2) rows.push(`${i / 2 + 1}. ${moves.slice(i, i + 2).join(' ')}`);
+  return GAME_TEXT.split('\n').slice(0, 14).join('\n') + '\n' + rows.join('\n');
+}
+// found by a search over random games: Red to move with exactly two legal moves (a2-a1, b5-a5), and with one (e2-e1)
+const TWO_MOVES = '+c1 +e2 +b3 +e4 +a2 +d5 +a4 +d3 +c4 +b5 +e1 +a1 +b2 a2-b2 +e5 b2-e2 e2-c1 +a2 +c2 e5-e4 +e2 e4-c4 +e4 +a5 c2-c1 1c1-a1 b5-a5 e1-e2 +c5 2c4-a5 +e3 e3-e2 a2-a1 c5-d5 1d5-d3 +a3 1e2-c1 +a2 1c1-a1 a3-b3 +b1 b3-b1 e2-e4 1d3-d5 +b3 +d4 d4-d5 +e2 +c2 +b5 c2-c1 1c1-c4 c4-a4 +c4'.split(' ');
+const ONE_MOVE = '+d2 +e4 +e5 +b5 +e1 +b1 +a4 +b3 +c1 +a2 +c2 c2-d2 d2-a2 +d3 a2-c1 +a2 +c2 +c4 c2-c1 1c1-e1 +c2 e1-e4 +e2 +d1 +a1 +d5 +c3 c3-d3 +b2 b2-b1 a1-b1 +e1 d3-d1 +c5 +a5 e4-c5 +d3 a5-a4 +e4 1a4-a2 a2-c2 c2-e1 e5-d5 +b4 +d2 b4-a4 d2-e2 a4-c4 1e2-e4 e4-c4 2c4-b5 +a2 1d5-d3 d3-d5'.split(' ');
+
+// 11. Engine controls and Lines: with the engine off no engine-only control is shown; Lines offers only what exists
+// (a King in one: one line, 2 and 3 disabled with "No other lines in this position"; two legal moves: at most two
+// lines; one legal move: no Lines choice), and stepping between positions updates what is offered. Real engine.
+checks.lines = async ({ newPage, project, tag }) => {
+  const page = await newPage();
+  await page.addInitScript(() => {
+    if (!/^https?:$/.test(location.protocol)) return;
+    const s = JSON.parse(localStorage.getItem('turrifex.settings.v1') || '{}');
+    s.analysis = { engine: true, lines: 3, arrows: true };
+    localStorage.setItem('turrifex.settings.v1', JSON.stringify(s));
+  });
+  const press = (sel) => (project.touch ? page.tap(sel, { force: true }) : page.click(sel, { force: true }));
+  const offered = () =>
+    page.evaluate(() => ({
+      buttons: [...document.querySelectorAll('#enginepanel [data-lines]')].map((b) => (b.disabled ? 'off' : 'on')),
+      note: (document.querySelector('#an-nolines') || {}).textContent || '',
+      lines: [...document.querySelectorAll('#enginepanel .eline')].map((l) => (l.querySelector('.pvm') || {}).textContent),
+    }));
+  const visibleEngineControls = () =>
+    page.evaluate(() => ['[data-lines]', '#an-arrows', '#an-run', '#an-expand', '#an-nolines', '.eline'].filter((sel) => [...document.querySelectorAll(`#enginepanel ${sel}`)].some((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')));
+  // the puzzle, then Analyze: 1c5-d3 +b1 leaves Red a single King in one (c5-d5#)
+  await solvePuzzle(page, project);
+  await press('#banner [data-pz="analyze"]');
+  await page.waitForSelector('.app.analysis');
+  if (project.touch) await press('#an-expand');
+  const sq = (x) => press(`.cell[data-sq="${x}"] rect.sq`);
+  const pick = async (from, n) => {
+    await sq(from);
+    if (!project.touch) return page.keyboard.press(String(n));
+    for (let i = 0; i < 6; i++) {
+      const c = await page.evaluate(() => (document.querySelector('#step-count b') || {}).textContent);
+      if (c === undefined || Number(c) === n) break;
+      await press(Number(c) > n ? '#step-down' : '#step-up');
+    }
+  };
+  await pick('c5', 1);
+  await sq('d3');
+  await page.waitForFunction(() => document.querySelectorAll('#moves .amv:not(.aroot)').length === 1);
+  // White to move after 1c5-d3: every move loses, the best defences can be compared
+  await page.waitForFunction(() => document.querySelector('#an-proof'), null, { timeout: 20000 });
+  let o = await offered();
+  assert.deepEqual(o.buttons, ['on', 'on', 'on'], `${tag}: White to move ${JSON.stringify(o)}`);
+  await sq('b1');
+  await page.waitForFunction(() => document.querySelectorAll('#moves .amv:not(.aroot)').length === 2);
+  await page.waitForFunction(() => document.querySelector('#an-proof') && document.querySelectorAll('#enginepanel .eline').length, null, { timeout: 20000 });
+  o = await offered();
+  assert.deepEqual(o.buttons, ['on', 'off', 'off'], `${tag}: King in one ${JSON.stringify(o)}`);
+  assert.equal(o.lines.length, 1, `${tag}: King in one shows ${o.lines.length} lines`);
+  assert.equal(o.note, 'No other lines in this position');
+  // stepping back and forward updates what is offered
+  await press('#nav-prev');
+  await page.waitForFunction(() => document.querySelectorAll('#enginepanel [data-lines]:not(:disabled)').length === 3, null, { timeout: 20000 });
+  await press('#nav-next');
+  await page.waitForFunction(() => document.querySelectorAll('#enginepanel [data-lines]:not(:disabled)').length === 1);
+  // the engine off: no engine-only control at all; on again: back
+  await press('label:has(> #an-engine)');
+  await page.waitForTimeout(100);
+  assert.deepEqual(await visibleEngineControls(), [], `${tag}: engine off`);
+  await press('label:has(> #an-engine)');
+  await page.waitForSelector('#enginepanel [data-lines]', { state: 'attached' });
+  // two legal moves: at most two lines, 3 disabled; one legal move: no Lines choice
+  await openLoadedGame(page, gameText(TWO_MOVES));
+  await page.waitForFunction(() => document.querySelectorAll('#enginepanel .eline').length > 0, null, { timeout: 20000 });
+  o = await offered();
+  assert.ok(o.lines.length <= 2 && new Set(o.lines).size === o.lines.length, `${tag}: two legal moves ${JSON.stringify(o)}`);
+  assert.equal(o.buttons[2], 'off', `${tag}: 3 lines offered with two legal moves`);
+  await openLoadedGame(page, gameText(ONE_MOVE));
+  await page.waitForTimeout(300);
+  o = await offered();
+  assert.equal(o.buttons.length, 0, `${tag}: Lines offered with one legal move ${JSON.stringify(o)}`);
+  return 'engine off hides its controls; Lines limited to real lines (King in one, two and one legal moves), updated when stepping';
+};
+
+// 9. The person's own arrows and circles: mouse right-drag and right click on a desktop, the pencil (drag, tap) on a
+// phone; the same again removes it; kept per position while stepping away and back; shown together with the engine's
+// arrows; Clear drawings; no moves while drawing; touch targets of 44 px.
+checks.draw = async ({ newPage, project, tag }) => {
+  const page = await newPage({ init: FAKE_WORKER });
+  await page.addInitScript(() => {
+    if (!/^https?:$/.test(location.protocol)) return;
+    const s = JSON.parse(localStorage.getItem('turrifex.settings.v1') || '{}');
+    s.analysis = { engine: true, lines: 1, arrows: true };
+    localStorage.setItem('turrifex.settings.v1', JSON.stringify(s));
+  });
+  await openLoadedGame(page);
+  await page.evaluate((d) => window.__feed(d), snapshot({ depth: 8, n: 1, stopped: 'done' }));
+  const centre = (sq) => page.evaluate((x) => {
+    const r = document.querySelector(`.cell[data-sq="${x}"] rect.sq`).getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, sq);
+  const drawn = () => page.evaluate(() => ({
+    arrows: [...document.querySelectorAll('#andraw .uarrow')].map((e) => e.dataset.move).sort(),
+    circles: [...document.querySelectorAll('#andraw .ucircle')].map((e) => e.dataset.sq).sort(),
+    engine: document.querySelectorAll('#anarrows .anarrow:not(.gone)').length,
+    moves: document.querySelectorAll('#moves .amv').length,
+    selecting: document.querySelector('.app').classList.contains('selecting'),
+  }));
+  // a gesture as the page sees it: pointerdown on the board, pointerup where it ends (touch or the right mouse button)
+  const gesture = (from, to, { touch = false } = {}) =>
+    page.evaluate(([a, b, t]) => {
+      const opt = (p) => ({ bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, pointerId: t ? 7 : 1, pointerType: t ? 'touch' : 'mouse', button: t ? 0 : 2, buttons: t ? 1 : 2, isPrimary: true });
+      document.elementFromPoint(a.x, a.y).dispatchEvent(new PointerEvent('pointerdown', opt(a)));
+      document.elementFromPoint(b.x, b.y).dispatchEvent(new PointerEvent('pointerup', opt(b)));
+      if (t) document.elementFromPoint(b.x, b.y).dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: b.x, clientY: b.y }));
+    }, [from, to, touch]);
+  const c3 = await centre('c3');
+  const d4 = await centre('d4');
+  const e5 = await centre('e5');
+  const before = (await drawn()).moves;
+  if (project.name === 'desktop') {
+    // real mouse: drag with the right button, then a right click
+    await page.mouse.move(c3.x, c3.y);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(d4.x, d4.y, { steps: 4 });
+    await page.mouse.up({ button: 'right' });
+    await page.mouse.click(e5.x, e5.y, { button: 'right' });
+  } else {
+    const pen = await box(page, '#btn-anpen');
+    assert.ok(pen.w >= 44 && pen.h >= 44, `${tag}: pencil ${pen.w}x${pen.h}`);
+    await page.tap('#btn-anpen');
+    assert.match(await page.textContent('#hint'), /^Drawing:/, `${tag}: drawing hint`);
+    await gesture(c3, d4, { touch: true });
+    await page.tap('.cell[data-sq="e5"] rect.sq', { force: true });
+  }
+  await page.waitForTimeout(80);
+  let d = await drawn();
+  assert.deepEqual([d.arrows, d.circles], [['c3>d4'], ['e5']], `${tag}: drawn ${JSON.stringify(d)}`);
+  assert.equal(d.engine, 1, `${tag}: the engine's arrow is not shown with the drawings`);
+  assert.equal(d.moves, before, `${tag}: drawing made a move`);
+  assert.ok(!d.selecting, `${tag}: drawing selected a tower`);
+  const colours = await page.evaluate(() => [getComputedStyle(document.querySelector('#andraw .uarrow')).stroke, getComputedStyle(document.querySelector('#anarrows .anarrow line, #anarrows .anarrow path')).stroke]);
+  assert.notEqual(colours[0], colours[1], `${tag}: same colour as the engine's arrows`);
+  // the same circle again removes it
+  if (project.name === 'desktop') await page.mouse.click(e5.x, e5.y, { button: 'right' });
+  else await page.tap('.cell[data-sq="e5"] rect.sq', { force: true });
+  await page.waitForTimeout(60);
+  assert.deepEqual((await drawn()).circles, [], `${tag}: the circle was not removed`);
+  // stepping away and back keeps them
+  if (project.name === 'phone') await page.tap('#btn-anpen'); // pencil off: normal again
+  const press = (sel) => (project.touch ? page.tap(sel) : page.click(sel));
+  await press('#nav-prev');
+  await page.waitForTimeout(60);
+  assert.deepEqual((await drawn()).arrows, [], `${tag}: drawings shown on another position`);
+  await press('#nav-next');
+  await page.waitForTimeout(60);
+  assert.deepEqual((await drawn()).arrows, ['c3>d4'], `${tag}: drawings lost after stepping back`);
+  const clear = await box(page, '#btn-anclear');
+  if (project.name === 'phone') assert.ok(clear.w >= 44 && clear.h >= 44, `${tag}: clear ${clear.w}x${clear.h}`);
+  await press('#btn-anclear');
+  await page.waitForTimeout(60);
+  d = await drawn();
+  assert.deepEqual([d.arrows, d.circles], [[], []], `${tag}: Clear drawings`);
+  assert.ok(await page.isDisabled('#btn-anclear'), `${tag}: Clear drawings enabled with nothing drawn`);
+  // the pencil on a desktop too (touch screens on laptops): a left drag draws, a click on a tower does not select it
+  if (project.name === 'desktop') {
+    await page.click('#btn-anpen');
+    await page.mouse.move(d4.x, d4.y);
+    await page.mouse.down();
+    await page.mouse.move(c3.x, c3.y, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(60);
+    d = await drawn();
+    assert.deepEqual(d.arrows, ['d4>c3'], `${tag}: pencil with the mouse ${JSON.stringify(d)}`);
+    assert.ok(!d.selecting && d.moves === before, `${tag}: the pencil let a move through`);
+    await page.click('#btn-anpen');
+  }
+  return 'own arrows and circles (green), toggled, per position, with the engine arrows, Clear drawings, no moves while drawing';
 };
 
 let BASE = '';

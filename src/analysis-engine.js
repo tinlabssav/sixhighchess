@@ -104,6 +104,7 @@ export class AnalysisSearch {
     this.iter = null;
     this.prev = new Map(); // root move -> score (or bound) of the last finished iteration, for the move order
     this.prevBest = null; // the best score of the iteration before the last
+    this.history = []; // the best move of each of the last finished iterations: [{depth, move (notation), score}]
     this.done = this.rootMoves.length === 0;
   }
 
@@ -196,6 +197,10 @@ export class AnalysisSearch {
     this.prevBest = this.lines.length ? this.lines[0].score : null;
     this.lines = it.top;
     this.prev = it.scores;
+    if (this.lines.length) {
+      this.history.push({ depth: this.depth, move: this.lines[0].notation, score: this.lines[0].score });
+      if (this.history.length > 4) this.history.shift();
+    }
     const allKings = this.lines.length > 0 && this.lines.every((l) => Math.abs(l.score) > MATE_NEAR);
     // stop: the deepest iteration, a forced King found for the side to move (as the bot does), or every line ends in a King
     if (this.depth >= ANALYSIS_LIMITS.maxDepth || this.lines[0].score > MATE_NEAR || allKings) this.done = true;
@@ -355,6 +360,7 @@ export class AnalysisJob {
       elapsedMs: Math.round(this.elapsed),
       lines: this.search.lines.map((l) => ({ code: l.code, notation: l.notation, score: l.score, pv: l.pv.map((p) => p.notation) })),
       estimateScore: this.search.estimateScore,
+      history: this.search.history.slice(),
       proof: this.proof.result ? { kind: this.proof.result.kind, n: this.proof.result.n, side: this.proof.result.side, line: this.proof.result.line.map((p) => p.notation) } : null,
       proofDone: this.proof.done,
       stopped: this.stopped,
@@ -367,7 +373,7 @@ export class AnalysisJob {
 /**
  * The page's memory of analyses, by position (analysisPositionKey in src/analysis-tree.js), for the session: stepping
  * back to a position shows its last analysis at once. A newer result replaces a kept one only if it is at least as
- * deep, or proved, or final; the oldest entries go above `max`.
+ * deep, or proved, or final, or asked for more lines; the oldest entries go above `max`.
  */
 export class AnalysisCache {
   constructor(max = 400) {
@@ -382,7 +388,10 @@ export class AnalysisCache {
   /** Keeps `data` (an AnalysisJob snapshot, with `lines` asked for) for `key` if it is better; returns what is kept. */
   put(key, data) {
     const old = this.map.get(key);
-    const better = !old || Boolean(data.proof) || (!old.proof && (data.depth > old.depth || (data.depth === old.depth && (Boolean(data.stopped) || data.lines.length >= old.lines.length))));
+    // more lines asked for than the kept result has: the new result, even if shallower (otherwise a deeper one-line
+    // result would hide the extra lines until the new search got deeper still, which it often never did)
+    const more = Boolean(old) && (data.linesAsked || 1) > (old.linesAsked || 1);
+    const better = !old || Boolean(data.proof) || (!old.proof && (more || data.depth > old.depth || (data.depth === old.depth && (Boolean(data.stopped) || data.lines.length >= old.lines.length))));
     const kept = better ? data : old;
     this.map.delete(key);
     this.map.set(key, kept);

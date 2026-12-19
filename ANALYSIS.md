@@ -17,6 +17,14 @@ Code: ARCHITECTURE.md, "Analysis board and engine analysis".
   answers a request for the record of a live game with `live` and no moves. A spectator still sees the moves on the
   board, as before: someone could copy them by hand into another tool; that cannot be prevented.
 - Variations are never exported: Copy game and Download game save the game as loaded. The board says so.
+- **From a puzzle** ("Analyze this position", December 2026): only the puzzle position. It is the root of the tree,
+  labelled "Puzzle position"; the move list starts there, stepping back stops there (the first and previous buttons
+  are disabled), and neither the solution nor anything of the game the puzzle came from is shown. The game up to the
+  position is kept only as the root's engine state (`AnalysisTree` option `hidden`), because Ko and the repetition
+  draw depend on it: legal moves and the engine use it (a move that only the Ko rule forbids is refused and never
+  analysed). Copy game, Download game, Back to the game and Play on from here are not offered there (a puzzle's game
+  is not shared this way, and Play on would start a game with it). Imported games, replays and finished games still
+  show the whole game.
 
 ## Variation tree
 `AnalysisTree` keeps every position reached (as an engine state, so Ko and repetition are exact). The game line (the
@@ -26,6 +34,19 @@ way; **Delete from here** removes the move shown and everything after it (never 
 goes to the nearest position of the game line. Every move has a small disk in its mover's colour; on a board opened from
 a game against the computer the moves are labelled "You" and "Computer". A position where the side to move has no legal move (BOT.md, "A
 position with no legal move") shows "No legal moves in this position"; stepping back works.
+
+## Your own arrows and circles
+Tester feedback (December 2026). Drawings are green, the engine's arrows gold; both are shown together.
+- Mouse: drag with the right button from one square to another for an arrow; right click a square for a circle.
+  Drawing the same arrow or circle again removes it. The right button never makes a move (the context menu is off on
+  the board of the analysis board only).
+- Touch: the pencil in the toolbar (the control bar under the board on phones, under the move list on a desktop) turns
+  drawing on: drag between squares for an arrow, tap a square for a circle; moves are off while it is on, and the hint
+  line says so. Tap the pencil again to play moves. It works with a mouse too (left button).
+- **Clear drawings** (next to the pencil) removes the drawings of the position shown.
+- Drawings belong to a position (the same key as the engine's cache) and stay while the board is open: stepping away
+  and back shows them again. They are never exported and go when the board is left.
+- Touch targets: the pencil and Clear drawings are 44 x 44 px on phones. `scripts/e2e-layout.cjs` check `draw`.
 
 ## Engine
 - Search: the computer player's own search and evaluation (`Searcher` and `evaluate` in `src/bot.js`), iterative
@@ -42,11 +63,56 @@ position with no legal move") shows "No legal moves in this position"; stepping 
   and forth finds the positions again) and dropped when the board is left.
 - Results are kept per position for the session (`AnalysisCache`, at most 400 positions): stepping back to a position
   shows its analysis at once; a finished one is not searched again (press **Analyse** to search it again).
-- Defaults: engine on with three lines on a desktop, off with one line on a touch device; **Lines** (1, 2, 3), **Show
+- The panel does not move anything (tester feedback, December 2026): its rows have fixed heights (the head with the
+  engine switch, depth and speed, Analyse/Stop; one status row for the estimate, a proof or a message; room for three
+  lines, each cut off after one row; the options), so its height never follows what the engine finds. On a desktop it
+  stays above the move list at that fixed height; between 700 and 1100 px and on phones it comes after the move panel,
+  so the step buttons (◀ ▶) sit directly under the board and the player rows. `scripts/e2e-layout.cjs` (check
+  `engine`) feeds results of every size and checks that the board and the step buttons stay exactly in place.
+- **Lines** (tester feedback, December 2026: choosing 2 or 3 often showed no new line). The cause: the result cache
+  kept the deeper result of the earlier one-line search, and a result with more lines replaced it only once the new
+  search was deeper still, which within the time limit it often never was (measured: one line reached depth 11 in
+  4 s; three lines then reached depth 8 in the next 4 s, and the page kept showing the single line). The second line
+  was searched; it was neither cut off nor a duplicate. Now a result asked for with more lines replaces one with fewer
+  (`AnalysisCache.put`). Searching more lines costs time: to depth 6 on 8 open positions, 2 lines took 1.24 times and
+  3 lines 1.69 times as long as one line (the search itself is unchanged).
+  What is shown (`analysisLinesToShow`, `src/analysis-display.js`): different first moves only; never more lines than
+  legal moves; when the side to move can build a King at once, only the moves that do (from the legal moves, about
+  0.6 ms once per position); when the best line is a forced King (found or proved), only other forced Kings;
+  otherwise a further line only if it is not a forced King for the opponent (unless every line is) and its estimated
+  chance is at least **10 %** or its score at most **150 points** below the best line's (so the best defences in a lost
+  position can still be compared). The Lines choice offers only what can be shown: none with one legal move; 2 and 3
+  are disabled, with "No other lines in this position", when the position cannot show them (fewer legal moves, a
+  single King in one, or fewer lines worth showing than were searched). The person's choice is kept and used again
+  where it makes sense.
+- With the engine off, nothing that needs it is shown (Lines, Show arrows, Analyse/Stop, the expand button on phones);
+  the panel keeps its height, so the board and the step buttons do not move. (There is no "Show errors" option.)
+, off with one line on a touch device; **Lines** (1, 2, 3), **Show
   arrows** and the engine switch are remembered (`settings.analysis`).
 - Responsiveness (`node scripts/analysis-perf.cjs`, Chromium, 12 s of analysis while stepping every 1.5 s): no long
   tasks (main-thread work of 50 ms or more) at full speed, with the CPU slowed 4 times, or as a phone with the CPU
   slowed 6 times; a 16 ms timer was at most 6, 30 and 46 ms late.
+
+## What is shown while the engine works
+Tester feedback (December 2026): the arrows jumped around in the first seconds. In open positions the search's best
+move often changes at every depth (recorded on 8 positions 8 plies before shipped puzzles: 21 changes in 6 s, 18 of
+them in the first 3 s; `test/fixtures/analysis-updates-2026-12.json`). `AnalysisSmoother` (`src/analysis-display.js`,
+pure) decides what the page shows; one per position and number of lines, kept for the session.
+
+- Nothing (no arrows, no percentages, no estimate bar, no lines) until the analysis has settled: at least **depth 4
+  and 0.7 s** of searching on a desktop (**depth 5 and 1.5 s** on a touch device), and the same best move in the last
+  two finished depths (each snapshot carries the best move of the last four depths, `history`). If it never settles,
+  it is shown after **2.5 s** (touch: **4 s**) anyway. Meanwhile the status row says "Thinking…". A proof or a finished
+  search is shown at once; a position seen before shows its analysis again at once.
+- Afterwards the move shown changes only when another move has been best in **two finished depths in a row**, or is
+  clearly better: a King found by the search, or (with 2 or 3 lines, where the shown move's own score at the same
+  depth is known) at least **100 points** higher. Until then the last accepted snapshot (its lines, percentages and the
+  bar) stays; depth and speed in the head row are always the newest.
+- Arrows fade in and out (0.35 s) instead of snapping; the estimate bar moves over 0.6 s. With reduced motion, no
+  animation.
+- On the recordings: the move shown changed 3 times (desktop thresholds) or twice (touch) instead of 21 times.
+  `test/analysis-display.test.js` replays them and checks the rules; `scripts/e2e-layout.cjs` check `settle` feeds
+  snapshots to the page (arrows only after settling, "Thinking…" before, no flicker on alternating best moves).
 
 ## Proved results
 The proof search is the puzzle solver (`src/solver.js`: exhaustive, no evaluation, exact repetition and Ko). For

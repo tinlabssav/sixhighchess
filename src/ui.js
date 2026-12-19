@@ -1,4 +1,4 @@
-import { KING_HEIGHT, squareIndex, squareName, pieceName } from './engine.js';
+import { KING_HEIGHT, squareIndex, squareName, pieceName, legalMoves, applyMove } from './engine.js';
 import { LocalSession } from './session.js';
 import { BotSession } from './bot-session.js';
 import { chooseMove, moveBudget, botLevel } from './bot.js';
@@ -8,6 +8,7 @@ import { ReplaySession } from './replay-session.js';
 import { AnalysisSession } from './analysis-session.js';
 import { analysisAllowed, analysisPositionKey } from './analysis-tree.js';
 import { AnalysisCache, ANALYSIS_LIMITS, analysisWinChance, analysisKingDistance } from './analysis-engine.js';
+import { AnalysisSmoother, ANALYSIS_STABLE, analysisLinesToShow } from './analysis-display.js';
 import { exportGameText, parseGameText, gameRecordFrom, gameRecordOfSession, gameRecordDate, gameTextFileName, GAME_TEXT_MAX_LENGTH } from './game-record.js';
 import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl, nearestIndex, parseNumber } from './clock.js';
 import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage, errorKey } from './i18n.js';
@@ -762,7 +763,10 @@ function currentRecord() {
 }
 
 /** Export is offered for local games, replays and finished online games (not while an online game runs). */
-const canExport = () => Boolean(session && session.state && (!online || session.finalState.result));
+const canExport = () => Boolean(session && session.state && (!online || session.finalState.result) && !analysisFromPuzzle());
+
+/** The analysis board opened from a puzzle: its root is the puzzle position, and the puzzle's game is not shown or shared. */
+const analysisFromPuzzle = () => Boolean(analysisView && analysisView.source === 'puzzle');
 
 function copyGame() {
   if (!canExport()) return;
@@ -823,7 +827,7 @@ async function loadGameFile(file) {
 }
 
 /** "Play on from here": an imported game, continued as an untimed hot-seat game from the position shown. */
-const canPlayOn = () => Boolean(((replayView && replayView.imported) || analysisView) && !session.state.result && !session.noMoves);
+const canPlayOn = () => Boolean(((replayView && replayView.imported) || analysisView) && !analysisFromPuzzle() && !session.state.result && !session.noMoves);
 
 function playOn() {
   if (!canPlayOn()) return;
@@ -863,10 +867,10 @@ const canAnalyze = () => !analysisView && analysisAllowed(analysisContext());
  * Opens the analysis board with `record` (a game record whose moves replay through the engine), showing the position
  * `at` moves into it (default: the end). Returns false, changing nothing, if the record does not replay.
  */
-function openAnalysis(record, { at = null, source = 'imported', prev = null } = {}) {
+function openAnalysis(record, { at = null, source = 'imported', prev = null, hidden = 0 } = {}) {
   let next;
   try {
-    next = new AnalysisSession(record, { at, source });
+    next = new AnalysisSession(record, { at, source, hidden });
   } catch (e) {
     return false;
   }
@@ -901,19 +905,25 @@ function analyzeCurrent() {
   openAnalysis(record, { at: session.index, source: ctx.kind, prev });
 }
 
-/** "Analyze this position" after a puzzle: the game up to the puzzle position, then the moves made on the puzzle board. */
+/**
+ * "Analyze this position" after a puzzle: the puzzle position is the root of the analysis tree, with nothing after it
+ * (no solution, nothing of the game it came from). The game up to it is history only (Ko and repetition need it):
+ * never listed, stepped to or exported.
+ */
 function analyzePuzzle() {
   const p = session.puzzle;
   const before = puzzleMoves(p);
-  const played = session.states.slice(1).map((st) => st.last.notation);
-  const record = gameRecordFrom({ config: { ...puzzleConfig(p), winPoints: 6 }, moves: before.concat(played), result: null });
-  openAnalysis(record, { at: before.length, source: 'puzzle' });
+  const record = gameRecordFrom({ config: { ...puzzleConfig(p), winPoints: 6 }, moves: before, result: null });
+  openAnalysis(record, { source: 'puzzle', hidden: before.length });
 }
 
 /** Leaves the analysis board (its variations go). */
 function leaveAnalysis() {
   if (!analysisView) return;
   analysisView = null;
+  analysisDrawings.clear();
+  analysisDrawMode = false;
+  analysisDrawStart = null;
   analysisEngineStop(true);
   analysisStoppedKey = null;
   analysisExpanded = false;
@@ -931,8 +941,8 @@ function analysisBackToGame() {
 
 /** Move number text of a node: "3." for the first mover's move, "3…" for the second's when it starts a group. */
 function analysisMoveNumber(item, forceDots) {
-  const first = item.depth % 2 === 1;
-  const n = Math.ceil(item.depth / 2);
+  const first = item.ply % 2 === 1;
+  const n = Math.ceil(item.ply / 2);
   if (first) return `${n}.`;
   return forceDots ? `${n}…` : '';
 }
@@ -943,6 +953,10 @@ function renderAnalysisMoves() {
   const tree = session.tree;
   const items = tree.listItems();
   let html = '<div class="atree">';
+  if (analysisFromPuzzle()) {
+    // the root: the puzzle position (the game before it is not shown)
+    html += `<button type="button" class="mv amv aroot${tree.current === 0 ? ' cur' : ''}" data-node="0">${t('an.puzzleRoot')}</button>`;
+  }
   let fresh = true; // the next move starts a line or follows a variation: it shows its number
   for (const it of items) {
     if (it.type === 'open') {
@@ -959,12 +973,12 @@ function renderAnalysisMoves() {
       if (!it.game) cls.push('var');
       html +=
         (num ? `<span class="anum">${num}</span>` : '') +
-        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${escapeAttr(moveTitle(it.player, it.depth))}">${moverDisc(it.player)}${showNotation(it.notation)}</button>`;
+        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${escapeAttr(moveTitle(it.player, it.ply))}">${moverDisc(it.player)}${showNotation(it.notation)}</button>`;
     }
   }
   html += '</div>';
-  if (!items.length) html = `<p class="muted small anote">${t('an.empty')}</p>`;
-  el.innerHTML = html + `<p class="muted small anote">${t('an.noExport')}</p>`;
+  if (!items.length) html = (analysisFromPuzzle() ? html : '') + `<p class="muted small anote">${t('an.empty')}</p>`;
+  el.innerHTML = html + (analysisFromPuzzle() ? '' : `<p class="muted small anote">${t('an.noExport')}</p>`);
   if (session.index !== lastShownIndex || tree.version !== analysisView.shownVersion) {
     lastShownIndex = session.index;
     analysisView.shownVersion = tree.version;
@@ -984,9 +998,10 @@ function renderAnalysisActions(el) {
   el.innerHTML =
     `<button type="button" class="anact" id="btn-anpromote"${tree.isOnMainLine(cur) ? ' disabled' : ''}>${t('an.promote')}</button>` +
     `<button type="button" class="anact" id="btn-andelete"${tree.canDelete(cur) ? '' : ' disabled'}>${t('an.delete')}</button>` +
-    `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>` +
+    (analysisFromPuzzle() ? '' : `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>`) +
     (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '') +
-    exportButtons();
+    exportButtons() +
+    analysisDrawButtons();
 }
 
 /** The Analyze button for the move panel (icon) or the result card (text). */
@@ -1031,6 +1046,45 @@ function analysisEngineBlock() {
 /** The cached analysis of the position shown, or null. */
 function analysisShown() {
   return analysisView ? analysisCache.get(analysisPositionKey(session.state)) : null;
+}
+
+// What is shown of an analysis waits until it has settled (src/analysis-display.js): one AnalysisSmoother per position
+// and number of lines, fed with the cache's snapshot. Kept for the session like the cache, so a position seen before
+// shows its analysis again at once.
+const analysisSmoothers = new Map();
+
+/** The analysis to show for the position on screen: {live (the newest snapshot), shown (settled, or null)}. */
+function analysisDisplayed() {
+  const live = analysisShown();
+  const key = `${analysisPositionKey(session.state)}#${analysisPrefs().lines}`;
+  let sm = analysisSmoothers.get(key);
+  if (!sm) {
+    sm = new AnalysisSmoother(touchFirst() ? ANALYSIS_STABLE.touch : ANALYSIS_STABLE.desktop);
+    analysisSmoothers.set(key, sm);
+    while (analysisSmoothers.size > 400) analysisSmoothers.delete(analysisSmoothers.keys().next().value);
+  }
+  if (live && sm.last !== live) sm.update(live);
+  return { live, shown: sm.shown };
+}
+
+// What a position allows, for the Lines choice: the number of legal moves and the moves that build a King for the
+// side to move at once (then only those are shown). Worked out once per position.
+const analysisFacts = new Map();
+function analysisPositionFacts(state) {
+  const key = analysisPositionKey(state);
+  let f = analysisFacts.get(key);
+  if (!f) {
+    const moves = state.result ? [] : legalMoves(state);
+    const kingMoves = [];
+    for (const m of moves) {
+      const next = applyMove(state, m);
+      if (next.result && next.result.reason === 'king' && next.result.winner === state.turn) kingMoves.push(next.last.notation);
+    }
+    f = { legal: moves.length, kingMoves };
+    analysisFacts.set(key, f);
+    while (analysisFacts.size > 400) analysisFacts.delete(analysisFacts.keys().next().value);
+  }
+  return f;
 }
 
 /** Starts, keeps or stops the engine so that it matches the position shown. Called after every render. */
@@ -1109,7 +1163,7 @@ function analysisEstimateOf(data, score) {
 /** The text of a line's evaluation: "Red: King in 3" for a forced King, else the side to move's chance. */
 function analysisLineEval(data, score, turn) {
   const n = analysisKingDistance(score);
-  if (n) return { text: t('an.kingFor.' + (score > 0 ? turn : otherColor(turn)), { n }), side: score > 0 ? turn : otherColor(turn) };
+  if (n) return { text: t('an.kingFor.' + (score > 0 ? turn : otherColor(turn)), { n: Math.abs(n) }), side: score > 0 ? turn : otherColor(turn) };
   return { text: `${analysisPct(analysisWinChance(analysisEstimateOf(data, score)))} %`, side: turn };
 }
 
@@ -1121,21 +1175,20 @@ function renderEngine() {
   if (!analysisView) {
     panel.hidden = true;
     bar.hidden = true;
-    arrows.innerHTML = '';
+    analysisSyncArrows(arrows, null, 0);
     return;
   }
   const st = session.state;
   const prefs = analysisPrefs();
   const block = analysisEngineBlock();
-  const data = block ? null : analysisShown();
-  const lines = data ? (data.proof && data.proof.kind === 'win' ? [{ proof: true, score: data.lines[0] ? data.lines[0].score : 0, pv: data.proof.line }] : []).concat(data.lines) : [];
-  // a proved line replaces the search's first line when they start differently; otherwise it is the first line
-  const shownLines = [];
-  for (const l of lines) {
-    if (shownLines.length >= prefs.lines) break;
-    if (!l.proof && shownLines.length && shownLines[0].pv[0] === l.pv[0]) continue;
-    shownLines.push(l);
-  }
+  const disp = block ? { live: null, shown: null } : analysisDisplayed();
+  const data = disp.shown; // the settled analysis (null while it settles: "Thinking…")
+  const live = disp.live; // the newest snapshot (depth and speed in the head)
+  // the lines worth showing (src/analysis-display.js): different moves only, only winning moves when there is a forced
+  // King, never more than the legal moves; `max` is what the Lines choice can offer here
+  const facts = block ? { legal: 0, kingMoves: [] } : analysisPositionFacts(st);
+  const pick = analysisLinesToShow(data, { wanted: prefs.lines, legal: facts.legal, kingMoves: facts.kingMoves, chance: (score) => analysisWinChance(analysisEstimateOf(data, score)) });
+  const shownLines = pick.lines;
   const running = Boolean(analysisRun) && analysisRun.posKey === analysisPositionKey(st);
   const red = analysisRedChance(data, st.turn);
 
@@ -1146,29 +1199,32 @@ function renderEngine() {
     bar.title = t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) });
   }
 
+  // Fixed rows (no layout shift, tester feedback): the head (switch, statistics, Analyse/Stop, expand), one status row
+  // (the estimate, a proof, "Thinking…" or why the engine is not running), the lines (room for the most lines, each
+  // one row, cut off at the end) and the options. The panel's height is set by CSS and never follows its content.
+  const stats = !block && live ? t('an.stats', { d: live.depth, k: Math.round(live.nps / 1000) }) : '';
+  const note = block ? '' : running ? t('an.searching') : live && live.stopped === 'limit' ? t('an.limitNote') : live && !live.stopped && !live.proof ? t('an.stoppedNote') : '';
   let html = `<div class="enghead"><label class="engtoggle"><input type="checkbox" id="an-engine"${prefs.engine ? ' checked' : ''}${block === 'an.classicOnly' || block === 'an.noWorker' ? ' disabled' : ''}> <span>${t('an.engine')}</span></label>`;
-  if (!block) {
-    const stopped = !running;
-    html += `<button type="button" id="an-run" class="engrun">${stopped ? t('an.start') : t('an.stop')}</button>`;
-  }
-  html += `<button type="button" id="an-expand" class="engexpand" aria-expanded="${analysisExpanded}" title="${t('an.expand')}" aria-label="${t('an.expand')}">${analysisExpanded ? '▴' : '▾'}</button></div>`;
+  html += `<span class="engstats muted small">${[stats, note].filter(Boolean).join(' · ')}</span>`;
+  if (!block) html += `<button type="button" id="an-run" class="engrun">${running ? t('an.stop') : t('an.start')}</button>`;
+  if (!block) html += `<button type="button" id="an-expand" class="engexpand" aria-expanded="${analysisExpanded}" title="${t('an.expand')}" aria-label="${t('an.expand')}">${analysisExpanded ? '▴' : '▾'}</button>`;
+  html += '</div><div class="engrow">';
   if (block) html += `<p class="engmsg" id="an-block">${t(block)}</p>`;
+  else if (data && data.proof) {
+    // a proof says what is certain instead of an estimate
+    const key = data.proof.kind === 'win' ? 'an.forceWin.' : 'an.allLose.';
+    const text = t(key + data.proof.side, { n: data.proof.n });
+    html += `<p class="engproof" id="an-proof" title="${escapeAttr(text)}">${text}</p>`;
+  } else if (red !== null) {
+    html +=
+      `<div class="engest" role="img" aria-label="${t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) })}">` +
+      `<span class="pr">${analysisPct(red)} %</span><span class="hbar"><i style="width:${(red * 100).toFixed(1)}%"></i></span><span class="pw">${analysisPct(1 - red)} %</span>` +
+      `<small class="muted">${t('an.estimate')}</small></div>`;
+  } else if (running) {
+    html += `<p class="engmsg thinking" id="an-thinking">${t('an.thinking')}</p>`;
+  }
+  html += `</div><ol class="englines" title="${t('an.lineTitle')}">`;
   if (!block) {
-    // the estimate, labelled as one; a proof says what is certain instead
-    if (red !== null) {
-      html +=
-        `<div class="engest" role="img" aria-label="${t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) })}">` +
-        `<span class="pr">${analysisPct(red)} %</span><span class="hbar"><i style="width:${(red * 100).toFixed(1)}%"></i></span><span class="pw">${analysisPct(1 - red)} %</span>` +
-        `<small class="muted">${data.proof ? '' : t('an.estimate')}</small></div>`;
-    }
-    if (data && data.proof) {
-      const key = data.proof.kind === 'win' ? 'an.forceWin.' : 'an.allLose.';
-      html += `<p class="engproof" id="an-proof">${t(key + data.proof.side, { n: data.proof.n })}</p>`;
-    }
-    const stats = data ? t('an.stats', { d: data.depth, k: Math.round(data.nps / 1000) }) : '';
-    const note = running ? t('an.searching') : data && data.stopped === 'limit' ? t('an.limitNote') : data && !data.stopped && !data.proof ? t('an.stoppedNote') : '';
-    html += `<p class="engstats muted small">${[stats, note].filter(Boolean).join(' · ')}</p>`;
-    html += `<ol class="englines" title="${t('an.lineTitle')}">`;
     shownLines.forEach((l, i) => {
       const ev = l.proof ? { text: t('an.kingFor.' + data.proof.side, { n: data.proof.n }), side: data.proof.side } : analysisLineEval(data, l.score, st.turn);
       html += `<li class="eline l${i + 1}"><span class="eev ${ev.side}">${ev.text}</span>`;
@@ -1177,61 +1233,207 @@ function renderEngine() {
       });
       html += '</li>';
     });
-    html += '</ol>';
+    // why 2 or 3 lines are not offered here: in the first free line row (the rows are there anyway)
+    if (facts.legal > 1 && pick.max < 3 && shownLines.length < 3) html += `<li class="enote muted" id="an-nolines">${t('an.noOtherLines')}</li>`;
   }
-  if (!block || block === 'an.engineOff') {
-    html += `<div class="engopts"><span class="lab">${t('an.lines')}</span>`;
-    for (const n of [1, 2, 3]) html += `<button type="button" class="engn${n === prefs.lines ? ' on' : ''}" data-lines="${n}" aria-pressed="${n === prefs.lines}">${n}</button>`;
-    html += `<label class="engtoggle"><input type="checkbox" id="an-arrows"${prefs.arrows ? ' checked' : ''}> <span>${t('an.arrows')}</span></label></div>`;
+  html += '</ol><div class="engopts">';
+  if (!block) {
+    // engine options only while the engine can run (its row keeps its height, so nothing moves). Lines: only as many
+    // as this position can show; the person's choice is kept and comes back where it makes sense.
+    if (facts.legal > 1) {
+      const on = Math.min(prefs.lines, pick.max);
+      html += `<span class="lab">${t('an.lines')}</span>`;
+      for (const n of [1, 2, 3]) {
+        const off = n > pick.max;
+        html += `<button type="button" class="engn${n === on ? ' on' : ''}" data-lines="${n}" aria-pressed="${n === on}"${off ? ` disabled title="${t('an.noOtherLines')}"` : ''}>${n}</button>`;
+      }
+    }
+    html += `<label class="engtoggle"><input type="checkbox" id="an-arrows"${prefs.arrows ? ' checked' : ''}> <span>${t('an.arrows')}</span></label>`;
   }
+  html += '</div>';
   panel.innerHTML = html;
   panel.hidden = false;
   panel.classList.toggle('open', analysisExpanded);
   analysisLinesShown = shownLines.map((l) => l.pv.slice(0, ANALYSIS_LIMITS.pvMoves));
-  arrows.innerHTML = prefs.arrows && !block && !selection ? analysisArrowsSvg(shownLines.map((l) => l.pv[0]), st.config.size) : '';
+  analysisSyncArrows(arrows, prefs.arrows && !block && !selection ? shownLines.map((l) => l.pv[0]) : null, st.config.size);
 }
 
 let analysisLinesShown = []; // the lines in the panel (notation), for a click on one of their moves
 
-/** The board overlay: an arrow for each line's first move (the first line strongest), "+" on a placement square. */
-function analysisArrowsSvg(firstMoves, n) {
+/**
+ * The board overlay: an arrow for each line's first move (the first line strongest), "+" on a placement square. Arrows
+ * fade in and out (CSS) instead of snapping: a kept move keeps its element, a new one starts transparent, a dropped one
+ * fades out and is then removed. `firstMoves` null clears the overlay at once (arrows switched off, a tower selected).
+ */
+function analysisSyncArrows(layer, firstMoves, n) {
+  if (!firstMoves) {
+    layer.innerHTML = '';
+    return;
+  }
+  let svg = layer.querySelector('svg');
+  if (!svg || svg.dataset.n !== String(n)) {
+    const S = n * CELL;
+    layer.innerHTML = `<svg viewBox="0 0 ${S} ${S}" data-n="${n}"><defs><marker id="anhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f0b429"/></marker></defs></svg>`;
+    svg = layer.querySelector('svg');
+  }
+  const want = new Map();
+  firstMoves.forEach((text, i) => {
+    if (text && !want.has(text)) want.set(text, i);
+  });
+  const fade = !reducedMotion();
+  for (const g of [...svg.querySelectorAll('g.anarrow')]) {
+    const i = want.get(g.dataset.move);
+    if (i === undefined) {
+      if (!g.classList.contains('gone')) {
+        g.classList.add('gone');
+        if (fade) g._gone = setTimeout(() => g.remove(), 400);
+        else g.remove();
+      }
+      continue;
+    }
+    want.delete(g.dataset.move);
+    if (g._gone) clearTimeout(g._gone);
+    g._gone = 0;
+    g.setAttribute('class', `anarrow a${i + 1}`);
+  }
+  for (const [text, i] of want) {
+    const html = analysisArrowSvg(text, i, n);
+    if (!html) continue;
+    svg.insertAdjacentHTML('beforeend', html);
+    const g = svg.lastElementChild;
+    if (fade) {
+      g.classList.add('enter');
+      g.getBoundingClientRect(); // the transparent start is drawn first, so the change to visible is animated
+      requestAnimationFrame(() => g.classList.remove('enter'));
+    }
+  }
+}
+
+/** One engine arrow (SVG text) for the move `text`, the line `i` (0 = best). */
+function analysisArrowSvg(text, i, n) {
+  const centre = (sq) => {
+    const k = squareIndex(sq, n);
+    return { x: (k % n) * CELL + CELL / 2, y: (n - 1 - Math.floor(k / n)) * CELL + CELL / 2 };
+  };
+  const cls = `anarrow a${i + 1}`;
+  const place = /^\+([a-h][1-8])$/.exec(text);
+  if (place) {
+    const c = centre(place[1]);
+    return `<g class="${cls}" data-move="${text}"><circle cx="${c.x}" cy="${c.y}" r="24"/><path d="M${c.x - 13} ${c.y}h26M${c.x} ${c.y - 13}v26"/></g>`;
+  }
+  const m = /^(\d+)?([a-h][1-8])-([a-h][1-8])/.exec(text);
+  if (!m) return '';
+  const a = centre(m[2]);
+  const b = centre(m[3]);
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const ux = (b.x - a.x) / len;
+  const uy = (b.y - a.y) / len;
+  // from the tower's edge to just short of the target's centre, so the head does not hide the target tower
+  let svg = `<g class="${cls}" data-move="${text}"><line x1="${a.x + ux * 18}" y1="${a.y + uy * 18}" x2="${b.x - ux * 22}" y2="${b.y - uy * 22}" marker-end="url(#anhead)"/>`;
+  if (m[1]) {
+    // only the top disks move: how many, in a badge at the start of the arrow
+    svg += `<g class="ancount"><circle cx="${a.x}" cy="${a.y}" r="14"/><text x="${a.x}" y="${a.y + 0.5}">${m[1]}</text></g>`;
+  }
+  return svg + '</g>';
+}
+
+// ------------------------------------------------------------------------------------------------
+// Analysis board, the person's own drawings (tester feedback): arrows and circles in green, over the engine's (gold)
+// arrows, kept per position for as long as the board is open (stepping away and back keeps them), never exported.
+// Mouse: drag with the right button from one square to another for an arrow, right click a square for a circle;
+// drawing the same again removes it. Touch: the pencil in the toolbar turns drawing on (moves are off meanwhile):
+// drag for an arrow, tap for a circle. "Clear drawings" removes those of the position shown.
+// ------------------------------------------------------------------------------------------------
+
+const analysisDrawings = new Map(); // position key -> {arrows: Set of 'c3>d4', circles: Set of 'c3'}
+let analysisDrawMode = false; // the pencil is on
+let analysisDrawStart = null; // {sq, id}: a drawing gesture started on this square (pointer id)
+
+const ICON_PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>';
+const ICON_CLEARDRAW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h9"/><path d="M11 8l4 4-4 4"/><path d="M17 5l3 3M20 5l-3 3"/></svg>';
+
+/** The pencil and "Clear drawings" for the analysis board's toolbar (at least 44 px each on phones). */
+function analysisDrawButtons() {
+  const here = analysisDrawings.get(analysisPositionKey(session.state));
+  const any = Boolean(here && (here.arrows.size || here.circles.size));
+  return (
+    `<button type="button" class="andrawbtn${analysisDrawMode ? ' on' : ''}" id="btn-anpen" aria-pressed="${analysisDrawMode}" title="${t('an.draw')}" aria-label="${t('an.draw')}">${ICON_PEN}</button>` +
+    `<button type="button" class="andrawbtn" id="btn-anclear"${any ? '' : ' disabled'} title="${t('an.clearDraw')}" aria-label="${t('an.clearDraw')}">${ICON_CLEARDRAW}</button>`
+  );
+}
+
+/** The board square under a point of the screen, or null. */
+function analysisSquareAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  const cell = el && el.closest ? el.closest('#board .cell') : null;
+  return cell ? cell.dataset.sq : null;
+}
+
+/** pointerdown on the board and pointerup anywhere: a drawing gesture (right button, or the pencil). */
+function analysisDrawPointer(e) {
+  if (!analysisView || !session.state) return;
+  if (e.type === 'pointerdown') {
+    const pen = analysisDrawMode && e.button === 0;
+    if (e.button !== 2 && !pen) return;
+    const sq = analysisSquareAt(e.clientX, e.clientY);
+    if (!sq) return;
+    analysisDrawStart = { sq, id: e.pointerId };
+    if (pen) e.preventDefault();
+    return;
+  }
+  const start = analysisDrawStart;
+  if (!start || e.pointerId !== start.id) return;
+  analysisDrawStart = null;
+  const sq = analysisSquareAt(e.clientX, e.clientY);
+  if (sq) analysisToggleDrawing(start.sq, sq);
+}
+
+/** Draws an arrow from `from` to `to` (a circle when they are the same square), or removes it if it is there. */
+function analysisToggleDrawing(from, to) {
+  const key = analysisPositionKey(session.state);
+  let d = analysisDrawings.get(key);
+  if (!d) {
+    d = { arrows: new Set(), circles: new Set() };
+    analysisDrawings.set(key, d);
+  }
+  const set = from === to ? d.circles : d.arrows;
+  const item = from === to ? from : `${from}>${to}`;
+  if (set.has(item)) set.delete(item);
+  else set.add(item);
+  if (!d.arrows.size && !d.circles.size) analysisDrawings.delete(key);
+  render();
+}
+
+/** The person's drawings for the position shown (#andraw, over the board, under nothing that takes clicks). */
+function renderDrawings() {
+  const layer = byId('andraw');
+  byId('board').classList.toggle('drawing', Boolean(analysisView && analysisDrawMode));
+  const d = analysisView && session.state ? analysisDrawings.get(analysisPositionKey(session.state)) : null;
+  if (!d) {
+    layer.innerHTML = '';
+    return;
+  }
+  const n = session.state.config.size;
   const S = n * CELL;
   const centre = (sq) => {
-    const i = squareIndex(sq, n);
-    return { x: (i % n) * CELL + CELL / 2, y: (n - 1 - Math.floor(i / n)) * CELL + CELL / 2 };
+    const k = squareIndex(sq, n);
+    return { x: (k % n) * CELL + CELL / 2, y: (n - 1 - Math.floor(k / n)) * CELL + CELL / 2 };
   };
-  let svg = `<svg viewBox="0 0 ${S} ${S}"><defs><marker id="anhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f0b429"/></marker></defs>`;
-  const drawn = new Set();
-  firstMoves.forEach((text, i) => {
-    if (!text || drawn.has(text)) return;
-    drawn.add(text);
-    const cls = `anarrow a${i + 1}`;
-    const place = /^\+([a-h][1-8])$/.exec(text);
-    if (place) {
-      const c = centre(place[1]);
-      svg += `<g class="${cls}" data-move="${text}"><circle cx="${c.x}" cy="${c.y}" r="24"/><path d="M${c.x - 13} ${c.y}h26M${c.x} ${c.y - 13}v26"/></g>`;
-      return;
-    }
-    const m = /^(\d+)?([a-h][1-8])-([a-h][1-8])/.exec(text);
-    if (!m) return;
-    const a = centre(m[2]);
-    const b = centre(m[3]);
+  let svg = `<svg viewBox="0 0 ${S} ${S}"><defs><marker id="anuhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3fbf6f"/></marker></defs>`;
+  for (const sq of d.circles) {
+    const c = centre(sq);
+    svg += `<circle class="ucircle" data-sq="${sq}" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/>`;
+  }
+  for (const item of d.arrows) {
+    const [from, to] = item.split('>');
+    const a = centre(from);
+    const b = centre(to);
     const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const ux = (b.x - a.x) / len;
     const uy = (b.y - a.y) / len;
-    // from the tower's edge to just short of the target's centre, so the head does not hide the target tower
-    const x1 = a.x + ux * 18;
-    const y1 = a.y + uy * 18;
-    const x2 = b.x - ux * 22;
-    const y2 = b.y - uy * 22;
-    svg += `<g class="${cls}" data-move="${text}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#anhead)"/>`;
-    if (m[1]) {
-      // only the top disks move: how many, in a badge at the start of the arrow
-      svg += `<g class="ancount"><circle cx="${a.x}" cy="${a.y}" r="14"/><text x="${a.x}" y="${a.y + 0.5}">${m[1]}</text></g>`;
-    }
-    svg += '</g>';
-  });
-  return svg + '</svg>';
+    svg += `<line class="uarrow" data-move="${item}" x1="${a.x + ux * 14}" y1="${a.y + uy * 14}" x2="${b.x - ux * 26}" y2="${b.y - uy * 26}" marker-end="url(#anuhead)"/>`;
+  }
+  layer.innerHTML = svg + '</svg>';
 }
 
 /** A click in the engine panel. */
@@ -1265,6 +1467,7 @@ function onEngineClick(e) {
 function onEngineChange(e) {
   if (e.target.id === 'an-engine') {
     setAnalysisPref('engine', e.target.checked);
+    if (!e.target.checked) analysisExpanded = false; // nothing more to show
     analysisStoppedKey = null;
     render();
   } else if (e.target.id === 'an-arrows') {
@@ -2563,6 +2766,7 @@ function render() {
   renderNet();
   analysisEngineSync(); // the analysis board's engine, panel, estimate bar and arrows (hidden on every other screen)
   renderEngine();
+  renderDrawings();
   if (!session.state) {
     renderNotReady();
     return;
@@ -3349,7 +3553,8 @@ function defaultHint() {
     if (session.phase === 'solved' || session.phase === 'shown') return t('pz.hintDone');
   }
   if (replayView) return t('hint.replay');
-  if (analysisView && !st.result && !selection) return t(touchFirst() ? 'an.hintTouch' : 'an.hint');
+  if (analysisView && analysisDrawMode) return t('an.drawHint');
+  if (analysisView && !st.result && !selection) return touchFirst() ? t('an.hintTouch') : `${t('an.hint')} ${t('an.hintDraw')}`;
   if (st.result) return t('hint.over');
   if ((session.timed || online || vsBot()) && session.viewing) return t('hint.viewing');
   if (vsBot() && session.botToMove) return t('hint.opponentTurn');
@@ -3408,6 +3613,7 @@ function submitMove(move) {
 function onBoardClick(e) {
   const cellEl = e.target.closest('.cell');
   if (!cellEl || !session || homeView) return;
+  if (analysisView && analysisDrawMode) return; // drawing: taps draw (analysisDrawPointer), they do not move
   const st = session.state;
   if (st.result) return;
   if ((session.timed || online || vsBot() || puzzleView) && session.viewing) {
@@ -3580,6 +3786,10 @@ function bindEvents() {
   const board = byId('board');
   board.addEventListener('pointerdown', (e) => (lastPointer = e.pointerType || 'mouse'));
   board.addEventListener('click', onBoardClick);
+  board.addEventListener('pointerdown', analysisDrawPointer);
+  window.addEventListener('pointerup', analysisDrawPointer);
+  window.addEventListener('pointercancel', () => (analysisDrawStart = null));
+  board.addEventListener('contextmenu', (e) => analysisView && e.preventDefault()); // the right button draws there
   // phones: the menu button (Lobby, Settings, Rules), the Moves sheet and the disk stepper
   byId('btn-menu').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -3712,6 +3922,14 @@ function bindEvents() {
     else if (b.id === 'btn-anpromote') session.promote();
     else if (b.id === 'btn-andelete') session.deleteVariation();
     else if (b.id === 'btn-angame') session.backToGameLine();
+    else if (b.id === 'btn-anpen') {
+      analysisDrawMode = !analysisDrawMode;
+      if (analysisDrawMode) selection = null;
+      render();
+    } else if (b.id === 'btn-anclear') {
+      analysisDrawings.delete(analysisPositionKey(session.state));
+      render();
+    }
     else if (b.id === 'btn-report') openReport();
     else if (b.id === 'btn-delgame-open') openDeleteGame();
     else if (b.id === 'btn-abort') {
