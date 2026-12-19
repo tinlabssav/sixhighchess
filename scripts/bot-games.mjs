@@ -12,6 +12,7 @@
 // Both sides use the mode's default weights. Openings: 2 to 6 random plies (seeded, chosen per game).
 // Options: --games N (default 100), --modes basic (default; basic,sixth for both), --seed N (first game, default 1),
 // --threads N, --label NAME (run name), --depth-strong D (default 5).
+import { isMain } from './is-main.mjs';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import os from 'node:os';
 import { createRng, defaultWeights } from '../src/bot.js';
@@ -107,7 +108,7 @@ export async function runGames({ games, first = 1, options = {}, threads = 1, la
   return { games: finished, file: saved.file, bytes: saved.bytes, byPairing, noMoves, seconds: Math.round((Date.now() - t0) / 1000) };
 }
 
-if (isMainThread && process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
+if (isMainThread && isMain(import.meta.url)) {
   const argv = process.argv.slice(2);
   const arg = (name, dflt) => {
     const i = argv.indexOf(`--${name}`);

@@ -7,6 +7,7 @@
 // the blocklist; and the solver proves it again, under the real rules and without Ko and repetition, with the same
 // answer as stored: a win in exactly n with one winning move at every step of the main line (the stored line, which
 // must be the best defence), or a defence where the stored move is the only one that does not lose within m plies.
+import { isMain } from './is-main.mjs';
 import fs from 'node:fs';
 import { createRng } from '../src/bot.js';
 import { legalMoves } from '../src/engine.js';
@@ -52,7 +53,7 @@ export function verifyPuzzle(p, blocked = new Set()) {
   return null;
 }
 
-if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
+if (isMain(import.meta.url)) {
   const argv = process.argv.slice(2);
   const arg = (name, dflt) => {
     const i = argv.indexOf(`--${name}`);
