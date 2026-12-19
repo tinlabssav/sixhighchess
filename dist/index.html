@@ -67,17 +67,35 @@ button { font: inherit; color: inherit; }
 .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .brand { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
 .wordmark {
-  margin: 0; font: 600 52px/0.95 var(--title); font-synthesis: none; letter-spacing: 0.03em; text-transform: uppercase;
+  margin: 0; font: 600 var(--title-size, 52px)/0.95 var(--title); font-synthesis: none; letter-spacing: 0.03em; text-transform: uppercase;
 }
 .tag { color: var(--muted); font-size: 13.5px; }
-.titlerow { display: flex; align-items: center; gap: 12px; min-width: 0; }
+/* The home button beside the title (every screen but the front page). It is centred on the title's capital letters, not
+   on the line box: the row aligns baselines, the button (no in-flow content, so its baseline is its bottom edge) sits on
+   the title's baseline and moves down by half its height minus half the cap height (`cap`, the title font's own cap
+   height; 0.344em is that height in Turrifex Title for browsers without the unit). So font metrics, a fallback font or
+   text scaling cannot move it off the letters, in any browser. The element is the 44 x 44 px tap target; the box drawn
+   (::before) and the icon are sized from the title's cap height. */
+.titlerow { display: flex; align-items: baseline; gap: 12px; min-width: 0; --title-size: 52px; }
 .homebtn {
-  display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: var(--r);
-  background: var(--panel); color: var(--ink); cursor: pointer; align-self: center;
+  position: relative; display: block; flex: none; align-self: baseline; width: 44px; height: 44px; margin: 0 -2px;
+  font: 600 var(--title-size)/1 var(--title); color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  top: calc(22px - 0.344em); top: calc(22px - 0.5cap);
+  margin-top: calc(0.344em - 22px); margin-top: calc(0.5cap - 22px); /* the shift takes no room above the title */
+  --hb: clamp(30px, 0.96em, 44px); --hb: clamp(30px, 1.4cap, 44px);
 }
-.homebtn:hover { border-color: var(--muted); color: #fff; }
-.homebtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.homebtn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.homebtn::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: var(--hb); height: var(--hb); transform: translate(-50%, -50%);
+  box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel);
+}
+.homebtn svg {
+  position: absolute; left: 50%; top: 50%; width: calc(var(--hb) * 0.6); height: calc(var(--hb) * 0.6); transform: translate(-50%, -50%);
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.homebtn:hover { color: #fff; }
+.homebtn:hover::before { border-color: var(--muted); }
+.homebtn:focus { outline: none; }
+.homebtn:focus-visible::before { outline: 2px solid var(--accent); outline-offset: 2px; }
 .app.home .homebtn { display: none; }
 .actions { display: flex; gap: 8px; }
 
@@ -198,7 +216,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
   .boardwrap { width: min(100%, 100vw - 32px); min-width: 0; }
   .clock { font-size: 40px; }
   .app { padding: 12px 16px 20px; }
-  .wordmark { font-size: 40px; }
+  .titlerow { --title-size: 40px; }
   .top { align-items: flex-start; flex-direction: column; }
 }
 
@@ -566,11 +584,9 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   /* header: title and credit line, one menu button for Lobby, Settings and Rules */
   .top { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; position: relative; }
   .brand { flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; }
-  .wordmark { font-size: 32px; }
+  .titlerow { --title-size: 32px; gap: 6px; }
   .wordmark a { display: inline-block; min-height: 44px; line-height: 44px; }
   .tag { font-size: 14px; margin-top: -6px; }
-  .titlerow { gap: 8px; }
-  .homebtn { width: 44px; height: 44px; }
   .menubtn { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); cursor: pointer; }
   .menubtn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .actions {
@@ -750,7 +766,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 @media (orientation: landscape) and (max-height: 499.98px) and (max-width: 1099.98px) {
   .app { gap: 4px; padding-top: max(2px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
   .brand { flex-direction: row; align-items: baseline; gap: 12px; }
-  .wordmark { font-size: 28px; }
+  .titlerow { --title-size: 28px; }
   .tag { margin-top: 0; }
   .stage { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; row-gap: 6px; align-items: start; align-content: start; }
   .stage > * , .boardcol > *, .rightcol > * { grid-column: 2; }

@@ -58,6 +58,7 @@ worker/create-flow.js    the steps of creating a game (limits, the lobby listing
 scripts/e2e-online.cjs   browser test of online play (npm run test:e2e, with npm run dev:e2e running)
 scripts/e2e-mobile.cjs   browser test of the phone interface (npm run test:e2e:mobile, with npm run dev:e2e running)
 scripts/mobile-shots.cjs contact sheets of the phone screens: docs/mobile/contact-<language>.jpg
+scripts/e2e-layout.cjs   layout, keyboard and clarity checks in Chromium, Firefox and WebKit (npm run test:e2e:layout)
 server/reports.js        milestone 9: the rules for a report and for deleting a game (pure)
 server/admin-auth.js     milestone 9: the admin token check (constant-time comparison)
 worker/reports-host.js   milestone 9: what the reports Durable Object does (storage, limits, 90-day cleanup)
@@ -259,6 +260,11 @@ To try it on your phone:
   (`npx playwright install webkit`); without it that profile is skipped. `PROFILES=pixel5 npm run test:e2e:mobile`
   runs one profile. `node scripts/mobile-shots.cjs` (also with the server running) remakes the contact sheets in
   docs/mobile/.
+- Layout test in three engines: `npx playwright install chromium firefox webkit` once, then `node build.mjs` and
+  `npm run test:e2e:layout` (no server needed: it serves `dist/` itself). A desktop window and a phone in Chromium,
+  Firefox and WebKit: the home button centred on the title, the name window with the keyboard opening and closing,
+  the board not changing size when the address bar shows or hides, the puzzle result bar, the puzzle side and move
+  colours. `ENGINES=firefox`, `PROJECTS=phone` or `ONLY=home,sheet` run a part.
 
 ## Using the engine
 

@@ -479,6 +479,10 @@ bot, clock, server and protocol did not.
   are too wide for it); tapping the selected tower again puts it down. `touchFirst()` (`pointer: coarse`) picks the
   touch texts for the hint line and Rules → Controls.
 - Header: `#btn-menu` shows Lobby, Settings and Rules as a dropdown (`.top.menuopen`); Esc and an outside tap close it.
+- Home button (`#btn-gohome`): a 44 x 44 px tap target centred on the title's capital letters, not on its line box: the
+  title row aligns baselines and the button is moved by `calc(22px - 0.5cap)` (`cap` = the title font's cap height), so
+  font metrics, a fallback font or text scaling cannot move it; the box drawn (`::before`) is 1.4 cap heights (30 to
+  44 px). `scripts/e2e-layout.cjs` checks the centres in Chromium, Firefox and WebKit.
 - Lobby: below 700 px the open games table becomes cards (`tr` as a grid; the Colour cell labels itself with
   `data-label`); the eight Play now buttons are a two-column grid.
 - No `overflow-x: hidden` on the page: the overflow seen on phones had three causes, each fixed where it was (the waiting
