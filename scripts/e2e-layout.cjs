@@ -512,7 +512,20 @@ checks.engine = async ({ newPage, project, tag }) => {
     await page.waitForTimeout(60);
     same(first, await boxes(), `${expanded ? 'expanded, ' : ''}engine on again`);
   }
-  return 'board and step buttons unchanged by engine results of every size, a proof, and the engine switched off and on';
+  // phones: the address bar and the keyboard (height changes) while results keep coming
+  if (project.name === 'phone') {
+    const { width, height } = project.viewport;
+    const first = await boxes();
+    for (const [i, d] of [80, 150, 300, 120, 60].entries()) {
+      await setHeight(page, width, height - d);
+      await page.evaluate((x) => window.__feed(x), feeds[i % feeds.length]);
+      await page.waitForTimeout(40);
+      same(first, await boxes(), `height -${d} px`);
+      await setHeight(page, width, height);
+      same(first, await boxes(), `height restored after -${d} px`);
+    }
+  }
+  return 'board and step buttons unchanged by engine results of every size, a proof, the engine switched off and on, and (phone) height changes';
 };
 
 // 8. The engine's arrows and percentages wait until the analysis has settled ("Thinking…" meanwhile), and alternating
