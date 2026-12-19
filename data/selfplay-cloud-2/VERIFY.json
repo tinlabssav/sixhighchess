@@ -1,0 +1,66 @@
+{
+ "shards": 30,
+ "games": 30000,
+ "seedRange": [
+  500001,
+  530000
+ ],
+ "duplicates": 0,
+ "gaps": 0,
+ "engines": [
+  "3ad91d8ca95cecfb5579f6fb173b514913eface2"
+ ],
+ "bytes": 4046557,
+ "bytesPerGame": 134.9,
+ "results": {
+  "r": 16043,
+  "w": 13925,
+  "draw": 32,
+  "noMoves": 0,
+  "limit": 0
+ },
+ "reasons": {
+  "king": 29968,
+  "repetition": 32
+ },
+ "avgPlies": 35.09,
+ "medianPlies": 34,
+ "minPlies": 15,
+ "maxPlies": 75,
+ "byPairing": {
+  "noisy": {
+   "games": 15160,
+   "r": 8014,
+   "w": 7138,
+   "draw": 8,
+   "noMoves": 0,
+   "limit": 0,
+   "plies": 584000,
+   "avgPlies": 38.5
+  },
+  "strong": {
+   "games": 8812,
+   "r": 4943,
+   "w": 3846,
+   "draw": 23,
+   "noMoves": 0,
+   "limit": 0,
+   "plies": 300808,
+   "avgPlies": 34.1
+  },
+  "mixed": {
+   "games": 6028,
+   "r": 3086,
+   "w": 2941,
+   "draw": 1,
+   "noMoves": 0,
+   "limit": 0,
+   "plies": 167825,
+   "avgPlies": 27.8
+  }
+ },
+ "sampleReplayed": 200,
+ "sampleOk": 200,
+ "noMovesGames": [],
+ "problems": []
+}
