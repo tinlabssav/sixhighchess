@@ -145,6 +145,12 @@ to place a disk). "Solved at the first try" allows the first hint (the goal used
 the second hint or the solution. Show solution: plays it through; the puzzle then does not count as solved. Skip,
 Next, Try again. Difficulty choice (Easy, Medium, Hard); puzzles come easiest first, unsolved ones first.
 
+**Your side** (December 2026): the puzzle panel (on the right; on phones the panel under the board with the disks in
+hand) is tinted in the colour the player plays, reddish for Red and whitish for White, with a stripe of that colour, and
+says it in words: "You play Red" / "You play White". The player's own row of disks in hand is marked the same way, with
+a "You" tag. The colour is never the only sign (the words are there), the tints are light enough to keep the text's
+contrast, and none of it tells the goal.
+
 **The result** (December 2026): when a puzzle is solved, or its solution has been shown to the end, the result card
 ("Solved", "Solved at the first try.", "Solution shown") appears over the board once. **View board** closes it for this
 puzzle: stepping through the moves never brings it back. Instead a compact result bar under the board (beside it on a

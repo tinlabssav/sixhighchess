@@ -492,6 +492,18 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .pzhand.r .dots i.on { background: var(--red); border-color: #6f1b25; }
 .pzhand.w .dots i.on { background: var(--white); }
 .pzhand .rrow { flex: 1 1 100%; }
+/* which side the player plays (tester feedback): the panel tinted in that colour, with a stripe and the words "You play
+   Red"; the own row of disks in hand marked the same way. Subtle tints keep the text's contrast (light text on dark). */
+.pzyou { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 10px; border-left: 4px solid var(--white); border-radius: var(--r); background: rgba(248, 245, 238, 0.09); font-size: 15px; }
+.pzyou.r { border-left-color: var(--red); background: rgba(220, 74, 85, 0.16); }
+.pzyou .disc { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--white-edge); background: var(--white); flex: none; }
+.pzyou.r .disc { background: var(--red); border-color: #6f1b25; }
+.puzzlepanel.side-r, .puzzlepanel.side-w { border: 1px solid var(--line); border-left: 4px solid var(--white); border-radius: var(--r); padding: 10px 12px; background: linear-gradient(rgba(248, 245, 238, 0.045), rgba(248, 245, 238, 0.045)), var(--panel); }
+.puzzlepanel.side-r { border-left-color: var(--red); background: linear-gradient(rgba(220, 74, 85, 0.08), rgba(220, 74, 85, 0.08)), var(--panel); }
+.pzhands .pzyou { display: none; } /* desktop: said in the panel above; phones: in the panel under the board (below) */
+.pzhand.mine { padding: 3px 6px 3px 6px; margin-left: -6px; border-left: 3px solid var(--white); background: rgba(248, 245, 238, 0.07); border-radius: var(--r); }
+.pzhand.r.mine { border-left-color: var(--red); background: rgba(220, 74, 85, 0.12); }
+.pzhand .stag.you { font-size: 12px; color: var(--ink); border: 1px solid var(--muted); border-radius: 9px; padding: 0 7px; }
 .pzhand .disc { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--white-edge); background: var(--white); }
 .pzhand.r .disc { background: var(--red); border-color: #6f1b25; }
 
@@ -771,6 +783,12 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   /* puzzles: the task is in the status line; difficulty and progress go below the board and its buttons */
   .app.puzzle #side-top { display: contents; }
   .app.puzzle .puzzlepanel .nameline { display: none; }
+  .app.puzzle .puzzlepanel > .pzyou { display: none; }
+  .pzhands .pzyou { display: flex; }
+  .pzhands.side-r, .pzhands.side-w { border: 1px solid var(--line); border-left: 4px solid var(--white); border-radius: var(--r); padding: 6px 8px; background: linear-gradient(rgba(248, 245, 238, 0.045), rgba(248, 245, 238, 0.045)), var(--panel); }
+  .pzhands.side-r { border-left-color: var(--red); background: linear-gradient(rgba(220, 74, 85, 0.08), rgba(220, 74, 85, 0.08)), var(--panel); }
+  .pzhands .pzyou { background: none; border-left: 0; padding: 2px 0 4px; }
+  .pzhand.mine { margin-left: 0; }
   .app.puzzle .pzbands { order: 7; }
   .app.puzzle .pzprog, .app.puzzle .pznote { order: 8; }
   .app.puzzle #side-bottom { order: 6; }
@@ -2301,6 +2319,9 @@ const STRINGS = {
     'pz.shownSub': 'This puzzle does not count as solved. Try it again later, or go on to the next one.',
     'pz.showResult': 'Show result',
     'pz.resultAria': 'Puzzle result',
+    'pz.youPlay.r': 'You play Red',
+    'pz.youPlay.w': 'You play White',
+    'pz.you': 'You',
     'pz.allSolved': 'You have solved every puzzle of this difficulty; they come round again.',
     'pz.loading': 'Loading puzzles…',
     'pz.none': 'No puzzles are available.',
@@ -2842,6 +2863,9 @@ const STRINGS = {
     'pz.shownSub': 'Ez a feladvány nem számít megoldottnak. Próbáld meg később újra, vagy lépj tovább a következőre.',
     'pz.showResult': 'Eredmény mutatása',
     'pz.resultAria': 'A feladvány eredménye',
+    'pz.youPlay.r': 'Te vagy a Piros',
+    'pz.youPlay.w': 'Te vagy a Fehér',
+    'pz.you': 'Te',
     'pz.allSolved': 'Ennek a nehézségnek minden feladványát megoldottad; most elölről jönnek.',
     'pz.loading': 'Feladványok betöltése…',
     'pz.none': 'Nincs elérhető feladvány.',
@@ -3383,6 +3407,9 @@ const STRINGS = {
     'pz.shownSub': 'Dieses Rätsel zählt nicht als gelöst. Versuche es später noch einmal oder gehe zum nächsten.',
     'pz.showResult': 'Ergebnis zeigen',
     'pz.resultAria': 'Ergebnis des Rätsels',
+    'pz.youPlay.r': 'Du spielst Rot',
+    'pz.youPlay.w': 'Du spielst Weiß',
+    'pz.you': 'Du',
     'pz.allSolved': 'Du hast alle Rätsel dieser Schwierigkeit gelöst; sie kommen jetzt von vorn.',
     'pz.loading': 'Rätsel werden geladen …',
     'pz.none': 'Es sind keine Rätsel verfügbar.',
@@ -3924,6 +3951,9 @@ const STRINGS = {
     'pz.shownSub': 'Ce problème ne compte pas comme résolu. Réessayez plus tard ou passez au suivant.',
     'pz.showResult': 'Voir le résultat',
     'pz.resultAria': 'Résultat du problème',
+    'pz.youPlay.r': 'Vous jouez Rouge',
+    'pz.youPlay.w': 'Vous jouez Blanc',
+    'pz.you': 'Vous',
     'pz.allSolved': 'Vous avez résolu tous les problèmes de cette difficulté ; ils recommencent.',
     'pz.loading': 'Chargement des problèmes…',
     'pz.none': 'Aucun problème n’est disponible.',
@@ -4465,6 +4495,9 @@ const STRINGS = {
     'pz.shownSub': 'Эта задача не засчитана как решённая. Попробуйте её позже или переходите к следующей.',
     'pz.showResult': 'Показать результат',
     'pz.resultAria': 'Результат задачи',
+    'pz.youPlay.r': 'Вы играете за красных',
+    'pz.youPlay.w': 'Вы играете за белых',
+    'pz.you': 'Вы',
     'pz.allSolved': 'Вы решили все задачи этой сложности; они пойдут по второму кругу.',
     'pz.loading': 'Загрузка задач…',
     'pz.none': 'Задач нет.',
@@ -5006,6 +5039,9 @@ const STRINGS = {
     'pz.shownSub': 'Este problema no cuenta como resuelto. Vuelve a intentarlo más tarde o pasa al siguiente.',
     'pz.showResult': 'Ver resultado',
     'pz.resultAria': 'Resultado del problema',
+    'pz.youPlay.r': 'Juegas con las rojas',
+    'pz.youPlay.w': 'Juegas con las blancas',
+    'pz.you': 'Tú',
     'pz.allSolved': 'Has resuelto todos los problemas de esta dificultad; vuelven a empezar.',
     'pz.loading': 'Cargando problemas…',
     'pz.none': 'No hay problemas disponibles.',
@@ -13699,9 +13735,12 @@ function renderPuzzlePanel() {
   const bands = PUZZLE_BANDS.map(
     (b) => `<label><input type="radio" name="pzband" value="${b}"${b === pr.band ? ' checked' : ''}><span>${t('pz.band.' + b)}</span></label>`,
   ).join('');
-  top.className = `pside puzzlepanel ${session.intro === 'before' ? session.state.turn : p.side}`;
+  // which side the player plays: the panel is tinted in that colour with a stripe, and says it in words ("You play Red");
+  // the player's own row of disks in hand matches. The side is not a hint: the status line says whose turn it is anyway.
+  const you = `<p class="pzyou ${p.side}"><span class="disc"></span><b>${t('pz.youPlay.' + p.side)}</b></p>`;
+  top.className = `pside puzzlepanel side-${p.side} ${session.intro === 'before' ? session.state.turn : p.side}`;
   top.innerHTML =
-    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` +
+    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you +
     `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>` +
     `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>` +
     (puzzleView.resetAsk
@@ -13714,19 +13753,19 @@ function renderPuzzlePanel() {
     (puzzleView.allSolved ? `<p class="pznote small">${t('pz.allSolved')}</p>` : '');
   // the disks in hand of both colours (whether a disk can be placed matters), the puzzle's side first
   const hands = [p.side, otherColor(p.side)]
-    .map((c) => `<div class="pzhand ${c}"><span class="disc"></span><b>${colourName(c)}</b>${reserveHtml(c)}</div>`)
+    .map((c) => `<div class="pzhand ${c}${c === p.side ? ' mine' : ''}"><span class="disc"></span><b>${colourName(c)}</b>${c === p.side ? `<small class="stag you">${t('pz.you')}</small>` : ''}${reserveHtml(c)}</div>`)
     .join('');
   if (!puzzleView.review) {
-    bottom.className = 'pside pzhands';
-    bottom.innerHTML = hands + '<div class="pzstats" id="pzstats" aria-live="polite"></div>';
+    bottom.className = `pside pzhands side-${p.side}`;
+    bottom.innerHTML = you + hands + '<div class="pzstats" id="pzstats" aria-live="polite"></div>';
     renderPuzzleStats();
     return;
   }
   const bad = Boolean(pr.bad[p.id]);
   const nBad = Object.keys(pr.bad).length;
   const kind = p.type === 'win' ? `win ${p.n}` : `defend ${p.m}`;
-  bottom.className = 'pside pzhands';
-  bottom.innerHTML = hands +
+  bottom.className = `pside pzhands side-${p.side}`;
+  bottom.innerHTML = you + hands +
     `<div class="pzreview"><div class="nameline"><b>${t('pz.review')}</b><small class="stag">${escapeAttr(p.id)}</small></div>` +
     `<p class="small">${t('pz.review.solution')} <code>${p.line.map((m) => escapeAttr(showNotation(m))).join(' ')}</code></p>` +
     `<p class="small muted">${escapeAttr(kind)} · ${t('pz.band.' + p.band)} · level ${p.level === null || p.level === undefined ? '-' : p.level} · ${escapeAttr(p.source || '')}</p>` +

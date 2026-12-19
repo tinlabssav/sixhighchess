@@ -2129,9 +2129,12 @@ function renderPuzzlePanel() {
   const bands = PUZZLE_BANDS.map(
     (b) => `<label><input type="radio" name="pzband" value="${b}"${b === pr.band ? ' checked' : ''}><span>${t('pz.band.' + b)}</span></label>`,
   ).join('');
-  top.className = `pside puzzlepanel ${session.intro === 'before' ? session.state.turn : p.side}`;
+  // which side the player plays: the panel is tinted in that colour with a stripe, and says it in words ("You play Red");
+  // the player's own row of disks in hand matches. The side is not a hint: the status line says whose turn it is anyway.
+  const you = `<p class="pzyou ${p.side}"><span class="disc"></span><b>${t('pz.youPlay.' + p.side)}</b></p>`;
+  top.className = `pside puzzlepanel side-${p.side} ${session.intro === 'before' ? session.state.turn : p.side}`;
   top.innerHTML =
-    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` +
+    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you +
     `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>` +
     `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>` +
     (puzzleView.resetAsk
@@ -2144,19 +2147,19 @@ function renderPuzzlePanel() {
     (puzzleView.allSolved ? `<p class="pznote small">${t('pz.allSolved')}</p>` : '');
   // the disks in hand of both colours (whether a disk can be placed matters), the puzzle's side first
   const hands = [p.side, otherColor(p.side)]
-    .map((c) => `<div class="pzhand ${c}"><span class="disc"></span><b>${colourName(c)}</b>${reserveHtml(c)}</div>`)
+    .map((c) => `<div class="pzhand ${c}${c === p.side ? ' mine' : ''}"><span class="disc"></span><b>${colourName(c)}</b>${c === p.side ? `<small class="stag you">${t('pz.you')}</small>` : ''}${reserveHtml(c)}</div>`)
     .join('');
   if (!puzzleView.review) {
-    bottom.className = 'pside pzhands';
-    bottom.innerHTML = hands + '<div class="pzstats" id="pzstats" aria-live="polite"></div>';
+    bottom.className = `pside pzhands side-${p.side}`;
+    bottom.innerHTML = you + hands + '<div class="pzstats" id="pzstats" aria-live="polite"></div>';
     renderPuzzleStats();
     return;
   }
   const bad = Boolean(pr.bad[p.id]);
   const nBad = Object.keys(pr.bad).length;
   const kind = p.type === 'win' ? `win ${p.n}` : `defend ${p.m}`;
-  bottom.className = 'pside pzhands';
-  bottom.innerHTML = hands +
+  bottom.className = `pside pzhands side-${p.side}`;
+  bottom.innerHTML = you + hands +
     `<div class="pzreview"><div class="nameline"><b>${t('pz.review')}</b><small class="stag">${escapeAttr(p.id)}</small></div>` +
     `<p class="small">${t('pz.review.solution')} <code>${p.line.map((m) => escapeAttr(showNotation(m))).join(' ')}</code></p>` +
     `<p class="small muted">${escapeAttr(kind)} · ${t('pz.band.' + p.band)} · level ${p.level === null || p.level === undefined ? '-' : p.level} · ${escapeAttr(p.source || '')}</p>` +

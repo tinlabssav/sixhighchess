@@ -303,6 +303,41 @@ checks.board = async ({ page, project, tag }) => {
   return project.name === 'phone' ? 'board box unchanged while the height changes (game, puzzle, analysis; upright and sideways)' : 'board follows the window height with a mouse';
 };
 
+// 6. Puzzles say which side the player plays: "You play Red" / "You play White" in words, the panel (desktop: on the
+// right; phone: under the board) tinted with a stripe in that colour, the own row of disks in hand marked; no goal shown.
+checks.side = async ({ page, project, tag }) => {
+  for (const [id, side, words] of [[PUZZLE, 'r', 'You play Red'], ['070cd814ee', 'w', 'You play White']]) {
+    await page.goto('about:blank');
+    await page.goto(`${BASE}/#puzzle/${id}`);
+    await page.waitForSelector('.puzzlepanel');
+    await page.waitForTimeout(200);
+    const r = await page.evaluate(() => {
+      const you = [...document.querySelectorAll('.pzyou')].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none');
+      const panel = you[0] && you[0].closest('.pside');
+      const cs = panel && getComputedStyle(panel);
+      const mine = document.querySelector('.pzhand.mine');
+      return {
+        n: you.length,
+        text: you[0] && you[0].textContent,
+        panel: panel && panel.className,
+        stripe: cs && cs.borderLeftColor,
+        bg: cs && cs.backgroundImage,
+        mine: mine && mine.className,
+        status: document.querySelector('#status').textContent,
+      };
+    });
+    assert.equal(r.n, 1, `${tag}: "You play" shown ${r.n} times`);
+    assert.equal(r.text, words, `${tag}: ${r.text}`);
+    assert.match(r.panel, new RegExp(`side-${side}`), `${tag}: panel ${r.panel}`);
+    assert.match(r.mine, new RegExp(`\\b${side}\\b`), `${tag}: own row ${r.mine}`);
+    const red = side === 'r';
+    assert.ok(red ? /220, 74, 85/.test(r.stripe) : /248, 245, 238/.test(r.stripe), `${tag}: stripe ${r.stripe}`);
+    assert.ok(red ? /220, 74, 85/.test(r.bg) : /248, 245, 238/.test(r.bg), `${tag}: tint ${r.bg}`);
+    assert.doesNotMatch(r.status + r.text, /King|only move/i, `${tag}: the goal is not given away`);
+  }
+  return '"You play Red/White", tinted panel with a stripe, own row marked';
+};
+
 let BASE = '';
 
 async function main() {

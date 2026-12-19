@@ -475,6 +475,18 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .pzhand.r .dots i.on { background: var(--red); border-color: #6f1b25; }
 .pzhand.w .dots i.on { background: var(--white); }
 .pzhand .rrow { flex: 1 1 100%; }
+/* which side the player plays (tester feedback): the panel tinted in that colour, with a stripe and the words "You play
+   Red"; the own row of disks in hand marked the same way. Subtle tints keep the text's contrast (light text on dark). */
+.pzyou { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 10px; border-left: 4px solid var(--white); border-radius: var(--r); background: rgba(248, 245, 238, 0.09); font-size: 15px; }
+.pzyou.r { border-left-color: var(--red); background: rgba(220, 74, 85, 0.16); }
+.pzyou .disc { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--white-edge); background: var(--white); flex: none; }
+.pzyou.r .disc { background: var(--red); border-color: #6f1b25; }
+.puzzlepanel.side-r, .puzzlepanel.side-w { border: 1px solid var(--line); border-left: 4px solid var(--white); border-radius: var(--r); padding: 10px 12px; background: linear-gradient(rgba(248, 245, 238, 0.045), rgba(248, 245, 238, 0.045)), var(--panel); }
+.puzzlepanel.side-r { border-left-color: var(--red); background: linear-gradient(rgba(220, 74, 85, 0.08), rgba(220, 74, 85, 0.08)), var(--panel); }
+.pzhands .pzyou { display: none; } /* desktop: said in the panel above; phones: in the panel under the board (below) */
+.pzhand.mine { padding: 3px 6px 3px 6px; margin-left: -6px; border-left: 3px solid var(--white); background: rgba(248, 245, 238, 0.07); border-radius: var(--r); }
+.pzhand.r.mine { border-left-color: var(--red); background: rgba(220, 74, 85, 0.12); }
+.pzhand .stag.you { font-size: 12px; color: var(--ink); border: 1px solid var(--muted); border-radius: 9px; padding: 0 7px; }
 .pzhand .disc { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--white-edge); background: var(--white); }
 .pzhand.r .disc { background: var(--red); border-color: #6f1b25; }
 
@@ -754,6 +766,12 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   /* puzzles: the task is in the status line; difficulty and progress go below the board and its buttons */
   .app.puzzle #side-top { display: contents; }
   .app.puzzle .puzzlepanel .nameline { display: none; }
+  .app.puzzle .puzzlepanel > .pzyou { display: none; }
+  .pzhands .pzyou { display: flex; }
+  .pzhands.side-r, .pzhands.side-w { border: 1px solid var(--line); border-left: 4px solid var(--white); border-radius: var(--r); padding: 6px 8px; background: linear-gradient(rgba(248, 245, 238, 0.045), rgba(248, 245, 238, 0.045)), var(--panel); }
+  .pzhands.side-r { border-left-color: var(--red); background: linear-gradient(rgba(220, 74, 85, 0.08), rgba(220, 74, 85, 0.08)), var(--panel); }
+  .pzhands .pzyou { background: none; border-left: 0; padding: 2px 0 4px; }
+  .pzhand.mine { margin-left: 0; }
   .app.puzzle .pzbands { order: 7; }
   .app.puzzle .pzprog, .app.puzzle .pznote { order: 8; }
   .app.puzzle #side-bottom { order: 6; }
