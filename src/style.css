@@ -307,7 +307,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .engopts .engtoggle { margin-left: auto; }
 .evalbar { position: absolute; top: 0; bottom: 0; right: -20px; width: 12px; background: var(--white); border: 1px solid #000; border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column-reverse; }
 .evalbar[hidden] { display: none; }
-.evalbar .evfill { background: var(--red); transition: height 0.3s ease-out; }
+.evalbar .evfill { background: var(--red); transition: height 0.6s ease-out; }
 .anarrows { position: absolute; inset: 0; pointer-events: none; }
 .anarrows svg { width: 100%; height: 100%; display: block; }
 .anarrow line { stroke: #f0b429; stroke-width: 11; stroke-linecap: round; }
@@ -316,9 +316,11 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .anarrow.a1 { opacity: 0.88; }
 .anarrow.a2 { opacity: 0.45; }
 .anarrow.a3 { opacity: 0.32; }
+.anarrow { transition: opacity 0.35s ease-out; }
+.anarrow.enter, .anarrow.gone { opacity: 0; }
 .anarrow .ancount circle { fill: #1a1a1a; stroke: #f0b429; stroke-width: 3; }
 .anarrow .ancount text { fill: #fff; font: 700 17px var(--body); text-anchor: middle; dominant-baseline: central; }
-@media (prefers-reduced-motion: reduce) { .evalbar .evfill { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .evalbar .evfill, .engest .hbar i, .anarrow { transition: none; } }
 
 .pside { display: flex; flex-direction: column; gap: 4px; }
 .rrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 22px; font-size: 13px; color: var(--muted); } /* wraps rather than overflow (Marathon score on narrow screens) */

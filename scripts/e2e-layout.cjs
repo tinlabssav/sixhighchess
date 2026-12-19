@@ -517,6 +517,57 @@ checks.engine = async ({ newPage, project, tag }) => {
   return 'board and step buttons unchanged by engine results of every size, a proof, and the engine switched off and on';
 };
 
+// 8. The engine's arrows and percentages wait until the analysis has settled ("Thinking…" meanwhile), and alternating
+// best moves afterwards do not make the arrow flicker.
+checks.settle = async ({ newPage, project, tag }) => {
+  const page = await newPage({ init: FAKE_WORKER });
+  await page.addInitScript(() => {
+    if (!/^https?:$/.test(location.protocol)) return;
+    const s = JSON.parse(localStorage.getItem('turrifex.settings.v1') || '{}');
+    s.analysis = { engine: true, lines: 1, arrows: true };
+    localStorage.setItem('turrifex.settings.v1', JSON.stringify(s));
+  });
+  await openLoadedGame(page);
+  const state = () =>
+    page.evaluate(() => ({
+      arrows: [...document.querySelectorAll('#anarrows .anarrow:not(.gone)')].map((g) => g.dataset.move),
+      thinking: Boolean(document.querySelector('#an-thinking')) && document.querySelector('#an-thinking').getClientRects().length > 0,
+      lines: document.querySelectorAll('#enginepanel .eline').length,
+      est: Boolean(document.querySelector('#enginepanel .engest')),
+      bar: !document.getElementById('evalbar').hidden,
+    }));
+  const one = (depth, elapsedMs, bests, score = 30) => {
+    const best = bests[bests.length - 1];
+    return {
+      depth, nodes: 1e5, nps: 200000, elapsedMs, estimateScore: score, proof: null, proofDone: false, stopped: null, noMoves: false, linesAsked: 1,
+      lines: [{ code: 0, notation: best, score, pv: [best, '+a1'] }],
+      history: bests.slice(-4).map((m, i, a) => ({ depth: depth - a.length + 1 + i, move: m, score })),
+    };
+  };
+  const early = [one(1, 20, ['+c2']), one(2, 60, ['+c2', '+e2']), one(3, 200, ['+c2', '+e2', '+c2']), one(4, 500, ['+c2', '+e2', '+c2', '+e2']), one(5, 900, ['+c2', '+e2', '+c2', '+e2', '+c2'])];
+  for (const f of early) {
+    await page.evaluate((d) => window.__feed(d), f);
+    await page.waitForTimeout(40);
+    const s = await state();
+    assert.deepEqual([s.arrows.length, s.lines, s.est, s.bar], [0, 0, false, false], `${tag}: shown before settling at depth ${f.depth}: ${JSON.stringify(s)}`);
+    assert.ok(s.thinking, `${tag}: no "Thinking…" at depth ${f.depth}`);
+  }
+  const bests = ['+c2', '+e2', '+c2', '+e2', '+c2', '+e2', '+e2'];
+  await page.evaluate((d) => window.__feed(d), one(7, 1800, bests));
+  await page.waitForTimeout(500);
+  let s = await state();
+  assert.deepEqual(s.arrows, ['+e2'], `${tag}: settled: ${JSON.stringify(s)}`);
+  assert.ok(s.est && s.bar && !s.thinking && s.lines === 1, `${tag}: settled panel ${JSON.stringify(s)}`);
+  for (let d = 8; d <= 13; d++) {
+    bests.push(d % 2 ? '+e2' : '+c2');
+    await page.evaluate((x) => window.__feed(x), one(d, 1800 + d * 300, bests));
+    await page.waitForTimeout(40);
+    s = await state();
+    assert.deepEqual(s.arrows, ['+e2'], `${tag}: the arrow flickered at depth ${d}: ${JSON.stringify(s)}`);
+  }
+  return 'arrows and percentages only after settling ("Thinking…" before), no flicker on alternating best moves';
+};
+
 let BASE = '';
 
 async function main() {

@@ -54,6 +54,27 @@ position with no legal move") shows "No legal moves in this position"; stepping 
   tasks (main-thread work of 50 ms or more) at full speed, with the CPU slowed 4 times, or as a phone with the CPU
   slowed 6 times; a 16 ms timer was at most 6, 30 and 46 ms late.
 
+## What is shown while the engine works
+Tester feedback (December 2026): the arrows jumped around in the first seconds. In open positions the search's best
+move often changes at every depth (recorded on 8 positions 8 plies before shipped puzzles: 21 changes in 6 s, 18 of
+them in the first 3 s; `test/fixtures/analysis-updates-2026-12.json`). `AnalysisSmoother` (`src/analysis-display.js`,
+pure) decides what the page shows; one per position and number of lines, kept for the session.
+
+- Nothing (no arrows, no percentages, no estimate bar, no lines) until the analysis has settled: at least **depth 4
+  and 0.7 s** of searching on a desktop (**depth 5 and 1.5 s** on a touch device), and the same best move in the last
+  two finished depths (each snapshot carries the best move of the last four depths, `history`). If it never settles,
+  it is shown after **2.5 s** (touch: **4 s**) anyway. Meanwhile the status row says "Thinking…". A proof or a finished
+  search is shown at once; a position seen before shows its analysis again at once.
+- Afterwards the move shown changes only when another move has been best in **two finished depths in a row**, or is
+  clearly better: a King found by the search, or (with 2 or 3 lines, where the shown move's own score at the same
+  depth is known) at least **100 points** higher. Until then the last accepted snapshot (its lines, percentages and the
+  bar) stays; depth and speed in the head row are always the newest.
+- Arrows fade in and out (0.35 s) instead of snapping; the estimate bar moves over 0.6 s. With reduced motion, no
+  animation.
+- On the recordings: the move shown changed 3 times (desktop thresholds) or twice (touch) instead of 21 times.
+  `test/analysis-display.test.js` replays them and checks the rules; `scripts/e2e-layout.cjs` check `settle` feeds
+  snapshots to the page (arrows only after settling, "Thinking…" before, no flicker on alternating best moves).
+
 ## Proved results
 The proof search is the puzzle solver (`src/solver.js`: exhaustive, no evaluation, exact repetition and Ko). For
 n = 1, 2, ... it asks: can the side to move force a King within n of its own moves ("Red can force a King in n moves",

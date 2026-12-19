@@ -104,6 +104,7 @@ export class AnalysisSearch {
     this.iter = null;
     this.prev = new Map(); // root move -> score (or bound) of the last finished iteration, for the move order
     this.prevBest = null; // the best score of the iteration before the last
+    this.history = []; // the best move of each of the last finished iterations: [{depth, move (notation), score}]
     this.done = this.rootMoves.length === 0;
   }
 
@@ -196,6 +197,10 @@ export class AnalysisSearch {
     this.prevBest = this.lines.length ? this.lines[0].score : null;
     this.lines = it.top;
     this.prev = it.scores;
+    if (this.lines.length) {
+      this.history.push({ depth: this.depth, move: this.lines[0].notation, score: this.lines[0].score });
+      if (this.history.length > 4) this.history.shift();
+    }
     const allKings = this.lines.length > 0 && this.lines.every((l) => Math.abs(l.score) > MATE_NEAR);
     // stop: the deepest iteration, a forced King found for the side to move (as the bot does), or every line ends in a King
     if (this.depth >= ANALYSIS_LIMITS.maxDepth || this.lines[0].score > MATE_NEAR || allKings) this.done = true;
@@ -355,6 +360,7 @@ export class AnalysisJob {
       elapsedMs: Math.round(this.elapsed),
       lines: this.search.lines.map((l) => ({ code: l.code, notation: l.notation, score: l.score, pv: l.pv.map((p) => p.notation) })),
       estimateScore: this.search.estimateScore,
+      history: this.search.history.slice(),
       proof: this.proof.result ? { kind: this.proof.result.kind, n: this.proof.result.n, side: this.proof.result.side, line: this.proof.result.line.map((p) => p.notation) } : null,
       proofDone: this.proof.done,
       stopped: this.stopped,

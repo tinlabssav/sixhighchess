@@ -8,6 +8,7 @@ import { ReplaySession } from './replay-session.js';
 import { AnalysisSession } from './analysis-session.js';
 import { analysisAllowed, analysisPositionKey } from './analysis-tree.js';
 import { AnalysisCache, ANALYSIS_LIMITS, analysisWinChance, analysisKingDistance } from './analysis-engine.js';
+import { AnalysisSmoother, ANALYSIS_STABLE } from './analysis-display.js';
 import { exportGameText, parseGameText, gameRecordFrom, gameRecordOfSession, gameRecordDate, gameTextFileName, GAME_TEXT_MAX_LENGTH } from './game-record.js';
 import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl, nearestIndex, parseNumber } from './clock.js';
 import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage, errorKey } from './i18n.js';
@@ -1033,6 +1034,25 @@ function analysisShown() {
   return analysisView ? analysisCache.get(analysisPositionKey(session.state)) : null;
 }
 
+// What is shown of an analysis waits until it has settled (src/analysis-display.js): one AnalysisSmoother per position
+// and number of lines, fed with the cache's snapshot. Kept for the session like the cache, so a position seen before
+// shows its analysis again at once.
+const analysisSmoothers = new Map();
+
+/** The analysis to show for the position on screen: {live (the newest snapshot), shown (settled, or null)}. */
+function analysisDisplayed() {
+  const live = analysisShown();
+  const key = `${analysisPositionKey(session.state)}#${analysisPrefs().lines}`;
+  let sm = analysisSmoothers.get(key);
+  if (!sm) {
+    sm = new AnalysisSmoother(touchFirst() ? ANALYSIS_STABLE.touch : ANALYSIS_STABLE.desktop);
+    analysisSmoothers.set(key, sm);
+    while (analysisSmoothers.size > 400) analysisSmoothers.delete(analysisSmoothers.keys().next().value);
+  }
+  if (live && sm.last !== live) sm.update(live);
+  return { live, shown: sm.shown };
+}
+
 /** Starts, keeps or stops the engine so that it matches the position shown. Called after every render. */
 function analysisEngineSync() {
   const block = analysisEngineBlock();
@@ -1121,13 +1141,15 @@ function renderEngine() {
   if (!analysisView) {
     panel.hidden = true;
     bar.hidden = true;
-    arrows.innerHTML = '';
+    analysisSyncArrows(arrows, null, 0);
     return;
   }
   const st = session.state;
   const prefs = analysisPrefs();
   const block = analysisEngineBlock();
-  const data = block ? null : analysisShown();
+  const disp = block ? { live: null, shown: null } : analysisDisplayed();
+  const data = disp.shown; // the settled analysis (null while it settles: "Thinking…")
+  const live = disp.live; // the newest snapshot (depth and speed in the head)
   const lines = data ? (data.proof && data.proof.kind === 'win' ? [{ proof: true, score: data.lines[0] ? data.lines[0].score : 0, pv: data.proof.line }] : []).concat(data.lines) : [];
   // a proved line replaces the search's first line when they start differently; otherwise it is the first line
   const shownLines = [];
@@ -1149,8 +1171,8 @@ function renderEngine() {
   // Fixed rows (no layout shift, tester feedback): the head (switch, statistics, Analyse/Stop, expand), one status row
   // (the estimate, a proof, "Thinking…" or why the engine is not running), the lines (room for the most lines, each
   // one row, cut off at the end) and the options. The panel's height is set by CSS and never follows its content.
-  const stats = !block && data ? t('an.stats', { d: data.depth, k: Math.round(data.nps / 1000) }) : '';
-  const note = block ? '' : running ? t('an.searching') : data && data.stopped === 'limit' ? t('an.limitNote') : data && !data.stopped && !data.proof ? t('an.stoppedNote') : '';
+  const stats = !block && live ? t('an.stats', { d: live.depth, k: Math.round(live.nps / 1000) }) : '';
+  const note = block ? '' : running ? t('an.searching') : live && live.stopped === 'limit' ? t('an.limitNote') : live && !live.stopped && !live.proof ? t('an.stoppedNote') : '';
   let html = `<div class="enghead"><label class="engtoggle"><input type="checkbox" id="an-engine"${prefs.engine ? ' checked' : ''}${block === 'an.classicOnly' || block === 'an.noWorker' ? ' disabled' : ''}> <span>${t('an.engine')}</span></label>`;
   html += `<span class="engstats muted small">${[stats, note].filter(Boolean).join(' · ')}</span>`;
   if (!block) html += `<button type="button" id="an-run" class="engrun">${running ? t('an.stop') : t('an.start')}</button>`;
@@ -1166,6 +1188,8 @@ function renderEngine() {
       `<div class="engest" role="img" aria-label="${t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) })}">` +
       `<span class="pr">${analysisPct(red)} %</span><span class="hbar"><i style="width:${(red * 100).toFixed(1)}%"></i></span><span class="pw">${analysisPct(1 - red)} %</span>` +
       `<small class="muted">${t('an.estimate')}</small></div>`;
+  } else if (running) {
+    html += `<p class="engmsg thinking" id="an-thinking">${t('an.thinking')}</p>`;
   }
   html += `</div><ol class="englines" title="${t('an.lineTitle')}">`;
   if (!block) {
@@ -1189,50 +1213,86 @@ function renderEngine() {
   panel.hidden = false;
   panel.classList.toggle('open', analysisExpanded);
   analysisLinesShown = shownLines.map((l) => l.pv.slice(0, ANALYSIS_LIMITS.pvMoves));
-  arrows.innerHTML = prefs.arrows && !block && !selection ? analysisArrowsSvg(shownLines.map((l) => l.pv[0]), st.config.size) : '';
+  analysisSyncArrows(arrows, prefs.arrows && !block && !selection ? shownLines.map((l) => l.pv[0]) : null, st.config.size);
 }
 
 let analysisLinesShown = []; // the lines in the panel (notation), for a click on one of their moves
 
-/** The board overlay: an arrow for each line's first move (the first line strongest), "+" on a placement square. */
-function analysisArrowsSvg(firstMoves, n) {
-  const S = n * CELL;
-  const centre = (sq) => {
-    const i = squareIndex(sq, n);
-    return { x: (i % n) * CELL + CELL / 2, y: (n - 1 - Math.floor(i / n)) * CELL + CELL / 2 };
-  };
-  let svg = `<svg viewBox="0 0 ${S} ${S}"><defs><marker id="anhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f0b429"/></marker></defs>`;
-  const drawn = new Set();
+/**
+ * The board overlay: an arrow for each line's first move (the first line strongest), "+" on a placement square. Arrows
+ * fade in and out (CSS) instead of snapping: a kept move keeps its element, a new one starts transparent, a dropped one
+ * fades out and is then removed. `firstMoves` null clears the overlay at once (arrows switched off, a tower selected).
+ */
+function analysisSyncArrows(layer, firstMoves, n) {
+  if (!firstMoves) {
+    layer.innerHTML = '';
+    return;
+  }
+  let svg = layer.querySelector('svg');
+  if (!svg || svg.dataset.n !== String(n)) {
+    const S = n * CELL;
+    layer.innerHTML = `<svg viewBox="0 0 ${S} ${S}" data-n="${n}"><defs><marker id="anhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f0b429"/></marker></defs></svg>`;
+    svg = layer.querySelector('svg');
+  }
+  const want = new Map();
   firstMoves.forEach((text, i) => {
-    if (!text || drawn.has(text)) return;
-    drawn.add(text);
-    const cls = `anarrow a${i + 1}`;
-    const place = /^\+([a-h][1-8])$/.exec(text);
-    if (place) {
-      const c = centre(place[1]);
-      svg += `<g class="${cls}" data-move="${text}"><circle cx="${c.x}" cy="${c.y}" r="24"/><path d="M${c.x - 13} ${c.y}h26M${c.x} ${c.y - 13}v26"/></g>`;
-      return;
-    }
-    const m = /^(\d+)?([a-h][1-8])-([a-h][1-8])/.exec(text);
-    if (!m) return;
-    const a = centre(m[2]);
-    const b = centre(m[3]);
-    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const ux = (b.x - a.x) / len;
-    const uy = (b.y - a.y) / len;
-    // from the tower's edge to just short of the target's centre, so the head does not hide the target tower
-    const x1 = a.x + ux * 18;
-    const y1 = a.y + uy * 18;
-    const x2 = b.x - ux * 22;
-    const y2 = b.y - uy * 22;
-    svg += `<g class="${cls}" data-move="${text}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#anhead)"/>`;
-    if (m[1]) {
-      // only the top disks move: how many, in a badge at the start of the arrow
-      svg += `<g class="ancount"><circle cx="${a.x}" cy="${a.y}" r="14"/><text x="${a.x}" y="${a.y + 0.5}">${m[1]}</text></g>`;
-    }
-    svg += '</g>';
+    if (text && !want.has(text)) want.set(text, i);
   });
-  return svg + '</svg>';
+  const fade = !reducedMotion();
+  for (const g of [...svg.querySelectorAll('g.anarrow')]) {
+    const i = want.get(g.dataset.move);
+    if (i === undefined) {
+      if (!g.classList.contains('gone')) {
+        g.classList.add('gone');
+        if (fade) g._gone = setTimeout(() => g.remove(), 400);
+        else g.remove();
+      }
+      continue;
+    }
+    want.delete(g.dataset.move);
+    if (g._gone) clearTimeout(g._gone);
+    g._gone = 0;
+    g.setAttribute('class', `anarrow a${i + 1}`);
+  }
+  for (const [text, i] of want) {
+    const html = analysisArrowSvg(text, i, n);
+    if (!html) continue;
+    svg.insertAdjacentHTML('beforeend', html);
+    const g = svg.lastElementChild;
+    if (fade) {
+      g.classList.add('enter');
+      g.getBoundingClientRect(); // the transparent start is drawn first, so the change to visible is animated
+      requestAnimationFrame(() => g.classList.remove('enter'));
+    }
+  }
+}
+
+/** One engine arrow (SVG text) for the move `text`, the line `i` (0 = best). */
+function analysisArrowSvg(text, i, n) {
+  const centre = (sq) => {
+    const k = squareIndex(sq, n);
+    return { x: (k % n) * CELL + CELL / 2, y: (n - 1 - Math.floor(k / n)) * CELL + CELL / 2 };
+  };
+  const cls = `anarrow a${i + 1}`;
+  const place = /^\+([a-h][1-8])$/.exec(text);
+  if (place) {
+    const c = centre(place[1]);
+    return `<g class="${cls}" data-move="${text}"><circle cx="${c.x}" cy="${c.y}" r="24"/><path d="M${c.x - 13} ${c.y}h26M${c.x} ${c.y - 13}v26"/></g>`;
+  }
+  const m = /^(\d+)?([a-h][1-8])-([a-h][1-8])/.exec(text);
+  if (!m) return '';
+  const a = centre(m[2]);
+  const b = centre(m[3]);
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const ux = (b.x - a.x) / len;
+  const uy = (b.y - a.y) / len;
+  // from the tower's edge to just short of the target's centre, so the head does not hide the target tower
+  let svg = `<g class="${cls}" data-move="${text}"><line x1="${a.x + ux * 18}" y1="${a.y + uy * 18}" x2="${b.x - ux * 22}" y2="${b.y - uy * 22}" marker-end="url(#anhead)"/>`;
+  if (m[1]) {
+    // only the top disks move: how many, in a badge at the start of the arrow
+    svg += `<g class="ancount"><circle cx="${a.x}" cy="${a.y}" r="14"/><text x="${a.x}" y="${a.y + 0.5}">${m[1]}</text></g>`;
+  }
+  return svg + '</g>';
 }
 
 /** A click in the engine panel. */

@@ -445,6 +445,9 @@ involved.
   opponent against every move, N = 1..6), `AnalysisJob` (both in one time budget), `AnalysisCache`, and the estimate
   curve `analysisWinChance`. `src/bot.js` only gained exports (`Searcher`, `MATE`, ...) and a table size parameter;
   `test/fixtures/bot-levels-2026-12.json` checks that every playing level still chooses the same moves.
+- `src/analysis-display.js` (pure): `AnalysisSmoother`, what the page shows of a running analysis (shown only once it
+  has settled, then the best move changes only after two depths in a row or when clearly better); `ANALYSIS_STABLE`
+  holds the thresholds (ANALYSIS.md, "What is shown while the engine works").
 - `src/bot-worker.js`: messages `analyse` / `analysisStop` / `analysisPause` / `analysisResume` in, `analysis`
   (snapshots) out. The job runs in 50 ms slices (`setTimeout(0)` between them), so a stop or a new position is read
   within one slice; a snapshot goes out when the lines change (a new depth, a proof), otherwise every 400 ms (for
