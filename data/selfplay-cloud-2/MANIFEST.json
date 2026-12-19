@@ -1,0 +1,120 @@
+{
+ "description": "Classic self-play games from bot:games settings, generated in a Claude Code cloud session (resumable shards).",
+ "engine": "3ad91d8ca95cecfb5579f6fb173b514913eface2",
+ "command": "node tools/cloud-shards.mjs --repo /home/user/sixhighchess --out data/selfplay-cloud-2 --seed 500001 --games 30000 --shard 1000 --threads 4 --label cloud2 --max-mb 300 --expect-commit 3ad91d8ca95cecfb5579f6fb173b514913eface2 --push",
+ "settings": {
+  "equivalentTo": "npm run bot:games -- --games 30000 --seed 500001",
+  "script": "scripts/bot-games.mjs (gameSpec, worker) + scripts/bot-match-lib.mjs (playGame)",
+  "mix": "strong:3,noisy:5,mixed:2",
+  "modes": [
+   "basic"
+  ],
+  "depthStrong": 5,
+  "noisyDepths": [
+   3,
+   4
+  ],
+  "noisyTemperature": "20-60",
+  "strongNoise": 4,
+  "openingPlies": "2-6 random (seeded)",
+  "maxPlies": 400,
+  "weights": "mode defaults (defaultWeights(\"basic\"))",
+  "lineFormat": "DATA.md version 1, gzip members of 50 lines"
+ },
+ "plannedSeeds": [
+  500001,
+  530000
+ ],
+ "shardSize": 1000,
+ "updated": "2026-12-19T13:46:42.011Z",
+ "completeShards": 7,
+ "games": 7000,
+ "bytes": 944078,
+ "results": {
+  "r": 3692,
+  "w": 3298,
+  "draw": 10,
+  "noMoves": 0,
+  "limit": 0
+ },
+ "plies": 245360,
+ "shards": [
+  {
+   "file": "cloud2-s500001-501000.jsonl.gz",
+   "seeds": [
+    500001,
+    501000
+   ],
+   "games": 1000,
+   "bytes": 134360,
+   "sha256": "165adfc7ca502d3f8050cfb7ddabbdf49018286e968156f6db1a7d2352f74a8b",
+   "date": "2026-12-19T12:32:11.817Z"
+  },
+  {
+   "file": "cloud2-s501001-502000.jsonl.gz",
+   "seeds": [
+    501001,
+    502000
+   ],
+   "games": 1000,
+   "bytes": 135052,
+   "sha256": "7207d8f64b6e1db1e8703f52e847aac32e325369f3fe99dbc2a7fb0cd4ac12ef",
+   "date": "2026-12-19T12:46:03.050Z"
+  },
+  {
+   "file": "cloud2-s502001-503000.jsonl.gz",
+   "seeds": [
+    502001,
+    503000
+   ],
+   "games": 1000,
+   "bytes": 135545,
+   "sha256": "3069f5061244478e65b16c8e873b7dc0fa19a4552ab71f834cde2b4aab1597d2",
+   "date": "2026-12-19T12:59:16.015Z"
+  },
+  {
+   "file": "cloud2-s503001-504000.jsonl.gz",
+   "seeds": [
+    503001,
+    504000
+   ],
+   "games": 1000,
+   "bytes": 133527,
+   "sha256": "40af776bd2b0cebb841c8c43d57eac6db78dccdcc1403e8c37d37dd25d63926c",
+   "date": "2026-12-19T13:11:22.209Z"
+  },
+  {
+   "file": "cloud2-s504001-505000.jsonl.gz",
+   "seeds": [
+    504001,
+    505000
+   ],
+   "games": 1000,
+   "bytes": 134525,
+   "sha256": "32deef490db4cd5b7cbb3869149dd72f8788b9012a31904476273f446e86de23",
+   "date": "2026-12-19T13:22:21.391Z"
+  },
+  {
+   "file": "cloud2-s505001-506000.jsonl.gz",
+   "seeds": [
+    505001,
+    506000
+   ],
+   "games": 1000,
+   "bytes": 135781,
+   "sha256": "40eb636060243079bd12a61a9562ca8f80b65777cc9d8d45305d9cf0fb45af07",
+   "date": "2026-12-19T13:34:29.919Z"
+  },
+  {
+   "file": "cloud2-s506001-507000.jsonl.gz",
+   "seeds": [
+    506001,
+    507000
+   ],
+   "games": 1000,
+   "bytes": 135288,
+   "sha256": "94f8d11824586294fff96dcfbfadf06fc931d352942a13fac84d360e4a10a4db",
+   "date": "2026-12-19T13:46:42.011Z"
+  }
+ ]
+}
