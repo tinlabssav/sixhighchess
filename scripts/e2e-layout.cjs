@@ -53,6 +53,7 @@ async function setHeight(p, width, height) {
 }
 
 const SETTINGS = () => {
+  if (!/^https?:$/.test(location.protocol)) return; // about:blank has no storage
   if (!localStorage.getItem('turrifex.settings.v1')) {
     localStorage.setItem('turrifex.settings.v1', JSON.stringify({ settingsVersion: 2, nameSeen: true, name: 'Tester', language: 'en' }));
   }
@@ -187,6 +188,7 @@ checks.sheet = async ({ newPage, project, tag }) => {
 
 /** Solves the test puzzle by mouse or touch (1c5-d3, the defender's reply, c5-d5#). */
 async function solvePuzzle(page, project, query = '') {
+  await page.goto('about:blank'); // a new address that differs only in its #part would not load the page again
   await page.goto(`${BASE}/${query}#puzzle/${PUZZLE}`);
   await page.waitForSelector('.puzzlepanel');
   const press = (sel) => (project.touch ? page.tap(sel, { force: true }) : page.click(sel, { force: true }));
@@ -241,6 +243,66 @@ checks.puzzleResult = async ({ page, project, tag }) => {
   return 'result card once, result bar under the board while stepping (normal and review mode)';
 };
 
+// 4. The board's size does not follow height changes (the address bar showing and hiding while scrolling, Chrome for
+// Android): on a phone, changing the height by 50 to 150 px again and again leaves the board's box exactly as it was,
+// on a game, a puzzle and the analysis board, upright and sideways; turning the phone does resize it. On the desktop
+// (a mouse) the board follows the window's height as before.
+checks.board = async ({ page, project, tag }) => {
+  const sizes = project.name === 'phone' ? [{ width: 360, height: 640 }, project.viewport, { width: 844, height: 390 }] : [project.viewport];
+  const screens = [
+    ['game', async () => {
+      await page.goto(`${BASE}/`);
+      await page.click('[data-home="local"]');
+      if (await page.isVisible('#btn-start')) await page.click('#btn-start');
+    }],
+    ['puzzle', async () => {
+      await page.goto(`${BASE}/#puzzle/${PUZZLE}`);
+      await page.waitForSelector('.puzzlepanel');
+    }],
+    ['analysis', async () => {
+      await solvePuzzle(page, project);
+      await page.click('#banner [data-pz="analyze"]', { force: true });
+      await page.waitForSelector('.app.analysis');
+    }],
+  ];
+  const deltas = [50, 150, 90, 120, 60, 140, 100];
+  for (const vp of sizes) {
+    await page.setViewportSize(vp);
+    for (const [name, open] of screens) {
+      await open();
+      await page.waitForTimeout(250);
+      const first = await box(page, '.boardwrap');
+      for (const d of deltas) {
+        await setHeight(page, vp.width, vp.height - d);
+        const b = await box(page, '.boardwrap');
+        if (project.name === 'phone') {
+          for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(b[k] - first[k]) < 0.5, `${tag} ${vp.width}x${vp.height} ${name}: board ${k} ${first[k]} -> ${b[k]} with the height ${d} px smaller`);
+        }
+        await setHeight(page, vp.width, vp.height);
+      }
+      if (project.name === 'desktop') {
+        await setHeight(page, vp.width, vp.height - 150);
+        const b = await box(page, '.boardwrap');
+        assert.ok(b.w < first.w - 100, `${tag} ${name}: on the desktop the board should follow the height (${first.w} -> ${b.w})`);
+        await setHeight(page, vp.width, vp.height);
+      }
+    }
+  }
+  if (project.name === 'phone') {
+    // turning the phone: the board is sized again
+    await page.setViewportSize({ width: 360, height: 640 });
+    await screens[0][1]();
+    await page.waitForTimeout(200);
+    const up = await box(page, '.boardwrap');
+    await page.setViewportSize({ width: 640, height: 360 });
+    await page.waitForTimeout(300);
+    const side = await box(page, '.boardwrap');
+    assert.ok(Math.abs(up.w - side.w) > 20, `${tag}: turning the phone did not resize the board (${up.w} -> ${side.w})`);
+    await page.setViewportSize(project.viewport);
+  }
+  return project.name === 'phone' ? 'board box unchanged while the height changes (game, puzzle, analysis; upright and sideways)' : 'board follows the window height with a mouse';
+};
+
 let BASE = '';
 
 async function main() {
@@ -284,7 +346,7 @@ async function main() {
         };
         try {
           const what = await fn({ page, ctx, newPage, engine, project, tag });
-          assert.deepEqual(errors, [], `${tag}: page errors`);
+          assert.deepEqual(errors, [], `${tag}: page errors: ${errors.join(" | ")}`);
           console.log(`ok - ${tag}: ${what}`);
           results.push(tag);
         } catch (e) {

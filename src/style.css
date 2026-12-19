@@ -101,7 +101,10 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .chip.w { background: var(--white); }
 .chip.none { background: transparent; }
 
-.boardwrap { position: relative; width: min(100%, calc(100vh - 200px), 760px); min-width: 300px; aspect-ratio: 1; }
+/* The board's size never follows a height change by itself (the address bar showing and hiding, the keyboard): heights come
+   from --stable-h (src/viewport.js: on touch devices it changes only with the width or the orientation), else from the
+   small viewport height (svh: the height with the browser's bars shown), else vh. */
+.boardwrap { position: relative; width: min(100%, calc(100vh - 200px), 760px); width: min(100%, calc(var(--stable-h, 100svh) - 200px), 760px); min-width: 300px; aspect-ratio: 1; }
 #board { width: 100%; height: 100%; }
 .board { overflow: visible; display: block; width: 100%; height: 100%; border-radius: var(--r); user-select: none; outline: 1px solid #000; box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.9); }
 .sq { fill: rgba(0, 0, 0, 0); stroke: rgba(0, 0, 0, 0.3); stroke-width: 1; }
@@ -520,7 +523,7 @@ label.stacked { display: block; margin: 12px 0 6px; }
 
 /* Puzzles: the result bar under the board after "View board" (the result card is shown once; this row keeps its actions) */
 .resultbar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; width: 100%; max-width: max(300px, min(calc(100vh - 200px), 760px)); padding: 6px 8px 6px 10px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; width: 100%; max-width: max(300px, min(calc(var(--stable-h, 100vh) - 200px), 760px)); padding: 6px 8px 6px 10px;
   background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: var(--r);
 }
 .resultbar[hidden] { display: none; }
@@ -614,7 +617,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .movespanel { order: 5; }
   #hint { order: 6; }
   .homepanel { order: 1; }
-  .boardwrap { justify-self: center; min-width: 0; width: min(100%, max(220px, calc(100vh - 296px))); width: min(100%, max(220px, calc(100dvh - 296px))); }
+  .boardwrap { justify-self: center; min-width: 0; width: min(100%, max(220px, calc(100vh - 296px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 296px))); }
   .status { min-height: 24px; font-size: 16px; line-height: 1.3; }
   .status strong { font-size: 16px; }
   .status .evt { font-size: 14px; }
@@ -675,7 +678,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .enginepanel:not(.open) .eline { border-top: 0; padding: 0; }
   .pvm { min-height: 44px; min-width: 44px; padding: 0 6px; font-size: 14px; }
   .engn { min-width: 44px; min-height: 44px; }
-  .app.analysis .boardwrap { width: min(100%, max(220px, calc(100vh - 380px))); width: min(100%, max(220px, calc(100dvh - 380px))); }
+  .app.analysis .boardwrap { width: min(100%, max(220px, calc(100vh - 380px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 380px))); }
   .atree .mv { min-height: 44px; padding: 0 8px; font-size: 15px; }
   .atree { line-height: 2.4; }
   .mactions .anact { min-height: 44px; }
@@ -782,7 +785,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .tag { margin-top: 0; }
   .stage { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; row-gap: 6px; align-items: start; align-content: start; }
   .stage > * , .boardcol > *, .rightcol > * { grid-column: 2; }
-  .boardwrap { grid-column: 1; grid-row: 1 / span 9; align-self: start; width: max(200px, calc(100vh - 66px)); width: max(200px, calc(100dvh - 66px)); }
+  .boardwrap { grid-column: 1; grid-row: 1 / span 9; align-self: start; width: max(200px, calc(100vh - 66px)); width: max(200px, calc(var(--stable-h, 100svh) - 66px)); }
   .app.home .homepanel { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
   .app.home .stage { grid-template-columns: minmax(0, 1fr); }
   .stepbar { justify-content: flex-start; }

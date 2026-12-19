@@ -8,6 +8,7 @@
 // height otherwise comes from its content, and it scrolls instead of clipping. After every change (keyboard shown or
 // hidden, rotation, focus moving in or out of a field) the focused field is scrolled into view inside its card.
 // Pinch zoom (scale > 1) is ignored: then the layout viewport is used, as without the API.
+// It also keeps --stable-h, the height the board is sized from (stableHeight below).
 
 /** The visible area from a visualViewport-like object and the window size: {height, top} in CSS px. */
 export function visibleArea(vv, innerHeight) {
@@ -29,12 +30,34 @@ export function revealFocused(doc) {
   else if (r.bottom > c.bottom) card.scrollTop += r.bottom - c.bottom + 8;
 }
 
-/** Starts keeping --vvh and --vvtop up to date. */
+/**
+ * The height the board is sized from (--stable-h). On touch devices it changes only when the width or the orientation
+ * changes: the address bar showing and hiding while scrolling, or the keyboard, change only the height and are ignored,
+ * so the board never jumps. With a mouse (a desktop window being resized) it follows the height.
+ * prev and now are {w, h, landscape}; returns the one to use.
+ */
+export function stableHeight(prev, now, touch) {
+  if (!prev || !touch || now.w !== prev.w || now.landscape !== prev.landscape) return now;
+  return prev;
+}
+
+/** Starts keeping --vvh, --vvtop and --stable-h up to date. */
 export function watchViewport(win, doc) {
   const root = doc.documentElement;
   let frame = 0;
+  let stable = null;
+  const touch = () => Boolean((win.matchMedia && win.matchMedia('(pointer: coarse)').matches) || (win.navigator && win.navigator.maxTouchPoints > 0));
+  const orientation = () => {
+    const o = win.screen && win.screen.orientation && win.screen.orientation.type;
+    return o ? o.startsWith('landscape') : win.innerWidth > win.innerHeight; // the device's, not the window's shape
+  };
   const apply = () => {
     frame = 0;
+    const next = stableHeight(stable, { w: win.innerWidth, h: win.innerHeight, landscape: orientation() }, touch());
+    if (next !== stable) {
+      stable = next;
+      root.style.setProperty('--stable-h', `${stable.h}px`);
+    }
     const a = visibleArea(win.visualViewport, win.innerHeight);
     root.style.setProperty('--vvh', `${Math.round(a.height * 100) / 100}px`);
     root.style.setProperty('--vvtop', `${Math.round(a.top * 100) / 100}px`);

@@ -501,6 +501,14 @@ bot, clock, server and protocol did not.
   not be verified here (no real phone; desktop engines have no on-screen keyboard), and the script works in either mode.
   `scripts/e2e-layout.cjs` opens the name window and shrinks and grows the viewport repeatedly in both modes (the second
   with a stand-in `visualViewport`), also for the Settings name field and the Load game text area.
+- Board size and the address bar: the board's width never follows a change of the height alone. Its height terms use
+  `--stable-h` (`src/viewport.js`, `stableHeight`): on touch devices the window height measured at load and again only
+  when the width or the device's orientation (`screen.orientation`) changes; the address bar showing and hiding while
+  scrolling (Chrome for Android) and the keyboard are ignored. With a mouse it follows the window. Without the script:
+  `100svh` (the height with the browser's bars shown), else `100vh`. Portrait phones are then sized by the width
+  (tall phones) or by that stable height (short phones, so the board and both player rows still fit at 360 x 640).
+  `scripts/e2e-layout.cjs` changes the height by 50 to 150 px again and again on a game, a puzzle and the analysis board
+  (upright and sideways) and checks that the board's box does not move.
 - Screen Wake Lock (`syncWakeLock` in ui.js): held while this browser plays an unfinished online game, or a timed local
   or computer game, and the page is visible; released otherwise. Missing API or a refusal is ignored silently.
 - Waking up: `RemoteSession` and `LobbyClient` listen to `visibilitychange` and `online`. A socket waiting to reconnect
