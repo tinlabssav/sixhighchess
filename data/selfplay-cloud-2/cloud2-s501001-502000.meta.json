@@ -1,0 +1,77 @@
+{
+ "file": "cloud2-s501001-502000.jsonl.gz",
+ "run": "cloud2-s501001-502000",
+ "seeds": [
+  501001,
+  502000
+ ],
+ "engine": "3ad91d8ca95cecfb5579f6fb173b514913eface2",
+ "command": "node tools/cloud-shards.mjs --repo /home/user/sixhighchess --out data/selfplay-cloud-2 --seed 500001 --games 30000 --shard 1000 --threads 4 --label cloud2 --max-mb 300 --expect-commit 3ad91d8ca95cecfb5579f6fb173b514913eface2 --push",
+ "settings": {
+  "equivalentTo": "npm run bot:games -- --games 30000 --seed 500001",
+  "script": "scripts/bot-games.mjs (gameSpec, worker) + scripts/bot-match-lib.mjs (playGame)",
+  "mix": "strong:3,noisy:5,mixed:2",
+  "modes": [
+   "basic"
+  ],
+  "depthStrong": 5,
+  "noisyDepths": [
+   3,
+   4
+  ],
+  "noisyTemperature": "20-60",
+  "strongNoise": 4,
+  "openingPlies": "2-6 random (seeded)",
+  "maxPlies": 400,
+  "weights": "mode defaults (defaultWeights(\"basic\"))",
+  "lineFormat": "DATA.md version 1, gzip members of 50 lines"
+ },
+ "started": "2026-12-19T12:32:11.818Z",
+ "finished": "2026-12-19T12:46:03.050Z",
+ "seconds": 831,
+ "threads": 4,
+ "host": {
+  "cpus": 4,
+  "node": "v22.23.5"
+ },
+ "bytes": 135052,
+ "sha256": "7207d8f64b6e1db1e8703f52e847aac32e325369f3fe99dbc2a7fb0cd4ac12ef",
+ "stats": {
+  "games": 1000,
+  "r": 551,
+  "w": 447,
+  "draw": 2,
+  "noMoves": 0,
+  "limit": 0,
+  "plies": 35142,
+  "byPairing": {
+   "noisy": {
+    "games": 506,
+    "r": 262,
+    "w": 243,
+    "draw": 1,
+    "noMoves": 0,
+    "limit": 0,
+    "plies": 19586
+   },
+   "strong": {
+    "games": 285,
+    "r": 171,
+    "w": 113,
+    "draw": 1,
+    "noMoves": 0,
+    "limit": 0,
+    "plies": 9650
+   },
+   "mixed": {
+    "games": 209,
+    "r": 118,
+    "w": 91,
+    "draw": 0,
+    "noMoves": 0,
+    "limit": 0,
+    "plies": 5906
+   }
+  }
+ }
+}
