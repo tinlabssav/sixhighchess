@@ -27,6 +27,7 @@
 //
 // Games where the side to move had no legal move (a rules question, BOT.md) are not counted as draws: their pair is
 // left out of the score, and they are listed separately.
+import { isMain } from './is-main.mjs';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -189,7 +190,7 @@ export function formatRows(rows) {
   return lines.join('\n');
 }
 
-if (isMainThread && process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
+if (isMainThread && isMain(import.meta.url)) {
   const argv = process.argv.slice(2);
   const arg = (name, dflt) => {
     const i = argv.indexOf(`--${name}`);

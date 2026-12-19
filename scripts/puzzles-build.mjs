@@ -13,6 +13,7 @@
 //     is cached in data/puzzles/ratings.json, so a rebuild only rates new puzzles;
 //  5. bands Easy / Medium / Hard from that level and the length, order within each band, choose --target puzzles,
 //     and write puzzles/classic.json (format: src/puzzles.js).
+import { isMain } from './is-main.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -284,7 +285,7 @@ export function choose(list, target) {
   return out;
 }
 
-if (isMainThread && process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
+if (isMainThread && isMain(import.meta.url)) {
   const argv = process.argv.slice(2);
   const arg = (name, dflt) => {
     const i = argv.indexOf(`--${name}`);

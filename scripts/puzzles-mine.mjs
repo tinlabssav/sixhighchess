@@ -10,6 +10,7 @@
 // per question, default 400000 positions), --label NAME, --files a,b (only these stored files, by name part).
 // The last step of a win may have several King moves here (steps[] records how many); the build decides (PUZZLES.md).
 // See PUZZLES.md ("How puzzles are mined") for what is accepted.
+import { isMain } from './is-main.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -136,7 +137,7 @@ export function minedGameIds(dir = MINED_DIR) {
   return done;
 }
 
-if (isMainThread && process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
+if (isMainThread && isMain(import.meta.url)) {
   const argv = process.argv.slice(2);
   const arg = (name, dflt) => {
     const i = argv.indexOf(`--${name}`);

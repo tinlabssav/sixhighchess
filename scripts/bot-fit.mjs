@@ -24,6 +24,7 @@
 // Options: --files a,b (only files whose name contains one of these), --test-share (default 0.2), --every N (keep every
 // Nth position, default 1), --thresholds 2,3,4,6 (reserveLowAt values tried), --json file, --compare 'name={...}'
 // (weight sets whose test log-loss is reported next to the fit, with only scale and intercept refitted).
+import { isMain } from './is-main.mjs';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { applyMove, newGame, searchRoot, searchMoves, searchApply } from '../src/engine.js';
@@ -197,7 +198,7 @@ export function asWeights(fit) {
   return out;
 }
 
-if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
+if (isMain(import.meta.url)) {
   const argv = process.argv.slice(2);
   const arg = (name, dflt) => {
     const i = argv.indexOf(`--${name}`);

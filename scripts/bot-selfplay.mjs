@@ -10,6 +10,7 @@
 // Each line: {game, mode, size, ply, position (engine position string), toMove, opening, result, winner, plies,
 // features}. result is from the side to move: 1 it went on to win, 0 draw, -1 it lost. features are the raw counts
 // behind the evaluation (evalFeatures below), from the side to move, so a weight set is a linear model on them.
+import { isMain } from './is-main.mjs';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -93,7 +94,7 @@ if (!isMainThread) {
     if (job === 'done') process.exit(0);
     parentPort.postMessage(playSelfGame(job));
   });
-} else if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
+} else if (isMain(import.meta.url)) {
   const argv = process.argv.slice(2);
   const arg = (name, dflt) => {
     const i = argv.indexOf(`--${name}`);

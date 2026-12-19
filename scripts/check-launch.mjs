@@ -1,8 +1,8 @@
 // Milestone 9: lists what must still be done to the texts before launch: [PLACEHOLDERS] such as [YOUR NAME] or
 // [CONTACT EMAIL], and the DRAFT marker of the Privacy Policy and Terms of Use. Not part of `npm test` or CI.
 //   npm run check:launch      (exit code 1 while anything is left)
+import { isMain } from './is-main.mjs';
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 /** Files whose text reaches the public page or describes the operator. */
 export const LAUNCH_FILES = ['src/site-config.js', 'src/legal.js', 'src/i18n.js', 'src/index.template.html'];
@@ -22,7 +22,7 @@ export function findLaunchIssues(files) {
   return issues;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMain(import.meta.url)) {
   const root = new URL('../', import.meta.url);
   const files = Object.fromEntries(LAUNCH_FILES.map((f) => [f, fs.readFileSync(new URL(f, root), 'utf8')]));
   const issues = findLaunchIssues(files);
