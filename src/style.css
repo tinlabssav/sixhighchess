@@ -255,6 +255,9 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .amv { padding: 1px 5px; border-radius: var(--r); }
 .amv.var { color: #c9c9c9; }
 .avar .amv { font-size: 12.5px; }
+/* the analysis board opened from a puzzle: its root, "Puzzle position" (the game before it is not shown) */
+.atree .aroot { font: 600 13px var(--body); color: var(--muted); margin-right: 4px; }
+.atree .aroot.cur { color: #fff; }
 .anote { margin: 8px 0 2px; font-family: var(--body); }
 .mactions .anact { color: var(--ink); border: 1px solid var(--line); padding: 4px 9px; }
 .mactions .anact:disabled { border-color: transparent; }

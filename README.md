@@ -131,7 +131,8 @@ npm run puzzles:verify                 # re-prove every shipped puzzle (CI: a sa
 ### Analysis board
 Press **Analyze** on a finished game (its result card or the move panel), on a replay, after a local game or a game
 against the computer is over, or **Analyze this position** after finishing or giving up a puzzle. A game opened with
-**Load game** opens there directly. Any legal move starts a variation; the move list shows them in parentheses;
+**Load game** opens there directly. From a puzzle it shows only the puzzle position (labelled "Puzzle position"; the
+solution and the game it came from are not shown, and Copy game and Download game are not offered). Any legal move starts a variation; the move list shows them in parentheses;
 **Make main line**, **Delete from here** and **Back to the game** sit under the list. Variations are not saved (Copy
 game and Download game save the game itself). In Classic games the engine shows up to three lines with an estimated
 winning chance, "can force a King in N moves" when it proves one, and arrows on the board; click a move in a line to

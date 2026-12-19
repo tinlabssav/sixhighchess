@@ -432,7 +432,8 @@ Details, limits, calibration and the fair-play rules: ANALYSIS.md. Everything ru
 involved.
 
 - `src/analysis-tree.js` (pure): `AnalysisTree`, the variation tree. Nodes hold engine states; the game line (the moves
-  as loaded) is never deleted; `play` continues the current line or adds a variation; `promote`, `deleteFrom`,
+  as loaded) is never deleted; option `hidden`: the first moves are history only (a puzzle's game), the root is the
+  position after them; `play` continues the current line or adds a variation; `promote`, `deleteFrom`,
   `backToGameLine`, `listItems` (the move list with nested variations). `analysisPositionKey(state)` identifies a
   position for the cache (board, side to move, Ko, repetition history, reserves, score). `analysisAllowed(context)`
   is the fair-play guard.

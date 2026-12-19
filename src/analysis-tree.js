@@ -19,12 +19,18 @@ export class AnalysisTree {
    * @param {string[]} moves  the game's moves (notation), played from the start; they must be legal (an imported or
    *                          recorded game has already been replayed through the engine)
    * @param {number} [at]     the node shown first: this many moves into the game (default: the end)
+   * @param {object} [o]      {hidden: the first `hidden` moves are history only (a puzzle's game before its position):
+   *                          the root is the position after them, with their Ko and repetition history in its engine
+   *                          state, and they are never listed, stepped to or exported}
    */
-  constructor(config, moves = [], at = null) {
-    this.nodes = [{ id: 0, parent: -1, children: [], state: newGame(config) }];
+  constructor(config, moves = [], at = null, { hidden = 0 } = {}) {
+    let start = newGame(config);
+    for (const m of moves.slice(0, hidden)) start = applyMove(start, m);
+    this.nodes = [{ id: 0, parent: -1, children: [], state: start }];
     this.gameLine = [0];
+    this.hidden = hidden;
     let id = 0;
-    for (const m of moves) {
+    for (const m of moves.slice(hidden)) {
       const state = applyMove(this.nodes[id].state, m);
       const node = { id: this.nodes.length, parent: id, children: [], state };
       this.nodes.push(node);
@@ -249,10 +255,10 @@ export class AnalysisTree {
 
   item(id) {
     const n = this.nodes[id];
-    return { type: 'move', id, depth: this.depth(id), notation: n.state.last.notation, player: n.state.last.player, main: this.isOnMainLine(id), game: this.isOnGameLine(id) };
+    return { type: 'move', id, depth: this.depth(id), ply: n.state.plies, notation: n.state.last.notation, player: n.state.last.player, main: this.isOnMainLine(id), game: this.isOnGameLine(id) };
   }
 
-  /** The moves (notation) from the start to `id`. */
+  /** The moves (notation) from the root to `id` (without hidden history). */
   movesTo(id = this.current) {
     return this.path(id).slice(1).map((n) => this.nodes[n].state.last.notation);
   }

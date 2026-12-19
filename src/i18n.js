@@ -65,6 +65,7 @@ export const STRINGS = {
     'an.source.local': 'Local game',
     'an.source.computer': 'Game against the computer',
     'an.source.puzzle': 'Puzzle',
+    'an.puzzleRoot': 'Puzzle position',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Play online',
     // puzzles
@@ -614,6 +615,7 @@ export const STRINGS = {
     'an.source.local': 'Helyi játszma',
     'an.source.computer': 'Játszma a számítógép ellen',
     'an.source.puzzle': 'Feladvány',
+    'an.puzzleRoot': 'Feladvány állása',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Játék online',
     // puzzles
@@ -1163,6 +1165,7 @@ export const STRINGS = {
     'an.source.local': 'Lokale Partie',
     'an.source.computer': 'Partie gegen den Computer',
     'an.source.puzzle': 'Rätsel',
+    'an.puzzleRoot': 'Rätselstellung',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Online spielen',
     // puzzles
@@ -1712,6 +1715,7 @@ export const STRINGS = {
     'an.source.local': 'Partie locale',
     'an.source.computer': 'Partie contre l’ordinateur',
     'an.source.puzzle': 'Problème',
+    'an.puzzleRoot': 'Position du problème',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Jouer en ligne',
     // puzzles
@@ -2261,6 +2265,7 @@ export const STRINGS = {
     'an.source.local': 'Локальная партия',
     'an.source.computer': 'Партия с компьютером',
     'an.source.puzzle': 'Задача',
+    'an.puzzleRoot': 'Позиция задачи',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Играть онлайн',
     // puzzles
@@ -2810,6 +2815,7 @@ export const STRINGS = {
     'an.source.local': 'Partida local',
     'an.source.computer': 'Partida contra el ordenador',
     'an.source.puzzle': 'Problema',
+    'an.puzzleRoot': 'Posición del problema',
     // lobby and Play now (milestone 6)
     'btn.playOnline': 'Jugar en línea',
     // puzzles

@@ -763,7 +763,10 @@ function currentRecord() {
 }
 
 /** Export is offered for local games, replays and finished online games (not while an online game runs). */
-const canExport = () => Boolean(session && session.state && (!online || session.finalState.result));
+const canExport = () => Boolean(session && session.state && (!online || session.finalState.result) && !analysisFromPuzzle());
+
+/** The analysis board opened from a puzzle: its root is the puzzle position, and the puzzle's game is not shown or shared. */
+const analysisFromPuzzle = () => Boolean(analysisView && analysisView.source === 'puzzle');
 
 function copyGame() {
   if (!canExport()) return;
@@ -824,7 +827,7 @@ async function loadGameFile(file) {
 }
 
 /** "Play on from here": an imported game, continued as an untimed hot-seat game from the position shown. */
-const canPlayOn = () => Boolean(((replayView && replayView.imported) || analysisView) && !session.state.result && !session.noMoves);
+const canPlayOn = () => Boolean(((replayView && replayView.imported) || analysisView) && !analysisFromPuzzle() && !session.state.result && !session.noMoves);
 
 function playOn() {
   if (!canPlayOn()) return;
@@ -864,10 +867,10 @@ const canAnalyze = () => !analysisView && analysisAllowed(analysisContext());
  * Opens the analysis board with `record` (a game record whose moves replay through the engine), showing the position
  * `at` moves into it (default: the end). Returns false, changing nothing, if the record does not replay.
  */
-function openAnalysis(record, { at = null, source = 'imported', prev = null } = {}) {
+function openAnalysis(record, { at = null, source = 'imported', prev = null, hidden = 0 } = {}) {
   let next;
   try {
-    next = new AnalysisSession(record, { at, source });
+    next = new AnalysisSession(record, { at, source, hidden });
   } catch (e) {
     return false;
   }
@@ -902,13 +905,16 @@ function analyzeCurrent() {
   openAnalysis(record, { at: session.index, source: ctx.kind, prev });
 }
 
-/** "Analyze this position" after a puzzle: the game up to the puzzle position, then the moves made on the puzzle board. */
+/**
+ * "Analyze this position" after a puzzle: the puzzle position is the root of the analysis tree, with nothing after it
+ * (no solution, nothing of the game it came from). The game up to it is history only (Ko and repetition need it):
+ * never listed, stepped to or exported.
+ */
 function analyzePuzzle() {
   const p = session.puzzle;
   const before = puzzleMoves(p);
-  const played = session.states.slice(1).map((st) => st.last.notation);
-  const record = gameRecordFrom({ config: { ...puzzleConfig(p), winPoints: 6 }, moves: before.concat(played), result: null });
-  openAnalysis(record, { at: before.length, source: 'puzzle' });
+  const record = gameRecordFrom({ config: { ...puzzleConfig(p), winPoints: 6 }, moves: before, result: null });
+  openAnalysis(record, { source: 'puzzle', hidden: before.length });
 }
 
 /** Leaves the analysis board (its variations go). */
@@ -932,8 +938,8 @@ function analysisBackToGame() {
 
 /** Move number text of a node: "3." for the first mover's move, "3…" for the second's when it starts a group. */
 function analysisMoveNumber(item, forceDots) {
-  const first = item.depth % 2 === 1;
-  const n = Math.ceil(item.depth / 2);
+  const first = item.ply % 2 === 1;
+  const n = Math.ceil(item.ply / 2);
   if (first) return `${n}.`;
   return forceDots ? `${n}…` : '';
 }
@@ -944,6 +950,10 @@ function renderAnalysisMoves() {
   const tree = session.tree;
   const items = tree.listItems();
   let html = '<div class="atree">';
+  if (analysisFromPuzzle()) {
+    // the root: the puzzle position (the game before it is not shown)
+    html += `<button type="button" class="mv amv aroot${tree.current === 0 ? ' cur' : ''}" data-node="0">${t('an.puzzleRoot')}</button>`;
+  }
   let fresh = true; // the next move starts a line or follows a variation: it shows its number
   for (const it of items) {
     if (it.type === 'open') {
@@ -960,12 +970,12 @@ function renderAnalysisMoves() {
       if (!it.game) cls.push('var');
       html +=
         (num ? `<span class="anum">${num}</span>` : '') +
-        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${escapeAttr(moveTitle(it.player, it.depth))}">${moverDisc(it.player)}${showNotation(it.notation)}</button>`;
+        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${escapeAttr(moveTitle(it.player, it.ply))}">${moverDisc(it.player)}${showNotation(it.notation)}</button>`;
     }
   }
   html += '</div>';
-  if (!items.length) html = `<p class="muted small anote">${t('an.empty')}</p>`;
-  el.innerHTML = html + `<p class="muted small anote">${t('an.noExport')}</p>`;
+  if (!items.length) html = (analysisFromPuzzle() ? html : '') + `<p class="muted small anote">${t('an.empty')}</p>`;
+  el.innerHTML = html + (analysisFromPuzzle() ? '' : `<p class="muted small anote">${t('an.noExport')}</p>`);
   if (session.index !== lastShownIndex || tree.version !== analysisView.shownVersion) {
     lastShownIndex = session.index;
     analysisView.shownVersion = tree.version;
@@ -985,7 +995,7 @@ function renderAnalysisActions(el) {
   el.innerHTML =
     `<button type="button" class="anact" id="btn-anpromote"${tree.isOnMainLine(cur) ? ' disabled' : ''}>${t('an.promote')}</button>` +
     `<button type="button" class="anact" id="btn-andelete"${tree.canDelete(cur) ? '' : ' disabled'}>${t('an.delete')}</button>` +
-    `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>` +
+    (analysisFromPuzzle() ? '' : `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>`) +
     (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '') +
     exportButtons();
 }

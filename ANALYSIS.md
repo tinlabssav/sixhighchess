@@ -17,6 +17,14 @@ Code: ARCHITECTURE.md, "Analysis board and engine analysis".
   answers a request for the record of a live game with `live` and no moves. A spectator still sees the moves on the
   board, as before: someone could copy them by hand into another tool; that cannot be prevented.
 - Variations are never exported: Copy game and Download game save the game as loaded. The board says so.
+- **From a puzzle** ("Analyze this position", December 2026): only the puzzle position. It is the root of the tree,
+  labelled "Puzzle position"; the move list starts there, stepping back stops there (the first and previous buttons
+  are disabled), and neither the solution nor anything of the game the puzzle came from is shown. The game up to the
+  position is kept only as the root's engine state (`AnalysisTree` option `hidden`), because Ko and the repetition
+  draw depend on it: legal moves and the engine use it (a move that only the Ko rule forbids is refused and never
+  analysed). Copy game, Download game, Back to the game and Play on from here are not offered there (a puzzle's game
+  is not shared this way, and Play on would start a game with it). Imported games, replays and finished games still
+  show the whole game.
 
 ## Variation tree
 `AnalysisTree` keeps every position reached (as an engine state, so Ko and repetition are exact). The game line (the

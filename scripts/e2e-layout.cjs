@@ -400,10 +400,8 @@ checks.moves = async ({ page, project, tag }) => {
   const local = await list();
   assert.deepEqual(local.map((m) => m.title), ['Red, move 1', 'White, move 2'], `${tag}: local game titles`);
   if (project.name === 'phone') assert.deepEqual(await strip(), { label: 'Moves', disc: 'mdisc w' }, `${tag}: local Moves strip`);
-  // the analysis board: the move tree has the disks too
-  await solvePuzzle(page, project);
-  await press('#banner [data-pz="analyze"]');
-  await page.waitForSelector('.app.analysis');
+  // the analysis board: the move tree has the disks too (a loaded game: from a puzzle the tree starts empty)
+  await openLoadedGame(page);
   const tree = await page.evaluate(() => [...document.querySelectorAll('#moves .amv')].map((b) => [b.className, (b.querySelector('.mdisc') || {}).className]));
   assert.ok(tree.length > 0 && tree.every(([cls, disc]) => /by-(r|w)/.test(cls) && disc && disc.endsWith(cls.match(/by-(r|w)/)[1])), `${tag}: analysis tree ${JSON.stringify(tree.slice(0, 4))}`);
   return 'mover disks and tinted chips in the list, the strip and the analysis tree; You/Computer against the computer';
@@ -419,7 +417,7 @@ const FAKE_WORKER = () => {
       window.__worker = this;
     }
     postMessage(msg) {
-      if (msg && msg.type === 'analyse') window.__jobs.push({ id: msg.id, lines: msg.lines });
+      if (msg && msg.type === 'analyse') window.__jobs.push({ id: msg.id, lines: msg.lines, plies: msg.state.plies, prevKey: msg.state.prevKey });
     }
     terminate() {}
   };
@@ -566,6 +564,65 @@ checks.settle = async ({ newPage, project, tag }) => {
     assert.deepEqual(s.arrows, ['+e2'], `${tag}: the arrow flickered at depth ${d}: ${JSON.stringify(s)}`);
   }
   return 'arrows and percentages only after settling ("Thinking…" before), no flicker on alternating best moves';
+};
+
+// 10. "Analyze this position" after a puzzle shows only the puzzle position: the move list starts there (labelled
+// "Puzzle position"), stepping back stops there, no solution and nothing of the game appear, Copy and Download are not
+// offered, and a move that only the Ko rule (the hidden history) forbids is refused and not given to the engine as a
+// position without history. A loaded game still shows the whole game.
+checks.puzzleRoot = async ({ newPage, project, tag }) => {
+  const page = await newPage({ init: FAKE_WORKER });
+  const press = (sel) => (project.touch ? page.tap(sel, { force: true }) : page.click(sel, { force: true }));
+  await solvePuzzle(page, project);
+  await press('#banner [data-pz="analyze"]');
+  await page.waitForSelector('.app.analysis');
+  const moves = () => page.evaluate(() => [...document.querySelectorAll('#moves .amv:not(.aroot)')].map((b) => b.textContent));
+  const text = () =>
+    page.evaluate(() => {
+      const c = document.body.cloneNode(true);
+      c.querySelectorAll('script').forEach((x) => x.remove());
+      return c.innerHTML;
+    });
+  assert.deepEqual(await moves(), [], `${tag}: moves after the puzzle position are listed`);
+  assert.equal(await page.textContent('#moves .aroot'), 'Puzzle position');
+  assert.ok((await page.isDisabled('#nav-prev')) && (await page.isDisabled('#nav-first')), `${tag}: stepping back from the root`);
+  // the solution (1c5-d3 +b1 c5-d5#) and the game's last moves (+d3 2b2-d1) appear nowhere on the page
+  for (const m of ['1c5-d3', 'c5-d5', '2b2-d1', 'a2-d5', '1d5-c5']) assert.ok(!(await text()).includes(m), `${tag}: "${m}" is on the page`);
+  assert.equal(await page.$$eval('#btn-copygame, #btn-download, #bn-copygame, #bn-download, #btn-playon', (x) => x.length), 0, `${tag}: Copy, Download or Play on offered`);
+  // the engine gets the position with its history (Ko, repetition)
+  const job = await page.evaluate(() => window.__jobs[window.__jobs.length - 1]);
+  if (project.name === 'desktop') assert.ok(job, `${tag}: the engine did not start`);
+  if (job) assert.ok(job.plies === 30 && job.prevKey, `${tag}: engine position without history ${JSON.stringify(job)}`);
+  // 2d1-b2 would undo White's last move: forbidden by Ko, so not played
+  const sq = (s) => press(`.cell[data-sq="${s}"] rect.sq`);
+  const pick = async (from, n) => {
+    await sq(from);
+    if (!project.touch) return page.keyboard.press(String(n));
+    for (let i = 0; i < 6; i++) {
+      const c = await page.evaluate(() => (document.querySelector('#step-count b') || {}).textContent);
+      if (c === undefined || Number(c) === n) break;
+      await press(Number(c) > n ? '#step-down' : '#step-up');
+    }
+  };
+  await pick('d1', 2);
+  await sq('b2');
+  await page.waitForTimeout(150);
+  assert.deepEqual(await moves(), [], `${tag}: the Ko move was played`);
+  if (await page.isVisible('#step-cancel')) await press('#step-cancel');
+  await page.keyboard.press('Escape');
+  // explore from the root: a move, then back to the root
+  await pick('c5', 1);
+  await sq('d3');
+  await page.waitForFunction(() => document.querySelectorAll('#moves .amv:not(.aroot)').length === 1);
+  assert.ok(!(await page.isDisabled('#nav-prev')), `${tag}: no step back after a move`);
+  await press('#nav-prev');
+  await page.waitForTimeout(80);
+  assert.ok(await page.isDisabled('#nav-prev'), `${tag}: stepping back went past the root`);
+  // a loaded game still shows the whole game, with Copy and Download
+  await openLoadedGame(page);
+  assert.equal((await moves()).length, 15, `${tag}: loaded game`);
+  assert.equal(await page.$$eval('#moves .aroot', (x) => x.length), 0);
+  return 'only the puzzle position: root label, no solution or game moves, no export, Ko from the hidden history';
 };
 
 let BASE = '';
