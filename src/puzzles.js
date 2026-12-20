@@ -120,6 +120,31 @@ export function puzzleCanonicalKey(state) {
   return best;
 }
 
+/** The board with the two colours swapped (every disk of each stack). */
+export function puzzleSwapColours(cells) {
+  return cells.map((c) => c.replace(/[rw]/g, (x) => (x === 'r' ? 'w' : 'r')));
+}
+
+/**
+ * Like puzzleCanonicalKey, but also with the colours swapped (Red's disks become White's and the other side is to
+ * move): 16 symmetries in all. The rules do not depend on the colour (test/puzzle-symmetry.test.js plays the same moves
+ * from a game Red starts and one White starts), so a position and its colour-swapped image are the same puzzle. Used by
+ * the build to remove duplicates; the reserves follow from the board in Classic.
+ */
+export function puzzleSymmetryKey(state) {
+  const { size } = state.config;
+  const swapped = puzzleSwapColours(state.cells);
+  const other = state.turn === 'r' ? 'w' : 'r';
+  let best = null;
+  for (const sym of puzzleSymmetries(size)) {
+    for (const [turn, cells] of [[state.turn, state.cells], [other, swapped]]) {
+      const k = `${turn}:${puzzleMapCells(cells, size, sym).join('|')}`;
+      if (best === null || k < best) best = k;
+    }
+  }
+  return best;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Beginner filter for "King in 1"
 // ---------------------------------------------------------------------------------------------
