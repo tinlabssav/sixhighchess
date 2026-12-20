@@ -123,7 +123,9 @@ export function bandOf(score) {
 /**
  * The solution pattern of a puzzle: its type and length and, for each of the solver's moves of the main line, the
  * shape of the move: 'P' for a disk placed, else the height of the tower it starts from (the piece: 1 pawn .. 5 queen),
- * the disks moved and the height of the tower it makes. Puzzles with the same pattern play alike; the build ships at
+ * the disks moved, whether it lands on an own ('s') or an opponent's ('o') tower, and the height of the tower it makes.
+ * Example: "w2:31o2,22s6" (King in 2: a knight moves one disk onto an opponent's single disk, then a rook of two moves
+ * onto an own tower of four). Puzzles with the same pattern play alike; the build ships at
  * most --per-pattern of each.
  */
 export function puzzlePattern(p) {
@@ -136,7 +138,9 @@ export function puzzlePattern(p) {
       else {
         const size = s.config.size;
         const h = s.cells[squareIndex(mv.from, size)].length;
-        shapes.push(`${h}${mv.count}>${s.cells[squareIndex(mv.to, size)].length + mv.count}`);
+        const dest = s.cells[squareIndex(mv.to, size)];
+        const onto = dest[dest.length - 1] === s.turn ? 's' : 'o'; // onto an own or an opponent's tower
+        shapes.push(`${h}${mv.count}${onto}${dest.length + mv.count}`);
       }
     }
     if (i < p.line.length - 1) s = applyMove(s, mv);
@@ -148,7 +152,7 @@ export function puzzlePattern(p) {
 function varietyOf(p) {
   const ply = p.moves ? p.moves.split(' ').length : 0;
   const phase = ply < 20 ? 0 : ply < 30 ? 1 : ply < 40 ? 2 : 3;
-  return `${lengthOf(p)}|${p.side}|${phase}|${p._pattern.split(':')[1].split(',')[0].slice(0, 1)}`;
+  return `${lengthOf(p)}|${p.side}|${phase}|${p._pattern.split(':')[1].split(',')[0].slice(0, 1)}`; // first piece: P or 1-5
 }
 
 /** The lines of a candidates file (.jsonl, or .jsonl.gz as committed); a cut-off last line (a run in progress) is skipped. */
@@ -376,7 +380,7 @@ if (isMainThread && isMain(import.meta.url)) {
   };
   const perBand = Number(arg('per-band', 100));
   const perGame = Number(arg('per-game', 2));
-  const perPattern = Number(arg('per-pattern', 4));
+  const perPattern = Number(arg('per-pattern', 3));
   const threads = Number(arg('threads', Math.max(1, Math.min(8, os.cpus().length))));
   const mined = String(arg('mined', '')).split(',').filter(Boolean).map((d) => path.resolve(d));
   const log = (s) => process.stderr.write(s);
