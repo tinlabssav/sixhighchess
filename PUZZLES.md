@@ -67,7 +67,8 @@ puzzles, **568 failed B** (567 with a King for the opponent in 5 moves after the
 | Hard | 500 | 248 | 164 | 88 (M = 6: 26, 8: 62) | 73 | 109 |
 | All | 1,500 | 568 | 484 | 448 | 386 | 531 |
 
-The puzzle file now has 1,948 puzzles (1,500 wins, 448 defences). Hard defences are thin (88); the standard was not
+The puzzle file now has 1,948 puzzles (1,500 wins, 448 defences). `npm run puzzles:verify -- --threads 4` then proved
+all 1,948 again (solver, reference check, and rules B and C for the defences): 21 min on 4 threads, slowest 59 s. Hard defences are thin (88); the standard was not
 lowered to fill them. A test run of the miner on 300 games (window 8) found 9 defences that pass rule A: 4 failed B, 4
 failed C, 1 was kept, about the same share as the shipped set, so many more games are needed for each new defence.
 
