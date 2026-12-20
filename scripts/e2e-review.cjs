@@ -294,7 +294,7 @@ async function main() {
   if (failures.length) process.exit(1);
 }
 
-module.exports = { checks };
+module.exports = { checks, serve, SETTINGS, loadGame, VIEW_BOX };
 if (require.main === module) {
   main().catch((e) => {
     console.error(e);

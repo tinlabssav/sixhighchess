@@ -15,6 +15,7 @@
     "test:e2e:layout": "node scripts/e2e-layout.cjs",
     "test:e2e:feedback": "node scripts/e2e-feedback.cjs",
     "test:e2e:review": "node scripts/e2e-review.cjs",
+    "test:e2e:badge": "node scripts/e2e-badge.cjs",
     "bot:ladder": "node scripts/bot-ladder.mjs",
     "bot:check": "node scripts/bot-check.mjs",
     "check:launch": "node scripts/check-launch.mjs",
