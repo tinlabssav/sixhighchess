@@ -23,3 +23,9 @@ Restart (it continues where it stopped; a cut-off last batch is mined again):
     (pass B: the same with --out .../mine2-deep --window 16 --skip 8)
 
 Funnel so far: `node scripts/puzzles-mine-shards.mjs --out <checkout of this branch>/mine2 --report`.
+
+## Status (2026-12-20)
+- Pass A: complete, 120,000 games (960,000 positions), 65,108 candidates (61,256 win, 3,852 defend).
+- Pass B: stopped after 13,490 games (107,919 positions), 3,115 candidates (412 win, 2,703 defend); it can be continued
+  with the command above. The container restarted once during the run; both passes went on from their files
+  (pass A at 78,209 games), losing at most a minute.
