@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { RESULT_DELAY_MS, resultByMove, resultDelayWanted } from '../src/result-view.js';
+import { RESULT_DELAY_MS, resultByMove, resultDelayWanted, resultPerspective } from '../src/result-view.js';
 
 const king = { winner: 'r', reason: 'king', square: 'c3' };
 
@@ -29,4 +29,18 @@ test('a result waits only after a move ended a game against an opponent that was
   }
   assert.equal(resultDelayWanted({ kind: 'online', sawLive: true, result: null }), false);
   assert.equal(resultByMove(null), false);
+});
+
+test('"You won" / "You lost" only for the person\'s own game against an opponent; colours for everyone else', () => {
+  for (const kind of ['online', 'computer']) {
+    assert.equal(resultPerspective({ kind, me: 'r', result: king }), 'won');
+    assert.equal(resultPerspective({ kind, me: 'w', result: king }), 'lost');
+    assert.equal(resultPerspective({ kind, me: 'w', result: { winner: 'w', reason: 'resignation' } }), 'won');
+    assert.equal(resultPerspective({ kind, me: 'r', result: { winner: 'w', reason: 'timeout' } }), 'lost');
+    assert.equal(resultPerspective({ kind, me: 'r', result: { winner: null, reason: 'repetition' } }), 'draw');
+    for (const reason of ['aborted', 'abandoned', 'notStarted']) assert.equal(resultPerspective({ kind, me: 'r', result: { winner: null, reason } }), null, reason);
+  }
+  assert.equal(resultPerspective({ kind: 'online', me: 'spectator', result: king }), null);
+  for (const kind of ['local', 'replay', 'imported', 'analysis', 'puzzle', 'other']) assert.equal(resultPerspective({ kind, me: 'r', result: king }), null, kind);
+  assert.equal(resultPerspective({ kind: 'local', me: null, result: king }), null);
 });

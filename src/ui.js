@@ -22,7 +22,7 @@ import { LobbyConnection, lobbyToken } from './lobby-client.js';
 import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
-import { RESULT_DELAY_MS, resultDelayWanted } from './result-view.js';
+import { RESULT_DELAY_MS, resultDelayWanted, resultPerspective } from './result-view.js';
 import { watchViewport } from './viewport.js';
 import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard } from './puzzle-social.js';
 import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
@@ -2782,6 +2782,7 @@ function render() {
     byId('banner').hidden = true;
     byId('resultbar').hidden = true;
     byId('notice').textContent = noticeText;
+    renderTitle();
     return;
   }
   if (puzzleView) renderPuzzlePanel();
@@ -2792,6 +2793,7 @@ function render() {
   renderNav();
   renderBanner();
   renderHint();
+  renderTitle();
   fillNames();
   botSync();
 }
@@ -3251,7 +3253,28 @@ function resultHoldEnd() {
   return true;
 }
 
+/** 'won', 'lost' or 'draw' when the person played this game against an opponent (src/result-view.js), else null. */
+const resultPov = (result) => resultPerspective({ kind: resultViewKind(), me: session.localPlayer, result });
+
+// Icons of the result from the person's side (the words say it too: colour is never the only sign)
+const RESULT_ICONS = {
+  won: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/><path d="M12 13v4M8 20h8M9.5 17h5"/></svg>',
+  lost: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v8.5M8.5 12.5 12 16l3.5-3.5"/></svg>',
+  draw: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 10h8M8 14h8"/></svg>',
+};
+const resultIcon = (pov) => `<span class="resicon ${pov}">${RESULT_ICONS[pov]}</span>`;
+
+/** The result's title and reason line; `pov` ('won', 'lost', 'draw' or null) says it from the person's side. */
 function resultText(st) {
+  const r = st.result;
+  const pov = resultPov(r);
+  const out = resultTextColour(st);
+  if (pov) out.title = t(pov === 'draw' ? 'res.draw' : 'res.you.' + pov);
+  out.pov = pov;
+  return out;
+}
+
+function resultTextColour(st) {
   const r = st.result;
   if (r.reason === 'repetition') return { title: t('res.draw'), sub: t('res.drawSub') };
   if (r.reason === 'abandoned') return { title: t('res.abandoned'), sub: t('res.abandonedSub') };
@@ -3274,7 +3297,8 @@ function renderStatus() {
     html = `<span class="chip ${st.last.player}"></span><strong>${t('status.lastMove', { m: escapeAttr(showNotation(st.last.notation)) })}</strong>`;
   } else if (st.result) {
     const r = resultText(st);
-    html = `<span class="chip ${st.result.winner || 'none'}"></span><strong>${r.title}</strong><span class="evt">${r.sub}</span>`;
+    const mark = r.pov ? resultIcon(r.pov) : `<span class="chip ${st.result.winner || 'none'}"></span>`;
+    html = `${mark}<strong${r.pov ? ` class="pov ${r.pov}"` : ''}>${r.title}</strong><span class="evt">${r.sub}</span>`;
   } else if (analysisView && session.noMoves) {
     // a position where the side to move has no legal move (a rules question is pending): said, never a crash
     html = `<span class="chip ${st.turn}"></span><strong>${t('status.toMove.' + st.turn)}</strong><span class="evt" id="an-nomoves">${t('an.noMoves')}</span>`;
@@ -3590,7 +3614,7 @@ function renderBanner() {
     const w = st.result.winner;
     const winner = w && session.names[w] ? `<p class="winner"><span class="disc ${w}"></span>${nameSlot(w)}</p>` : '';
     el.innerHTML =
-      `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + winner + watch +
+      `<div class="bcard ${resultCardTone(st, r)}">${r.pov ? resultIcon(r.pov) : ''}<h2>${r.title}</h2><p>${r.sub}</p>` + winner + watch +
       (rematch ? `<div class="brow rm">${rematch}</div>` : '') +
       `<div class="brow rm"><button type="button"${rematch || watch ? '' : ' class="primary"'} id="bn-new">${t('btn.new')}</button>${lobbyBtn}</div>` +
       exportRow + moderationRow() + `</div>`;
@@ -3600,10 +3624,24 @@ function renderBanner() {
   const bw = st.result.winner;
   const botWon = vsBot() && bw === session.bot ? `<p class="winner"><span class="disc ${bw}"></span>${nameSlot(bw)}</p>` : '';
   el.innerHTML =
-    `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + botWon +
+    `<div class="bcard ${resultCardTone(st, r)}">${r.pov ? resultIcon(r.pov) : ''}<h2>${r.title}</h2><p>${r.sub}</p>` + botWon +
     `<div class="brow"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>` +
     `<button type="button" id="bn-undo"${session.canUndo ? '' : ' disabled'}>${t('btn.takeBack')}</button>` +
     `<button type="button" id="bn-view">${t('btn.view')}</button>${analyzeButton('banner')}</div></div>`;
+}
+
+/** The result card's classes: the winner's colour, or (from the person's side) 'pov won', 'pov lost', 'pov draw'. */
+const resultCardTone = (st, r) => (r.pov ? `pov ${r.pov}` : st.result.winner || 'draw');
+
+/** The page title: "You won · Turrifex" (or lost, or a draw) once the result of the person's game is shown. */
+function renderTitle() {
+  let title = t('app.name');
+  const fin = !homeView && session && session.finalState;
+  if (fin && fin.result && !resultHolding()) {
+    const pov = resultPov(fin.result);
+    if (pov) title = `${t(pov === 'draw' ? 'res.draw' : 'res.you.' + pov)} · ${title}`;
+  }
+  if (document.title !== title) document.title = title;
 }
 
 function defaultHint() {

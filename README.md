@@ -110,6 +110,12 @@ On the front page choose **Play against Computer**: mode, a level (Beginner, Eas
 control and board size (and the target score in Marathon). The computer thinks in your browser (also in the offline file);
 Hard takes up to about 3 seconds a move. Take-back removes your last move and the computer's reply.
 
+**The end of a game** (online and against the computer): when a move builds the King, the final position stays on screen
+for 2.5 seconds with the last move marked, and then the result appears; a click, a tap, Enter or Esc shows it at once.
+A resignation, a lost time or an abort shows the result at once, as do games on one screen, replays and loaded games.
+The result says **You won** or **You lost** (a draw: Draw), with its reason (a King, on time, resignation), a gold cup
+or a muted red arrow, and the same words in the page title; spectators and games on one screen still read "Red wins".
+
 ### Puzzles
 Press **Puzzles** on the front page. Each puzzle is a position from a real (computer) game: either build a King in a given
 number of moves against every defence, or find the only move that does not lose. Pick a difficulty (Easy, Medium,
@@ -272,7 +278,7 @@ To try it on your phone:
   colours, the engine panel not moving the board or the step buttons. `ENGINES=firefox`, `PROJECTS=phone` or `ONLY=home,sheet` run a part.
 - Tester feedback checks (December 2026): `node build.mjs` and `npm run test:e2e:feedback` (serves `dist/` itself; the
   same `ENGINES`, `PROJECTS` and `ONLY` options). The pause before the result (against the computer, with a stand-in
-  computer and Playwright's fake clock). With `npm run dev:e2e` running, `ONLINE=http://localhost:8787 npm run
+  computer and Playwright's fake clock), "You won" / "You lost". With `npm run dev:e2e` running, `ONLINE=http://localhost:8787 npm run
   test:e2e:feedback` adds the online checks.
 
 ## Using the engine

@@ -967,7 +967,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   await A2.goto(url);
   await A2.waitForSelector('#banner:not([hidden])');
   assert.match(await A2.textContent('#netbar'), /You play Red\s*Classic · Unlimited · \d{4}-/);
-  assert.equal(await A2.textContent('#banner .bcard h2'), 'White wins');
+  assert.equal(await A2.textContent('#banner .bcard h2'), 'You lost');
   assert.equal(await moves(A2), '+c3 +c4');
   assert.ok(await A2.isVisible('#banner #bn-copygame'));
   assert.ok(await A2.isVisible('#banner #bn-analyze')); // over: Analyze is offered

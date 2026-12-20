@@ -57,6 +57,13 @@ This replaces the single New game window that the milestone sections below still
   capture-phase click or keydown (Enter, Esc) listener ends it at once (`resultHoldEnd`); a tap on the board then does
   nothing else. Local games, replays, imports, the analysis board, puzzles, resignation, time-out, abandonment and abort
   show the result at once. Browser test: `scripts/e2e-feedback.cjs`.
+- "You won" / "You lost": `resultPerspective({kind, me, result})` (src/result-view.js) gives `won`, `lost`, `draw` or
+  null. In the person's own online game or game against the computer, the result card, the status line and the page
+  title (`renderTitle`: "You won · Turrifex") say it from their side (`res.you.won`, `res.you.lost`, `res.draw`), with
+  the reason line kept. The card gets `pov won|lost|draw` (accent `--won` gold, `--lost` muted red, draw grey) and an
+  icon (`RESULT_ICONS`: a cup, a down arrow, an equals sign), so the words, the icon and the colour all differ. Local
+  games on one screen, spectators, replays and the analysis board keep "Red wins"; aborted and abandoned games keep
+  their own words.
 
 ## Hosting (milestone 1: hello world on Cloudflare)
 - `wrangler.jsonc`: one Worker, `turrifex`. Everything in `dist/` is served as static files (`/` is the game,

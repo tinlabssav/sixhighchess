@@ -30,6 +30,11 @@
   --white-edge: #8c8571;
   --good: #46c79a;
   --bad: #f07a72;
+  /* the result from the person's side (online and against the computer): accent, icon and words differ */
+  --won: #e3b341;
+  --won-bg: rgba(227, 179, 65, 0.12);
+  --lost: #b9787d;
+  --lost-bg: rgba(185, 120, 125, 0.1);
   --r: 2px;
   --title: 'Abolition', 'Turrifex Title', 'Arial Narrow', 'Roboto Condensed', 'Liberation Sans Narrow', Impact, sans-serif;
   --body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
@@ -141,6 +146,20 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .bcard { min-width: 0; overflow-wrap: anywhere; }
 .bcard.r { border-top-color: var(--red); }
 .bcard.w { border-top-color: var(--white); }
+.bcard.pov.won { border-top-color: var(--won); background: linear-gradient(var(--won-bg), var(--won-bg)), var(--panel); }
+.bcard.pov.lost { border-top-color: var(--lost); background: linear-gradient(var(--lost-bg), var(--lost-bg)), var(--panel); }
+.bcard.pov.draw { border-top-color: var(--muted); }
+.bcard.pov.won h2 { color: var(--won); }
+.bcard.pov.lost h2 { color: var(--lost); }
+.resicon { display: inline-grid; place-items: center; flex: none; }
+.resicon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.resicon.won { color: var(--won); }
+.resicon.lost { color: var(--lost); }
+.resicon.draw { color: var(--muted); }
+.bcard .resicon { width: 40px; height: 40px; margin: 0 auto 6px; display: grid; }
+.status .resicon { width: 20px; height: 20px; align-self: center; }
+.status strong.pov.won { color: var(--won); }
+.status strong.pov.lost { color: var(--lost); }
 .bcard h2 { margin: 0 0 4px; font: 600 26px var(--title); letter-spacing: 0.04em; text-transform: uppercase; font-synthesis: none; }
 .bcard p { margin: 0 0 14px; color: var(--muted); }
 .brow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }

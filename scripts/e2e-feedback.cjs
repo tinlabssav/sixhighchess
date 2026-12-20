@@ -113,6 +113,18 @@ async function playAgainstComputer(page, project, line, upto, me = 'r') {
   }
 }
 
+/** The result card, the status line and the page title say the result from the person's side. */
+async function expectPov(page, tag, pov, words) {
+  assert.equal(await page.textContent('#banner h2'), words, `${tag}: card title`);
+  assert.match(await page.getAttribute('#banner .bcard', 'class'), new RegExp(`\\bpov ${pov}\\b`), `${tag}: card tone`);
+  assert.equal(await page.$$eval(`#banner .resicon.${pov} svg, #status .resicon.${pov} svg`, (x) => x.length), 2, `${tag}: ${pov} icons`);
+  assert.match(await statusText(page), new RegExp(words), `${tag}: status line`);
+  assert.ok(/King/.test(await page.textContent('#banner .bcard p')), `${tag}: reason line`);
+  assert.equal(await page.title(), `${words} · Turrifex`, `${tag}: page title`);
+  // a different accent colour for a win and a loss (and words and icons too)
+  return page.$eval('#banner .bcard', (el) => getComputedStyle(el).borderTopColor);
+}
+
 const checks = {};
 
 // 1. The pause before the result. Against the computer, with the fake clock: no card right after the move that builds a
@@ -131,12 +143,14 @@ checks.resultBot = async ({ page, project, tag, base }) => {
   assert.ok(!(await cardShown(page)), `${tag}: the card before ${RESULT_DELAY_MS} ms`);
   await page.clock.runFor(300);
   assert.ok(await cardShown(page), `${tag}: no card after ${RESULT_DELAY_MS} ms`);
+  await expectPov(page, tag, 'won', 'You won');
   // the computer (White) builds the King; skipped by a click or tap on the board
   await computerGame(page, project, base, WHITE_KING);
   await playAgainstComputer(page, project, WHITE_KING, WHITE_KING.length);
   assert.ok(!(await cardShown(page)), `${tag}: the card came at once after the computer's King`);
   await press('.cell[data-sq="c3"] rect.sq');
   assert.ok(await cardShown(page), `${tag}: a ${project.touch ? 'tap' : 'click'} did not skip the pause`);
+  await expectPov(page, tag, 'lost', 'You lost');
   // Enter and Esc skip it too
   for (const key of ['Enter', 'Escape']) {
     await computerGame(page, project, base, RED_KING);
@@ -157,6 +171,10 @@ checks.resultBot = async ({ page, project, tag, base }) => {
   if (await page.isVisible('#btn-start')) await press('#btn-start');
   for (const m of RED_KING) await playMove(page, project, m);
   assert.ok(await cardShown(page), `${tag}: a local game waited`);
+  assert.equal(await page.textContent('#banner h2'), 'Red wins', `${tag}: local game wording`);
+  assert.match(await statusText(page), /Red wins/);
+  assert.equal(await page.$$eval('#banner .resicon, #banner .pov', (x) => x.length), 0, `${tag}: local game card marked as yours`);
+  assert.equal(await page.title(), 'Turrifex');
   return 'no card for 2.5 s after a King (yours or the computer\'s), then the card; click/tap, Enter, Esc skip; resignation and local games at once';
 };
 
@@ -188,6 +206,8 @@ checks.resultOnline = async ({ newPage, project, tag }) => {
   await A.waitForSelector('#banner:not([hidden]) .bcard', { timeout: 6000 });
   const waited = Date.now() - t0;
   assert.ok(waited >= RESULT_DELAY_MS - 900, `${tag}: the card after ${waited} ms`);
+  await expectPov(A, tag, 'won', 'You won');
+  await expectPov(B, tag, 'lost', 'You lost');
   await A.reload();
   await A.waitForSelector('#banner:not([hidden]) .bcard', { timeout: 1500 });
   return `online: no card for both players right after the King, the card ${waited} ms later; a reload shows it at once`;

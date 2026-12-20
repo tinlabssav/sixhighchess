@@ -28,3 +28,16 @@ export function resultByMove(result) {
 export function resultDelayWanted({ kind, sawLive, result }) {
   return (kind === 'online' || kind === 'computer') && Boolean(sawLive) && resultByMove(result);
 }
+
+/**
+ * The result from the person's side: 'won', 'lost' or 'draw' in a game they played against an opponent (online, or the
+ * computer), else null: local games on one screen, spectators, replays and the analysis board keep the colour wording
+ * ("Red wins"), and so do endings that are nobody's win (an aborted or abandoned game).
+ *  kind: as for resultDelayWanted; me: the person's colour ('r' | 'w'; anything else for a spectator).
+ */
+export function resultPerspective({ kind, me, result }) {
+  if ((kind !== 'online' && kind !== 'computer') || (me !== 'r' && me !== 'w') || !result) return null;
+  if (['aborted', 'abandoned', 'notStarted'].includes(result.reason)) return null;
+  if (result.winner === 'r' || result.winner === 'w') return result.winner === me ? 'won' : 'lost';
+  return result.reason === 'repetition' ? 'draw' : null;
+}

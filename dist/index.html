@@ -47,6 +47,11 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
   --white-edge: #8c8571;
   --good: #46c79a;
   --bad: #f07a72;
+  /* the result from the person's side (online and against the computer): accent, icon and words differ */
+  --won: #e3b341;
+  --won-bg: rgba(227, 179, 65, 0.12);
+  --lost: #b9787d;
+  --lost-bg: rgba(185, 120, 125, 0.1);
   --r: 2px;
   --title: 'Abolition', 'Turrifex Title', 'Arial Narrow', 'Roboto Condensed', 'Liberation Sans Narrow', Impact, sans-serif;
   --body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
@@ -158,6 +163,20 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .bcard { min-width: 0; overflow-wrap: anywhere; }
 .bcard.r { border-top-color: var(--red); }
 .bcard.w { border-top-color: var(--white); }
+.bcard.pov.won { border-top-color: var(--won); background: linear-gradient(var(--won-bg), var(--won-bg)), var(--panel); }
+.bcard.pov.lost { border-top-color: var(--lost); background: linear-gradient(var(--lost-bg), var(--lost-bg)), var(--panel); }
+.bcard.pov.draw { border-top-color: var(--muted); }
+.bcard.pov.won h2 { color: var(--won); }
+.bcard.pov.lost h2 { color: var(--lost); }
+.resicon { display: inline-grid; place-items: center; flex: none; }
+.resicon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.resicon.won { color: var(--won); }
+.resicon.lost { color: var(--lost); }
+.resicon.draw { color: var(--muted); }
+.bcard .resicon { width: 40px; height: 40px; margin: 0 auto 6px; display: grid; }
+.status .resicon { width: 20px; height: 20px; align-self: center; }
+.status strong.pov.won { color: var(--won); }
+.status strong.pov.lost { color: var(--lost); }
 .bcard h2 { margin: 0 0 4px; font: 600 26px var(--title); letter-spacing: 0.04em; text-transform: uppercase; font-synthesis: none; }
 .bcard p { margin: 0 0 14px; color: var(--muted); }
 .brow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
@@ -2591,6 +2610,8 @@ const STRINGS = {
     'res.win.r': 'Red wins',
     'res.win.w': 'White wins',
     'res.draw': 'Draw',
+    'res.you.won': 'You won',
+    'res.you.lost': 'You lost',
     'res.drawSub': 'The same position occurred three times.',
     'res.kingSub.r': 'A King of {n} disks was built on {sq} with red on top.',
     'res.kingSub.w': 'A King of {n} disks was built on {sq} with white on top.',
@@ -3147,6 +3168,8 @@ const STRINGS = {
     'res.win.r': 'Piros nyert',
     'res.win.w': 'Fehér nyert',
     'res.draw': 'Döntetlen',
+    'res.you.won': 'Nyertél',
+    'res.you.lost': 'Vesztettél',
     'res.drawSub': 'Ugyanaz az állás háromszor előfordult.',
     'res.kingSub.r': '{sq} mezőn {n} korongos király épült, felül piros.',
     'res.kingSub.w': '{sq} mezőn {n} korongos király épült, felül fehér.',
@@ -3703,6 +3726,8 @@ const STRINGS = {
     'res.win.r': 'Rot gewinnt',
     'res.win.w': 'Weiß gewinnt',
     'res.draw': 'Remis',
+    'res.you.won': 'Du hast gewonnen',
+    'res.you.lost': 'Du hast verloren',
     'res.drawSub': 'Dieselbe Stellung ist dreimal aufgetreten.',
     'res.kingSub.r': 'Auf {sq} entstand ein König aus {n} Scheiben, oben liegt Rot.',
     'res.kingSub.w': 'Auf {sq} entstand ein König aus {n} Scheiben, oben liegt Weiß.',
@@ -4259,6 +4284,8 @@ const STRINGS = {
     'res.win.r': 'Rouge gagne',
     'res.win.w': 'Blanc gagne',
     'res.draw': 'Match nul',
+    'res.you.won': 'Vous avez gagné',
+    'res.you.lost': 'Vous avez perdu',
     'res.drawSub': 'La même position est apparue trois fois.',
     'res.kingSub.r': 'Un roi de {n} disques a été construit en {sq}, rouge au sommet.',
     'res.kingSub.w': 'Un roi de {n} disques a été construit en {sq}, blanc au sommet.',
@@ -4815,6 +4842,8 @@ const STRINGS = {
     'res.win.r': 'Красные победили',
     'res.win.w': 'Белые победили',
     'res.draw': 'Ничья',
+    'res.you.won': 'Вы победили',
+    'res.you.lost': 'Вы проиграли',
     'res.drawSub': 'Одна и та же позиция встретилась три раза.',
     'res.kingSub.r': 'На {sq} построен король из {n} дисков, сверху красный.',
     'res.kingSub.w': 'На {sq} построен король из {n} дисков, сверху белый.',
@@ -5371,6 +5400,8 @@ const STRINGS = {
     'res.win.r': 'Ganan las rojas',
     'res.win.w': 'Ganan las blancas',
     'res.draw': 'Tablas',
+    'res.you.won': 'Has ganado',
+    'res.you.lost': 'Has perdido',
     'res.drawSub': 'La misma posición se repitió tres veces.',
     'res.kingSub.r': 'Se construyó un rey de {n} discos en {sq}, con rojo arriba.',
     'res.kingSub.w': 'Se construyó un rey de {n} discos en {sq}, con blanco arriba.',
@@ -11924,6 +11955,19 @@ function resultDelayWanted({ kind, sawLive, result }) {
   return (kind === 'online' || kind === 'computer') && Boolean(sawLive) && resultByMove(result);
 }
 
+/**
+ * The result from the person's side: 'won', 'lost' or 'draw' in a game they played against an opponent (online, or the
+ * computer), else null: local games on one screen, spectators, replays and the analysis board keep the colour wording
+ * ("Red wins"), and so do endings that are nobody's win (an aborted or abandoned game).
+ *  kind: as for resultDelayWanted; me: the person's colour ('r' | 'w'; anything else for a spectator).
+ */
+function resultPerspective({ kind, me, result }) {
+  if ((kind !== 'online' && kind !== 'computer') || (me !== 'r' && me !== 'w') || !result) return null;
+  if (['aborted', 'abandoned', 'notStarted'].includes(result.reason)) return null;
+  if (result.winner === 'r' || result.winner === 'w') return result.winner === me ? 'won' : 'lost';
+  return result.reason === 'repetition' ? 'draw' : null;
+}
+
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -14680,6 +14724,7 @@ function render() {
     byId('banner').hidden = true;
     byId('resultbar').hidden = true;
     byId('notice').textContent = noticeText;
+    renderTitle();
     return;
   }
   if (puzzleView) renderPuzzlePanel();
@@ -14690,6 +14735,7 @@ function render() {
   renderNav();
   renderBanner();
   renderHint();
+  renderTitle();
   fillNames();
   botSync();
 }
@@ -15149,7 +15195,28 @@ function resultHoldEnd() {
   return true;
 }
 
+/** 'won', 'lost' or 'draw' when the person played this game against an opponent (src/result-view.js), else null. */
+const resultPov = (result) => resultPerspective({ kind: resultViewKind(), me: session.localPlayer, result });
+
+// Icons of the result from the person's side (the words say it too: colour is never the only sign)
+const RESULT_ICONS = {
+  won: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/><path d="M12 13v4M8 20h8M9.5 17h5"/></svg>',
+  lost: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v8.5M8.5 12.5 12 16l3.5-3.5"/></svg>',
+  draw: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 10h8M8 14h8"/></svg>',
+};
+const resultIcon = (pov) => `<span class="resicon ${pov}">${RESULT_ICONS[pov]}</span>`;
+
+/** The result's title and reason line; `pov` ('won', 'lost', 'draw' or null) says it from the person's side. */
 function resultText(st) {
+  const r = st.result;
+  const pov = resultPov(r);
+  const out = resultTextColour(st);
+  if (pov) out.title = t(pov === 'draw' ? 'res.draw' : 'res.you.' + pov);
+  out.pov = pov;
+  return out;
+}
+
+function resultTextColour(st) {
   const r = st.result;
   if (r.reason === 'repetition') return { title: t('res.draw'), sub: t('res.drawSub') };
   if (r.reason === 'abandoned') return { title: t('res.abandoned'), sub: t('res.abandonedSub') };
@@ -15172,7 +15239,8 @@ function renderStatus() {
     html = `<span class="chip ${st.last.player}"></span><strong>${t('status.lastMove', { m: escapeAttr(showNotation(st.last.notation)) })}</strong>`;
   } else if (st.result) {
     const r = resultText(st);
-    html = `<span class="chip ${st.result.winner || 'none'}"></span><strong>${r.title}</strong><span class="evt">${r.sub}</span>`;
+    const mark = r.pov ? resultIcon(r.pov) : `<span class="chip ${st.result.winner || 'none'}"></span>`;
+    html = `${mark}<strong${r.pov ? ` class="pov ${r.pov}"` : ''}>${r.title}</strong><span class="evt">${r.sub}</span>`;
   } else if (analysisView && session.noMoves) {
     // a position where the side to move has no legal move (a rules question is pending): said, never a crash
     html = `<span class="chip ${st.turn}"></span><strong>${t('status.toMove.' + st.turn)}</strong><span class="evt" id="an-nomoves">${t('an.noMoves')}</span>`;
@@ -15488,7 +15556,7 @@ function renderBanner() {
     const w = st.result.winner;
     const winner = w && session.names[w] ? `<p class="winner"><span class="disc ${w}"></span>${nameSlot(w)}</p>` : '';
     el.innerHTML =
-      `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + winner + watch +
+      `<div class="bcard ${resultCardTone(st, r)}">${r.pov ? resultIcon(r.pov) : ''}<h2>${r.title}</h2><p>${r.sub}</p>` + winner + watch +
       (rematch ? `<div class="brow rm">${rematch}</div>` : '') +
       `<div class="brow rm"><button type="button"${rematch || watch ? '' : ' class="primary"'} id="bn-new">${t('btn.new')}</button>${lobbyBtn}</div>` +
       exportRow + moderationRow() + `</div>`;
@@ -15498,10 +15566,24 @@ function renderBanner() {
   const bw = st.result.winner;
   const botWon = vsBot() && bw === session.bot ? `<p class="winner"><span class="disc ${bw}"></span>${nameSlot(bw)}</p>` : '';
   el.innerHTML =
-    `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + botWon +
+    `<div class="bcard ${resultCardTone(st, r)}">${r.pov ? resultIcon(r.pov) : ''}<h2>${r.title}</h2><p>${r.sub}</p>` + botWon +
     `<div class="brow"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>` +
     `<button type="button" id="bn-undo"${session.canUndo ? '' : ' disabled'}>${t('btn.takeBack')}</button>` +
     `<button type="button" id="bn-view">${t('btn.view')}</button>${analyzeButton('banner')}</div></div>`;
+}
+
+/** The result card's classes: the winner's colour, or (from the person's side) 'pov won', 'pov lost', 'pov draw'. */
+const resultCardTone = (st, r) => (r.pov ? `pov ${r.pov}` : st.result.winner || 'draw');
+
+/** The page title: "You won · Turrifex" (or lost, or a draw) once the result of the person's game is shown. */
+function renderTitle() {
+  let title = t('app.name');
+  const fin = !homeView && session && session.finalState;
+  if (fin && fin.result && !resultHolding()) {
+    const pov = resultPov(fin.result);
+    if (pov) title = `${t(pov === 'draw' ? 'res.draw' : 'res.you.' + pov)} · ${title}`;
+  }
+  if (document.title !== title) document.title = title;
 }
 
 function defaultHint() {
