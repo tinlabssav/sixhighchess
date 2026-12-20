@@ -19,7 +19,9 @@ const searchTo = (state, depth, lines = 3) => {
   while (!s.done && s.depth < depth) s.step(() => 0, Infinity, depth);
   return s;
 };
-const puzzles = JSON.parse(fs.readFileSync(new URL('../puzzles/classic.json', import.meta.url), 'utf8')).puzzles;
+// the first shipped set (300 puzzles), so the samples below stay the same size however many puzzles are shipped
+const FIRST = new Set(JSON.parse(fs.readFileSync(new URL('./fixtures/puzzle-ids-2026-12-18.json', import.meta.url), 'utf8')).ids);
+const puzzles = JSON.parse(fs.readFileSync(new URL('../puzzles/classic.json', import.meta.url), 'utf8')).puzzles.filter((p) => FIRST.has(p.id));
 
 /** Positions from random play (both modes), not finished. */
 function randomPositions(count, seed, mode = 'basic') {
