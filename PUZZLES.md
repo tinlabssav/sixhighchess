@@ -405,6 +405,10 @@ games give two puzzles, every other game one.
 The thinnest pool is Hard defend (1,046 for 450 places), then Medium defend (1,940): more Hard defences need more of
 pass B. No standard was lowered for any band.
 
+`npm run puzzles:verify -- --threads 4` re-proved all 3000 with the shared solver (both kinds of history) and
+confirmed all 3000 with the reference check: 47 min on 4 threads, slowest 66 s (a defence of 8 plies); no failure, no
+two the same up to symmetry (`docs/puzzles/verify.json`).
+
 Size: `puzzles/classic.json` 1,227 KB (243 KB gzipped); the band files 407, 414 and 406 KB (80 to 82 KB gzipped
 each). The page loads one band at a time; the offline file still embeds 50 KB (190 puzzles). The Worker bundle (which
 imports the whole file to check results) went from 311 KB to 1,439 KB (295 KB gzipped), well under Cloudflare's limits;

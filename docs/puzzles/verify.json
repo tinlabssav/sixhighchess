@@ -1,0 +1,25 @@
+{
+ "date": "2026-12-20",
+ "file": {
+  "built": "2026-12-20",
+  "count": 3000,
+  "byBandType": {
+   "easy win": 500,
+   "easy defend": 500,
+   "medium defend": 500,
+   "medium win": 500,
+   "hard win": 500,
+   "hard defend": 500
+  }
+ },
+ "reference": true,
+ "checked": 3000,
+ "failed": [],
+ "sameUpToSymmetry": [],
+ "seconds": 2817,
+ "threads": 4,
+ "slowest": {
+  "id": "928cb9342d",
+  "ms": 65657
+ }
+}
