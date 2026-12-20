@@ -27,8 +27,9 @@ const workerPrelude = "const BOT_WORKER_SOURCE = typeof document !== 'undefined'
 // puzzles of each band (at most PUZZLE_EMBED_BYTES of JSON) so that the puzzle screen works offline too.
 const PUZZLE_EMBED_BYTES = 50 * 1024;
 const puzzleFileUrl = new URL('./puzzles/classic.json', import.meta.url);
-let puzzlePrelude = 'const PUZZLES_EMBEDDED = null;\nconst PUZZLES_URL = undefined;';
+let puzzlePrelude = 'const PUZZLES_EMBEDDED = null;\nconst PUZZLES_URL = undefined;\nconst PUZZLES_BAND_URLS = null;';
 let puzzleText = null;
+const puzzleBandFiles = {};
 if (fs.existsSync(puzzleFileUrl)) {
   puzzleText = fs.readFileSync(puzzleFileUrl, 'utf8');
   const file = JSON.parse(puzzleText);
@@ -52,7 +53,16 @@ if (fs.existsSync(puzzleFileUrl)) {
   }
   const embedded = JSON.stringify({ v: file.v, puzzles: chosen });
   const hash = crypto.createHash('sha256').update(puzzleText).digest('hex').slice(0, 12);
-  puzzlePrelude = `const PUZZLES_EMBEDDED = ${embedded};\nconst PUZZLES_URL = '/puzzles/classic.json?v=${hash}';`;
+  // one file per band (dist/puzzles/classic-<band>.json), loaded when that band is first needed, so a phone does not
+  // fetch the whole set; the whole file stays too (pages still open from before ask for it, and the Worker bundles it)
+  const bandUrls = {};
+  for (const band of ['easy', 'medium', 'hard']) {
+    const text = JSON.stringify({ v: file.v, band, puzzles: file.puzzles.filter((p) => p.band === band) }).replace(/\},\{"id"/g, '},\n{"id"') + '\n';
+    const h = crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);
+    puzzleBandFiles[band] = text;
+    bandUrls[band] = `/puzzles/classic-${band}.json?v=${h}`;
+  }
+  puzzlePrelude = `const PUZZLES_EMBEDDED = ${embedded};\nconst PUZZLES_URL = '/puzzles/classic.json?v=${hash}';\nconst PUZZLES_BAND_URLS = ${JSON.stringify(bandUrls)};`;
   console.log(`puzzles: ${chosen.length} of ${file.puzzles.length} embedded (${(embedded.length / 1024).toFixed(1)} KB)`);
 }
 
@@ -104,7 +114,8 @@ fs.writeFileSync(new URL('./dist/_headers', import.meta.url), headersFile());
 fs.mkdirSync(new URL('./dist/puzzles/', import.meta.url), { recursive: true });
 if (puzzleText !== null) {
   fs.writeFileSync(new URL('./dist/puzzles/classic.json', import.meta.url), puzzleText);
-  console.log('dist/puzzles/classic.json copied');
+  for (const [band, text] of Object.entries(puzzleBandFiles)) fs.writeFileSync(new URL(`./dist/puzzles/classic-${band}.json`, import.meta.url), text);
+  console.log(`dist/puzzles/classic.json copied (${(puzzleText.length / 1024).toFixed(0)} KB) and split by band: ${Object.entries(puzzleBandFiles).map(([b, t]) => `${b} ${(t.length / 1024).toFixed(0)} KB`).join(', ')}`);
 }
 fs.writeFileSync(new URL('./dist/robots.txt', import.meta.url), robotsFile());
 console.log('dist/fonts, dist/_headers and dist/robots.txt written');
