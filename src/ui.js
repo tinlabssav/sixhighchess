@@ -1655,13 +1655,75 @@ function renderReview() {
     if (mark) line = `${analysisReviewSymbol(mark)}<span>${escapeAttr(analysisReviewWords(mark))}</span>`;
     else if (here) line = `<span>${escapeAttr(t('rv.betterHere', { m: showNotation(here) }))}</span>`;
     html +=
-      `<div class="rvbody"><div class="rvgraph" id="rv-graph"></div>` +
+      `<div class="rvbody">${analysisReviewGraph()}` +
       `<p class="rvmark" id="rv-mark">${line}</p>` +
       `<div class="rvacts"><button type="button" id="rv-better" class="rvrun rvact"${mark && mark.better ? '' : ' disabled'}>${t('rv.better')}</button>` +
       `<button type="button" id="rv-line" class="rvrun rvact"${mark && mark.line && mark.line.length ? '' : ' disabled'}>${t('rv.line')}</button></div></div>`;
   }
   if (analysisReviewLegend) html += analysisReviewLegendHtml();
   panel.innerHTML = html;
+}
+
+/**
+ * The graph of the review: Red's estimated chance after every move of the game (Red from below, as the estimate bar),
+ * the marked moves on it (symbol and colour), the move shown as a line. Fixed height; a click goes to that move.
+ */
+function analysisReviewGraph() {
+  const r = analysisReview;
+  const tree = session.tree;
+  const last = r.total - 1; // positions 0..last
+  const W = Math.max(1, last);
+  const ys = [];
+  let prev = 0.5;
+  for (let i = 0; i < r.got && i < r.chances.length; i++) {
+    const c = typeof r.chances[i] === 'number' ? r.chances[i] : prev;
+    prev = c;
+    ys.push(100 - 100 * c);
+  }
+  let svg = `<svg viewBox="0 0 ${W} 100" preserveAspectRatio="none" aria-hidden="true"><rect class="rvgw" x="0" y="0" width="${W}" height="100"/>`;
+  if (ys.length) {
+    const pts = ys.map((y, i) => `${i} ${y.toFixed(2)}`).join(' L');
+    svg += `<path class="rvgr" d="M0 100 L${pts} L${ys.length - 1} 100 Z"/><path class="rvgl" d="M${pts}"/>`;
+  }
+  svg += `<line class="rvgmid" x1="0" y1="50" x2="${W}" y2="50"/>`;
+  const at = tree.gameLine.indexOf(tree.gameLineAncestor ? tree.gameLineAncestor(tree.current) : tree.current);
+  if (at >= 0) svg += `<line class="rvgcur" x1="${at}" y1="0" x2="${at}" y2="100"/>`;
+  svg += '</svg>';
+  let marks = '';
+  for (const m of r.marks) {
+    if (!m.kind || m.ply >= ys.length) continue;
+    const words = `${moveTitle(m.player, m.ply)}, ${m.notation}: ${analysisReviewWords(m)}`;
+    marks +=
+      `<button type="button" class="rvgm" data-ply="${m.ply}" style="left:${((100 * m.ply) / W).toFixed(2)}%;top:${Math.min(86, Math.max(14, ys[m.ply])).toFixed(2)}%" ` +
+      `title="${escapeAttr(words)}" aria-label="${escapeAttr(words)}" data-rvtip="${escapeAttr(words)}">${analysisReviewSymbol(m)}</button>`;
+  }
+  return `<div class="rvgraph" id="rv-graph" role="group" aria-label="${escapeAttr(t('rv.graphAria'))}">${svg}${marks}<span class="rvgtip" id="rv-gtip" hidden></span></div>`;
+}
+
+/** The game-line position under a pointer on the graph (0 = the start), or null. */
+function analysisReviewGraphIndex(e) {
+  const g = byId('rv-graph');
+  if (!g || !analysisReview) return null;
+  const box = g.getBoundingClientRect();
+  const W = Math.max(1, analysisReview.total - 1);
+  const i = Math.round(((e.clientX - box.left) / Math.max(1, box.width)) * W);
+  return Math.max(0, Math.min(analysisReview.got - 1, i));
+}
+
+/** Hover on the graph: the move and the estimate there, in a label inside the graph's box (nothing moves). */
+function analysisReviewGraphHover(e) {
+  const tip = byId('rv-gtip');
+  if (!tip) return;
+  const i = e.type === 'pointerleave' ? null : analysisReviewGraphIndex(e);
+  const c = i === null ? null : analysisReview.chances[i];
+  if (i === null || typeof c !== 'number') {
+    tip.hidden = true;
+    return;
+  }
+  const st = session.tree.nodes[session.tree.gameLine[i]].state;
+  const move = i > 0 && st.last ? `${moveTitle(st.last.player, i)}, ${st.last.notation}` : t('nav.first');
+  tip.textContent = `${move} · ${t('an.chanceAria', { r: analysisPct(c), w: analysisPct(1 - c) })}`;
+  tip.hidden = false;
 }
 
 /** "Show better move": back to the position before the marked move, with the engine's preferred move as an arrow. */
@@ -1795,7 +1857,13 @@ function analysisReviewPressClick(e) {
 /** A click in the review panel. */
 function onReviewClick(e) {
   const b = e.target.closest('button');
-  if (!b || !analysisView) return;
+  if (!analysisView) return;
+  if (!b || b.classList.contains('rvgm')) {
+    // the graph: a mark, or any point, goes to that move of the game
+    const ply = b ? Number(b.dataset.ply) : e.target.closest('#rv-graph') ? analysisReviewGraphIndex(e) : null;
+    if (ply !== null && analysisReview) session.gotoNode(session.tree.gameLine[ply]);
+    return;
+  }
   if (b.id === 'rv-run') analysisReviewStart();
   else if (b.id === 'rv-cancel') analysisReviewCancel();
   else if (b.id === 'rv-better') analysisReviewShowBetter();
@@ -4380,6 +4448,8 @@ function bindEvents() {
   byId('enginepanel').addEventListener('click', onEngineClick);
   byId('enginepanel').addEventListener('change', onEngineChange);
   byId('reviewpanel').addEventListener('click', onReviewClick);
+  byId('reviewpanel').addEventListener('pointermove', (e) => e.pointerType !== 'touch' && e.target.closest('#rv-graph') && analysisReviewGraphHover(e));
+  byId('reviewpanel').addEventListener('pointerleave', analysisReviewGraphHover);
   byId('reviewpanel').addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && analysisReviewLegend) {
       analysisReviewLegend = false;

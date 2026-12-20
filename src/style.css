@@ -434,7 +434,18 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .rvlegend li .rvsym { grid-row: span 2; margin: 0; justify-content: center; align-self: start; }
 .rvlegend li span:last-child { color: var(--muted); }
 .rvlegend p { margin: 4px 0 0; }
-.rvgraph { position: relative; min-height: 0; }
+.rvgraph { position: relative; min-height: 0; cursor: pointer; border: 1px solid var(--line); border-radius: var(--r); background: #141414; }
+.rvgraph svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rvgraph .rvgw { fill: rgba(248, 245, 238, 0.1); }
+.rvgraph .rvgr { fill: rgba(220, 74, 85, 0.45); }
+.rvgraph .rvgl { fill: none; stroke: #ff8a93; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.rvgraph .rvgmid { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.rvgraph .rvgcur { stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+/* a marked move on the graph: its symbol on a dark disk (at least 16 px; the tap target is the whole graph too) */
+.rvgm { position: absolute; z-index: 1; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 2px; border: 0; border-radius: 9px; background: var(--mk-halo); cursor: pointer; }
+.rvgm .rvsym { margin: 0; font-size: 10.5px; }
+.rvgm .rvcrown { width: 11px; height: 11px; }
+.rvgtip { position: absolute; left: 4px; top: 2px; max-width: calc(100% - 8px); padding: 1px 6px; background: rgba(17, 17, 17, 0.88); border-radius: var(--r); font: 12px var(--body); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .rvmark { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13.5px; white-space: nowrap; overflow: hidden; }
 .rvmark span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .rvmark .rvsym { margin: 0; flex: none; }
