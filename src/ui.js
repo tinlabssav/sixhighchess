@@ -1312,7 +1312,9 @@ function analysisSyncArrows(layer, firstMoves, n) {
   let svg = layer.querySelector('svg');
   if (!svg || svg.dataset.n !== String(n)) {
     const S = n * CELL;
-    layer.innerHTML = `<svg viewBox="0 0 ${S} ${S}" data-n="${n}"><defs><marker id="anhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f0b429"/></marker></defs></svg>`;
+    layer.innerHTML = `<svg viewBox="0 0 ${S} ${S}" data-n="${n}"><defs><marker id="anhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill: var(--mk-arrow); stroke: none"/></marker>` +
+      // the head's halo: the same head on the (wider) halo line, a little larger, so it frames the bright head
+      `<marker id="anheadh" viewBox="-2 -2 14 14" refX="5" refY="5" markerWidth="3.06" markerHeight="3.06" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill: var(--mk-halo); stroke: var(--mk-halo); stroke-width: 2.4; stroke-linejoin: round"/></marker></defs></svg>`;
     svg = layer.querySelector('svg');
   }
   const want = new Map();
@@ -1358,7 +1360,8 @@ function analysisArrowSvg(text, i, n) {
   const place = /^\+([a-h][1-8])$/.exec(text);
   if (place) {
     const c = centre(place[1]);
-    return `<g class="${cls}" data-move="${text}"><circle cx="${c.x}" cy="${c.y}" r="24"/><path d="M${c.x - 13} ${c.y}h26M${c.x} ${c.y - 13}v26"/></g>`;
+    const plus = `M${c.x - 13} ${c.y}h26M${c.x} ${c.y - 13}v26`;
+    return `<g class="${cls}" data-move="${text}"><circle class="ahalo" cx="${c.x}" cy="${c.y}" r="24"/><path class="ahalo" d="${plus}"/><circle cx="${c.x}" cy="${c.y}" r="24"/><path d="${plus}"/></g>`;
   }
   const m = /^(\d+)?([a-h][1-8])-([a-h][1-8])/.exec(text);
   if (!m) return '';
@@ -1368,7 +1371,8 @@ function analysisArrowSvg(text, i, n) {
   const ux = (b.x - a.x) / len;
   const uy = (b.y - a.y) / len;
   // from the tower's edge to just short of the target's centre, so the head does not hide the target tower
-  let svg = `<g class="${cls}" data-move="${text}"><line x1="${a.x + ux * 18}" y1="${a.y + uy * 18}" x2="${b.x - ux * 22}" y2="${b.y - uy * 22}" marker-end="url(#anhead)"/>`;
+  const ends = `x1="${a.x + ux * 18}" y1="${a.y + uy * 18}" x2="${b.x - ux * 22}" y2="${b.y - uy * 22}"`;
+  let svg = `<g class="${cls}" data-move="${text}"><line class="ahalo" ${ends} marker-end="url(#anheadh)"/><line ${ends} marker-end="url(#anhead)"/>`;
   if (m[1]) {
     // only the top disks move: how many, in a badge at the start of the arrow
     svg += `<g class="ancount"><circle cx="${a.x}" cy="${a.y}" r="14"/><text x="${a.x}" y="${a.y + 0.5}">${m[1]}</text></g>`;
@@ -1458,10 +1462,12 @@ function renderDrawings() {
     const k = squareIndex(sq, n);
     return { x: (k % n) * CELL + CELL / 2, y: (n - 1 - Math.floor(k / n)) * CELL + CELL / 2 };
   };
-  let svg = `<svg viewBox="0 0 ${S} ${S}"><defs><marker id="anuhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3fbf6f"/></marker></defs>`;
+  let svg =
+    `<svg viewBox="0 0 ${S} ${S}"><defs><marker id="anuhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill: var(--mk-draw)"/></marker>` +
+    `<marker id="anuheadh" viewBox="-2 -2 14 14" refX="5" refY="5" markerWidth="2.8" markerHeight="2.8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill: var(--mk-halo); stroke: var(--mk-halo); stroke-width: 2.4; stroke-linejoin: round"/></marker></defs>`;
   for (const sq of d.circles) {
     const c = centre(sq);
-    svg += `<circle class="ucircle" data-sq="${sq}" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/>`;
+    svg += `<circle class="uhalo" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/><circle class="ucircle" data-sq="${sq}" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/>`;
   }
   for (const item of d.arrows) {
     const [from, to] = item.split('>');
@@ -1470,7 +1476,8 @@ function renderDrawings() {
     const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const ux = (b.x - a.x) / len;
     const uy = (b.y - a.y) / len;
-    svg += `<line class="uarrow" data-move="${item}" x1="${a.x + ux * 14}" y1="${a.y + uy * 14}" x2="${b.x - ux * 26}" y2="${b.y - uy * 26}" marker-end="url(#anuhead)"/>`;
+    const ends = `x1="${a.x + ux * 14}" y1="${a.y + uy * 14}" x2="${b.x - ux * 26}" y2="${b.y - uy * 26}"`;
+    svg += `<line class="uhalo" ${ends} marker-end="url(#anuheadh)"/><line class="uarrow" data-move="${item}" ${ends} marker-end="url(#anuhead)"/>`;
   }
   layer.innerHTML = svg + '</svg>';
 }
@@ -3156,6 +3163,12 @@ function woodDefs(S) {
   );
 }
 
+/** A square marker: its dark halo, then the bright core (`cls`), `inset` px inside the square at (x, y). */
+function markRing(cls, haloCls, x, y, inset) {
+  const r = `x="${x + inset}" y="${y + inset}" width="${CELL - 2 * inset}" height="${CELL - 2 * inset}" rx="1"`;
+  return `<rect class="mkh ${haloCls}" ${r}/><rect class="${cls}" ${r}/>`;
+}
+
 function renderBoard() {
   const st = session.state;
   const n = st.config.size;
@@ -3200,11 +3213,11 @@ function renderBoard() {
       const tone = (f + r) % 2 ? 'onlight' : 'ondark';
       svg += `<g class="${cls.join(' ')}" data-sq="${sq}">`;
       svg += `<rect class="sq" x="${x}" y="${y}" width="${CELL}" height="${CELL}"/>`;
-      if (ringSquares.has(sq)) svg += `<rect class="lastring" x="${x + 2}" y="${y + 2}" width="${CELL - 4}" height="${CELL - 4}" rx="1"/>`;
+      if (ringSquares.has(sq)) svg += markRing('lastring', 'mkh-last', x, y, 4);
       if (f === 0) svg += `<text class="coord ${tone}" x="${x + 6}" y="${y + 15}">${r + 1}</text>`;
       if (r === 0) svg += `<text class="coord ${tone}" x="${x + CELL - 7}" y="${y + CELL - 7}" text-anchor="end">${'abcdefgh'[f]}</text>`;
-      if (isSel) svg += `<rect class="selring" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
-      else if (hintSq === sq) svg += `<rect class="hintring" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
+      if (isSel) svg += markRing('selring', 'mkh-sel', x, y, 5);
+      else if (hintSq === sq) svg += markRing('hintring', 'mkh-hint', x, y, 5);
 
       if (stack) {
         const liftFrom = isSel ? stack.length - selection.count : null;
@@ -3219,12 +3232,15 @@ function renderBoard() {
 
       if (koTargets.has(sq)) {
         // only the Ko rule forbids this destination: a dashed frame and a "no entry" sign (a tap tells why)
+        const cx = x + CELL / 2;
         svg +=
-          `<g class="kotgt"><rect x="${x + 4}" y="${y + 4}" width="${CELL - 8}" height="${CELL - 8}" rx="1"/>` +
-          `<circle cx="${x + CELL / 2}" cy="${y + 22}" r="13"/><path d="M${x + CELL / 2 - 9} ${y + 31}L${x + CELL / 2 + 9} ${y + 13}"/></g>`;
+          `<g class="kotgt">${markRing('', 'mkh-ko', x, y, 5).replace('<rect class=""', '<rect')}` +
+          `<circle class="mkh mkh-ko" cx="${cx}" cy="${y + 24}" r="15"/>` +
+          `<circle cx="${cx}" cy="${y + 24}" r="15"/><path class="mkh mkh-ko" d="M${cx - 10} ${y + 34}L${cx + 10} ${y + 14}"/>` +
+          `<path d="M${cx - 10} ${y + 34}L${cx + 10} ${y + 14}"/></g>`;
       }
       if (tgt) {
-        svg += `<rect class="tgt${tgt.king ? ' king' : ''}" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
+        svg += markRing(`tgt${tgt.king ? ' king' : ''}`, 'mkh-tgt', x, y, 5);
         if (tgt.king) {
           const label = sixth ? t('lbl.point.' + tgt.top) : t('res.win.' + tgt.top);
           svg += `<g class="kinglabel"><rect x="${x + 4}" y="${y + CELL - 24}" width="${CELL - 8}" height="17" rx="2"/><text x="${x + CELL / 2}" y="${y + CELL - 12.5}">♚︎ ${label}</text></g>`;

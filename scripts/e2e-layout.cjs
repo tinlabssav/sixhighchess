@@ -780,7 +780,7 @@ checks.draw = async ({ newPage, project, tag }) => {
   assert.equal(d.engine, 1, `${tag}: the engine's arrow is not shown with the drawings`);
   assert.equal(d.moves, before, `${tag}: drawing made a move`);
   assert.ok(!d.selecting, `${tag}: drawing selected a tower`);
-  const colours = await page.evaluate(() => [getComputedStyle(document.querySelector('#andraw .uarrow')).stroke, getComputedStyle(document.querySelector('#anarrows .anarrow line, #anarrows .anarrow path')).stroke]);
+  const colours = await page.evaluate(() => [getComputedStyle(document.querySelector('#andraw .uarrow')).stroke, getComputedStyle(document.querySelector('#anarrows .anarrow line:not(.ahalo), #anarrows .anarrow path:not(.ahalo)')).stroke]);
   assert.notEqual(colours[0], colours[1], `${tag}: same colour as the engine's arrows`);
   // the same circle again removes it
   if (project.name === 'desktop') await page.mouse.click(e5.x, e5.y, { button: 'right' });

@@ -71,6 +71,11 @@ This replaces the single New game window that the milestone sections below still
   engine is unchanged), `computeDerived` keeps the result in `koTargets`, `renderBoard` draws `.kotgt`, and a click on
   one keeps the selection and shows `ko.blocked`; a tower whose only moves are Ko-blocked gets the same note instead of
   "No legal moves". Every game mode (the session decides whether a move is possible).
+- Board markers: every marker is a bright core over a dark halo (`.mkh`, drawn first by `markRing` in `ui.js`; arrows get
+  `.ahalo`/`.uhalo` and halo arrow heads). The colours are CSS variables in `style.css` (`--mk-halo`, `--mk-move`, `--mk-king`,
+  `--mk-select`, `--mk-last`, `--mk-ko`, `--mk-hint`, `--mk-arrow`, `--mk-draw`). `test/marker-contrast.test.js` reads them,
+  rebuilds the wood square colours from the board's SVG filters and the disk colours from `ui.js`, and fails if a marker
+  falls below 3:1 against any of them (WCAG contrast, opacity blended).
 
 ## Hosting (milestone 1: hello world on Cloudflare)
 - `wrangler.jsonc`: one Worker, `turrifex`. Everything in `dist/` is served as static files (`/` is the game,
