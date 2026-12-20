@@ -34,6 +34,8 @@ configurable and checks that `reserve6-2026-12` still gives the same moves, scor
 - `npm run bot:selfplay -- --games 200 --out selfplay.jsonl`: self-play games, every position on one JSON line with
   the raw evaluation features and the game's final result for the side to move.
 - `npm run bot:fit`: joint logistic fit of the Classic weights from the stored games (CALIBRATION.md).
+- `node scripts/selfplay-features.mjs` and `node scripts/fit-learning-curve.mjs`: the same fit on large runs, with a
+  fixed held-out split by seed, nested subsets and a bootstrap over games (CALIBRATION.md, "Round 7").
 - `npm run bot:games -- --games 1000`: varied games for puzzle mining (strong pairs, mid-level bots with a softmax
   temperature, and strong against mid-level); PUZZLES.md.
 - Every game these scripts play (and `bot:ladder`) is stored in `data/selfplay/` (DATA.md).

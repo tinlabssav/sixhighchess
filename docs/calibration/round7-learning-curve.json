@@ -1,0 +1,842 @@
+{
+ "data": "data/selfplay-cloud-1 branch: selfplay-cloud-1, selfplay-cloud-2, selfplay-laptop2, selfplay-laptop3 (weights 1591485fef07)",
+ "split": "held out: seed % 5 == 0; subsets: fit games ordered by sha256(seed)",
+ "bootstrap": "Poisson(1) weight per game",
+ "learningCurve": [
+  {
+   "fitGames": 10000,
+   "fitPositions": 300101,
+   "heldGames": 24000,
+   "heldPositions": 720360,
+   "beta": [
+    0.32064383,
+    0.02736325,
+    0.11867013,
+    0.32341156,
+    -0.02386754,
+    0.91485639,
+    1.23913222
+   ],
+   "weights": {
+    "mobility": 4.3368,
+    "near": 11.8192,
+    "reserve": -0.8722,
+    "threat1": 33.4338,
+    "threat2": 45.2845
+   },
+   "ci": {
+    "mobility": [
+     3.9877,
+     4.7158
+    ],
+    "near": [
+     10.8317,
+     12.9323
+    ],
+    "reserve": [
+     -1.7877,
+     0.026
+    ],
+    "threat1": [
+     31.1188,
+     35.8201
+    ],
+    "threat2": [
+     41.5541,
+     49.6839
+    ]
+   },
+   "sd": {
+    "mobility": 0.2037,
+    "near": 0.5948,
+    "reserve": 0.4338,
+    "threat1": 1.2559,
+    "threat2": 2.0077
+   },
+   "heldLoss": 0.589062,
+   "fitLoss": 0.586317,
+   "heldLossBoot": [
+    0.5890277032329595,
+    0.5893839755973977
+   ]
+  },
+  {
+   "fitGames": 30000,
+   "fitPositions": 900577,
+   "heldGames": 24000,
+   "heldPositions": 720360,
+   "beta": [
+    0.31785962,
+    0.0273059,
+    0.11488853,
+    0.3311273,
+    -0.02468419,
+    0.90526933,
+    1.22935611
+   ],
+   "weights": {
+    "mobility": 4.2075,
+    "near": 12.1266,
+    "reserve": -0.904,
+    "threat1": 33.1529,
+    "threat2": 45.0216
+   },
+   "ci": {
+    "mobility": [
+     3.9894,
+     4.4138
+    ],
+    "near": [
+     11.5684,
+     12.7392
+    ],
+    "reserve": [
+     -1.4286,
+     -0.3756
+    ],
+    "threat1": [
+     32.0383,
+     34.4692
+    ],
+    "threat2": [
+     43.0617,
+     47.184
+    ]
+   },
+   "sd": {
+    "mobility": 0.1134,
+    "near": 0.318,
+    "reserve": 0.2645,
+    "threat1": 0.6234,
+    "threat2": 1.0958
+   },
+   "heldLoss": 0.589031,
+   "fitLoss": 0.587013,
+   "heldLossBoot": [
+    0.5890185760589698,
+    0.5891314434068183
+   ]
+  },
+  {
+   "fitGames": 60000,
+   "fitPositions": 1802707,
+   "heldGames": 24000,
+   "heldPositions": 720360,
+   "beta": [
+    0.3179541,
+    0.02712119,
+    0.1151247,
+    0.32902121,
+    -0.02230739,
+    0.91065211,
+    1.22830182
+   ],
+   "weights": {
+    "mobility": 4.2448,
+    "near": 12.1315,
+    "reserve": -0.8225,
+    "threat1": 33.5771,
+    "threat2": 45.2894
+   },
+   "ci": {
+    "mobility": [
+     4.0868,
+     4.3947
+    ],
+    "near": [
+     11.7058,
+     12.551
+    ],
+    "reserve": [
+     -1.1796,
+     -0.495
+    ],
+    "threat1": [
+     32.5976,
+     34.6583
+    ],
+    "threat2": [
+     43.857,
+     46.9132
+    ]
+   },
+   "sd": {
+    "mobility": 0.0827,
+    "near": 0.2306,
+    "reserve": 0.1811,
+    "threat1": 0.5467,
+    "threat2": 0.7703
+   },
+   "heldLoss": 0.589021,
+   "fitLoss": 0.587399,
+   "heldLossBoot": [
+    0.589012072048496,
+    0.5890660489539017
+   ]
+  },
+  {
+   "fitGames": 95999,
+   "fitPositions": 2885835,
+   "heldGames": 24000,
+   "heldPositions": 720360,
+   "beta": [
+    0.31739004,
+    0.02714988,
+    0.11414377,
+    0.32651417,
+    -0.02421594,
+    0.90875469,
+    1.22552475
+   ],
+   "weights": {
+    "mobility": 4.2042,
+    "near": 12.0264,
+    "reserve": -0.8919,
+    "threat1": 33.4718,
+    "threat2": 45.1392
+   },
+   "ci": {
+    "mobility": [
+     4.0808,
+     4.3202
+    ],
+    "near": [
+     11.6409,
+     12.3761
+    ],
+    "reserve": [
+     -1.1866,
+     -0.659
+    ],
+    "threat1": [
+     32.6897,
+     34.2525
+    ],
+    "threat2": [
+     43.8413,
+     46.2736
+    ]
+   },
+   "sd": {
+    "mobility": 0.0649,
+    "near": 0.193,
+    "reserve": 0.1321,
+    "threat1": 0.4339,
+    "threat2": 0.6242
+   },
+   "heldLoss": 0.589018,
+   "fitLoss": 0.587833,
+   "heldLossBoot": [
+    0.5890102025234509,
+    0.5890492882101156
+   ]
+  }
+ ],
+ "defaults": {
+  "heldLoss": 0.6344661114146611,
+  "scale": 0.006638639297957024
+ },
+ "constantLoss": 0.6930138056935728,
+ "byPairing": {
+  "strong": {
+   "fitGames": 28724,
+   "fitPositions": 837797,
+   "heldGames": 7227,
+   "heldPositions": 210442,
+   "beta": [
+    0.39121423,
+    0.02318508,
+    0.06604817,
+    0.32547115,
+    -0.16904642,
+    0.87427245,
+    1.23263827
+   ],
+   "weights": {
+    "mobility": 2.8487,
+    "near": 14.038,
+    "reserve": -7.2912,
+    "threat1": 37.7084,
+    "threat2": 53.1652
+   },
+   "ci": {
+    "mobility": [
+     2.6544,
+     3.0553
+    ],
+    "near": [
+     13.534,
+     14.5599
+    ],
+    "reserve": [
+     -7.9762,
+     -6.3109
+    ],
+    "threat1": [
+     36.6291,
+     38.9419
+    ],
+    "threat2": [
+     51.5795,
+     55.4395
+    ]
+   },
+   "sd": {
+    "mobility": 0.1119,
+    "near": 0.3023,
+    "reserve": 0.3987,
+    "threat1": 0.6692,
+    "threat2": 1.1087
+   },
+   "heldLoss": 0.616199,
+   "fitLoss": 0.619501,
+   "heldLossBoot": [
+    0.6161589835788793,
+    0.6164476732159433
+   ]
+  },
+  "noisy": {
+   "fitGames": 47928,
+   "fitPositions": 1604974,
+   "heldGames": 12012,
+   "heldPositions": 400696,
+   "beta": [
+    0.25273754,
+    0.02291568,
+    0.07875153,
+    0.28471973,
+    -0.07153215,
+    0.84857705,
+    1.2389381
+   ],
+   "weights": {
+    "mobility": 3.4366,
+    "near": 12.4247,
+    "reserve": -3.1215,
+    "threat1": 37.0304,
+    "threat2": 54.0651
+   },
+   "ci": {
+    "mobility": [
+     3.2727,
+     3.5771
+    ],
+    "near": [
+     11.6588,
+     12.8844
+    ],
+    "reserve": [
+     -3.4173,
+     -2.7332
+    ],
+    "threat1": [
+     35.86,
+     38.1657
+    ],
+    "threat2": [
+     51.6105,
+     56.1119
+    ]
+   },
+   "sd": {
+    "mobility": 0.0945,
+    "near": 0.3482,
+    "reserve": 0.1987,
+    "threat1": 0.659,
+    "threat2": 1.2272
+   },
+   "heldLoss": 0.608003,
+   "fitLoss": 0.605262,
+   "heldLossBoot": [
+    0.6079531097215556,
+    0.6080947709552021
+   ]
+  },
+  "mixed": {
+   "fitGames": 19347,
+   "fitPositions": 443064,
+   "heldGames": 4761,
+   "heldPositions": 109222,
+   "beta": [
+    0.44567936,
+    0.077227,
+    0.47631855,
+    0.83547792,
+    0.61465283,
+    1.61787188,
+    1.44532064
+   ],
+   "weights": {
+    "mobility": 6.1678,
+    "near": 10.8185,
+    "reserve": 7.959,
+    "threat1": 20.9496,
+    "threat2": 18.7152
+   },
+   "ci": {
+    "mobility": [
+     5.9704,
+     6.3858
+    ],
+    "near": [
+     10.2637,
+     11.4821
+    ],
+    "reserve": [
+     7.5752,
+     8.3622
+    ],
+    "threat1": [
+     20.1859,
+     22.069
+    ],
+    "threat2": [
+     17.1844,
+     20.2045
+    ]
+   },
+   "sd": {
+    "mobility": 0.1115,
+    "near": 0.3144,
+    "reserve": 0.2013,
+    "threat1": 0.5229,
+    "threat2": 0.8601
+   },
+   "heldLoss": 0.322349,
+   "fitLoss": 0.311482,
+   "heldLossBoot": [
+    0.322074289877206,
+    0.3227267264051913
+   ]
+  }
+ },
+ "matches": {
+  "medium": {
+   "spec": {
+    "variants": [
+     {
+      "label": "fit7",
+      "weights": {
+       "mobility": 4,
+       "near": 12,
+       "reserve": -1,
+       "threat1": 33,
+       "threat2": 45
+      }
+     }
+    ],
+    "baseName": null,
+    "baseline": {},
+    "modes": [
+     "basic"
+    ],
+    "games": 400,
+    "opening": 4,
+    "search": {
+     "depth": 4
+    },
+    "noise": 15,
+    "threads": 4,
+    "stop": true,
+    "seedOffset": 110000,
+    "label": "r7-medium-fit",
+    "store": true
+   },
+   "run": "20261220-004415-r7-medium-fit",
+   "rows": [
+    {
+     "label": "fit7",
+     "weights": {
+      "mobility": 4,
+      "near": 12,
+      "reserve": -1,
+      "threat1": 33,
+      "threat2": 45
+     },
+     "mode": "basic",
+     "stoppedEarly": true,
+     "n": 62,
+     "mean": 0.33064516129032256,
+     "err": 0.0810787392750817,
+     "pairs": 62,
+     "games": 124,
+     "wins": 41,
+     "draws": 0,
+     "losses": 83,
+     "limits": 0,
+     "noMoves": [],
+     "red": 0.41935483870967744,
+     "white": 0.24193548387096775,
+     "plies": 41.153225806451616
+    }
+   ],
+   "noMovesTotal": 0
+  },
+  "hard5": {
+   "spec": {
+    "variants": [
+     {
+      "label": "fit7",
+      "weights": {
+       "mobility": 4,
+       "near": 12,
+       "reserve": -1,
+       "threat1": 33,
+       "threat2": 45
+      }
+     }
+    ],
+    "baseName": null,
+    "baseline": {},
+    "modes": [
+     "basic"
+    ],
+    "games": 400,
+    "opening": 4,
+    "search": {
+     "depth": 5
+    },
+    "noise": 4,
+    "threads": 4,
+    "stop": true,
+    "seedOffset": 120000,
+    "label": "r7-hard-d5-fit",
+    "store": true
+   },
+   "run": "20261220-004526-r7-hard-d5-fit",
+   "rows": [
+    {
+     "label": "fit7",
+     "weights": {
+      "mobility": 4,
+      "near": 12,
+      "reserve": -1,
+      "threat1": 33,
+      "threat2": 45
+     },
+     "mode": "basic",
+     "stoppedEarly": false,
+     "n": 200,
+     "mean": 0.51625,
+     "err": 0.04788890396653054,
+     "pairs": 200,
+     "games": 400,
+     "wins": 206,
+     "draws": 1,
+     "losses": 193,
+     "limits": 0,
+     "noMoves": [],
+     "red": 0.5825,
+     "white": 0.45,
+     "plies": 35.0125
+    }
+   ],
+   "noMovesTotal": 0
+  },
+  "hard120k": {
+   "spec": {
+    "variants": [
+     {
+      "label": "fit7",
+      "weights": {
+       "mobility": 4,
+       "near": 12,
+       "reserve": -1,
+       "threat1": 33,
+       "threat2": 45
+      }
+     }
+    ],
+    "baseName": null,
+    "baseline": {},
+    "modes": [
+     "basic"
+    ],
+    "games": 400,
+    "opening": 4,
+    "search": {
+     "level": "hard",
+     "nodes": 120000
+    },
+    "threads": 4,
+    "stop": true,
+    "seedOffset": 160000,
+    "label": "r7-hard120k-fit",
+    "store": true
+   },
+   "run": "20261220-005142-r7-hard120k-fit",
+   "rows": [
+    {
+     "label": "fit7",
+     "weights": {
+      "mobility": 4,
+      "near": 12,
+      "reserve": -1,
+      "threat1": 33,
+      "threat2": 45
+     },
+     "mode": "basic",
+     "stoppedEarly": false,
+     "n": 200,
+     "mean": 0.51875,
+     "err": 0.04528080658207869,
+     "pairs": 200,
+     "games": 400,
+     "wins": 207,
+     "draws": 1,
+     "losses": 192,
+     "limits": 0,
+     "noMoves": [],
+     "red": 0.625,
+     "white": 0.4125,
+     "plies": 35.17
+    }
+   ],
+   "noMovesTotal": 0
+  },
+  "easy": {
+   "spec": {
+    "variants": [
+     {
+      "label": "fit7",
+      "weights": {
+       "mobility": 4,
+       "near": 12,
+       "reserve": -1,
+       "threat1": 33,
+       "threat2": 45
+      }
+     }
+    ],
+    "baseName": null,
+    "baseline": {},
+    "modes": [
+     "basic"
+    ],
+    "games": 400,
+    "opening": 4,
+    "search": {
+     "level": "easy",
+     "nodes": 150000
+    },
+    "threads": 4,
+    "stop": true,
+    "seedOffset": 140000,
+    "label": "r7-easy-fit",
+    "store": true
+   },
+   "run": "20261220-005130-r7-easy-fit",
+   "rows": [
+    {
+     "label": "fit7",
+     "weights": {
+      "mobility": 4,
+      "near": 12,
+      "reserve": -1,
+      "threat1": 33,
+      "threat2": 45
+     },
+     "mode": "basic",
+     "stoppedEarly": true,
+     "n": 62,
+     "mean": 0.33064516129032256,
+     "err": 0.08107873927508169,
+     "pairs": 62,
+     "games": 124,
+     "wins": 41,
+     "draws": 0,
+     "losses": 83,
+     "limits": 0,
+     "noMoves": [],
+     "red": 0.3548387096774194,
+     "white": 0.3064516129032258,
+     "plies": 39.13709677419355
+    }
+   ],
+   "noMovesTotal": 0
+  },
+  "beginner": {
+   "spec": {
+    "variants": [
+     {
+      "label": "fit7",
+      "weights": {
+       "mobility": 4,
+       "near": 12,
+       "reserve": -1,
+       "threat1": 33,
+       "threat2": 45
+      }
+     }
+    ],
+    "baseName": null,
+    "baseline": {},
+    "modes": [
+     "basic"
+    ],
+    "games": 400,
+    "opening": 4,
+    "search": {
+     "level": "beginner",
+     "nodes": 75000
+    },
+    "threads": 4,
+    "stop": true,
+    "seedOffset": 150000,
+    "label": "r7-beginner-fit",
+    "store": true
+   },
+   "run": "20261220-005133-r7-beginner-fit",
+   "rows": [
+    {
+     "label": "fit7",
+     "weights": {
+      "mobility": 4,
+      "near": 12,
+      "reserve": -1,
+      "threat1": 33,
+      "threat2": 45
+     },
+     "mode": "basic",
+     "stoppedEarly": false,
+     "n": 200,
+     "mean": 0.4575,
+     "err": 0.0470029994766185,
+     "pairs": 200,
+     "games": 400,
+     "wins": 183,
+     "draws": 0,
+     "losses": 217,
+     "limits": 0,
+     "noMoves": [],
+     "red": 0.45,
+     "white": 0.465,
+     "plies": 36.0875
+    }
+   ],
+   "noMovesTotal": 0
+  },
+  "d4n0": {
+   "spec": {
+    "variants": [
+     {
+      "label": "fit7",
+      "weights": {
+       "mobility": 4,
+       "near": 12,
+       "reserve": -1,
+       "threat1": 33,
+       "threat2": 45
+      }
+     }
+    ],
+    "baseName": null,
+    "baseline": {},
+    "modes": [
+     "basic"
+    ],
+    "games": 400,
+    "opening": 4,
+    "search": {
+     "depth": 4
+    },
+    "noise": 0,
+    "threads": 4,
+    "stop": true,
+    "seedOffset": 130000,
+    "label": "r7-d4-noise0-fit",
+    "store": true
+   },
+   "run": "20261220-005049-r7-d4-noise0-fit",
+   "rows": [
+    {
+     "label": "fit7",
+     "weights": {
+      "mobility": 4,
+      "near": 12,
+      "reserve": -1,
+      "threat1": 33,
+      "threat2": 45
+     },
+     "mode": "basic",
+     "stoppedEarly": true,
+     "n": 42,
+     "mean": 0.25595238095238093,
+     "err": 0.10087187666220464,
+     "pairs": 42,
+     "games": 84,
+     "wins": 21,
+     "draws": 1,
+     "losses": 62,
+     "limits": 0,
+     "noMoves": [],
+     "red": 0.2976190476190476,
+     "white": 0.21428571428571427,
+     "plies": 39.30952380952381
+    }
+   ],
+   "noMovesTotal": 0
+  },
+  "medium-strong": {
+   "spec": {
+    "variants": [
+     {
+      "label": "fitstrong",
+      "weights": {
+       "mobility": 3,
+       "near": 14,
+       "reserve": -7,
+       "threat1": 38,
+       "threat2": 53
+      }
+     }
+    ],
+    "baseName": null,
+    "baseline": {},
+    "modes": [
+     "basic"
+    ],
+    "games": 400,
+    "opening": 4,
+    "search": {
+     "depth": 4
+    },
+    "noise": 15,
+    "threads": 4,
+    "stop": true,
+    "seedOffset": 170000,
+    "label": "r7-medium-fitstrong",
+    "store": true
+   },
+   "run": "20261220-010255-r7-medium-fitstrong",
+   "rows": [
+    {
+     "label": "fitstrong",
+     "weights": {
+      "mobility": 3,
+      "near": 14,
+      "reserve": -7,
+      "threat1": 38,
+      "threat2": 53
+     },
+     "mode": "basic",
+     "stoppedEarly": true,
+     "n": 42,
+     "mean": 0.36904761904761907,
+     "err": 0.09481546761857479,
+     "pairs": 42,
+     "games": 84,
+     "wins": 31,
+     "draws": 0,
+     "losses": 53,
+     "limits": 0,
+     "noMoves": [],
+     "red": 0.5,
+     "white": 0.23809523809523808,
+     "plies": 44.55952380952381
+    }
+   ],
+   "noMovesTotal": 0
+  }
+ }
+}

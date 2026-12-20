@@ -5,6 +5,9 @@ game. Marathon weights are not touched. This file is the running log: what was g
 round. The method and tools are in BOT.md; the stored games in DATA.md.
 
 ## Result in short
+- **Round 7 (120,000 self-play games, December 2026): still no change.** The fitted weights have converged by 10,000
+  games (more of the same data adds nothing), but they depend strongly on which bots played the games, and the
+  converged fit loses clearly at Medium and Easy and is level at Hard. Details: "Round 7" below.
 - **No default weight changed.** No candidate is clearly better than the current defaults at the confirmation depths:
   the gains found at depth 4 (and at Medium, which searches at most 4 plies) vanish at depth 3, depth 5 and Hard*.
 - **Where the eight weights stand** (heights as the unit):
@@ -333,6 +336,119 @@ plies, both sides with the Classic defaults.
 No game with no legal move. 80 KB (130 KB per 1000 games: the noisy games are longer). 17 minutes on 2 threads.
 More games: `npm run bot:games -- --games 5000 --seed 601` continues with new games (each game number gives the same
 game again, so use a new `--seed` range for new games).
+
+## Round 7: learning curve and recalibration from 120,000 games (December 2026)
+Task (Bálint): with the checked self-play data, find out whether more data is worth generating, refit the Classic
+weights, and change the defaults only if the refit wins clearly at Medium and Hard and loses at no other level.
+
+**Data.** The four Classic runs on the branch `data/selfplay-cloud-1` (DATA.md, "Large runs"), all played with the
+current Classic weights (hash `1591485fef07` = `CLASSIC_WEIGHTS`) and the default `bot:games` settings, by commits
+3ad91d8 and 9cc1dfe (bot, engine and game scripts identical to main today):
+
+| Folder | Shards | Seeds | Games |
+|---|---|---|---|
+| `selfplay-cloud-1` | 30 shards `cloud1-s200001-201000` … `cloud1-s229001-230000` | 200001-230000 | 30,000 |
+| `selfplay-cloud-2` | 30 shards `cloud2-s500001-501000` … `cloud2-s529001-530000` | 500001-530000 | 30,000 |
+| `selfplay-laptop2` | `20261219-013305-laptop2.jsonl.gz` | 100001-130000 | 30,000 |
+| `selfplay-laptop3` | `20261219-121556-laptop3.jsonl.gz` | 300001-330000 | 30,000 |
+
+Not used: `selfplay-laptop1` (mixed modes, 285 games repeat main's `games-puzzles-1`) and the games on main
+(`data/selfplay/`, played with candidate weights during rounds 1-6). One game (seed 222093, shard
+`cloud1-s222001-223000`) stopped with no legal move, the first such Classic game; the fit leaves it out like every
+`no-moves` game, so **119,999 games, 3,606,195 quiet positions**. The games are a mix of three pairings (about 30 %
+strong: depth 5 against depth 5; 50 % noisy: depth 3-4 with a softmax temperature; 20 % mixed: depth 5 against a noisy
+bot).
+
+**Method.** `node scripts/selfplay-features.mjs` (the positions and features of `bot:fit`) and
+`node scripts/fit-learning-curve.mjs` (the model of `bot:fit`: logistic regression of the result on height, mobility,
+near, reserve, threat1, threat2 with an intercept; weights = coefficient / height coefficient, so the tower heights
+stay the unit; the scarcity term stays off).
+- **Split, fixed:** a game is held out when its seed is divisible by 5 (24,000 games, 720,360 positions); the other
+  95,999 games are fit games. Never reshuffled.
+- **Subsets:** the fit games ordered by SHA-256 of their seed, the first 10,000 / 30,000 / 60,000 / all (95,999: 80 % of
+  120,000, so "100k" is 96k). Each subset contains the smaller ones.
+- **Error bars:** bootstrap over games (each game gets a Poisson(1) weight shared by all its positions; 200
+  replicates), 2.5 % and 97.5 % quantiles. Positions of one game are correlated, so a bootstrap over positions would
+  give bars that are too narrow.
+
+### Learning curve
+| Fit games | Positions | mobility | near | reserve | threat1 | threat2 | Held-out log-loss |
+|---|---|---|---|---|---|---|---|
+| 10,000 | 300,101 | 4.34 [3.99, 4.72] | 11.82 [10.83, 12.93] | −0.87 [−1.79, 0.03] | 33.4 [31.1, 35.8] | 45.3 [41.6, 49.7] | 0.58906 |
+| 30,000 | 900,577 | 4.21 [3.99, 4.41] | 12.13 [11.57, 12.74] | −0.90 [−1.43, −0.38] | 33.2 [32.0, 34.5] | 45.0 [43.1, 47.2] | 0.58903 |
+| 60,000 | 1,802,707 | 4.24 [4.09, 4.39] | 12.13 [11.71, 12.55] | −0.82 [−1.18, −0.50] | 33.6 [32.6, 34.7] | 45.3 [43.9, 46.9] | 0.58902 |
+| 95,999 | 2,885,835 | 4.20 [4.08, 4.32] | 12.03 [11.64, 12.38] | −0.89 [−1.19, −0.66] | 33.5 [32.7, 34.3] | 45.1 [43.8, 46.3] | 0.58902 |
+
+Held-out log-loss on the same 720,360 positions; for comparison: the current defaults (only a scale and the intercept
+fitted) 0.63447, a constant 0.69301. Results: `docs/calibration/round7-learning-curve.json`.
+
+**What this shows.**
+- **The weights have converged.** From 10,000 games on, every fitted weight stays inside the error bars of the
+  others; the bars shrink as 1/√(games) (mobility ±0.20 at 10k, ±0.065 at 96k: 3.1 times narrower for 9.6 times the
+  games) and the values do not drift. The held-out loss improves by 0.00004 from 10k to 96k games: nothing.
+- **The statistical error is no longer the problem; who played the games is.** The same fit on one pairing at a time
+  (all fit games of that pairing, 50 bootstrap replicates):
+
+| Pairing | Fit games | mobility | near | reserve | threat1 | threat2 |
+|---|---|---|---|---|---|---|
+| strong (depth 5 v depth 5) | 28,724 | 2.85 [2.65, 3.06] | 14.0 [13.5, 14.6] | −7.3 [−8.0, −6.3] | 37.7 [36.6, 38.9] | 53.2 [51.6, 55.4] |
+| noisy (depth 3-4, temperature) | 47,928 | 3.44 [3.27, 3.58] | 12.4 [11.7, 12.9] | −3.1 [−3.4, −2.7] | 37.0 [35.9, 38.2] | 54.1 [51.6, 56.1] |
+| mixed (depth 5 v noisy) | 19,347 | 6.17 [5.97, 6.39] | 10.8 [10.3, 11.5] | +8.0 [+7.6, +8.4] | 21.0 [20.2, 22.1] | 18.7 [17.2, 20.2] |
+
+  These differ by far more than their error bars (reserve from −7 to +8). In mixed games the result mostly says which
+  side was the strong bot, and the features partly measure that, not the position. Round 6's fit on depth-4 games
+  (mobility 0.3, near 7, threat1 26, threat2 34) differs again. The "converged" values are an average over this mix.
+- **More Classic self-play of the same kind is not worth generating for the weights**: 10,000 games already give the
+  answer to within the error bars, and the answer depends more on the game mix than on the amount. More games would
+  only help a different question (a richer evaluation with more terms, e.g. a free height shape; or more puzzle
+  candidates, PUZZLES.md).
+
+### Matches: the converged fit against the defaults
+Candidate **fit7** = the 96k fit, rounded: mobility 4, near 12, reserve −1, threat1 33, threat2 45 (heights unchanged).
+`npm run bot:scan`, Classic, paired openings with colours swapped, early stop (2.58 standard errors, looked at every
+20 pairs from 40 on, at most 400 games), 95 % error bars from the pairs. Fresh seeds from 110001.
+
+| Level (setting) | Games | W-D-L | fit7's score ± 95 % | Elo | Verdict |
+|---|---|---|---|---|---|
+| Medium (fixed depth 4, noise 15) | 124 (stopped) | 41-0-83 | 33.1 ± 8.1 % | −123 (−191..−62) | worse |
+| Hard (fixed depth 5, noise 4) | 400 | 206-1-193 | 51.6 ± 4.8 % | +11 (−22..45) | equal within error |
+| Hard* (Hard's settings, 120,000 positions per move) | 400 | 207-1-192 | 51.9 ± 4.5 % | +13 (−18..45) | equal within error |
+| Easy (its own settings) | 124 (stopped) | 41-0-83 | 33.1 ± 8.1 % | −123 (−191..−62) | worse |
+| Beginner (its own settings) | 400 | 183-0-217 | 45.8 ± 4.7 % | −30 (−63..3) | equal within error |
+| depth 4, noise 0 (check: is it the noise?) | 84 (stopped) | 21-1-62 | 25.6 ± 10.1 % | −185 (−295..−102) | worse |
+| *strong-games fit* (mobility 3, near 14, reserve −7, threat1 38, threat2 53), Medium | 84 (stopped) | 31-0-53 | 36.9 ± 9.5 % | −93 (−169..−25) | worse |
+
+(Medium and Easy really are different games with the same tally: other seeds, other lengths.) No game with no legal
+move. 1,616 games stored (labels `r7-*`, on the data branch `data/selfplay-cloud-1`, folder `selfplay-round7/`). The
+stored player line says "noise 0" for the Easy, Beginner and Hard* games: that is how the store writes "the level's
+own noise", which was used (50, 160 with blunders, 4).
+
+**What this shows.** The fitted set is clearly worse at Medium and Easy and level at Hard (both settings) and
+Beginner. It is worse at depth 4 even without noise, so this time the noise is not the reason (round 2): the fitted
+threat terms (33 and 45 against 160 and 450) are much too small for a search that reads them at the leaves. A good
+predictor of the result in a quiet position is not a good guide for the search, as in round 6; the fit from the
+strongest games alone fails the same way.
+
+**Decision (round 7): no default weight changes.** The rule (better with statistical significance at Medium and Hard,
+not worse elsewhere) is far from met. `CLASSIC_WEIGHTS` stays as it is; the ladder is unchanged and was not rerun.
+Marathon weights untouched.
+
+### Circularity: what the held-out data can and cannot tell
+All 120,000 games were played by this bot, with these default weights, against itself.
+- **It can tell:** how well a set of features predicts the result of *these* games in positions like *these*; whether
+  the fit is statistically settled (it is); how much the answer depends on the pairing (a lot); that the defaults
+  predict worse than the fit (0.634 against 0.589), i.e. the default scale is not a probability scale.
+- **It cannot tell:** whether a weight set plays better (only matches can: here the better predictor plays worse);
+  how people play (none of the games are human, so mistakes humans make and the bot does not are missing, and the
+  reverse); anything about positions the bot avoids (it chooses its moves with the default weights, so positions the
+  defaults dislike are rare in the data, and their value is barely measured); the value of the threat terms at a leaf of
+  a search (the fit sees only quiet positions, where threats are already answered or not); the Marathon weights.
+- **Held out by seed is not independent of the bot:** the held-out games come from the same program and the same mix,
+  so a held-out score measures generalisation to new games of the same kind, not to other players. The low held-out
+  loss of the mixed pairing (0.32) is mostly "which side is the strong bot".
+- **Feedback:** fitting the weights to games played by these weights and then playing with the result would make the
+  next data set depend on this fit; repeating that can drift into self-confirming values. Matches against a fixed
+  baseline, as here, are the guard.
 
 ## Decision
 **No default weight changes.** Rule: change only for a candidate that is clearly better beyond the error bars at the
