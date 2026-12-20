@@ -1,4 +1,3 @@
-import { MATE_NEAR } from './bot.js';
 import { AnalysisSearch, AnalysisProof, analysisWinChance, analysisKingDistance } from './analysis-engine.js';
 import { ANALYSIS_REVIEW } from './analysis-review-constants.js';
 
@@ -24,7 +23,7 @@ export const ANALYSIS_REVIEW_KINDS = Object.freeze(['allowed', 'missed', 'blunde
 /** Is `kind` a proven (solver) mark? */
 export const analysisReviewProven = (kind) => kind === 'allowed' || kind === 'missed';
 
-const other = (c) => (c === 'r' ? 'w' : 'r');
+const analysisReviewOther = (c) => (c === 'r' ? 'w' : 'r');
 
 /**
  * The record of one reviewed position (plain data, it goes through postMessage):
@@ -173,7 +172,7 @@ export function analysisClassifyReview(positions, moves, o = {}) {
   for (let i = 0; i < n; i++) {
     const mv = moves[i];
     const me = mv.player;
-    const opp = other(me);
+    const opp = analysisReviewOther(me);
     const A = positions[i];
     const B = positions[i + 1];
     const m = { ply: i + 1, player: me, notation: mv.notation, before: null, after: null, drop: null, kind: null, n: 0, alsoAllowed: 0, better: null, line: null, lineFrom: null, lost: false };
@@ -263,5 +262,3 @@ export function analysisReviewStep(marks, from, dir) {
   return null;
 }
 
-/** A search score that means a King found by the search (not a proof). */
-export const analysisReviewIsKingScore = (score) => Math.abs(score) > MATE_NEAR;

@@ -203,3 +203,30 @@ test('the review job goes through a short real game; its lines use the moves\' o
   assert.equal(chances.length, 6);
   marks.forEach((m, i) => assert.equal(m.player, i % 2 === 0 ? 'r' : 'w'));
 });
+
+test('worker messages: review reports every position in order, then done; stop and a new analysis end it', async () => {
+  const { handleAnalysis } = await import('../src/bot-worker.js');
+  let s = newGame({ mode: 'basic' });
+  const states = [s];
+  for (const m of ['+c3', '+c2', '+b3']) states.push((s = applyMove(s, m)));
+  const got = [];
+  const post = (m) => got.push(m);
+  assert.equal(handleAnalysis({ type: 'review', id: 7, states, proofNodes: 50000, ttMax: 50000, positionMs: 15000 }, post), true);
+  for (let k = 0; k < 200 && !got.some((m) => m.type === 'reviewDone'); k++) await new Promise((r) => setTimeout(r, 25));
+  const pos = got.filter((m) => m.type === 'reviewPosition');
+  assert.deepEqual(pos.map((m) => m.i), [0, 1, 2, 3]);
+  assert.ok(pos.every((m) => m.id === 7 && m.total === 4 && m.pos.depth === 5));
+  assert.equal(got[got.length - 1].type, 'reviewDone');
+  // stop: nothing more
+  got.length = 0;
+  handleAnalysis({ type: 'review', id: 8, states, proofNodes: 50000, ttMax: 50000, positionMs: 15000 }, post);
+  handleAnalysis({ type: 'reviewStop' }, post);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(got.length, 0);
+  // an analysis replaces a running review
+  handleAnalysis({ type: 'review', id: 9, states, proofNodes: 50000, ttMax: 50000, positionMs: 15000 }, post);
+  handleAnalysis({ type: 'analyse', id: 10, state: states[1], lines: 1, timeMs: 300, ttMax: 50000, proofNodes: 10000, proofTableMax: 10000 }, post);
+  await new Promise((r) => setTimeout(r, 400));
+  assert.ok(!got.some((m) => m.id === 9));
+  handleAnalysis({ type: 'analysisStop', free: true }, post);
+});
