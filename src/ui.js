@@ -1303,7 +1303,9 @@ function renderEngine() {
   panel.hidden = false;
   panel.classList.toggle('open', analysisExpanded);
   analysisLinesShown = shownLines.map((l) => l.pv.slice(0, ANALYSIS_LIMITS.pvMoves));
-  analysisSyncArrows(arrows, prefs.arrows && !block && !selection ? shownLines.map((l) => l.pv[0]) : null, st.config.size);
+  // "Show better move" (game review): that move alone, in the engine's arrow colour, in the position it was asked for
+  const better = analysisReviewArrow && analysisReviewArrow.posKey === analysisPositionKey(st) && !selection ? analysisReviewArrow.move : null;
+  analysisSyncArrows(arrows, better ? [better] : prefs.arrows && !block && !selection ? shownLines.map((l) => l.pv[0]) : null, st.config.size);
 }
 
 let analysisLinesShown = []; // the lines in the panel (notation), for a click on one of their moves
@@ -1643,9 +1645,71 @@ function renderReview() {
   } else head = `<span class="rvnote muted small">${t('rv.doneIn', { s: Math.max(1, Math.round(r.ms / 1000)) })}</span>`;
   head += `<button type="button" id="rv-help" class="rvicon rvhelp" aria-expanded="${analysisReviewLegend}" title="${escapeAttr(t('rv.legend'))}" aria-label="${escapeAttr(t('rv.legend'))}">?</button>`;
   let html = `<div class="rvhead">${head}</div>`;
-  html += `<div class="rvbody">${r ? '' : `<p class="rvintro muted small">${t('rv.intro')} ${t('rv.privacy')}</p>`}</div>`;
+  if (!r) html += `<div class="rvbody"><p class="rvintro muted small">${t('rv.intro')} ${t('rv.privacy')}</p></div>`;
+  else {
+    // the move shown: its mark in words (or the better move drawn here), and what can be shown of it
+    const tree = session.tree;
+    const mark = analysisReviewMark(tree.current);
+    const here = analysisReviewArrow && analysisReviewArrow.posKey === analysisPositionKey(session.state) ? analysisReviewArrow.move : null;
+    let line = '';
+    if (mark) line = `${analysisReviewSymbol(mark)}<span>${escapeAttr(analysisReviewWords(mark))}</span>`;
+    else if (here) line = `<span>${escapeAttr(t('rv.betterHere', { m: showNotation(here) }))}</span>`;
+    html +=
+      `<div class="rvbody"><div class="rvgraph" id="rv-graph"></div>` +
+      `<p class="rvmark" id="rv-mark">${line}</p>` +
+      `<div class="rvacts"><button type="button" id="rv-better" class="rvrun rvact"${mark && mark.better ? '' : ' disabled'}>${t('rv.better')}</button>` +
+      `<button type="button" id="rv-line" class="rvrun rvact"${mark && mark.line && mark.line.length ? '' : ' disabled'}>${t('rv.line')}</button></div></div>`;
+  }
   if (analysisReviewLegend) html += analysisReviewLegendHtml();
   panel.innerHTML = html;
+}
+
+/** "Show better move": back to the position before the marked move, with the engine's preferred move as an arrow. */
+function analysisReviewShowBetter() {
+  const tree = session.tree;
+  const mark = analysisReviewMark(tree.current);
+  if (!mark || !mark.better) return;
+  const parent = tree.nodes[tree.current].parent;
+  analysisReviewArrow = { posKey: analysisPositionKey(tree.nodes[parent].state), move: mark.better };
+  session.gotoNode(parent);
+}
+
+/**
+ * "Show the line" (proven marks): the solver's line becomes a variation in the tree (from the position after the move
+ * for "allowed", before it for "missed"), and the board shows its first move; the right arrow steps along it.
+ */
+function analysisReviewShowLine() {
+  const tree = session.tree;
+  const mark = analysisReviewMark(tree.current);
+  if (!mark || !mark.line || !mark.line.length) return;
+  const from = mark.lineFrom === 'before' ? tree.nodes[tree.current].parent : tree.current;
+  if (from !== tree.current) tree.goto(from);
+  const depth = tree.depth(from);
+  if (!session.playLine(mark.line)) {
+    render();
+    return;
+  }
+  session.gotoNode(tree.path()[depth + 1]);
+}
+
+/** The badge on the board: the symbol of the move shown, on its destination square (game review). */
+function renderReviewBadge() {
+  const layer = byId('anreview');
+  const mark = analysisView && session.state && session.tree ? analysisReviewMark(session.tree.current) : null;
+  const last = session && session.state && session.state.last;
+  if (!mark || !last || !last.move || !last.move.to) {
+    layer.innerHTML = '';
+    return;
+  }
+  const n = session.state.config.size;
+  const k = squareIndex(last.move.to, n);
+  const x = (k % n) * CELL + 25;
+  const y = (n - 1 - Math.floor(k / n)) * CELL + CELL - 25;
+  const proven = analysisReviewProven(mark.kind);
+  const inner = proven
+    ? `<path transform="translate(${x - 12} ${y - 12}) scale(1.5)" d="M1.5 4.5l3.6 3L8 2.5l2.9 5 3.6-3-1.3 8.2H2.8z M2.8 13.2h10.4v1.6H2.8z"/>`
+    : `<text x="${x}" y="${y + 1}">${ANALYSIS_REVIEW_SYMBOLS[mark.kind]}</text>`;
+  layer.innerHTML = `<svg viewBox="0 0 ${n * CELL} ${n * CELL}"><g class="rvbadge ${analysisReviewClass(mark.kind)}" data-kind="${mark.kind}"><title>${escapeAttr(analysisReviewWords(mark))}</title><circle cx="${x}" cy="${y}" r="20"/>${inner}</g></svg>`;
 }
 
 /** A move of the analysis tree as a button; a reviewed move of the game line carries its mark (symbol and words). */
@@ -1734,6 +1798,8 @@ function onReviewClick(e) {
   if (!b || !analysisView) return;
   if (b.id === 'rv-run') analysisReviewStart();
   else if (b.id === 'rv-cancel') analysisReviewCancel();
+  else if (b.id === 'rv-better') analysisReviewShowBetter();
+  else if (b.id === 'rv-line') analysisReviewShowLine();
   else if (b.id === 'rv-help' || b.id === 'rv-legclose') {
     analysisReviewLegend = !analysisReviewLegend;
     renderReview();
@@ -3081,6 +3147,7 @@ function render() {
   analysisEngineSync(); // the analysis board's engine, panel, estimate bar and arrows (hidden on every other screen)
   renderEngine();
   renderReview();
+  renderReviewBadge();
   renderDrawings();
   if (!session.state) {
     renderNotReady();

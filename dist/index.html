@@ -443,7 +443,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .rvsym.rv-mistake { color: var(--rv-mistake); }
 .rvsym.rv-blunder { color: var(--rv-blunder); }
 .rvsym.rv-king { color: var(--rv-king); }
-.rvcrown { width: 13px; height: 13px; fill: currentColor; }
+.rvcrown, .mnav .rvsym .rvcrown { width: 13px; height: 13px; fill: currentColor; }
 .rvlegend { position: absolute; z-index: 6; left: 8px; right: 8px; top: calc(var(--rv-head) + 12px); bottom: 6px; overflow-y: auto; padding: 4px 10px 6px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 10px 30px -10px #000; }
 .rvleghead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .rvlegend ul { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 3px; }
@@ -451,6 +451,21 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .rvlegend li .rvsym { grid-row: span 2; margin: 0; justify-content: center; align-self: start; }
 .rvlegend li span:last-child { color: var(--muted); }
 .rvlegend p { margin: 4px 0 0; }
+.rvgraph { position: relative; min-height: 0; }
+.rvmark { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13.5px; white-space: nowrap; overflow: hidden; }
+.rvmark span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.rvmark .rvsym { margin: 0; flex: none; }
+.rvacts { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rvact { flex: 0 1 auto; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rvact:disabled { opacity: 0.38; cursor: default; }
+/* the badge on the board: a dark disk with a ring and the symbol in the mark's colour */
+.rvbadge circle { fill: var(--mk-halo); stroke: currentColor; stroke-width: 3.5; }
+.rvbadge text { fill: currentColor; font: 700 21px var(--mono); text-anchor: middle; dominant-baseline: central; letter-spacing: -1px; }
+.rvbadge path { fill: currentColor; }
+.rvbadge.rv-inaccuracy { color: var(--rv-inaccuracy); }
+.rvbadge.rv-mistake { color: var(--rv-mistake); }
+.rvbadge.rv-blunder { color: var(--rv-blunder); }
+.rvbadge.rv-king { color: var(--rv-king); }
 
 .pside { display: flex; flex-direction: column; gap: 4px; }
 .rrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 22px; font-size: 13px; color: var(--muted); } /* wraps rather than overflow (Marathon score on narrow screens) */
@@ -1014,6 +1029,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
         <div id="anarrows" class="anarrows" aria-hidden="true"></div>
         <!-- the person's own arrows and circles (green), over the engine's -->
         <div id="andraw" class="anarrows andraw" aria-hidden="true"></div>
+        <!-- the game review's badge on the destination square of a marked move -->
+        <div id="anreview" class="anarrows anreview" aria-hidden="true"></div>
         <div id="evalbar" class="evalbar" hidden><div class="evfill"></div></div>
         <div id="banner" class="banner" hidden></div>
       </div>
@@ -2402,6 +2419,9 @@ const STRINGS = {
     'an.noWorker': 'Engine analysis does not work in this browser',
     'an.overHere': 'The game is over in this position',
     'an.engineOff': 'The engine is off',
+    'rv.better': 'Show better move',
+    'rv.line': 'Show the line',
+    'rv.betterHere': 'The engine prefers {m} here',
     'rv.kind.inaccuracy': 'Inaccuracy',
     'rv.kind.mistake': 'Mistake',
     'rv.kind.blunder': 'Blunder',
@@ -2993,6 +3013,9 @@ const STRINGS = {
     'an.noWorker': 'A gépi elemzés ebben a böngészőben nem működik',
     'an.overHere': 'Ebben az állásban a játszma véget ért',
     'an.engineOff': 'A motor ki van kapcsolva',
+    'rv.better': 'Jobb lépés mutatása',
+    'rv.line': 'A változat mutatása',
+    'rv.betterHere': 'A motor itt ezt választaná: {m}',
     'rv.kind.inaccuracy': 'Pontatlanság',
     'rv.kind.mistake': 'Hiba',
     'rv.kind.blunder': 'Súlyos hiba',
@@ -3584,6 +3607,9 @@ const STRINGS = {
     'an.noWorker': 'Engine-Analyse funktioniert in diesem Browser nicht',
     'an.overHere': 'In dieser Stellung ist die Partie zu Ende',
     'an.engineOff': 'Die Engine ist aus',
+    'rv.better': 'Besseren Zug zeigen',
+    'rv.line': 'Variante zeigen',
+    'rv.betterHere': 'Die Engine bevorzugt hier {m}',
     'rv.kind.inaccuracy': 'Ungenauigkeit',
     'rv.kind.mistake': 'Fehler',
     'rv.kind.blunder': 'Grober Fehler',
@@ -4175,6 +4201,9 @@ const STRINGS = {
     'an.noWorker': 'L\'analyse du moteur ne fonctionne pas dans ce navigateur',
     'an.overHere': 'La partie est terminée dans cette position',
     'an.engineOff': 'Le moteur est éteint',
+    'rv.better': 'Montrer un meilleur coup',
+    'rv.line': 'Montrer la ligne',
+    'rv.betterHere': 'Le moteur préfère ici {m}',
     'rv.kind.inaccuracy': 'Imprécision',
     'rv.kind.mistake': 'Erreur',
     'rv.kind.blunder': 'Gaffe',
@@ -4766,6 +4795,9 @@ const STRINGS = {
     'an.noWorker': 'Анализ движка не работает в этом браузере',
     'an.overHere': 'В этой позиции партия окончена',
     'an.engineOff': 'Движок выключен',
+    'rv.better': 'Показать лучший ход',
+    'rv.line': 'Показать вариант',
+    'rv.betterHere': 'Движок здесь предпочитает {m}',
     'rv.kind.inaccuracy': 'Неточность',
     'rv.kind.mistake': 'Ошибка',
     'rv.kind.blunder': 'Грубая ошибка',
@@ -5357,6 +5389,9 @@ const STRINGS = {
     'an.noWorker': 'El análisis del motor no funciona en este navegador',
     'an.overHere': 'La partida ha terminado en esta posición',
     'an.engineOff': 'El motor está apagado',
+    'rv.better': 'Mostrar mejor jugada',
+    'rv.line': 'Mostrar la línea',
+    'rv.betterHere': 'El motor prefiere aquí {m}',
     'rv.kind.inaccuracy': 'Imprecisión',
     'rv.kind.mistake': 'Error',
     'rv.kind.blunder': 'Error grave',
@@ -13910,7 +13945,9 @@ function renderEngine() {
   panel.hidden = false;
   panel.classList.toggle('open', analysisExpanded);
   analysisLinesShown = shownLines.map((l) => l.pv.slice(0, ANALYSIS_LIMITS.pvMoves));
-  analysisSyncArrows(arrows, prefs.arrows && !block && !selection ? shownLines.map((l) => l.pv[0]) : null, st.config.size);
+  // "Show better move" (game review): that move alone, in the engine's arrow colour, in the position it was asked for
+  const better = analysisReviewArrow && analysisReviewArrow.posKey === analysisPositionKey(st) && !selection ? analysisReviewArrow.move : null;
+  analysisSyncArrows(arrows, better ? [better] : prefs.arrows && !block && !selection ? shownLines.map((l) => l.pv[0]) : null, st.config.size);
 }
 
 let analysisLinesShown = []; // the lines in the panel (notation), for a click on one of their moves
@@ -14250,9 +14287,71 @@ function renderReview() {
   } else head = `<span class="rvnote muted small">${t('rv.doneIn', { s: Math.max(1, Math.round(r.ms / 1000)) })}</span>`;
   head += `<button type="button" id="rv-help" class="rvicon rvhelp" aria-expanded="${analysisReviewLegend}" title="${escapeAttr(t('rv.legend'))}" aria-label="${escapeAttr(t('rv.legend'))}">?</button>`;
   let html = `<div class="rvhead">${head}</div>`;
-  html += `<div class="rvbody">${r ? '' : `<p class="rvintro muted small">${t('rv.intro')} ${t('rv.privacy')}</p>`}</div>`;
+  if (!r) html += `<div class="rvbody"><p class="rvintro muted small">${t('rv.intro')} ${t('rv.privacy')}</p></div>`;
+  else {
+    // the move shown: its mark in words (or the better move drawn here), and what can be shown of it
+    const tree = session.tree;
+    const mark = analysisReviewMark(tree.current);
+    const here = analysisReviewArrow && analysisReviewArrow.posKey === analysisPositionKey(session.state) ? analysisReviewArrow.move : null;
+    let line = '';
+    if (mark) line = `${analysisReviewSymbol(mark)}<span>${escapeAttr(analysisReviewWords(mark))}</span>`;
+    else if (here) line = `<span>${escapeAttr(t('rv.betterHere', { m: showNotation(here) }))}</span>`;
+    html +=
+      `<div class="rvbody"><div class="rvgraph" id="rv-graph"></div>` +
+      `<p class="rvmark" id="rv-mark">${line}</p>` +
+      `<div class="rvacts"><button type="button" id="rv-better" class="rvrun rvact"${mark && mark.better ? '' : ' disabled'}>${t('rv.better')}</button>` +
+      `<button type="button" id="rv-line" class="rvrun rvact"${mark && mark.line && mark.line.length ? '' : ' disabled'}>${t('rv.line')}</button></div></div>`;
+  }
   if (analysisReviewLegend) html += analysisReviewLegendHtml();
   panel.innerHTML = html;
+}
+
+/** "Show better move": back to the position before the marked move, with the engine's preferred move as an arrow. */
+function analysisReviewShowBetter() {
+  const tree = session.tree;
+  const mark = analysisReviewMark(tree.current);
+  if (!mark || !mark.better) return;
+  const parent = tree.nodes[tree.current].parent;
+  analysisReviewArrow = { posKey: analysisPositionKey(tree.nodes[parent].state), move: mark.better };
+  session.gotoNode(parent);
+}
+
+/**
+ * "Show the line" (proven marks): the solver's line becomes a variation in the tree (from the position after the move
+ * for "allowed", before it for "missed"), and the board shows its first move; the right arrow steps along it.
+ */
+function analysisReviewShowLine() {
+  const tree = session.tree;
+  const mark = analysisReviewMark(tree.current);
+  if (!mark || !mark.line || !mark.line.length) return;
+  const from = mark.lineFrom === 'before' ? tree.nodes[tree.current].parent : tree.current;
+  if (from !== tree.current) tree.goto(from);
+  const depth = tree.depth(from);
+  if (!session.playLine(mark.line)) {
+    render();
+    return;
+  }
+  session.gotoNode(tree.path()[depth + 1]);
+}
+
+/** The badge on the board: the symbol of the move shown, on its destination square (game review). */
+function renderReviewBadge() {
+  const layer = byId('anreview');
+  const mark = analysisView && session.state && session.tree ? analysisReviewMark(session.tree.current) : null;
+  const last = session && session.state && session.state.last;
+  if (!mark || !last || !last.move || !last.move.to) {
+    layer.innerHTML = '';
+    return;
+  }
+  const n = session.state.config.size;
+  const k = squareIndex(last.move.to, n);
+  const x = (k % n) * CELL + 25;
+  const y = (n - 1 - Math.floor(k / n)) * CELL + CELL - 25;
+  const proven = analysisReviewProven(mark.kind);
+  const inner = proven
+    ? `<path transform="translate(${x - 12} ${y - 12}) scale(1.5)" d="M1.5 4.5l3.6 3L8 2.5l2.9 5 3.6-3-1.3 8.2H2.8z M2.8 13.2h10.4v1.6H2.8z"/>`
+    : `<text x="${x}" y="${y + 1}">${ANALYSIS_REVIEW_SYMBOLS[mark.kind]}</text>`;
+  layer.innerHTML = `<svg viewBox="0 0 ${n * CELL} ${n * CELL}"><g class="rvbadge ${analysisReviewClass(mark.kind)}" data-kind="${mark.kind}"><title>${escapeAttr(analysisReviewWords(mark))}</title><circle cx="${x}" cy="${y}" r="20"/>${inner}</g></svg>`;
 }
 
 /** A move of the analysis tree as a button; a reviewed move of the game line carries its mark (symbol and words). */
@@ -14341,6 +14440,8 @@ function onReviewClick(e) {
   if (!b || !analysisView) return;
   if (b.id === 'rv-run') analysisReviewStart();
   else if (b.id === 'rv-cancel') analysisReviewCancel();
+  else if (b.id === 'rv-better') analysisReviewShowBetter();
+  else if (b.id === 'rv-line') analysisReviewShowLine();
   else if (b.id === 'rv-help' || b.id === 'rv-legclose') {
     analysisReviewLegend = !analysisReviewLegend;
     renderReview();
@@ -15688,6 +15789,7 @@ function render() {
   analysisEngineSync(); // the analysis board's engine, panel, estimate bar and arrows (hidden on every other screen)
   renderEngine();
   renderReview();
+  renderReviewBadge();
   renderDrawings();
   if (!session.state) {
     renderNotReady();
