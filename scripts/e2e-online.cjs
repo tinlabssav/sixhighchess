@@ -47,8 +47,8 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
     return p;
   };
   const click = (p, sq) => p.click(`.cell[data-sq="${sq}"] rect.sq`, { force: true });
-  const moves = (p) => p.$$eval('#moves .mv', (els) => els.map((e) => e.textContent).join(' '));
-  const moveCount = (p, n) => p.waitForFunction((k) => document.querySelectorAll('#moves .mv').length === k, n);
+  const moves = (p) => p.$$eval('#moves .mv:not(.pzlast)', (els) => els.map((e) => e.textContent).join(' '));
+  const moveCount = (p, n) => p.waitForFunction((k) => document.querySelectorAll('#moves .mv:not(.pzlast)').length === k, n);
   const step = (s) => console.log('ok -', s);
   const names = (p) => p.$$eval('#side-top .pname, #side-bottom .pname', (els) => els.map((e) => e.textContent));
   /** Closes the first-visit "Your name" window if it is open (X), keeping the guest name it shows. */
@@ -247,7 +247,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
     await playMove(P, wrong);
     await P.waitForFunction(() => document.querySelector('#status').textContent === 'That move has a good answer.');
     await moveCount(P, 2); // the wrong move and the answer stay on the board
-    assert.equal(await P.$$eval('#moves .mv', (els) => els[els.length - 1].textContent), answer.replace('#', '♚︎'));
+    assert.equal(await P.$$eval('#moves .mv:not(.pzlast)', (els) => els[els.length - 1].textContent), answer.replace('#', '♚︎'));
     assert.ok(!/King|lose/.test(await P.innerText('#status') + await P.innerText('.puzzlepanel')));
     assert.ok(await P.isVisible('[data-pz="again"].primary'));
     assert.equal(await P.textContent('[data-pz="again"]'), 'Try again');
@@ -567,7 +567,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
       assert.equal(await M.$eval('#board', (b) => b.dataset.intro), '');
       assert.equal(await M.$$eval('.disk', (e) => e.length), disks(puzzleState(other2)));
       assert.equal(await M.$$eval('.disk.sel, .selring', (e) => e.length), 0);
-      assert.equal(await M.$$eval('#moves .mv', (e) => e.length), 0);
+      assert.equal(await M.$$eval('#moves .mv:not(.pzlast)', (e) => e.length), 0);
       assert.equal(await M.$$eval('.lastring', (e) => e.length), 0);
       await M.reload();
       await M.waitForFunction(() => document.querySelector('#board').dataset.intro === 'before');

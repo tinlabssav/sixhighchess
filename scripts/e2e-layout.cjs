@@ -207,7 +207,7 @@ async function solvePuzzle(page, project, query = '') {
   };
   await pick('c5', 1);
   await sq('d3');
-  await page.waitForFunction(() => document.querySelectorAll('#moves .mv').length === 2);
+  await page.waitForFunction(() => document.querySelectorAll('#moves .mv:not(.pzlast)').length === 2);
   await page.waitForTimeout(400);
   const h = await page.$$eval('.cell[data-sq="c5"] .disk', (x) => x.length);
   await pick('c5', h);
