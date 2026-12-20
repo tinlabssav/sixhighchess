@@ -551,6 +551,13 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .pzyou.r .disc { background: var(--red); border-color: #6f1b25; }
 .puzzlepanel.side-r, .puzzlepanel.side-w { border: 1px solid var(--line); border-left: 4px solid var(--white); border-radius: var(--r); padding: 10px 12px; background: linear-gradient(rgba(248, 245, 238, 0.045), rgba(248, 245, 238, 0.045)), var(--panel); }
 .puzzlepanel.side-r { border-left-color: var(--red); background: linear-gradient(rgba(220, 74, 85, 0.08), rgba(220, 74, 85, 0.08)), var(--panel); }
+/* the lasting status line of a puzzle: a mark and words, with a green or red state (not colour alone) */
+.pzline { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 6px 10px; border-radius: var(--r); border: 1px solid; font-size: 15px; }
+.pzline.ok { color: var(--good); border-color: rgba(70, 199, 154, 0.55); background: rgba(70, 199, 154, 0.1); }
+.pzline.bad { color: var(--bad); border-color: rgba(240, 122, 114, 0.55); background: rgba(240, 122, 114, 0.1); }
+.pzline .pzmark { font-weight: 700; font-size: 17px; line-height: 1; }
+.pzline .pzcount { color: var(--ink); font-size: 14px; }
+.pzhands .pzline { display: none; }
 .pzhands .pzyou { display: none; } /* desktop: said in the panel above; phones: in the panel under the board (below) */
 .pzhand.mine { padding: 3px 6px 3px 6px; margin-left: -6px; border-left: 3px solid var(--white); background: rgba(248, 245, 238, 0.07); border-radius: var(--r); }
 .pzhand.r.mine { border-left-color: var(--red); background: rgba(220, 74, 85, 0.12); }
@@ -841,6 +848,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .app.puzzle .puzzlepanel .nameline { display: none; }
   .app.puzzle .puzzlepanel > .pzyou { display: none; }
   .pzhands .pzyou { display: flex; }
+  .app.puzzle .puzzlepanel > .pzline { display: none; }
+  .pzhands .pzline { display: flex; }
   .pzhands.side-r, .pzhands.side-w { border: 1px solid var(--line); border-left: 4px solid var(--white); border-radius: var(--r); padding: 6px 8px; background: linear-gradient(rgba(248, 245, 238, 0.045), rgba(248, 245, 238, 0.045)), var(--panel); }
   .pzhands.side-r { border-left-color: var(--red); background: linear-gradient(rgba(220, 74, 85, 0.08), rgba(220, 74, 85, 0.08)), var(--panel); }
   .pzhands .pzyou { background: none; border-left: 0; padding: 2px 0 4px; }
@@ -2353,6 +2362,8 @@ const STRINGS = {
     'btn.skip': 'Skip',
     'btn.next': 'Next',
     'btn.retry': 'Try again',
+    'btn.retryMove': 'Try this move again',
+    'btn.restartPuzzle': 'Restart puzzle',
     'btn.resetProgress': 'Reset progress',
     'pz.task.win.r': { one: 'Red to move: build a King in {n} move', other: 'Red to move: build a King in {n} moves' },
     'pz.task.win.w': { one: 'White to move: build a King in {n} move', other: 'White to move: build a King in {n} moves' },
@@ -2364,7 +2375,6 @@ const STRINGS = {
     'pz.band.hard': 'Hard',
     'pz.progress': '{solved} of {total} solved',
     'pz.resetAsk': 'Forget which puzzles you solved?',
-    'pz.right': 'Right. Keep going.',
     'pz.wrong': 'That is not it. Try again.',
     'pz.unknown': 'That move could not be checked in time. Try another one.',
     'pz.replying': 'The opponent answers…',
@@ -2373,6 +2383,10 @@ const STRINGS = {
     'pz.endsGame': 'That move ends the game.',
     'pz.thinking': 'Looking for the opponent\'s answer…',
     'pz.againHint': 'Press Try again (or Enter) to start the puzzle again.',
+    'pz.againHintMove': 'Press Try this move again (or Enter) to go back to the position before your move. Restart puzzle starts from the beginning.',
+    'pz.line.ok': 'Correct so far',
+    'pz.line.count': 'Your right moves: {n}',
+    'pz.line.bad': 'Not the right move',
     'pz.hintTower': 'Hint: move the tower on {sq}.',
     'pz.hintPlace': 'Hint: place a disk from your hand.',
     'pz.hintDone': 'Choose Next for another puzzle.',
@@ -2911,6 +2925,8 @@ const STRINGS = {
     'btn.skip': 'Kihagyás',
     'btn.next': 'Következő',
     'btn.retry': 'Újra',
+    'btn.retryMove': 'Lépés újra',
+    'btn.restartPuzzle': 'Feladvány elölről',
     'btn.resetProgress': 'Haladás törlése',
     'pz.task.win.r': { other: 'Piros lép: építs Királyt {n} lépésben' },
     'pz.task.win.w': { other: 'Fehér lép: építs Királyt {n} lépésben' },
@@ -2922,7 +2938,6 @@ const STRINGS = {
     'pz.band.hard': 'Nehéz',
     'pz.progress': '{total} feladványból {solved} megoldva',
     'pz.resetAsk': 'Elfelejtsük, mely feladványokat oldottad meg?',
-    'pz.right': 'Jó. Folytasd.',
     'pz.wrong': 'Nem ez az. Próbáld újra.',
     'pz.unknown': 'Ezt a lépést nem sikerült időben ellenőrizni. Próbálj másikat.',
     'pz.replying': 'Az ellenfél válaszol…',
@@ -2931,6 +2946,10 @@ const STRINGS = {
     'pz.endsGame': 'Ez a lépés véget vet a játszmának.',
     'pz.thinking': 'Az ellenfél válaszát keresem…',
     'pz.againHint': 'Az Újra gombbal (vagy Enterrel) elölről kezdheted a feladványt.',
+    'pz.againHintMove': 'A Lépés újra gombbal (vagy Enterrel) visszatérhetsz a lépésed előtti álláshoz. A Feladvány elölről gomb az elejére visz.',
+    'pz.line.ok': 'Eddig jó',
+    'pz.line.count': 'Jó lépéseid: {n}',
+    'pz.line.bad': 'Nem ez a jó lépés',
     'pz.hintTower': 'Súgás: lépj a toronnyal erről a mezőről: {sq}.',
     'pz.hintPlace': 'Súgás: tegyél le egy korongot a kezedből.',
     'pz.hintDone': 'Új feladványhoz válaszd a Következőt.',
@@ -3469,6 +3488,8 @@ const STRINGS = {
     'btn.skip': 'Überspringen',
     'btn.next': 'Weiter',
     'btn.retry': 'Noch einmal',
+    'btn.retryMove': 'Diesen Zug neu versuchen',
+    'btn.restartPuzzle': 'Rätsel neu starten',
     'btn.resetProgress': 'Fortschritt zurücksetzen',
     'pz.task.win.r': { one: 'Rot ist am Zug: baue einen König in {n} Zug', other: 'Rot ist am Zug: baue einen König in {n} Zügen' },
     'pz.task.win.w': { one: 'Weiß ist am Zug: baue einen König in {n} Zug', other: 'Weiß ist am Zug: baue einen König in {n} Zügen' },
@@ -3480,7 +3501,6 @@ const STRINGS = {
     'pz.band.hard': 'Schwer',
     'pz.progress': '{solved} von {total} gelöst',
     'pz.resetAsk': 'Vergessen, welche Rätsel du gelöst hast?',
-    'pz.right': 'Richtig. Weiter so.',
     'pz.wrong': 'Das ist es nicht. Versuch es noch einmal.',
     'pz.unknown': 'Dieser Zug konnte nicht rechtzeitig geprüft werden. Versuch einen anderen.',
     'pz.replying': 'Der Gegner antwortet …',
@@ -3489,6 +3509,10 @@ const STRINGS = {
     'pz.endsGame': 'Dieser Zug beendet die Partie.',
     'pz.thinking': 'Die Antwort des Gegners wird gesucht …',
     'pz.againHint': 'Mit „Noch einmal“ (oder Enter) beginnt die Aufgabe von vorn.',
+    'pz.againHintMove': 'Mit „Diesen Zug neu versuchen“ (oder Enter) geht es zurück zur Stellung vor deinem Zug. „Rätsel neu starten“ beginnt von vorn.',
+    'pz.line.ok': 'Bisher richtig',
+    'pz.line.count': 'Deine richtigen Züge: {n}',
+    'pz.line.bad': 'Nicht der richtige Zug',
     'pz.hintTower': 'Tipp: Ziehe den Turm auf {sq}.',
     'pz.hintPlace': 'Tipp: Setze eine Scheibe aus deinem Vorrat.',
     'pz.hintDone': 'Wähle „Weiter“ für ein neues Rätsel.',
@@ -4027,6 +4051,8 @@ const STRINGS = {
     'btn.skip': 'Passer',
     'btn.next': 'Suivant',
     'btn.retry': 'Réessayer',
+    'btn.retryMove': 'Réessayer ce coup',
+    'btn.restartPuzzle': 'Recommencer le problème',
     'btn.resetProgress': 'Effacer la progression',
     'pz.task.win.r': { one: 'Rouge à jouer : construisez un Roi en {n} coup', other: 'Rouge à jouer : construisez un Roi en {n} coups' },
     'pz.task.win.w': { one: 'Blanc à jouer : construisez un Roi en {n} coup', other: 'Blanc à jouer : construisez un Roi en {n} coups' },
@@ -4038,7 +4064,6 @@ const STRINGS = {
     'pz.band.hard': 'Difficile',
     'pz.progress': '{solved} sur {total} résolus',
     'pz.resetAsk': 'Oublier les problèmes que vous avez résolus ?',
-    'pz.right': 'Juste. Continuez.',
     'pz.wrong': 'Ce n’est pas ça. Réessayez.',
     'pz.unknown': 'Ce coup n’a pas pu être vérifié à temps. Essayez-en un autre.',
     'pz.replying': 'L’adversaire répond…',
@@ -4047,6 +4072,10 @@ const STRINGS = {
     'pz.endsGame': 'Ce coup met fin à la partie.',
     'pz.thinking': 'Recherche de la réponse de l’adversaire…',
     'pz.againHint': 'Appuyez sur Réessayer (ou Entrée) pour recommencer le problème.',
+    'pz.againHintMove': 'Appuyez sur « Réessayer ce coup » (ou Entrée) pour revenir à la position avant votre coup. « Recommencer le problème » repart du début.',
+    'pz.line.ok': 'Correct jusqu’ici',
+    'pz.line.count': 'Vos bons coups : {n}',
+    'pz.line.bad': 'Ce n’est pas le bon coup',
     'pz.hintTower': 'Indice : jouez la tour en {sq}.',
     'pz.hintPlace': 'Indice : posez un disque de votre réserve.',
     'pz.hintDone': 'Choisissez « Suivant » pour un autre problème.',
@@ -4585,6 +4614,8 @@ const STRINGS = {
     'btn.skip': 'Пропустить',
     'btn.next': 'Дальше',
     'btn.retry': 'Ещё раз',
+    'btn.retryMove': 'Попробовать ход ещё раз',
+    'btn.restartPuzzle': 'Начать задачу заново',
     'btn.resetProgress': 'Сбросить прогресс',
     'pz.task.win.r': { one: 'Ход красных: постройте Короля за {n} ход', few: 'Ход красных: постройте Короля за {n} хода', many: 'Ход красных: постройте Короля за {n} ходов', other: 'Ход красных: постройте Короля за {n} хода' },
     'pz.task.win.w': { one: 'Ход белых: постройте Короля за {n} ход', few: 'Ход белых: постройте Короля за {n} хода', many: 'Ход белых: постройте Короля за {n} ходов', other: 'Ход белых: постройте Короля за {n} хода' },
@@ -4596,7 +4627,6 @@ const STRINGS = {
     'pz.band.hard': 'Трудные',
     'pz.progress': 'Решено {solved} из {total}',
     'pz.resetAsk': 'Забыть, какие задачи вы решили?',
-    'pz.right': 'Верно. Продолжайте.',
     'pz.wrong': 'Не то. Попробуйте ещё раз.',
     'pz.unknown': 'Этот ход не удалось проверить вовремя. Попробуйте другой.',
     'pz.replying': 'Соперник отвечает…',
@@ -4605,6 +4635,10 @@ const STRINGS = {
     'pz.endsGame': 'Этот ход заканчивает партию.',
     'pz.thinking': 'Ищем ответ соперника…',
     'pz.againHint': 'Нажмите «Ещё раз» (или Enter), чтобы начать задачу заново.',
+    'pz.againHintMove': 'Нажмите «Попробовать ход ещё раз» (или Enter), чтобы вернуться к позиции перед вашим ходом. «Начать задачу заново» — с самого начала.',
+    'pz.line.ok': 'Пока всё верно',
+    'pz.line.count': 'Ваших верных ходов: {n}',
+    'pz.line.bad': 'Это не тот ход',
     'pz.hintTower': 'Подсказка: ходите башней с поля {sq}.',
     'pz.hintPlace': 'Подсказка: поставьте диск из запаса.',
     'pz.hintDone': 'Нажмите «Дальше», чтобы перейти к другой задаче.',
@@ -5143,6 +5177,8 @@ const STRINGS = {
     'btn.skip': 'Saltar',
     'btn.next': 'Siguiente',
     'btn.retry': 'Reintentar',
+    'btn.retryMove': 'Reintentar esta jugada',
+    'btn.restartPuzzle': 'Reiniciar problema',
     'btn.resetProgress': 'Borrar el progreso',
     'pz.task.win.r': { one: 'Juegan las rojas: construye un Rey en {n} jugada', other: 'Juegan las rojas: construye un Rey en {n} jugadas' },
     'pz.task.win.w': { one: 'Juegan las blancas: construye un Rey en {n} jugada', other: 'Juegan las blancas: construye un Rey en {n} jugadas' },
@@ -5154,7 +5190,6 @@ const STRINGS = {
     'pz.band.hard': 'Difícil',
     'pz.progress': '{solved} de {total} resueltos',
     'pz.resetAsk': '¿Olvidar qué problemas has resuelto?',
-    'pz.right': 'Correcto. Sigue.',
     'pz.wrong': 'No es eso. Inténtalo de nuevo.',
     'pz.unknown': 'No se pudo comprobar esa jugada a tiempo. Prueba otra.',
     'pz.replying': 'El rival responde…',
@@ -5163,6 +5198,10 @@ const STRINGS = {
     'pz.endsGame': 'Esa jugada termina la partida.',
     'pz.thinking': 'Buscando la respuesta del rival…',
     'pz.againHint': 'Pulsa Reintentar (o Intro) para empezar el problema de nuevo.',
+    'pz.againHintMove': 'Pulsa «Reintentar esta jugada» (o Intro) para volver a la posición antes de tu jugada. «Reiniciar problema» empieza desde el principio.',
+    'pz.line.ok': 'Correcto hasta ahora',
+    'pz.line.count': 'Tus jugadas correctas: {n}',
+    'pz.line.bad': 'No es la jugada correcta',
     'pz.hintTower': 'Pista: mueve la torre de {sq}.',
     'pz.hintPlace': 'Pista: coloca un disco de tu reserva.',
     'pz.hintDone': 'Elige «Siguiente» para otro problema.',
@@ -9960,7 +9999,15 @@ class PuzzleSession {
     return reply;
   }
 
-  /** Back to the position before the wrong move (and its answer); used by the second hint and Show solution. */
+  /** How many of the player's moves on the board so far were right (the defender's replies not counted). */
+  get rightMoves() {
+    return Math.ceil(this.play.played.length / 2);
+  }
+
+  /**
+   * Back to the position before the wrong move (and its answer), with the right moves before it kept: "Try this move
+   * again", and also the first step of the second hint and of Show solution. The wrong move still counts in attempts.
+   */
   backToPlay() {
     if (this.phase !== 'wrong' && this.phase !== 'refuted') return;
     this.states.length = this.play.played.length + 1;
@@ -14027,7 +14074,8 @@ function startPuzzle(p, note = '', { intro = true } = {}) {
   session = new PuzzleSession(p);
   // card: the result card's state once the puzzle is over: 'auto' (shown once, when it ends), 'closed' (View board: the
   // compact result bar under the board instead, also while stepping through the moves), 'open' (reopened from the bar)
-  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto' };
+  // line: the lasting status line in the puzzle panel: null, 'ok' (right so far) or 'bad' (after a wrong move)
+  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto', line: null };
   const animate = intro && !reducedMotion() && session.startIntro(); // before subscribe: no render yet
   if (animate) puzzleView.timer = setTimeout(puzzleIntroMove, PUZZLE_INTRO_WAIT_MS);
   else puzzleResultOpened(p);
@@ -14090,11 +14138,15 @@ function puzzleAfterMove(res) {
     pr.attempts[id] = (pr.attempts[id] || 0) + 1;
     puzzleProgressSave();
     setNotice('');
+    puzzleView.line = 'bad';
+    render(); // the session drew the move before this was known
     puzzleRefuteStart(s, res.why);
     return;
   }
   if (s.solved) return puzzleSolved();
-  setNotice(t('pz.right'), true);
+  puzzleView.line = 'ok'; // stays until the next move (no message that fades away)
+  setNotice('');
+  render();
   puzzleView.timer = setTimeout(() => {
     if (session !== s) return;
     s.playReply();
@@ -14172,9 +14224,27 @@ function puzzleTryAgain() {
   cancelRefute();
   clearTimeout(puzzleView.timer);
   puzzleView.card = 'auto';
+  puzzleView.line = null;
   setNotice('');
   pulsePly = -1;
   session.restart();
+}
+
+/** True when "Try this move again" keeps something: a wrong move after at least one right move. */
+const puzzleCanRetryMove = (s) => (s.phase === 'refuted' || s.phase === 'wrong') && s.rightMoves > 0;
+
+/**
+ * "Try this move again" after a wrong move: back to the position before it, with the right moves before it kept. The
+ * wrong move still counts (attempts, "Solved at the first try", the leaderboard rules are unchanged).
+ */
+function puzzleRetryMove() {
+  if (!puzzleCanRetryMove(session)) return;
+  cancelRefute();
+  clearTimeout(puzzleView.timer);
+  setNotice('');
+  pulsePly = -1;
+  puzzleView.line = 'ok';
+  session.backToPlay();
 }
 
 function puzzleSolved() {
@@ -14186,6 +14256,7 @@ function puzzleSolved() {
     puzzleResultSend(session, 'solved');
   }
   setNotice('');
+  puzzleView.line = null;
   render();
 }
 
@@ -14207,6 +14278,7 @@ function puzzleShowSolution() {
   const s = session;
   clearTimeout(puzzleView.timer);
   cancelRefute();
+  puzzleView.line = null;
   if (s.phase !== 'solved' && s.phase !== 'shown') puzzleResultSend(s, 'gaveUp'); // the moves before the solution is shown
   recordPuzzleHints(puzzleProgressGet(), s.puzzle.id, PUZZLE_HINT_STEPS.solution);
   puzzleProgressSave();
@@ -14227,6 +14299,7 @@ function puzzleRecordHints() {
 function puzzleHint() {
   const h = session.hint();
   if (!h) return;
+  if (puzzleView.line === 'bad' && session.phase === 'play') puzzleView.line = session.rightMoves > 0 ? 'ok' : null; // back before the wrong move
   puzzleRecordHints();
   if (h.goal) return;
   if (h.place) setNotice(t('pz.hintPlace'), true);
@@ -14295,7 +14368,7 @@ function renderPuzzlePanel() {
   ).join('');
   // which side the player plays: the panel is tinted in that colour with a stripe, and says it in words ("You play Red");
   // the player's own row of disks in hand matches. The side is not a hint: the status line says whose turn it is anyway.
-  const you = `<p class="pzyou ${p.side}"><span class="disc"></span><b>${t('pz.youPlay.' + p.side)}</b></p>`;
+  const you = `<p class="pzyou ${p.side}"><span class="disc"></span><b>${t('pz.youPlay.' + p.side)}</b></p>` + puzzleLineHtml();
   top.className = `pside puzzlepanel side-${p.side} ${session.intro === 'before' ? session.state.turn : p.side}`;
   top.innerHTML =
     `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you +
@@ -14333,6 +14406,22 @@ function renderPuzzlePanel() {
   renderPuzzleStats();
 }
 
+/**
+ * The lasting status line of the puzzle panel: "✓ Correct so far" with the number of the player's right moves (never
+ * how many the puzzle needs), or "✗ Not the right move"; a mark and words, not colour alone. It stays until the next
+ * action changes it (a move, Try this move again, Try again, Show solution, another puzzle).
+ */
+function puzzleLineHtml() {
+  const s = session;
+  const line = puzzleView.line;
+  if (!line || puzzleOver(s)) return '';
+  if (line === 'bad') return `<p class="pzline bad" role="status"><span class="pzmark" aria-hidden="true">\u2717</span><b>${t('pz.line.bad')}</b></p>`;
+  return (
+    `<p class="pzline ok" role="status"><span class="pzmark" aria-hidden="true">\u2713</span><b>${t('pz.line.ok')}</b>` +
+    `<span class="pzcount">${t('pz.line.count', { n: s.rightMoves })}</span></p>`
+  );
+}
+
 function renderPuzzleActions() {
   const el = byId('mactions');
   const s = session;
@@ -14356,7 +14445,10 @@ function renderPuzzleActions() {
     (s.solved || s.phase === 'shown'
       ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>`
       : s.phase === 'refuted'
-        ? `<button type="button" class="primary" data-pz="again">${t('btn.retry')}</button><button type="button" data-pz="skip">${t('btn.skip')}</button>`
+        ? (puzzleCanRetryMove(s)
+            ? `<button type="button" class="primary" data-pz="retrymove">${t('btn.retryMove')}</button><button type="button" data-pz="again">${t('btn.restartPuzzle')}</button>`
+            : `<button type="button" class="primary" data-pz="again">${t('btn.retry')}</button>`) +
+          `<button type="button" data-pz="skip">${t('btn.skip')}</button>`
         : `<button type="button" data-pz="skip">${t('btn.skip')}</button>`);
 }
 
@@ -14433,6 +14525,7 @@ function onPuzzleClick(b) {
   else if (what === 'skip' || what === 'next') puzzleNext();
   else if (what === 'retry') puzzleRetry();
   else if (what === 'again') puzzleTryAgain();
+  else if (what === 'retrymove') puzzleRetryMove();
   else if (what === 'reset') {
     puzzleView.resetAsk = true;
     render();
@@ -15591,7 +15684,7 @@ function defaultHint() {
   if (puzzleView) {
     if (session.viewing) return t('hint.viewing');
     if (session.phase === 'reply' || session.phase === 'wrong') return t('pz.replying');
-    if (session.phase === 'refuted') return t('pz.againHint');
+    if (session.phase === 'refuted') return t(puzzleCanRetryMove(session) ? 'pz.againHintMove' : 'pz.againHint');
     if (session.phase === 'solved' || session.phase === 'shown') return t('pz.hintDone');
   }
   if (replayView) return t('hint.replay');
@@ -15663,7 +15756,7 @@ function onBoardClick(e) {
     return;
   }
   if (!session.canMove(st.turn)) {
-    if (puzzleView && session.phase === 'refuted') setNotice(t('pz.againHint'));
+    if (puzzleView && session.phase === 'refuted') setNotice(t(puzzleCanRetryMove(session) ? 'pz.againHintMove' : 'pz.againHint'));
     if (vsBot()) setNotice(errText('NOT_YOUR_TURN'));
     const me = online && session.localPlayer;
     if (me === 'r' || me === 'w') setNotice(errText(waitingForOpponent() ? 'WAITING_FOR_OPPONENT' : !session.connected ? 'OFFLINE' : session.pending ? 'PENDING' : st.turn !== me ? 'NOT_YOUR_TURN' : 'NOT_READY'));
@@ -15792,7 +15885,8 @@ function onKeyDown(e) {
   // Try again after a wrong move on the Puzzles screen (unless a button or field has the keyboard focus)
   if (k === 'Enter' && puzzleView && session.phase === 'refuted' && !/^(BUTTON|INPUT|TEXTAREA|SELECT|A)$/.test(tag || '')) {
     e.preventDefault();
-    puzzleTryAgain();
+    if (puzzleCanRetryMove(session)) puzzleRetryMove();
+    else puzzleTryAgain();
     return;
   }
   if (k === 'Escape') {

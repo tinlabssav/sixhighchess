@@ -2085,7 +2085,8 @@ function startPuzzle(p, note = '', { intro = true } = {}) {
   session = new PuzzleSession(p);
   // card: the result card's state once the puzzle is over: 'auto' (shown once, when it ends), 'closed' (View board: the
   // compact result bar under the board instead, also while stepping through the moves), 'open' (reopened from the bar)
-  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto' };
+  // line: the lasting status line in the puzzle panel: null, 'ok' (right so far) or 'bad' (after a wrong move)
+  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto', line: null };
   const animate = intro && !reducedMotion() && session.startIntro(); // before subscribe: no render yet
   if (animate) puzzleView.timer = setTimeout(puzzleIntroMove, PUZZLE_INTRO_WAIT_MS);
   else puzzleResultOpened(p);
@@ -2148,11 +2149,15 @@ function puzzleAfterMove(res) {
     pr.attempts[id] = (pr.attempts[id] || 0) + 1;
     puzzleProgressSave();
     setNotice('');
+    puzzleView.line = 'bad';
+    render(); // the session drew the move before this was known
     puzzleRefuteStart(s, res.why);
     return;
   }
   if (s.solved) return puzzleSolved();
-  setNotice(t('pz.right'), true);
+  puzzleView.line = 'ok'; // stays until the next move (no message that fades away)
+  setNotice('');
+  render();
   puzzleView.timer = setTimeout(() => {
     if (session !== s) return;
     s.playReply();
@@ -2230,9 +2235,27 @@ function puzzleTryAgain() {
   cancelRefute();
   clearTimeout(puzzleView.timer);
   puzzleView.card = 'auto';
+  puzzleView.line = null;
   setNotice('');
   pulsePly = -1;
   session.restart();
+}
+
+/** True when "Try this move again" keeps something: a wrong move after at least one right move. */
+const puzzleCanRetryMove = (s) => (s.phase === 'refuted' || s.phase === 'wrong') && s.rightMoves > 0;
+
+/**
+ * "Try this move again" after a wrong move: back to the position before it, with the right moves before it kept. The
+ * wrong move still counts (attempts, "Solved at the first try", the leaderboard rules are unchanged).
+ */
+function puzzleRetryMove() {
+  if (!puzzleCanRetryMove(session)) return;
+  cancelRefute();
+  clearTimeout(puzzleView.timer);
+  setNotice('');
+  pulsePly = -1;
+  puzzleView.line = 'ok';
+  session.backToPlay();
 }
 
 function puzzleSolved() {
@@ -2244,6 +2267,7 @@ function puzzleSolved() {
     puzzleResultSend(session, 'solved');
   }
   setNotice('');
+  puzzleView.line = null;
   render();
 }
 
@@ -2265,6 +2289,7 @@ function puzzleShowSolution() {
   const s = session;
   clearTimeout(puzzleView.timer);
   cancelRefute();
+  puzzleView.line = null;
   if (s.phase !== 'solved' && s.phase !== 'shown') puzzleResultSend(s, 'gaveUp'); // the moves before the solution is shown
   recordPuzzleHints(puzzleProgressGet(), s.puzzle.id, PUZZLE_HINT_STEPS.solution);
   puzzleProgressSave();
@@ -2285,6 +2310,7 @@ function puzzleRecordHints() {
 function puzzleHint() {
   const h = session.hint();
   if (!h) return;
+  if (puzzleView.line === 'bad' && session.phase === 'play') puzzleView.line = session.rightMoves > 0 ? 'ok' : null; // back before the wrong move
   puzzleRecordHints();
   if (h.goal) return;
   if (h.place) setNotice(t('pz.hintPlace'), true);
@@ -2353,7 +2379,7 @@ function renderPuzzlePanel() {
   ).join('');
   // which side the player plays: the panel is tinted in that colour with a stripe, and says it in words ("You play Red");
   // the player's own row of disks in hand matches. The side is not a hint: the status line says whose turn it is anyway.
-  const you = `<p class="pzyou ${p.side}"><span class="disc"></span><b>${t('pz.youPlay.' + p.side)}</b></p>`;
+  const you = `<p class="pzyou ${p.side}"><span class="disc"></span><b>${t('pz.youPlay.' + p.side)}</b></p>` + puzzleLineHtml();
   top.className = `pside puzzlepanel side-${p.side} ${session.intro === 'before' ? session.state.turn : p.side}`;
   top.innerHTML =
     `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you +
@@ -2391,6 +2417,22 @@ function renderPuzzlePanel() {
   renderPuzzleStats();
 }
 
+/**
+ * The lasting status line of the puzzle panel: "✓ Correct so far" with the number of the player's right moves (never
+ * how many the puzzle needs), or "✗ Not the right move"; a mark and words, not colour alone. It stays until the next
+ * action changes it (a move, Try this move again, Try again, Show solution, another puzzle).
+ */
+function puzzleLineHtml() {
+  const s = session;
+  const line = puzzleView.line;
+  if (!line || puzzleOver(s)) return '';
+  if (line === 'bad') return `<p class="pzline bad" role="status"><span class="pzmark" aria-hidden="true">\u2717</span><b>${t('pz.line.bad')}</b></p>`;
+  return (
+    `<p class="pzline ok" role="status"><span class="pzmark" aria-hidden="true">\u2713</span><b>${t('pz.line.ok')}</b>` +
+    `<span class="pzcount">${t('pz.line.count', { n: s.rightMoves })}</span></p>`
+  );
+}
+
 function renderPuzzleActions() {
   const el = byId('mactions');
   const s = session;
@@ -2414,7 +2456,10 @@ function renderPuzzleActions() {
     (s.solved || s.phase === 'shown'
       ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>`
       : s.phase === 'refuted'
-        ? `<button type="button" class="primary" data-pz="again">${t('btn.retry')}</button><button type="button" data-pz="skip">${t('btn.skip')}</button>`
+        ? (puzzleCanRetryMove(s)
+            ? `<button type="button" class="primary" data-pz="retrymove">${t('btn.retryMove')}</button><button type="button" data-pz="again">${t('btn.restartPuzzle')}</button>`
+            : `<button type="button" class="primary" data-pz="again">${t('btn.retry')}</button>`) +
+          `<button type="button" data-pz="skip">${t('btn.skip')}</button>`
         : `<button type="button" data-pz="skip">${t('btn.skip')}</button>`);
 }
 
@@ -2491,6 +2536,7 @@ function onPuzzleClick(b) {
   else if (what === 'skip' || what === 'next') puzzleNext();
   else if (what === 'retry') puzzleRetry();
   else if (what === 'again') puzzleTryAgain();
+  else if (what === 'retrymove') puzzleRetryMove();
   else if (what === 'reset') {
     puzzleView.resetAsk = true;
     render();
@@ -3649,7 +3695,7 @@ function defaultHint() {
   if (puzzleView) {
     if (session.viewing) return t('hint.viewing');
     if (session.phase === 'reply' || session.phase === 'wrong') return t('pz.replying');
-    if (session.phase === 'refuted') return t('pz.againHint');
+    if (session.phase === 'refuted') return t(puzzleCanRetryMove(session) ? 'pz.againHintMove' : 'pz.againHint');
     if (session.phase === 'solved' || session.phase === 'shown') return t('pz.hintDone');
   }
   if (replayView) return t('hint.replay');
@@ -3721,7 +3767,7 @@ function onBoardClick(e) {
     return;
   }
   if (!session.canMove(st.turn)) {
-    if (puzzleView && session.phase === 'refuted') setNotice(t('pz.againHint'));
+    if (puzzleView && session.phase === 'refuted') setNotice(t(puzzleCanRetryMove(session) ? 'pz.againHintMove' : 'pz.againHint'));
     if (vsBot()) setNotice(errText('NOT_YOUR_TURN'));
     const me = online && session.localPlayer;
     if (me === 'r' || me === 'w') setNotice(errText(waitingForOpponent() ? 'WAITING_FOR_OPPONENT' : !session.connected ? 'OFFLINE' : session.pending ? 'PENDING' : st.turn !== me ? 'NOT_YOUR_TURN' : 'NOT_READY'));
@@ -3850,7 +3896,8 @@ function onKeyDown(e) {
   // Try again after a wrong move on the Puzzles screen (unless a button or field has the keyboard focus)
   if (k === 'Enter' && puzzleView && session.phase === 'refuted' && !/^(BUTTON|INPUT|TEXTAREA|SELECT|A)$/.test(tag || '')) {
     e.preventDefault();
-    puzzleTryAgain();
+    if (puzzleCanRetryMove(session)) puzzleRetryMove();
+    else puzzleTryAgain();
     return;
   }
   if (k === 'Escape') {

@@ -534,6 +534,13 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .pzyou.r .disc { background: var(--red); border-color: #6f1b25; }
 .puzzlepanel.side-r, .puzzlepanel.side-w { border: 1px solid var(--line); border-left: 4px solid var(--white); border-radius: var(--r); padding: 10px 12px; background: linear-gradient(rgba(248, 245, 238, 0.045), rgba(248, 245, 238, 0.045)), var(--panel); }
 .puzzlepanel.side-r { border-left-color: var(--red); background: linear-gradient(rgba(220, 74, 85, 0.08), rgba(220, 74, 85, 0.08)), var(--panel); }
+/* the lasting status line of a puzzle: a mark and words, with a green or red state (not colour alone) */
+.pzline { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 6px 10px; border-radius: var(--r); border: 1px solid; font-size: 15px; }
+.pzline.ok { color: var(--good); border-color: rgba(70, 199, 154, 0.55); background: rgba(70, 199, 154, 0.1); }
+.pzline.bad { color: var(--bad); border-color: rgba(240, 122, 114, 0.55); background: rgba(240, 122, 114, 0.1); }
+.pzline .pzmark { font-weight: 700; font-size: 17px; line-height: 1; }
+.pzline .pzcount { color: var(--ink); font-size: 14px; }
+.pzhands .pzline { display: none; }
 .pzhands .pzyou { display: none; } /* desktop: said in the panel above; phones: in the panel under the board (below) */
 .pzhand.mine { padding: 3px 6px 3px 6px; margin-left: -6px; border-left: 3px solid var(--white); background: rgba(248, 245, 238, 0.07); border-radius: var(--r); }
 .pzhand.r.mine { border-left-color: var(--red); background: rgba(220, 74, 85, 0.12); }
@@ -824,6 +831,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .app.puzzle .puzzlepanel .nameline { display: none; }
   .app.puzzle .puzzlepanel > .pzyou { display: none; }
   .pzhands .pzyou { display: flex; }
+  .app.puzzle .puzzlepanel > .pzline { display: none; }
+  .pzhands .pzline { display: flex; }
   .pzhands.side-r, .pzhands.side-w { border: 1px solid var(--line); border-left: 4px solid var(--white); border-radius: var(--r); padding: 6px 8px; background: linear-gradient(rgba(248, 245, 238, 0.045), rgba(248, 245, 238, 0.045)), var(--panel); }
   .pzhands.side-r { border-left-color: var(--red); background: linear-gradient(rgba(220, 74, 85, 0.08), rgba(220, 74, 85, 0.08)), var(--panel); }
   .pzhands .pzyou { background: none; border-left: 0; padding: 2px 0 4px; }

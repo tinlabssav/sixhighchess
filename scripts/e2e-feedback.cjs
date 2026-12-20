@@ -178,6 +178,48 @@ checks.resultBot = async ({ page, project, tag, base }) => {
   return 'no card for 2.5 s after a King (yours or the computer\'s), then the card; click/tap, Enter, Esc skip; resignation and local games at once';
 };
 
+// 3. Multi-step puzzles (15130b1802, win in 2: 1c5-d3, +b1, c5-d5#). After a right move the panel's status line says
+// "Correct so far" (a check mark, one right move, never how many are needed) and stays; a wrong move at the second step
+// turns it red ("Not the right move"); "Try this move again" goes back to the position before it with 1c5-d3 +b1 kept,
+// next to "Restart puzzle"; solving then is not "at the first try". A wrong first move offers only Try again.
+checks.puzzleRetry = async ({ newPage, project, tag, base }) => {
+  const page = await newPage();
+  const press = presser(page, project);
+  await page.goto(`${base}/#puzzle/15130b1802`);
+  await page.waitForSelector('.app.puzzle');
+  const line = () => page.evaluate(() => [...document.querySelectorAll('.pzline')].filter((e) => e.offsetParent).map((e) => `${e.className}|${e.textContent}`));
+  const moves = () => page.$$eval('#moves .mv:not(.pzlast)', (els) => els.map((e) => e.textContent.trim()));
+  assert.deepEqual(await line(), [], `${tag}: a status line before any move`);
+  await playMove(page, project, '1c5-d3');
+  assert.deepEqual(await line(), ['pzline ok|✓Correct so farYour right moves: 1'], `${tag}: after a right move ${JSON.stringify(await line())} ${await page.textContent('#status')}`);
+  await page.waitForFunction(() => document.querySelectorAll('#moves .mv:not(.pzlast)').length === 2); // the reply +b1
+  await page.waitForTimeout(3000); // the old message faded after 3.5 s; the line stays
+  assert.deepEqual(await line(), ['pzline ok|✓Correct so farYour right moves: 1'], `${tag}: the line went away`);
+  assert.ok(!/in 2|2 moves/.test(await page.textContent('.app')), `${tag}: the puzzle's length is shown`);
+  await playMove(page, project, '+c1'); // wrong
+  await page.waitForSelector('[data-pz="retrymove"]', { timeout: 6000 });
+  assert.deepEqual(await line(), ['pzline bad|✗Not the right move'], `${tag}: after a wrong move`);
+  assert.equal(await page.textContent('[data-pz="retrymove"]'), 'Try this move again');
+  assert.equal(await page.textContent('[data-pz="again"]'), 'Restart puzzle');
+  await press('[data-pz="retrymove"]');
+  await page.waitForTimeout(150);
+  assert.deepEqual(await moves(), ['1c5-d3', '+b1'], `${tag}: Try this move again did not keep the right moves`);
+  assert.deepEqual(await line(), ['pzline ok|✓Correct so farYour right moves: 1'], `${tag}: line after Try this move again`);
+  await playMove(page, project, 'c5-d5#');
+  await page.waitForSelector('#banner:not([hidden]) .bcard');
+  assert.notEqual(await page.textContent('#banner .bcard p'), 'Solved at the first try.', `${tag}: counted as the first try`);
+  const pr = await page.evaluate(() => JSON.parse(localStorage.getItem('turrifex.puzzles.v1')));
+  assert.equal(pr.attempts['15130b1802'], 1);
+  assert.equal(pr.solved['15130b1802'], true);
+  // a wrong first move: nothing to keep, only Try again (Enter)
+  await press('#banner [data-pz="retry"]');
+  await playMove(page, project, '+c1');
+  await page.waitForSelector('[data-pz="again"]', { timeout: 6000 });
+  assert.equal(await page.$$eval('[data-pz="retrymove"]', (x) => x.length), 0, `${tag}: Try this move again on the first step`);
+  assert.equal(await page.textContent('[data-pz="again"]'), 'Try again');
+  return 'Correct so far (lasting, count only), Not the right move, Try this move again keeps the right moves, not a first-try solve';
+};
+
 const ONLINE_CHECKS = new Set(['resultOnline']);
 
 // 1 (online). Two players, a real local server, real time: after the King neither player gets the card at once, both
