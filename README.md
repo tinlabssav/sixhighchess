@@ -40,9 +40,12 @@ src/puzzle-session.js    PuzzleSession: one puzzle on the board, with the LocalS
 src/analysis-tree.js     analysis board: the variation tree, position keys and the fair-play guard (pure; ANALYSIS.md)
 src/analysis-session.js  AnalysisSession: the analysis board's game, with the LocalSession interface
 src/analysis-engine.js   analysis board: multi-line search, proof search, estimate curve, result cache (pure; ANALYSIS.md)
+src/analysis-review.js   analysis board: game review, the review job and the classifier of the marks (pure; ANALYSIS.md)
+src/analysis-review-constants.js  the game review's thresholds and limits, in one place
 src/result-view.js       how a game's end is shown: RESULT_DELAY_MS, the pause before the result card (pure)
 scripts/analysis-calibrate.mjs  fits the estimate curve on the stored self-play games (npm run analysis:calibrate)
 scripts/analysis-perf.cjs       measures how responsive the page stays while the engine analyses
+scripts/analysis-review-check.mjs  the game review's rates on stored self-play games, against the threshold study
 puzzles/classic.json     the shipped puzzles (npm run puzzles:build); puzzles/blocklist.json: ids to leave out
 scripts/puzzles-*.mjs    puzzles:mine (stored games -> candidates), puzzles:build, puzzles:verify (re-proves every puzzle)
 scripts/bot-ladder.mjs   matches between the computer's levels (npm run bot:ladder, slow, not in CI)
@@ -149,7 +152,10 @@ returns to the puzzle as you left it. Any legal move starts a variation; the mov
 game and Download game save the game itself). In Classic games the engine shows up to three lines with an estimated
 winning chance, "can force a King in N moves" when it proves one, and arrows on the board; click a move in a line to
 play the line up to it. Draw your own arrows and circles (green): right-drag and right click with a mouse, or the
-pencil button on a touch screen. Lines offers only as many lines as the position really has (for example one when there is a
+pencil button on a touch screen. **Review game** (Classic, not from a puzzle) goes over the whole game in the browser
+and marks inaccuracies (?!), mistakes (?), blunders (??) and proven forced Kings that were allowed or missed (a
+crown), with a graph, a summary per side, Previous / Next mistake, Show better move and Show the line; the **?**
+button explains the marks. Lines offers only as many lines as the position really has (for example one when there is a
 single King in one). On a phone the engine is off until you switch it on (the strip under the board). Never
 available while a game is being played or a puzzle is unsolved; everything runs in the browser (ANALYSIS.md).
 
