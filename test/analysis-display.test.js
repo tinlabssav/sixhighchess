@@ -163,7 +163,7 @@ test('snapshots carry the best move of the last finished depths', () => {
 // "Lines" (tester feedback): only different moves, only winning moves when there is a forced King, never more than
 // the legal moves, and `max` says what the Lines choice can offer (src/analysis-display.js, analysisLinesToShow).
 import { analysisLinesToShow, ANALYSIS_LINE_RULE } from '../src/analysis-display.js';
-import { AnalysisCache } from '../src/analysis-engine.js';
+import { AnalysisCache, ANALYSIS_LOGISTIC_K } from '../src/analysis-engine.js';
 
 const L = (notation, score, rest = []) => ({ notation, score, pv: [notation, ...rest] });
 const firsts = (r) => r.lines.map((l) => l.pv[0]);
@@ -196,7 +196,7 @@ test('lines: a forced King keeps only other forced Kings', () => {
 test('lines: otherwise a further line must not be clearly lost', () => {
   const data = { depth: 8, lines: [L('+a1', 60), L('+b2', -400), L('+c3', 0)], linesAsked: 3 };
   const r = analysisLinesToShow(data, { wanted: 3, legal: 30 });
-  assert.deepEqual(firsts(r), ['+a1', '+c3'], `-400 is about ${Math.round(100 / (1 + Math.exp(0.0136 * 400)))} %, below ${ANALYSIS_LINE_RULE.minChance * 100} %`);
+  assert.deepEqual(firsts(r), ['+a1', '+c3'], `-400 is about ${Math.round(100 / (1 + Math.exp(ANALYSIS_LOGISTIC_K * 400)))} %, below ${ANALYSIS_LINE_RULE.minChance * 100} %`);
   assert.equal(r.max, 2);
   const lostKing = { depth: 8, lines: [L('+a1', 20), L('+b2', -(MATE - 4))], linesAsked: 2 };
   assert.deepEqual(firsts(analysisLinesToShow(lostKing, { wanted: 3, legal: 30 })), ['+a1'], 'a King for the opponent');

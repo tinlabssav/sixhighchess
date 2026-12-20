@@ -140,6 +140,92 @@ scores of the last two finished depths (`AnalysisSearch.estimateScore`); each li
 amount, so line 1 agrees with the bar.
 
 ### Calibration
+**Refit (December 2026): k = 0.0091**, one curve for every phase. The first fit (k = 0.0136, below under "The first
+fit") is superseded.
+
+**Data and method.** The 120,000 checked Classic self-play games on `data/selfplay-cloud-1` (CALIBRATION.md, "Round 7",
+lists the shards), current weights. Only **held-out** games (seed divisible by 5: never used for the weight fit), the
+first 4,000 in the order of SHA-256 of their seed. `node scripts/analysis-review-data.mjs --games 4000 --depth 5
+--proof-n 3` scores every position after the random opening with the analysis search at **depth 5** (the
+`estimateScore` of the page: the mean of the best scores of depths 4 and 5, the depth of the first fit) and runs the
+proof search on it (forced Kings up to 3 moves, 200,000 positions each). `node scripts/analysis-curve-fit.mjs` fits k
+by maximum likelihood (draws 1/2, positions where the search sees a King left out), on half of the games (split by a
+hash of the seed), checks it on the other half, and bootstraps over games for the error bars. 64 minutes on 4 CPUs.
+
+**Which games: players of equal strength.** The data has three pairings, and the curve depends on them far more than on
+anything else:
+
+| Pairing | Games | Positions | k (95 %) |
+|---|---|---|---|
+| strong (depth 5 against depth 5) | 1,241 | 29,998 | 0.0130 (0.0120-0.0144) |
+| noisy (depth 3-4 with a softmax temperature, both sides) | 1,957 | 54,935 | 0.0078 (0.0070-0.0083) |
+| mixed (depth 5 against a noisy bot) | 802 | 14,997 | 0.050 (0.039-0.074) |
+
+In the mixed games the result mostly says which side was the strong bot, which the position does not show; they make
+the curve far too steep for "two equal players" and are left out. The fit uses the strong and noisy games together
+(3,198 games, 84,933 positions): **k = 0.0091 (95 %: 0.0085-0.0096)**; on the checking half log-loss 0.6043 against
+0.6126 with the old k (coin flip 0.6931). The strong games alone give 0.0130, close to the old 0.0136 (which came from
+games between equal bots at depth 4-5): stronger players convert an advantage more reliably, so the right curve for a
+game depends on how well its players play. The page does not know that; 0.0091 is a middle value for bots between
+about depth 3 and depth 5, and it is less confident than before.
+
+Checking half (43,039 positions; k = 0.0087 fitted on the other half):
+
+| Score (side to move) | Positions | Actual result ± 95 % | New estimate | Old estimate (k = 0.0136) |
+|---|---|---|---|---|
+| below −400 | 8 | 0.0 % | 2.2 % | 1.0 % |
+| −400..−250 | 1,211 | 5.4 ± 1.3 % | 7.7 % | 2.1 % |
+| −250..−150 | 1,447 | 13.7 ± 1.8 % | 14.1 % | 5.8 % |
+| −150..−75 | 2,234 | 17.0 ± 1.6 % | 28.9 % | 19.9 % |
+| −75..−25 | 3,579 | 29.4 ± 1.5 % | 39.9 % | 34.6 % |
+| −25..25 | 20,096 | 47.1 ± 0.7 % | 50.5 % | 50.8 % |
+| 25..75 | 6,199 | 60.0 ± 1.2 % | 59.9 % | 65.0 % |
+| 75..150 | 3,342 | 72.7 ± 1.5 % | 70.9 % | 79.8 % |
+| 150..250 | 2,583 | 81.5 ± 1.5 % | 85.9 % | 94.2 % |
+| 250..400 | 2,312 | 92.3 ± 1.1 % | 92.5 % | 98.0 % |
+| above 400 | 28 | 96.4 ± 6.9 % | 97.6 % | 99.0 % |
+
+The new curve fits the positive side well; the old one was clearly too confident above +75 (94 % shown, 82 % won). On
+the negative side both are too high: see "Lean against the side to move" below.
+
+**Phases** (disks in hand, both players together; Classic starts with 32 and they only go down): opening 24-32,
+middlegame 15-23, endgame 0-14.
+
+| Phase | Positions | Games | k (95 %) | Positions within ±25 points | Log-loss, own k | Log-loss, common k | Side to move's chance at score 0 (curve with a constant) |
+|---|---|---|---|---|---|---|---|
+| Opening | 19,551 | 3,198 | 0.0186 (0.0146-0.0232) | 94 % | 0.6847 | 0.6868 | 48 % |
+| Middlegame | 53,692 | 3,196 | 0.0096 (0.0090-0.0103) | 37 % | 0.5999 | 0.6000 | 45 % |
+| Endgame | 11,690 | 1,284 | 0.0079 (0.0073-0.0087) | 11 % | 0.5102 | 0.5126 | 41 % |
+
+Within one pairing middlegame and endgame do not differ (strong 0.0127 and 0.0148, noisy 0.0079 and 0.0075, error bars
+overlapping): their difference above comes from the mix (endgames are mostly noisy games, which last longer). The
+opening is steeper in both pairings (strong 0.022, noisy 0.016), but 94 % of opening positions score within ±25 points,
+where any curve says about 50 %, and a separate curve would improve the opening's log-loss by 0.002. **So one curve.**
+A separate opening curve would change what the page shows in a few percent of opening positions, by up to about
+10 points.
+
+**Lean against the side to move.** With a constant term the fit gives the side to move only 47 % at score 0 (45 % in
+the middlegame, 41 % in the endgame), from Red's view almost none (+0.05): it is the side to move,
+not the first move. The mean of two depths (see "Odd and even depths") does not cancel it completely, and the
+symmetric curve cannot show it, which is why the negative side of the table is too high. The curve stays symmetric
+(both players' chances add up to 100 % and an equal score is 50 %, as `test/analysis-curve.test.js` checks). A later
+correction could subtract about 15-20 points (more in the endgame) from the side to move's score before the curve;
+not done here.
+
+**Depth.** The page usually reaches depth 6-7 after a few seconds. A depth-6 run (the mean of depths 5 and 6) on the
+same held-out games was cut short by a restart of the machine after 231 games (25 minutes per 100 games on 4 CPUs).
+On the same 177 equal-strength games: depth 6 k = 0.0089 (95 %: 0.0071-0.0112), depth 5 k = 0.0091 (0.0072-0.0114).
+No flattening is visible at this size (the first fit saw 0.0185 at depth 4 against 0.0136 at depth 5), so the depth-5
+curve is used as it is; a longer depth-6 run would settle it.
+
+**What the new curve changes on the page:** every percentage shown (lower for the side ahead: +100 points is now 71 %,
+was 80 %; +250 is 91 %, was 97 %), and the rule for showing a second or third line (at least 10 % estimated chance)
+now lets through lines down to about −240 points (was about −160) below even. The playing levels are unchanged.
+
+Limits: as before, computer self-play; the right steepness depends on the players' strength (above); human players
+make other mistakes; scores beyond ±400 are rare.
+
+#### The first fit (December 2026, superseded)
 `npm run analysis:calibrate` (scripts/analysis-calibrate.mjs): the stored Classic self-play games in `data/selfplay/`
 (DATA.md) that ended with a King or a repetition draw (1/2), every 3rd (depth 4) or 6th position after the random opening, scored with
 the analysis search (`estimateScore` at the depth given; positions where the search already sees a forced King are
@@ -156,7 +242,7 @@ Fits (k on all positions; the table is the checking half, with k from the fittin
 
 The curve gets flatter with depth (deeper scores are larger for the same chance). In middlegame positions the page
 reaches depth 5-6 after 5 s and 6-7 after 20 s (measured on this machine, three lines or one alike), so it uses the
-deepest fit: **k = 0.0136** (depth 5). A depth-6 run did not finish in 100 minutes.
+deepest fit: k = 0.0136 (depth 5). A depth-6 run did not finish in 100 minutes.
 
 Depth 5, checking half (1,933 positions, k = 0.0129 from the fitting half):
 
@@ -195,6 +281,96 @@ program), so "winning chance" means "between two equal players of that strength"
 depth 6-7 and more (in simpler positions much more), where the right curve is flatter still, so late estimates are a
 little too confident; positions with large scores are few. It is labelled "estimate".
 
+## Game review thresholds (suggestions, December 2026)
+Suggestions for stage 3 (the game review); nothing of this is in the page. Same data as "Calibration" above (3,198
+held-out games between equal bots, every position scored at depth 5, proofs up to 3 moves), with the refitted curve.
+
+**Lichess's scale.** Lichess (source: `lila`, `modules/tree/src/main/Advice.scala`, with `WinPercent.winningChances` in
+`scalachess`, read December 2026) computes "winning chances" on a **−1 to +1 scale**, 2 / (1 + exp(−0.00368208 · cp)) − 1,
+and marks a move whose drop on that scale is at least 0.3 as a Blunder, 0.2 a Mistake, 0.1 an Inaccuracy. On a 0-100 %
+scale of winning chance (what our estimate shows) that is **15, 10 and 5 percentage points**, half of "30, 20, 10".
+Moves into or out of a forced mate are judged separately there ("Checkmate is now unavoidable", "Lost forced
+checkmate sequence"), not on the percentage scale.
+
+**How a move is measured here.** For every move after the random opening that does not end the game: the mover's
+estimated chance before the move (the curve at the score of the position before) minus the mover's chance after it
+(100 % minus the curve at the score of the position after, from the opponent's side), in percentage points. A
+search-found King counts as 99 % / 1 % (as on the page). **Proved forced-King events**, kept apart: "allowed a forced
+King" (after the move the opponent can force a King within 3 moves, proved, and the mover was not already proved
+lost) and "missed a forced King" (the mover could force one, proved, and after the move the opponent is no longer
+proved lost). 100,947 moves; for 4 of them a proof ran out of budget.
+
+Lichess thresholds on our curve (15 / 10 / 5 points); per game = both players together:
+
+| Moves of | Moves | Blunders per 100 moves (per game) | Mistakes | Inaccuracies | Mover lost the game after: blunder / mistake / inaccuracy / no label | Labels on a proved forced-King move (B / M / I) |
+|---|---|---|---|---|---|---|
+| All | 100,947 | 15.8 (4.97) | 7.1 (2.25) | 11.5 (3.62) | 61 % / 55 % / 53 % / 48 % | 5 % / 3 % / 6 % |
+| Opening | 19,553 | 0.5 (0.03) | 1.2 (0.07) | 4.6 (0.28) | 70 % / 59 % / 57 % / 49 % | 2 % / 0 % / 0 % |
+| Middlegame | 62,572 | 18.2 (3.57) | 9.5 (1.86) | 14.8 (2.90) | 61 % / 55 % / 52 % / 47 % | 4 % / 1 % / 4 % |
+| Endgame | 18,822 | 23.3 (1.37) | 5.5 (0.32) | 7.4 (0.44) | 60 % / 55 % / 58 % / 48 % | 7 % / 11 % / 25 % |
+| Strong games only | 36,207 | 4.3 (1.26) | 3.7 (1.07) | 6.9 (2.03) | 82 % / 69 % / 58 % / 48 % | 0 % / 0 % / 0 % |
+| Noisy games only | 64,740 | 22.2 (7.33) | 9.1 (3.01) | 14.0 (4.62) | 59 % / 52 % / 51 % / 47 % | 6 % / 3 % / 7 % |
+
+Proposed (35 / 25 / 15 points):
+
+| Moves of | Moves | Blunders per 100 moves (per game) | Mistakes | Inaccuracies | Mover lost the game after: blunder / mistake / inaccuracy / no label | Labels on a proved forced-King move (B / M / I) |
+|---|---|---|---|---|---|---|
+| All | 100,947 | 2.6 (0.82) | 3.7 (1.17) | 9.4 (2.98) | 67 % / 61 % / 59 % / 49 % | 16 % / 6 % / 2 % |
+| Opening | 19,553 | 0.0 (0.00) | 0.0 (0.00) | 0.5 (0.03) | 67 % / 86 % / 69 % / 50 % | 22 % / 0 % / 0 % |
+| Middlegame | 62,572 | 2.4 (0.46) | 4.0 (0.79) | 11.8 (2.31) | 67 % / 62 % / 60 % / 48 % | 16 % / 6 % / 1 % |
+| Endgame | 18,822 | 6.1 (0.36) | 6.4 (0.38) | 10.9 (0.64) | 66 % / 60 % / 57 % / 49 % | 15 % / 5 % / 4 % |
+| Strong games only | 36,207 | 0.2 (0.05) | 0.8 (0.23) | 3.4 (0.98) | 66 % / 84 % / 83 % / 49 % | 0 % / 0 % / 0 % |
+| Noisy games only | 64,740 | 4.0 (1.32) | 5.3 (1.77) | 12.8 (4.25) | 67 % / 59 % / 56 % / 49 % | 16 % / 6 % / 2 % |
+
+Threshold sets compared (all 100,947 moves):
+
+| Thresholds (percentage points) | Blunders per 100 moves | Mistakes | Inaccuracies | Labels per game | Labels per game, strong games | Lost after B / M / I / no label | Proved forced-King moves that get a label |
+|---|---|---|---|---|---|---|---|
+| 15 / 10 / 5 (Lichess) | 15.8 | 7.1 | 11.5 | 10.8 | 4.4 | 61 % / 55 % / 53 % / 48 % | 84 % |
+| 30 / 20 / 10 (Lichess read literally) | 4.0 | 6.1 | 12.8 | 7.2 | 2.3 | 65 % / 61 % / 57 % / 48 % | 50 % |
+| **35 / 25 / 15 (proposed)** | 2.6 | 3.7 | 9.4 | 5.0 | 1.3 | 67 % / 61 % / 59 % / 49 % | 41 % |
+| 40 / 30 / 20 | 1.7 | 2.3 | 6.1 | 3.2 | 0.6 | 68 % / 62 % / 61 % / 49 % | 37 % |
+
+Proved forced-King events: "allowed" 1.5 per 100 moves (0.47 per game; middlegame 1.2, endgame 4.0 per 100 moves,
+opening almost never), "missed" 0.5 per 100 moves (0.16 per game). After an "allowed" move the mover lost 93 % of the
+games (the opponent, often a noisy bot, does not always find the King): **a better sign of a lost game than any
+percentage label** (Lichess thresholds: 61 % after a "blunder"). Between the strong bots (depth 5) both events almost
+never happen (they see 3-move Kings themselves).
+
+**What this shows.**
+- **The Lichess thresholds flag far too many moves**: about 16 "blunders" per 100 moves, 5 per game, 11 labels per game
+  in all; even between the strong bots 4.4 labels per game. A labelled move is only a little more often followed by a
+  loss (61 % against 48 % for an unlabelled move). The reason: our estimate moves much more from move to move than
+  Stockfish's in chess (the median drop is 1.9 points, but a tenth of all moves drop 20 points or more), especially in
+  the endgame (23 "blunders" per 100 endgame moves), where scores are large.
+- **Read literally (30 / 20 / 10)** the Lichess numbers still give 7 labels per game, 13 inaccuracies per 100 moves.
+- **Proved forced Kings must stay their own category.** With the Lichess thresholds 84 % of them also get a label
+  (often only "inaccuracy" in the endgame, where the position was already bad on the scale); with the proposed ones only
+  41 %. In both cases the label understates them.
+
+**Target rates (my choice, to confirm):** in games between equal players of this kind, about 2-3 blunders, 3-4
+mistakes and 8-10 inaccuracies per 100 moves, so that a review of a 32-move game marks about 5 moves in all (one of
+them a blunder), and close to none in games between strong players; each label must be followed by a loss clearly more
+often than an unlabelled move, more often for the worse label.
+
+**Proposed thresholds: Blunder 35, Mistake 25, Inaccuracy 15 percentage points** (0.70, 0.50 and 0.30 on Lichess's
+−1 to +1 scale, a bit more than twice Lichess's). They give 2.6 / 3.7 / 9.4 per 100 moves (5.0 labels per game, 1.3
+in the strong games), and the mover lost 67 % / 61 % / 59 % of the games after the label against 49 % without one.
+Opening moves are almost never labelled (scores there stay small), endgame moves about twice as often as middlegame
+moves.
+
+**Proposed rules for the review:**
+1. A move that **allowed a proved forced King** ("allowed a forced King in n") or **missed one** ("missed a forced win
+   in n") gets that mark, not a percentage label, and it is listed first. Proofs as on the board (up to 6 moves).
+2. Every other move: the drop in estimated chance, with the thresholds above.
+3. No label when the mover was already proved lost before the move (there was nothing left to lose; on Lichess's scale
+   such moves rarely count either, the chance being near zero already).
+4. To check once the review exists: the rates on real (human) games, and whether the endgame needs higher thresholds
+   than the middlegame. The drops depend on the curve: if k changes, these thresholds must be measured again.
+
+Limits: bot games only (humans make other mistakes, and the noisy bot's errors are random); proofs only up to 3 moves
+here (the review would look further, so it would find more "allowed" and "missed" events); one search depth (5).
+
 ## Tests
 - `test/analysis-tree.test.js`: tree operations (add, branch, promote, delete, navigate), position keys, positions
   without legal moves, the session interface, `playLine`, the fair-play guard.
@@ -204,6 +380,8 @@ little too confident; positions with large scores are few. It is labelled "estim
   lost position and silence when nothing is proved; Marathon never proved; the estimate (monotonic, antisymmetric,
   never certain) and its averaged score; the time limit; worker messages (replace, pause, resume, stop); the cache;
   the settings.
+- `test/analysis-curve.test.js`: the refitted estimate curve: 50 % at equal evaluation, increasing, both sides add up to
+  100 %, the fitted steepness.
 - `test/analysis-guard.test.js`: the guard in the page code.
 - Browser tests (`npm run test:e2e`, `npm run test:e2e:mobile`): a loaded game, stepping, a variation, engine lines and
   arrows, a line's moves played into the tree, Stop, Lines and Show arrows, a Marathon game with the engine disabled,
@@ -212,4 +390,5 @@ little too confident; positions with large scores are few. It is labelled "estim
 
 ## Next: game review (stage 3)
 A pass over a finished game with the same proof search, marking each move that allowed a forced King ("allowed a
-forced King in n") or missed one ("missed a forced win in n"), with the line, on the analysis board.
+forced King in n") or missed one ("missed a forced win in n"), with the line, on the analysis board. Suggested
+thresholds for the percentage labels: "Game review thresholds (suggestions)" above.
