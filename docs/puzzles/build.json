@@ -128,7 +128,29 @@
    "perGame": 1103,
    "duplicate": 561
   },
-  "left": 50742
+  "left": 50742,
+  "byType": {
+   "win": {
+    "read": 68375,
+    "trivial": 3039,
+    "shipped": 150,
+    "lastStep": 2561,
+    "sameId": 65,
+    "sameLine": 18993,
+    "perGame": 321,
+    "duplicate": 520,
+    "left": 42726
+   },
+   "defend": {
+    "read": 9820,
+    "shipped": 150,
+    "sameId": 28,
+    "perGame": 782,
+    "sameLine": 803,
+    "duplicate": 41,
+    "left": 8016
+   }
+  }
  },
  "pool": {
   "easy": {
@@ -147,38 +169,84 @@
  "referenceRejected": [
   {
    "id": "502c531e07",
+   "type": "defend",
+   "band": "easy",
    "why": "reference: a position with no legal move was reached"
   },
   {
    "id": "18769c87dc",
+   "type": "defend",
+   "band": "easy",
    "why": "reference: a position with no legal move was reached"
   },
   {
    "id": "1f3bcf7c6e",
+   "type": "defend",
+   "band": "easy",
    "why": "reference: a position with no legal move was reached"
   },
   {
    "id": "bb27dd362a",
+   "type": "defend",
+   "band": "medium",
    "why": "reference: a position with no legal move was reached"
   },
   {
    "id": "20c2e1ee5e",
+   "type": "win",
+   "band": "hard",
    "why": "reference: a position with no legal move was reached"
   },
   {
    "id": "6c653e5af0",
+   "type": "defend",
+   "band": "hard",
    "why": "reference: a position with no legal move was reached"
   },
   {
    "id": "a54cb97aca",
+   "type": "defend",
+   "band": "hard",
    "why": "reference: a position with no legal move was reached"
   }
  ],
+ "accepted": {
+  "easy win": {
+   "kept": 50,
+   "new": 450,
+   "pool": 19939
+  },
+  "easy defend": {
+   "kept": 50,
+   "new": 450,
+   "pool": 5030
+  },
+  "medium win": {
+   "kept": 50,
+   "new": 450,
+   "pool": 5096
+  },
+  "medium defend": {
+   "kept": 50,
+   "new": 450,
+   "pool": 1940
+  },
+  "hard win": {
+   "kept": 50,
+   "new": 450,
+   "pool": 17691
+  },
+  "hard defend": {
+   "kept": 50,
+   "new": 450,
+   "pool": 1046
+  }
+ },
  "shipped": {
   "count": 3000,
   "kept": 300,
   "bytes": 1256909,
-  "gzipBytes": 248526,
+  "gzipBytes": 248530,
   "byBandKind": {
    "easy win1": 17,
    "easy defend2": 157,

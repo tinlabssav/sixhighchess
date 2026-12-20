@@ -202,21 +202,27 @@ export async function readCandidates(mined = []) {
  */
 export function filterCandidates(all, { kept = [], blocklist = new Set(), perGame = 2 } = {}) {
   const drop = { sameId: 0, blocked: 0, shipped: 0, trivial: 0, lastStep: 0, stuck: 0, sameLine: 0, perGame: 0, duplicate: 0 };
+  const byType = { win: { read: 0 }, defend: { read: 0 } }; // the same counts per type
+  for (const c of all) byType[c.type].read++;
+  const count = (reason, c, k = 1) => {
+    drop[reason] += k;
+    byType[c.type][reason] = (byType[c.type][reason] || 0) + k;
+  };
   const keptIds = new Set(kept.map((p) => p.id));
   const seenIds = new Set();
   let list = [];
   for (const c of all) {
     c.id = puzzleId(c.config, c.moves);
     if (seenIds.has(c.id)) {
-      drop.sameId++;
+      count('sameId', c);
       continue;
     }
     seenIds.add(c.id);
-    if (blocklist.has(c.id)) drop.blocked++;
-    else if (keptIds.has(c.id)) drop.shipped++;
-    else if (c.type === 'win' && c.n === 1) drop.trivial++;
-    else if (c.type === 'win' && c.steps[c.steps.length - 1] !== 1) drop.lastStep++;
-    else if (c.legal === 0) drop.stuck++;
+    if (blocklist.has(c.id)) count('blocked', c);
+    else if (keptIds.has(c.id)) count('shipped', c);
+    else if (c.type === 'win' && c.n === 1) count('trivial', c);
+    else if (c.type === 'win' && c.steps[c.steps.length - 1] !== 1) count('lastStep', c);
+    else if (c.legal === 0) count('stuck', c);
     else list.push(c);
   }
   // one forced sequence gives one puzzle: drop a candidate whose position lies on an earlier one's main line
@@ -243,12 +249,12 @@ export function filterCandidates(all, { kept = [], blocklist = new Set(), perGam
         const prefix = (a.moves ? a.moves.split(' ') : []).concat(a.line);
         return moves.length > prefix.length - a.line.length && moves.length <= prefix.length && moves.every((m, i) => m === prefix[i]);
       });
-      if (onLine) drop.sameLine++;
+      if (onLine) count('sameLine', c);
       else mine.push(c);
     }
     mine.sort((a, b) => (b.mistake === true) - (a.mistake === true) || lengthOf(b) - lengthOf(a) || (a.id < b.id ? -1 : 1));
     const room = Math.max(0, perGame - (keptPerGame.get(game) || 0));
-    drop.perGame += Math.max(0, mine.length - room);
+    for (const c of mine.slice(room)) count('perGame', c);
     list.push(...mine.slice(0, room));
   }
   // duplicates up to the 16 symmetries, against the kept puzzles too
@@ -258,14 +264,15 @@ export function filterCandidates(all, { kept = [], blocklist = new Set(), perGam
   for (const c of list) {
     const k = puzzleSymmetryKey(puzzleState(c));
     if (seen.has(k)) {
-      drop.duplicate++;
+      count('duplicate', c);
       continue;
     }
     seen.add(k);
     c._sym = k;
     out.push(c);
   }
-  return { candidates: out, drop };
+  for (const c of out) byType[c.type].left = (byType[c.type].left || 0) + 1;
+  return { candidates: out, drop, byType };
 }
 
 /** The shipped form of a puzzle. */
@@ -427,9 +434,9 @@ if (isMainThread && isMain(import.meta.url)) {
   // 2-3. candidates
   const { all, funnel } = await readCandidates(mined);
   report.mining = funnel;
-  const { candidates, drop } = filterCandidates(all, { kept, blocklist, perGame });
+  const { candidates, drop, byType } = filterCandidates(all, { kept, blocklist, perGame });
   log(`${all.length} candidates read; dropped ${JSON.stringify(drop)}; ${candidates.length} left\n`);
-  report.candidates = { read: all.length, dropped: drop, left: candidates.length };
+  report.candidates = { read: all.length, dropped: drop, left: candidates.length, byType };
   for (const c of candidates) c._pattern = puzzlePattern(c);
   for (const p of kept) {
     p._pattern = puzzlePattern(p);
@@ -488,7 +495,15 @@ if (isMainThread && isMain(import.meta.url)) {
       log(`  ${c.id} failed the reference check (${refOf(c.id)}); replaced\n`);
     }
   }
-  report.referenceRejected = [...rejected].map((id) => ({ id, why: refOf(id) }));
+  const candById = new Map(candidates.map((c) => [c.id, c]));
+  report.referenceRejected = [...rejected].map((id) => ({ id, type: candById.get(id).type, band: candById.get(id).band, why: refOf(id) }));
+  report.accepted = {};
+  for (const band of PUZZLE_BANDS) {
+    for (const type of ['win', 'defend']) {
+      const here = chosen.filter((c) => c.band === band && c.type === type);
+      report.accepted[`${band} ${type}`] = { kept: here.filter((c) => c.shipped).length, new: here.filter((c) => !c.shipped).length, pool: pool[band][type] };
+    }
+  }
 
   // 7. proof size, order, write
   const nodeJobs = chosen.filter((c) => !Number.isFinite(ratings[c.id] && ratings[c.id].nodes)).map((c) => ({ kind: 'nodes', p: jobPuzzle(c) }));
