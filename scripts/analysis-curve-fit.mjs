@@ -2,6 +2,7 @@
 // and "Game review thresholds (suggestions)"). Not part of npm test.
 //
 //   node scripts/analysis-curve-fit.mjs --scores scores.jsonl.gz [--k K] [--boot 200] [--json out.json]
+//        [--pairings strong,noisy] [--extra '40/28/18;...'] (more threshold sets: blunder/mistake/inaccuracy)
 //
 // Input: scripts/analysis-review-data.mjs output (held-out games, every position scored at the analysis depth).
 // Curve: P = 1 / (1 + exp(-k s)), s = estimate score from the side to move, positions where the search sees no King;
@@ -123,11 +124,14 @@ function calibrationTable(data, f) {
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
-  const games = zlib.gunzipSync(fs.readFileSync(arg('scores'))).toString('utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  let games = zlib.gunzipSync(fs.readFileSync(arg('scores'))).toString('utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
   const B = Number(arg('boot', 200));
   const rand = createRng(777);
   const half = (seed) => crypto.createHash('sha256').update(`half:${seed}`).digest()[0] & 1;
+  // --pairings strong,noisy: only these bot:games pairings (curve and review alike). Default: all.
+  const keepP = arg('pairings', null);
   const data = [];
+  if (keepP) games = games.filter((g) => keepP.split(',').includes(g.pairing));
   for (const g of games) {
     for (const p of g.pos) {
       if (p.m || p.s === null) continue;
@@ -156,7 +160,17 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
     r.lossOwn = logLoss(d, (s) => sig(r.k * s));
     r.lossCommon = logLoss(d, (s) => sig(out.all.k * s));
     r.table = calibrationTable(d, (s) => sig(out.all.k * s));
+    r.kc = fitKC(d); // with a constant term: c < 0 means the side to move wins less than half at score 0
+    r.within25 = d.filter((x) => Math.abs(x.s) < 25).length / d.length;
     out.phases[ph] = r;
+  }
+  out.phaseByPairing = {};
+  for (const pr of ['strong', 'noisy', 'mixed']) {
+    out.phaseByPairing[pr] = {};
+    for (const ph of PHASES) {
+      const d = data.filter((x) => x.phase === ph && x.pairing === pr);
+      if (d.length > 200) out.phaseByPairing[pr][ph] = kWithCI(d, Math.min(B, 100), rand);
+    }
   }
   out.pairings = {};
   for (const pr of ['strong', 'noisy', 'mixed']) out.pairings[pr] = kWithCI(data.filter((x) => x.pairing === pr), Math.min(B, 100), rand);
