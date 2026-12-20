@@ -8,9 +8,14 @@ the puzzle task (pull request "Puzzles: miner, proof solver and a Puzzles screen
   progress. `src/puzzle-session.js`: one puzzle on the board, with the session interface the page uses.
 - `scripts/puzzles-mine.mjs` (`npm run puzzles:mine`), `scripts/puzzles-build.mjs` (`npm run puzzles:build`),
   `scripts/puzzles-verify.mjs` (`npm run puzzles:verify`).
+- `scripts/puzzles-mine-shards.mjs`: the resumable miner for the large self-play runs on the data branch (December 2026,
+  second set); `scripts/puzzles-mined.mjs` reads its output.
+- `scripts/puzzle-reference.mjs`: the independent reference check (written separately from `src/solver.js`).
 - `puzzles/classic.json`: the shipped puzzles. `puzzles/blocklist.json`: ids to leave out.
-- `data/puzzles/`: the mined candidates (`<run>.jsonl.gz`), the games each round looked at (`<run>.games.txt`) and the
-  cached difficulty ratings (`ratings.json`).
+- `data/puzzles/`: the mined candidates of the first set (`<run>.jsonl.gz`), the games each round looked at
+  (`<run>.games.txt`), the cached difficulty ratings and proof sizes (`ratings.json`) and reference results
+  (`reference.json`). The second set's candidates are on the data branch `data/puzzles-mine-2` (below).
+- `docs/puzzles/build.json` (the last build's funnel and counts) and `docs/puzzles/verify.json` (the last full check).
 
 ## What counts as a puzzle
 - **Win** ("build a King in N"): the side to move builds a King with its own colour on top within N of its own moves
@@ -61,7 +66,8 @@ lines run into repetition draws.
 Speed: about 300 positions per millisecond with history, 600 without (Node 22, one core).
 
 ## How puzzles are mined (`npm run puzzles:mine`)
-For each stored Classic game, the last 24 positions before the end are examined:
+For each stored Classic game, the last 24 positions before the end are examined (the second set: see "Mining the large
+self-play runs" below for its window and budget):
 1. a win in N ≤ 4 for the side to move, without history first (fast), stopping at the first step with two winning
    moves; budget 400 000 positions per question (positions over budget are skipped);
 2. if there is none, a defence (deepening one opponent move at a time, so positions with several safe moves are
@@ -71,27 +77,88 @@ For each stored Classic game, the last 24 positions before the end are examined:
    `data/puzzles/<run>.jsonl`.
 
 Rounds skip games an earlier round looked at (`<run>.games.txt`). Options: `--minutes`, `--games`, `--threads`,
-`--window`, `--nodes`, `--files`.
+`--window`, `--nodes`, `--files`. Each candidate records `nodes`, the positions the solver needed for its proof without
+history (since the second set).
+
+### Mining the large self-play runs (`scripts/puzzles-mine-shards.mjs`)
+The four Classic runs of CALIBRATION.md round 7 (about 120,000 games, on the data branch `data/selfplay-cloud-1`:
+folders `selfplay-cloud-1` and `selfplay-cloud-2`, 30 shards of 1000 games each, and `selfplay-laptop2`,
+`selfplay-laptop3`, one file of 30,000 each; their READMEs say how they were made and checked) are mined with the same
+proof work per game (`mineGame`), by a wrapper made for long cloud runs:
+- **Resumable.** Progress is kept per source shard, in `<out>/<folder>/<shard>.mined.jsonl.gz`: gzip members appended
+  as the run goes on, each holding candidates followed by one `{"game": id, "stats": {...}}` line per game. A game
+  counts as done only when its line is there, so a stopped run loses at most its last minute; a restart with the same
+  `--out` goes on from there.
+- **Even coverage.** One game from each folder in turn, and within a folder one from each shard in turn, so a run
+  stopped early has looked at every folder alike.
+- **Pushed to a data branch.** With `--push` the output folder is committed and pushed every 20 minutes. It must be a
+  `data/...` branch (the script refuses main); the second set's is `data/puzzles-mine-2` (folders `mine2`, `mine2-deep`).
+- **Funnel.** `--report` counts games, positions, candidates and why positions were dropped, per folder.
+
+Two passes, because the positions far from the end cost most of the time and give mostly defences:
+- pass A (`mine2`): the last 8 positions of every game (`--window 8`), all 120,000 games;
+- pass B (`mine2-deep`): positions 9 to 16 before the end (`--window 16 --skip 8`), as many games as time allowed.
+Both with `--nodes 100000` (100,000 positions per question, 200,000 for the check with history: a quarter of the first
+set's budget, about half the time for 13 % fewer candidates in a test on 20 games) and a unique last step required.
+
+To continue or re-run (in a cloud session; the README on the data branch has the same):
+
+    git fetch origin data/selfplay-cloud-1 && mkdir -p /tmp/sp && git archive FETCH_HEAD data/selfplay-cloud-1 \
+      data/selfplay-cloud-2 data/selfplay-laptop2 data/selfplay-laptop3 | tar -x -C /tmp/sp
+    git worktree add ../mine-data data/puzzles-mine-2      (a checkout of the data branch)
+    node scripts/puzzles-mine-shards.mjs --dirs /tmp/sp/data/selfplay-cloud-1,/tmp/sp/data/selfplay-cloud-2,/tmp/sp/data/selfplay-laptop2,/tmp/sp/data/selfplay-laptop3 \
+      --out ../mine-data/mine2 --window 8 --nodes 100000 --threads 3 --push
+    (pass B: --out ../mine-data/mine2-deep --window 16 --skip 8)
+    node scripts/puzzles-mine-shards.mjs --out ../mine-data/mine2 --report
 
 ## How puzzles are shipped (`npm run puzzles:build`)
-1. Read every candidate; drop the ids in `puzzles/blocklist.json`.
-2. Drop wins whose last step has more than one King move (`--any-last` keeps them).
-3. One forced sequence gives one puzzle: a candidate lying on the main line of an earlier candidate of the same game
-   is dropped; at most 2 puzzles per game (`--per-game`), preferring those after a mistake, then the longer ones.
-4. Remove duplicates up to symmetry (preferring the one after a mistake).
-5. Rate the difficulty (below); cached in `data/puzzles/ratings.json`. Rating is quick (all 3811 candidates of the first
-   batch took under a minute on 4 threads: the lower levels search only 1, 2 or 4 moves deep); `--rate-max N` rates
-   only N of them, the same number from each type and length.
-6. Bands and order (below), choose `--target` puzzles (default 300): a third per band, alternating the two types
-   within a band as far as the data allows, and within a type taking the lengths in turn (N = 1, 2, 3, ... or
-   M = 2, 4, 6, ...), those after a mistake first.
-7. Write `puzzles/classic.json`.
+Since the second set (December 2026):
 
-Then `node build.mjs` copies the file to `dist/puzzles/classic.json` and embeds the easiest puzzles of each band in
+    npm run puzzles:build -- --mined ../mine-data/mine2,../mine-data/mine2-deep --threads 4
+
+1. **Shipped puzzles are kept.** Every puzzle already in `puzzles/classic.json` stays exactly as it is (id, moves,
+   line, type, N or M, side, band, level), so saved progress, links and leaderboard entries stay valid. Only one that
+   the reference check (below) proves wrong is left out, and its id is added to `puzzles/blocklist.json` with the
+   reason (`reasons`). `test/fixtures/puzzle-ids-2026-12-18.json` lists the first set's ids; a test fails if one of them
+   disappears without being blocked.
+2. **Candidates**: every `data/puzzles/*.jsonl.gz` and the `--mined` folders. Dropped: blocked ids; wins in one (the
+   best move is a King at once: trivial; the 17 of the first set stay); wins whose last step has two King moves;
+   positions with no legal move. One forced sequence gives one candidate (a candidate on an earlier one's main line is
+   dropped), at most `--per-game` (2) per stored game, kept puzzles counted, preferring those after a mistake, then
+   the longer ones.
+3. **Duplicates up to symmetry**: the board has 16 symmetries that keep the rules: the 8 rotations and reflections
+   (test/solver.test.js) and swapping the colours, with the other side to move (test/puzzle-symmetry.test.js plays the
+   same moves from a game Red starts and from one White starts and gets exactly the colour-swapped game: legal moves,
+   Ko, results). `puzzleSymmetryKey` is the smallest of the 16 images; one puzzle per key, kept puzzles included.
+4. **Difficulty** (below), cached in `data/puzzles/ratings.json`; `--rate-only` stops here.
+5. **Choice per band**, up to `--per-band` (1000) puzzles, kept ones included: half win and half defend as far as the
+   data allows (the other type fills up). Within a type, the candidates are grouped by length, side to move, game phase
+   (puzzle ply under 20, 20-29, 30-39, 40 and more) and the piece that makes the first solving move (a placement or a
+   tower of height 1-5), and the groups are taken in turn (in a group: after a mistake first, then by id), so the set
+   spreads over all of them.
+   **Solution pattern limit**: at most `--per-pattern` (3) puzzles with the same pattern (`puzzlePattern`): for a win,
+   N and, for each of the solver's moves, the height of the tower it starts from, the disks moved, whether it lands on
+   an own or an opponent's tower, and the height it makes (e.g. `w2:31o2,22s6`); for a defence, M, the same for the
+   saving move, and the position's towers of height 3 or more with whose colour is on top (e.g. `d4:41s3|o3o4s5`; a
+   defence is one move, so its shape alone puts too many different positions together: with the shape only, Medium
+   and Hard got fewer than 100 defences each).
+6. **Reference check** of every chosen new puzzle (cached in `data/puzzles/reference.json`); a failure is replaced by
+   the next candidate and reported.
+7. **Order** within a band: difficulty score, then `nodes` (the shared solver's proof size without history, from a
+   fresh table: a finer key), then fewer legal moves. Write `puzzles/classic.json` and `docs/puzzles/build.json`
+   (funnel, pool, counts, size).
+
+The first set (300 puzzles) was built with the earlier rules: a target of 300, a third per band, the 8 board
+symmetries only, no pattern limit, wins in one kept when not obvious.
+
+Then `node build.mjs` copies the file to `dist/puzzles/classic.json`, writes one file per band
+(`dist/puzzles/classic-easy.json`, `-medium`, `-hard`), and embeds the easiest puzzles of each band in
 `dist/index.html` (at most 50 KB of JSON, taking one band after another in turn), so the puzzle screen works offline.
-The site asks for `/puzzles/classic.json?v=<first 12 hex digits of the file's SHA-256>`: a new file has a new address,
-so a browser never shows an old file after an update; a page still open from before keeps working with the old
-address.
+The site loads a band's file when that band is first needed (the chosen band when the puzzle screen opens, another
+when the player switches; a `#puzzle/<id>` link to a puzzle not known yet loads all three), as
+`/puzzles/classic-<band>.json?v=<first 12 hex digits of its SHA-256>`: a new file has a new address, so a browser never
+shows an old file after an update. The whole file stays at `/puzzles/classic.json` (a page still open from before asks
+for it, and the Worker bundles it to check results; ARCHITECTURE.md).
 
 ### Stored form (`puzzles/classic.json`, version 1)
 `{v: 1, solver: 1, mode: "basic", built, count, puzzles: [...]}`, one puzzle per line:
@@ -105,6 +172,7 @@ address.
 | `line` | the main solution in FORMAT.md notation: the solver's moves and the defender's best replies (defend: the saving move) |
 | `band`, `rank` | `easy` / `medium` / `hard`, and the order within the band (0 = easiest) |
 | `level` | the lowest bot level that solved it (0 Beginner … 3 Hard, 4 none) |
+| `nodes` | positions the shared solver visits to prove it without history (fresh table): the finer order within a band |
 | `config` | `{size, firstPlayer, drawOnThreefold}` of the game |
 | `moves` | the game's moves from the start up to the puzzle position, space-separated (FORMAT.md notation) |
 | `source` | stored game id and ply, `<run>/<n>@<ply>` (DATA.md) |
@@ -115,9 +183,41 @@ engine.
 
 ## Verification (`npm run puzzles:verify`)
 Re-proves every puzzle in the file and fails otherwise: the moves replay, the id is the hash, it is not blocked, ids and
-positions (up to symmetry) are unique, and the solver gives the same answer under both kinds of history (the same N or
-M, the same main line, unique steps). `--sample N` checks a random sample (seeded by the date, or `--seed`); CI runs
-20 a day.
+positions (up to the board symmetries) are unique, the stored moves stop exactly at the puzzle position (their number
+is the source ply), a win's line has 2N − 1 plies, and the solver gives the same answer under both kinds of history
+(the same N or M, the same main line, unique steps). Then the **reference check** (next section) must confirm it too.
+`--threads T` runs on several threads; a full run writes `docs/puzzles/verify.json`. `--sample N` checks a random
+sample (seeded by the date, or `--seed`); CI runs 20 a day on 4 threads. `--no-reference` skips the reference check.
+Positions that are the same only up to the colour swap are reported, not failed (the first set may hold such pairs;
+the build never adds one).
+
+`npm test` checks only what is fast: every shipped puzzle's moves replay from the start and stop at the puzzle's ply
+(nothing of the game after it is stored), its side is to move, a win's line has 2N − 1 plies and ends with the
+solver's King on its last ply and not before, a defence is one move; the reference and the solver agree on a fixed
+sample of game positions; the reference confirms three fixed puzzles and rejects wrong claims (a wrong N, a changed
+line, a wrong saving move); the first set's ids are all still shipped (test/puzzle-reference.test.js).
+
+## Independent reference check (`scripts/puzzle-reference.mjs`)
+Why: the miner, the build, the verifier and the page all use `src/solver.js`, so a bug there would be agreed with
+everywhere (the task mentioned an earlier "King in 4" that was really in 5 and had a step with alternatives). The
+reference shares no code with it: no search interface, no move codes, no Ko or repetition logic of its own. It plays
+moves with the engine's public game functions (`legalMoves`, `applyMove`, `formatMove`), exactly as a game is played,
+in a plain exhaustive minimax. Its only speed-ups never change an answer: a memo whose key holds everything the game
+tree depends on (board, side to move, the position before the last move for Ko, and the repetition counts that can
+still matter: no disk leaves the board in Classic, so only earlier positions with the same number of disks can come
+back), playing only moves that make a tower of six or more when looking for a King at once, and trying first the move
+that decided the last node of the same kind.
+
+What it confirms:
+- **Win**: the side to move forces its King within N and not within N − 1; at every one of its turns along the stored
+  line exactly one legal move wins within the moves left, and it is the stored one (the last turn too); every stored
+  reply is legal and a longest defence (after it the solver still needs all its moves); the line ends with the King on
+  its last ply.
+- **Defend**: the side to move has no King of its own at once; after the stored move the opponent has no forced King
+  within 4 of its moves, and that move is not itself a forced King of the defender within 4; every other move loses
+  within 4 opponent moves, and the slowest loss takes exactly M plies.
+A position with no legal move stops it (the puzzle is then not confirmed). It takes about 0.01 s for a short win and
+1 to 40 s for a defence of 8 plies.
 
 ## Difficulty
 Each bot level (Beginner, Easy, Medium, Hard; `src/bot.js`) plays the solver's side with the same budget, 100 000
@@ -127,7 +227,8 @@ least 2 of the 3 seeds, or 4 if none does.
 
 Score = level + 0.75 × (N − 1) for a win, level + 0.5 × (⌈M/2⌉ − 1) for a defence (the player finds one move
 there; the horizon makes it harder, but less than finding several moves). Bands: **Easy** up to 1.5,
-**Medium** up to 3, **Hard** above. Within a band: by score, then fewer legal moves first.
+**Medium** up to 3, **Hard** above. Within a band: by score, then by `nodes` (the solver's proof size: a bigger proof
+tree means more to see), then fewer legal moves first.
 
 ## The page
 "Puzzles" on the front page opens the puzzle screen on the normal board, with the normal move input.
