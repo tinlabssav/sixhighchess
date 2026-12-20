@@ -180,6 +180,14 @@ Puzzles, first batch (December 2026, milestone 12):
   and the decisions to confirm: PUZZLES.md ("Mining log", "Decisions to confirm").
 - Next: review the puzzles with `?review` and block bad ones; more games give more Medium wins (the scarcest kind).
 
+Puzzles, second set (December 2026):
+- Done: the four large Classic self-play runs (120,000 games) mined by a resumable shard miner that pushes its progress
+  to the data branch `data/puzzles-mine-2`; 3000 puzzles shipped (the 300 of the first set unchanged, 2700 new), 500 of
+  each type in each band; an independent reference check (separate code from the solver) confirms every puzzle, old
+  ones included (none failed); duplicates up to 16 symmetries (board and colour swap); at most 3 per solution pattern;
+  the page loads one band's file at a time. Funnel and numbers: PUZZLES.md ("Mining log").
+- Next: review new puzzles with `?review`; more of pass B if more Hard defences are wanted (the thinnest pool).
+
 Open before public launch: rights to the name Six MaKING; Abolition font licence; review of the Privacy Policy and Terms
 of Use (drafts in src/legal.js) and the details in src/site-config.js.
 

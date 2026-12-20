@@ -345,10 +345,75 @@ wins are wins in 3 and 4. Only 19 wins in 1 survived the "not obvious" rule and 
 player's move, measured on every legal first move of every puzzle (10 872 checks): median under 0.1 ms, 99 % under
 19 ms, worst 201 ms (a wrong move in a win in 4), on this container's CPU.
 
+**Second set** (December 2026, this task): mined from the four large Classic self-play runs (about 120,000 games),
+built from those candidates and the unused ones of the first set. Build report: `docs/puzzles/build.json`; full check:
+`docs/puzzles/verify.json`.
+
+Mining funnel (`scripts/puzzles-mine-shards.mjs --report`; a candidate has passed the solver, uniqueness at every step,
+a unique last step for a win, and the same answer with and without Ko and repetition):
+
+| | Pass A (last 8 positions) | Pass B (positions 9-16) |
+|---|---|---|
+| Games scanned | 120,000 (all) | 13,490 |
+| Positions looked at | 960,000 | 107,919 |
+| Over the budget (skipped) | 252,425 | 87,456 |
+| A forced King, but a step with two or more winning moves | 301,839 | 1,229 |
+| An obvious King in one | 9,031 | 0 |
+| A different answer with history (Ko, repetition) | 14,682 | 125 |
+| A position with no legal move met | 25 | 2 |
+| **Candidates** (win / defend) | **65,108** (61,256 / 3,852) | **3,115** (412 / 2,703) |
+| Wall clock | about 4.5 h on 3 threads (7.4 games per second) | about 4.6 h on 1 thread (0.8 games per second) |
+
+Pass A's wins by N: 1: 1,214 (all dropped by the build), 2: 31,146, 3: 25,476, 4: 3,420; defences by M: 2: 716, 4: 826,
+6: 1,723, 8: 587. The
+container restarted once during the run (pass A at 78,209 games); both passes went on from their files, losing at most
+a minute. Pass B was stopped when the pool had enough defences for every band; it can be continued.
+
+Build funnel (78,195 candidates read: 68,223 from this round and 9,972 from the first set's rounds):
+
+| Step | Win | Defend |
+|---|---|---|
+| Read | 68,375 | 9,820 |
+| Already shipped, or mined twice | −215 | −178 |
+| Win in one (trivial) | −3,039 | |
+| Last step with two King moves | −2,561 | |
+| On an earlier candidate's forced line (one per sequence) | −18,993 | −803 |
+| Over 2 per game | −321 | −782 |
+| Duplicate up to the 16 symmetries | −520 | −41 |
+| **Left, rated** | **42,726** | **8,016** |
+
+Pool after rating, by band (win / defend): Easy 19,939 / 5,030, Medium 5,096 / 1,940, Hard 17,691 / 1,046.
+Chosen: 450 new puzzles per band and type (with the 50 kept of each, 500), at most 3 per solution pattern. The
+reference check rejected 7 of the 2,683 new puzzles it checked (6 defend, 1 win: its exhaustive search met a position
+with no legal move, which the shared solver's proof never needed; they were replaced). None of the 300 kept puzzles
+failed it.
+
+Shipped: **3000 puzzles, 500 of each type in each band** (300 of the first set, 2,700 new: 616 from `selfplay-cloud-1`,
+593 from `selfplay-cloud-2`, 606 from `selfplay-laptop2`, 587 from `selfplay-laptop3`, 298 from the first set's games).
+
+| Band | Win | Defend | Lowest solving bot level |
+|---|---|---|---|
+| Easy | 500 (N = 1: 17 of the first set, 2: 255, 3: 228) | 500 (M = 2: 157, 4: 135, 6: 107, 8: 101) | Beginner 971, Easy 29 |
+| Medium | 500 (N = 3: 313, 4: 187) | 500 (M = 4: 205, 6: 175, 8: 120) | Beginner 187, Easy 495, Medium 318 |
+| Hard | 500 (N = 3: 265, 4: 235) | 500 (M = 6: 237, 8: 263) | Easy 40, Medium 528, Hard 402, none 30 |
+
+Variety: Red to move 1,566, White 1,434; puzzle ply under 20: 738, 20-29: 975, 30-39: 738, 40 and more: 549; the first
+solving move is a placement 381 times, a tower of height 1 to 5: 523, 556, 511, 571, 458; 2,248 different solution
+patterns (1,737 occur once; only first-set puzzles exceed 3: 15 wins in one of the same shape and 4 placements); 78
+games give two puzzles, every other game one.
+
+The thinnest pool is Hard defend (1,046 for 450 places), then Medium defend (1,940): more Hard defences need more of
+pass B. No standard was lowered for any band.
+
+Size: `puzzles/classic.json` 1,227 KB (243 KB gzipped); the band files 407, 414 and 406 KB (80 to 82 KB gzipped
+each). The page loads one band at a time; the offline file still embeds 50 KB (190 puzzles). The Worker bundle (which
+imports the whole file to check results) went from 311 KB to 1,439 KB (295 KB gzipped), well under Cloudflare's limits;
+the puzzle results and the leaderboard need no change (they know a puzzle by its id from that file).
+
 ## Decisions to confirm
 These were my choices where the task left room; each is easy to change.
 1. **Last step unique too.** A win whose last move can be made in two ways (two different King moves) is dropped,
-   although the page would accept either. Keeping them (`--any-last`) gives more puzzles, mostly short ones.
+   although the page would accept either. (The second set's build has no option to keep them.)
 2. **"After a mistake" for a defence** means: the bot in the game did not play the saving move. For a win it means the
    previous mover had a move that did not allow the forced King.
 3. **Defence horizon**: the saving move must hold off a forced King for 4 opponent moves, and every other move must
@@ -362,8 +427,15 @@ These were my choices where the task left room; each is easy to change.
    solves it. Bands: Easy ≤ 1.5, Medium ≤ 3, Hard above.
 7. **Offline page**: the embedded 50 KB holds the easiest puzzles of each band (not only Easy ones), so every band
    works offline.
-8. **Symmetry**: the test found the rules symmetric under all 8 rotations and reflections, so mirrored positions count
-   as duplicates.
+8. **Symmetry**: the tests found the rules symmetric under all 8 rotations and reflections and under the colour swap,
+   so all 16 images of a position count as one puzzle (second set; the first set used the 8 board symmetries).
+10. **Second set, size and balance**: 1000 per band, half win and half defend, at most 2 per game and 3 per solution
+   pattern (`--per-band`, `--per-game`, `--per-pattern`). More would be possible for wins (the pool has 40,000), not
+   for Hard defences without more mining.
+11. **No new wins in one**: the task called a one-move King trivial; the 17 of the first set stay (their ids are kept).
+12. **Reference check strictness**: a puzzle whose exhaustive check meets a position with no legal move anywhere is
+   not shipped, even if the solver's proof did not need that position (7 candidates).
+13. **Solution pattern** (the rule for near-duplicates): see "How puzzles are shipped", step 5.
 9. **Show solution** and **Skip** leave the puzzle unsolved; Next goes on to the next unsolved puzzle of the band, so
    it comes back once the band has been gone through.
 

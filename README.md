@@ -125,7 +125,7 @@ them. Adding `?review` to the address shows the solutions and lets you mark bad 
 ```
 npm run puzzles:mine -- --minutes 60   # find puzzle candidates in the stored bot games (data/selfplay/)
 npm run puzzles:build                  # rate them with the bot levels and write puzzles/classic.json
-npm run puzzles:verify                 # re-prove every shipped puzzle (CI: a sample of 20 a day)
+npm run puzzles:verify -- --threads 4  # re-prove every shipped puzzle, with the independent reference check (CI: a sample of 20 a day)
 ```
 
 ### Analysis board
