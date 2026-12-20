@@ -112,8 +112,7 @@ checks.find = async ({ newPage, engine, base }) => {
       }
       for (const sel of ['#rs-run', '#rs-more']) {
         const s = await page.evaluate(VIEW_BOX, sel);
-        assert.ok(s.w >= 44 - 0.5 || sel === '#rs-run', `${tag}: ${sel} is ${s.w} wide`);
-        assert.ok(s.h >= 40 - 0.5, `${tag}: ${sel} is ${s.h} high`);
+        assert.ok(s.w >= 44 - 0.5 && s.h >= 44 - 0.5, `${tag}: ${sel} is ${s.w}x${s.h}`);
       }
     }
     const watch = phone ? ['.boardwrap', '#nav-prev', '#nav-next', '#moves-toggle', '#reviewstrip'] : ['.boardwrap', '#nav-first', '#nav-prev', '#nav-next', '#nav-last', '#reviewpanel', '.rightcol'];
