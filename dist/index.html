@@ -64,6 +64,12 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
   --mk-arrow-3: 0.8;
   --mk-draw: #63e397; /* your own arrows and circles */
   --mk-draw-opacity: 0.95;
+  /* game review marks (analysis board): always shown with their symbol (?! ? ?? and a crown), never colour alone;
+     test/marker-contrast.test.js checks 3:1 on every background they are drawn on */
+  --rv-inaccuracy: #f2d14b;
+  --rv-mistake: #ff9d47;
+  --rv-blunder: #ff6b6b;
+  --rv-king: #c4a1ff;
   --won: #e3b341;
   --won-bg: rgba(227, 179, 65, 0.12);
   --lost: #b9787d;
@@ -266,6 +272,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
   #side-top { order: 1; } .boardcol { order: 2; } #side-bottom { order: 3; } .movespanel { order: 4; } .homepanel { order: 3; }
   .pside, .movespanel, .homepanel { max-width: 760px; width: 100%; margin: 0 auto; }
   .enginepanel { order: 5; max-width: 760px; width: 100%; margin: 0 auto; } /* after the move panel: the step buttons never move */
+  .reviewpanel { order: 6; max-width: 760px; width: 100%; margin: 0 auto; } /* after the engine panel: nothing above it moves */
   .evalbar { display: none !important; }
   .boardwrap { width: min(100%, 100vw - 32px); min-width: 0; }
   .clock { font-size: 40px; }
@@ -410,6 +417,73 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .mactions .andrawbtn.on { color: #3fbf6f; background: #16281c; box-shadow: inset 0 0 0 1px #3fbf6f; }
 .mactions .andrawbtn:disabled { opacity: 0.4; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .evalbar .evfill, .engest .hbar i, .anarrow { transition: none; } }
+
+/* analysis board, game review (ANALYSIS.md, "Game review"): fixed rows (head, graph, the mark of the move shown, its
+   actions), so the panel never changes height while the results arrive and nothing around it moves */
+.reviewpanel { --rv-head: 32px; --rv-graph: 64px; --rv-mark: 22px; --rv-act: 32px; position: relative; display: grid; gap: 6px; padding: 8px 12px;
+  grid-template-rows: var(--rv-head) calc(var(--rv-graph) + var(--rv-mark) + var(--rv-act) + 12px); }
+.reviewpanel[hidden] { display: none; }
+.reviewpanel > * { min-width: 0; }
+.rvhead { display: flex; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.rvrun { flex: none; border: 1px solid var(--line); background: var(--panel-2); border-radius: var(--r); padding: 5px 12px; cursor: pointer; font-weight: 600; }
+.rvrun:hover { border-color: var(--muted); }
+.rvnote { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rvprog { flex: 1 1 auto; min-width: 60px; height: 10px; background: #2a2a2a; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.rvprog i { display: block; height: 100%; background: var(--accent); transition: width 0.25s linear; }
+.rvpct { flex: none; }
+.rvbody { display: grid; grid-template-rows: var(--rv-graph) var(--rv-mark) var(--rv-act); gap: 6px; min-height: 0; overflow: hidden; }
+.rvintro { grid-row: 1 / -1; margin: 0; align-self: start; font-size: 13.5px; line-height: 1.45; }
+@media (prefers-reduced-motion: reduce) { .rvprog i { transition: none; } }
+.rvicon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); background: var(--panel-2); border-radius: var(--r); cursor: pointer; font: 700 15px var(--body); color: var(--ink); }
+.rvicon:hover:not(:disabled) { border-color: var(--muted); }
+.rvicon:disabled { opacity: 0.38; cursor: default; }
+.rvhelp { margin-left: auto; }
+.rvsym { display: inline-flex; align-items: center; margin-left: 3px; font: 700 13px var(--mono); letter-spacing: -0.02em; }
+.rvsym.rv-inaccuracy { color: var(--rv-inaccuracy); }
+.rvsym.rv-mistake { color: var(--rv-mistake); }
+.rvsym.rv-blunder { color: var(--rv-blunder); }
+.rvsym.rv-king { color: var(--rv-king); }
+.rvcrown, .mnav .rvsym .rvcrown { width: 13px; height: 13px; fill: currentColor; }
+.rvlegend { position: absolute; z-index: 6; left: 8px; right: 8px; top: calc(var(--rv-head) + 12px); bottom: 6px; overflow-y: auto; padding: 4px 10px 6px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 10px 30px -10px #000; }
+.rvleghead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rvlegend ul { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 3px; }
+.rvlegend li { display: grid; grid-template-columns: 26px auto; column-gap: 6px; font-size: 13px; line-height: 1.35; }
+.rvlegend li .rvsym { grid-row: span 2; margin: 0; justify-content: center; align-self: start; }
+.rvlegend li span:last-child { color: var(--muted); }
+.rvlegend p { margin: 4px 0 0; }
+.rvsum { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; overflow: hidden; }
+.rvside { display: inline-flex; align-items: center; gap: 5px; }
+.rvside .mdisc { margin-right: 1px; }
+.rvcount { display: inline-flex; align-items: center; gap: 2px; font: 600 13px var(--mono); }
+.rvcount .rvsym { margin: 0; }
+.rvcount.zero b { color: var(--muted); font-weight: 500; }
+.rvjump svg { fill: currentColor; }
+.rvgraph { position: relative; min-height: 0; cursor: pointer; border: 1px solid var(--line); border-radius: var(--r); background: #141414; }
+.rvgraph svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rvgraph .rvgw { fill: rgba(248, 245, 238, 0.1); }
+.rvgraph .rvgr { fill: rgba(220, 74, 85, 0.45); }
+.rvgraph .rvgl { fill: none; stroke: #ff8a93; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.rvgraph .rvgmid { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.rvgraph .rvgcur { stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+/* a marked move on the graph: its symbol on a dark disk (at least 16 px; the tap target is the whole graph too) */
+.rvgm { position: absolute; z-index: 1; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 2px; border: 0; border-radius: 9px; background: var(--mk-halo); cursor: pointer; }
+.rvgm .rvsym { margin: 0; font-size: 10.5px; }
+.rvgm .rvcrown { width: 11px; height: 11px; }
+.rvgtip { position: absolute; left: 4px; top: 2px; max-width: calc(100% - 8px); padding: 1px 6px; background: rgba(17, 17, 17, 0.88); border-radius: var(--r); font: 12px var(--body); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.rvmark { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13.5px; white-space: nowrap; overflow: hidden; }
+.rvmark span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.rvmark .rvsym { margin: 0; flex: none; }
+.rvacts { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rvact { flex: 1 1 auto; min-width: 0; padding: 4px 8px; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rvact:disabled { opacity: 0.38; cursor: default; }
+/* the badge on the board: a dark disk with a ring and the symbol in the mark's colour */
+.rvbadge circle { fill: var(--mk-halo); stroke: currentColor; stroke-width: 3.5; }
+.rvbadge text { fill: currentColor; font: 700 21px var(--mono); text-anchor: middle; dominant-baseline: central; letter-spacing: -1px; }
+.rvbadge path { fill: currentColor; }
+.rvbadge.rv-inaccuracy { color: var(--rv-inaccuracy); }
+.rvbadge.rv-mistake { color: var(--rv-mistake); }
+.rvbadge.rv-blunder { color: var(--rv-blunder); }
+.rvbadge.rv-king { color: var(--rv-king); }
 
 .pside { display: flex; flex-direction: column; gap: 4px; }
 .rrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 22px; font-size: 13px; color: var(--muted); } /* wraps rather than overflow (Marathon score on narrow screens) */
@@ -789,6 +863,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   }
   .mtoggle .mlabel { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
   .mtoggle .mcur { font: 500 14px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  /* the analysis board: one width whatever the move and its review mark, so the step buttons never move */
+  .app.analysis .mnav .mtoggle { width: 132px; min-width: 132px; max-width: 132px; }
   .mtoggle .mcur:empty::before { content: '–'; }
   #moves { display: none; }
   .mactions { flex: 1; flex-wrap: wrap; justify-content: flex-end; gap: 0; min-height: 48px; padding: 0 2px; border-top: 0; border-left: 1px solid var(--line); font-size: 14px; }
@@ -805,7 +881,15 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
      options as well). */
   .enginepanel { order: 6; max-width: none; padding: 4px 8px 6px; gap: 4px; --eng-head: 44px; --eng-row: 22px; --eng-line: 44px; --eng-opts: 44px; }
   .enginepanel:not(.open) { grid-template-rows: var(--eng-head) var(--eng-row) var(--eng-line); }
-  .app.analysis #hint { order: 7; }
+  .reviewpanel { order: 7; max-width: none; padding: 4px 8px 6px; --rv-head: 44px; --rv-act: 44px; }
+  .rvrun { min-height: 44px; }
+  .rvicon { width: 44px; height: 44px; }
+  .rvsum { gap: 16px; }
+  .reviewpanel .rvgm { min-height: 0; min-width: 18px; height: 18px; }
+  .rvact { font-size: 14px; }
+  .rvcount { font-size: 14px; }
+  .mtoggle .mcur .rvsym { margin-left: 2px; }
+  .app.analysis #hint { order: 8; }
   .engtoggle { min-height: 44px; }
   .engrun { min-height: 44px; }
   .engexpand { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); cursor: pointer; }
@@ -969,6 +1053,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
         <div id="anarrows" class="anarrows" aria-hidden="true"></div>
         <!-- the person's own arrows and circles (green), over the engine's -->
         <div id="andraw" class="anarrows andraw" aria-hidden="true"></div>
+        <!-- the game review's badge on the destination square of a marked move -->
+        <div id="anreview" class="anarrows anreview" aria-hidden="true"></div>
         <div id="evalbar" class="evalbar" hidden><div class="evfill"></div></div>
         <div id="banner" class="banner" hidden></div>
       </div>
@@ -1007,6 +1093,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
         <div id="mactions" class="mactions"></div>
       </div>
       <div id="side-bottom" class="pside"></div>
+      <!-- analysis board: the game review (ANALYSIS.md, "Game review"); a fixed height, so nothing moves when it fills -->
+      <section id="reviewpanel" class="panel reviewpanel" data-i18n-aria="rv.aria" hidden></section>
     </aside>
   </main>
   <div id="sheetback" class="sheetback" hidden></div>
@@ -2355,6 +2443,40 @@ const STRINGS = {
     'an.noWorker': 'Engine analysis does not work in this browser',
     'an.overHere': 'The game is over in this position',
     'an.engineOff': 'The engine is off',
+    'rv.prev': 'Previous mistake',
+    'rv.next': 'Next mistake',
+    'rv.sumSide.r': 'Red\'s marks',
+    'rv.sumSide.w': 'White\'s marks',
+    'rv.kind.king': 'Proven forced King (allowed or missed)',
+    'rv.graphAria': 'Estimated winning chance over the game (Red from below); click to go to a move',
+    'rv.better': 'Show better move',
+    'rv.line': 'Show the line',
+    'rv.betterHere': 'The engine prefers {m} here',
+    'rv.kind.inaccuracy': 'Inaccuracy',
+    'rv.kind.mistake': 'Mistake',
+    'rv.kind.blunder': 'Blunder',
+    'rv.kind.allowed': 'Allowed a forced King',
+    'rv.kind.missed': 'Missed a forced King',
+    'rv.allowed': { one: 'Allowed a forced King in {n} move', other: 'Allowed a forced King in {n} moves' },
+    'rv.missed': { one: 'Missed a forced King in {n} move', other: 'Missed a forced King in {n} moves' },
+    'rv.alsoAllowed': { one: 'and allowed one in {n} move', other: 'and allowed one in {n} moves' },
+    'rv.drop': { one: '{kind}: the estimated chance fell {n} point', other: '{kind}: the estimated chance fell {n} points' },
+    'rv.legend': 'What the marks mean',
+    'rv.legendClose': 'Close',
+    'rv.leg.range': 'the estimated winning chance fell {a} to {b} points',
+    'rv.leg.more': 'the estimated winning chance fell {a} points or more',
+    'rv.leg.allowed': 'after the move the opponent can force a King (proven)',
+    'rv.leg.missed': 'the player could force a King, and the move let it go (proven)',
+    'rv.leg.note': 'Points are percentage points of the estimated winning chance. Forced Kings are proven by the solver up to {n} moves; beyond that nothing is claimed.',
+    'an.reviewBusy': 'The engine is paused during the game review',
+    'rv.aria': 'Game review',
+    'rv.run': 'Review game',
+    'rv.cancel': 'Cancel',
+    'rv.progress': 'Reviewing: {done} of {total} positions',
+    'rv.privacy': 'Runs in your browser; nothing is sent.',
+    'rv.doneIn': 'Game reviewed in {s} s',
+    'rv.intro': 'The review marks inaccuracies (?!), mistakes (?), blunders (??) and proven forced Kings (crown) in this game.',
+    'rv.failed': 'The game review stopped because of an error.',
     'an.expand': 'More engine details',
     'an.title': 'Analysis board',
     'an.analyze': 'Analyze',
@@ -2921,6 +3043,40 @@ const STRINGS = {
     'an.noWorker': 'A gépi elemzés ebben a böngészőben nem működik',
     'an.overHere': 'Ebben az állásban a játszma véget ért',
     'an.engineOff': 'A motor ki van kapcsolva',
+    'rv.prev': 'Előző hiba',
+    'rv.next': 'Következő hiba',
+    'rv.sumSide.r': 'Piros jelei',
+    'rv.sumSide.w': 'Fehér jelei',
+    'rv.kind.king': 'Bizonyított kikényszeríthető király (engedett vagy kihagyott)',
+    'rv.graphAria': 'A becsült nyerési esély a játszma során (Piros alulról); kattints egy lépéshez ugráshoz',
+    'rv.better': 'Jobb lépés mutatása',
+    'rv.line': 'A változat mutatása',
+    'rv.betterHere': 'A motor itt ezt választaná: {m}',
+    'rv.kind.inaccuracy': 'Pontatlanság',
+    'rv.kind.mistake': 'Hiba',
+    'rv.kind.blunder': 'Súlyos hiba',
+    'rv.kind.allowed': 'Kikényszeríthető királyt engedett',
+    'rv.kind.missed': 'Kihagyott kikényszeríthető királyt',
+    'rv.allowed': { one: 'Kikényszeríthető királyt engedett ({n} lépésben)', other: 'Kikényszeríthető királyt engedett ({n} lépésben)' },
+    'rv.missed': { one: 'Kihagyott kikényszeríthető királyt ({n} lépésben)', other: 'Kihagyott kikényszeríthető királyt ({n} lépésben)' },
+    'rv.alsoAllowed': { one: 'és kikényszeríthető királyt engedett ({n} lépésben)', other: 'és kikényszeríthető királyt engedett ({n} lépésben)' },
+    'rv.drop': { one: '{kind}: a becsült esély {n} ponttal csökkent', other: '{kind}: a becsült esély {n} ponttal csökkent' },
+    'rv.legend': 'Mit jelentenek a jelek',
+    'rv.legendClose': 'Bezárás',
+    'rv.leg.range': 'a becsült nyerési esély {a}–{b} ponttal csökkent',
+    'rv.leg.more': 'a becsült nyerési esély legalább {a} ponttal csökkent',
+    'rv.leg.allowed': 'a lépés után az ellenfél kikényszerítheti a királyt (bizonyított)',
+    'rv.leg.missed': 'a játékos kikényszeríthette volna a királyt, de a lépés elszalasztotta (bizonyított)',
+    'rv.leg.note': 'A pontok a becsült nyerési esély százalékpontjai. A kikényszeríthető királyokat a megoldó {n} lépésig bizonyítja; ennél tovább semmit sem állít.',
+    'an.reviewBusy': 'A motor szünetel, amíg a játszma értékelése fut',
+    'rv.aria': 'Játszma értékelése',
+    'rv.run': 'Játszma értékelése',
+    'rv.cancel': 'Mégse',
+    'rv.progress': 'Értékelés: {done} / {total} állás',
+    'rv.privacy': 'A böngésződben fut, semmit sem küld el.',
+    'rv.doneIn': 'A játszma értékelve ({s} mp)',
+    'rv.intro': 'Az értékelés megjelöli a játszma pontatlanságait (?!), hibáit (?), súlyos hibáit (??) és a bizonyítottan kikényszeríthető királyokat (korona).',
+    'rv.failed': 'Az értékelés hiba miatt leállt.',
     'an.expand': 'További részletek',
     'an.title': 'Elemző tábla',
     'an.analyze': 'Elemzés',
@@ -3487,6 +3643,40 @@ const STRINGS = {
     'an.noWorker': 'Engine-Analyse funktioniert in diesem Browser nicht',
     'an.overHere': 'In dieser Stellung ist die Partie zu Ende',
     'an.engineOff': 'Die Engine ist aus',
+    'rv.prev': 'Vorheriger Fehler',
+    'rv.next': 'Nächster Fehler',
+    'rv.sumSide.r': 'Markierungen von Rot',
+    'rv.sumSide.w': 'Markierungen von Weiß',
+    'rv.kind.king': 'Bewiesener erzwungener König (zugelassen oder verpasst)',
+    'rv.graphAria': 'Geschätzte Gewinnchance im Partieverlauf (Rot von unten); klicke, um zu einem Zug zu springen',
+    'rv.better': 'Besseren Zug zeigen',
+    'rv.line': 'Variante zeigen',
+    'rv.betterHere': 'Die Engine bevorzugt hier {m}',
+    'rv.kind.inaccuracy': 'Ungenauigkeit',
+    'rv.kind.mistake': 'Fehler',
+    'rv.kind.blunder': 'Grober Fehler',
+    'rv.kind.allowed': 'Erzwungenen König zugelassen',
+    'rv.kind.missed': 'Erzwungenen König verpasst',
+    'rv.allowed': { one: 'Erzwungenen König in {n} Zug zugelassen', other: 'Erzwungenen König in {n} Zügen zugelassen' },
+    'rv.missed': { one: 'Erzwungenen König in {n} Zug verpasst', other: 'Erzwungenen König in {n} Zügen verpasst' },
+    'rv.alsoAllowed': { one: 'und einen in {n} Zug zugelassen', other: 'und einen in {n} Zügen zugelassen' },
+    'rv.drop': { one: '{kind}: die geschätzte Chance fiel um {n} Punkt', other: '{kind}: die geschätzte Chance fiel um {n} Punkte' },
+    'rv.legend': 'Was die Zeichen bedeuten',
+    'rv.legendClose': 'Schließen',
+    'rv.leg.range': 'die geschätzte Gewinnchance fiel um {a} bis {b} Punkte',
+    'rv.leg.more': 'die geschätzte Gewinnchance fiel um {a} Punkte oder mehr',
+    'rv.leg.allowed': 'nach dem Zug kann der Gegner einen König erzwingen (bewiesen)',
+    'rv.leg.missed': 'der Spieler konnte einen König erzwingen, und der Zug gab es auf (bewiesen)',
+    'rv.leg.note': 'Punkte sind Prozentpunkte der geschätzten Gewinnchance. Erzwungene Könige beweist der Löser bis {n} Züge; darüber hinaus wird nichts behauptet.',
+    'an.reviewBusy': 'Die Engine pausiert während der Partieauswertung',
+    'rv.aria': 'Partieauswertung',
+    'rv.run': 'Partie auswerten',
+    'rv.cancel': 'Abbrechen',
+    'rv.progress': 'Auswertung: {done} von {total} Stellungen',
+    'rv.privacy': 'Läuft in deinem Browser; nichts wird gesendet.',
+    'rv.doneIn': 'Partie ausgewertet in {s} s',
+    'rv.intro': 'Die Auswertung markiert Ungenauigkeiten (?!), Fehler (?), grobe Fehler (??) und bewiesene erzwungene Könige (Krone) in dieser Partie.',
+    'rv.failed': 'Die Auswertung wurde wegen eines Fehlers abgebrochen.',
     'an.expand': 'Mehr Engine-Details',
     'an.title': 'Analysebrett',
     'an.analyze': 'Analysieren',
@@ -4053,6 +4243,40 @@ const STRINGS = {
     'an.noWorker': 'L\'analyse du moteur ne fonctionne pas dans ce navigateur',
     'an.overHere': 'La partie est terminée dans cette position',
     'an.engineOff': 'Le moteur est éteint',
+    'rv.prev': 'Erreur précédente',
+    'rv.next': 'Erreur suivante',
+    'rv.sumSide.r': 'Marques de Rouge',
+    'rv.sumSide.w': 'Marques de Blanc',
+    'rv.kind.king': 'Roi forcé prouvé (permis ou manqué)',
+    'rv.graphAria': 'Chance de gain estimée au fil de la partie (Rouge par le bas) ; cliquez pour aller à un coup',
+    'rv.better': 'Montrer un meilleur coup',
+    'rv.line': 'Montrer la ligne',
+    'rv.betterHere': 'Le moteur préfère ici {m}',
+    'rv.kind.inaccuracy': 'Imprécision',
+    'rv.kind.mistake': 'Erreur',
+    'rv.kind.blunder': 'Gaffe',
+    'rv.kind.allowed': 'Roi forcé permis',
+    'rv.kind.missed': 'Roi forcé manqué',
+    'rv.allowed': { one: 'A permis un roi forcé en {n} coup', other: 'A permis un roi forcé en {n} coups' },
+    'rv.missed': { one: 'A manqué un roi forcé en {n} coup', other: 'A manqué un roi forcé en {n} coups' },
+    'rv.alsoAllowed': { one: 'et en a permis un en {n} coup', other: 'et en a permis un en {n} coups' },
+    'rv.drop': { one: '{kind} : la chance estimée a baissé de {n} point', other: '{kind} : la chance estimée a baissé de {n} points' },
+    'rv.legend': 'Signification des marques',
+    'rv.legendClose': 'Fermer',
+    'rv.leg.range': 'la chance de gain estimée a baissé de {a} à {b} points',
+    'rv.leg.more': 'la chance de gain estimée a baissé de {a} points ou plus',
+    'rv.leg.allowed': 'après le coup, l’adversaire peut forcer un roi (prouvé)',
+    'rv.leg.missed': 'le joueur pouvait forcer un roi, et le coup l’a laissé passer (prouvé)',
+    'rv.leg.note': 'Les points sont des points de pourcentage de la chance de gain estimée. Le solveur prouve les rois forcés jusqu’à {n} coups ; au-delà, rien n’est affirmé.',
+    'an.reviewBusy': 'Le moteur est en pause pendant la revue de la partie',
+    'rv.aria': 'Revue de la partie',
+    'rv.run': 'Revoir la partie',
+    'rv.cancel': 'Annuler',
+    'rv.progress': 'Revue : {done} positions sur {total}',
+    'rv.privacy': 'Fonctionne dans votre navigateur ; rien n’est envoyé.',
+    'rv.doneIn': 'Partie revue en {s} s',
+    'rv.intro': 'La revue signale les imprécisions (?!), les erreurs (?), les gaffes (??) et les rois forcés prouvés (couronne) de cette partie.',
+    'rv.failed': 'La revue s’est arrêtée à cause d’une erreur.',
     'an.expand': 'Plus de détails du moteur',
     'an.title': 'Échiquier d’analyse',
     'an.analyze': 'Analyser',
@@ -4619,6 +4843,40 @@ const STRINGS = {
     'an.noWorker': 'Анализ движка не работает в этом браузере',
     'an.overHere': 'В этой позиции партия окончена',
     'an.engineOff': 'Движок выключен',
+    'rv.prev': 'Предыдущая ошибка',
+    'rv.next': 'Следующая ошибка',
+    'rv.sumSide.r': 'Отметки красных',
+    'rv.sumSide.w': 'Отметки белых',
+    'rv.kind.king': 'Доказанный вынужденный король (допущен или упущен)',
+    'rv.graphAria': 'Оценка шансов на победу по ходу партии (красные снизу); нажмите, чтобы перейти к ходу',
+    'rv.better': 'Показать лучший ход',
+    'rv.line': 'Показать вариант',
+    'rv.betterHere': 'Движок здесь предпочитает {m}',
+    'rv.kind.inaccuracy': 'Неточность',
+    'rv.kind.mistake': 'Ошибка',
+    'rv.kind.blunder': 'Грубая ошибка',
+    'rv.kind.allowed': 'Допущен вынужденный король',
+    'rv.kind.missed': 'Упущен вынужденный король',
+    'rv.allowed': { one: 'Допущен вынужденный король за {n} ход', few: 'Допущен вынужденный король за {n} хода', many: 'Допущен вынужденный король за {n} ходов', other: 'Допущен вынужденный король за {n} хода' },
+    'rv.missed': { one: 'Упущен вынужденный король за {n} ход', few: 'Упущен вынужденный король за {n} хода', many: 'Упущен вынужденный король за {n} ходов', other: 'Упущен вынужденный король за {n} хода' },
+    'rv.alsoAllowed': { one: 'и допущен вынужденный король за {n} ход', few: 'и допущен вынужденный король за {n} хода', many: 'и допущен вынужденный король за {n} ходов', other: 'и допущен вынужденный король за {n} хода' },
+    'rv.drop': { one: '{kind}: оценка шансов упала на {n} пункт', few: '{kind}: оценка шансов упала на {n} пункта', many: '{kind}: оценка шансов упала на {n} пунктов', other: '{kind}: оценка шансов упала на {n} пункта' },
+    'rv.legend': 'Что означают отметки',
+    'rv.legendClose': 'Закрыть',
+    'rv.leg.range': 'оценка шансов на победу упала на {a}–{b} пунктов',
+    'rv.leg.more': 'оценка шансов на победу упала на {a} пунктов или больше',
+    'rv.leg.allowed': 'после хода соперник может форсировать короля (доказано)',
+    'rv.leg.missed': 'игрок мог форсировать короля, а ход это упустил (доказано)',
+    'rv.leg.note': 'Пункты — процентные пункты оценки шансов на победу. Вынужденных королей решатель доказывает до {n} ходов; дальше ничего не утверждается.',
+    'an.reviewBusy': 'Движок приостановлен на время разбора партии',
+    'rv.aria': 'Разбор партии',
+    'rv.run': 'Разобрать партию',
+    'rv.cancel': 'Отмена',
+    'rv.progress': 'Разбор: {done} из {total} позиций',
+    'rv.privacy': 'Работает в вашем браузере, ничего не отправляется.',
+    'rv.doneIn': 'Партия разобрана за {s} с',
+    'rv.intro': 'Разбор отмечает в партии неточности (?!), ошибки (?), грубые ошибки (??) и доказанные вынужденные короли (корона).',
+    'rv.failed': 'Разбор остановлен из-за ошибки.',
     'an.expand': 'Подробнее',
     'an.title': 'Доска анализа',
     'an.analyze': 'Анализ',
@@ -5185,6 +5443,40 @@ const STRINGS = {
     'an.noWorker': 'El análisis del motor no funciona en este navegador',
     'an.overHere': 'La partida ha terminado en esta posición',
     'an.engineOff': 'El motor está apagado',
+    'rv.prev': 'Error anterior',
+    'rv.next': 'Error siguiente',
+    'rv.sumSide.r': 'Marcas de Rojo',
+    'rv.sumSide.w': 'Marcas de Blanco',
+    'rv.kind.king': 'Rey forzado demostrado (permitido o desaprovechado)',
+    'rv.graphAria': 'Probabilidad de ganar estimada a lo largo de la partida (Rojo desde abajo); haz clic para ir a una jugada',
+    'rv.better': 'Mostrar mejor jugada',
+    'rv.line': 'Mostrar la línea',
+    'rv.betterHere': 'El motor prefiere aquí {m}',
+    'rv.kind.inaccuracy': 'Imprecisión',
+    'rv.kind.mistake': 'Error',
+    'rv.kind.blunder': 'Error grave',
+    'rv.kind.allowed': 'Permitió un rey forzado',
+    'rv.kind.missed': 'Dejó escapar un rey forzado',
+    'rv.allowed': { one: 'Permitió un rey forzado en {n} jugada', other: 'Permitió un rey forzado en {n} jugadas' },
+    'rv.missed': { one: 'Dejó escapar un rey forzado en {n} jugada', other: 'Dejó escapar un rey forzado en {n} jugadas' },
+    'rv.alsoAllowed': { one: 'y permitió uno en {n} jugada', other: 'y permitió uno en {n} jugadas' },
+    'rv.drop': { one: '{kind}: la probabilidad estimada bajó {n} punto', other: '{kind}: la probabilidad estimada bajó {n} puntos' },
+    'rv.legend': 'Qué significan las marcas',
+    'rv.legendClose': 'Cerrar',
+    'rv.leg.range': 'la probabilidad de ganar estimada bajó de {a} a {b} puntos',
+    'rv.leg.more': 'la probabilidad de ganar estimada bajó {a} puntos o más',
+    'rv.leg.allowed': 'tras la jugada, el rival puede forzar un rey (demostrado)',
+    'rv.leg.missed': 'el jugador podía forzar un rey y la jugada lo dejó escapar (demostrado)',
+    'rv.leg.note': 'Los puntos son puntos porcentuales de la probabilidad de ganar estimada. El solucionador demuestra reyes forzados hasta {n} jugadas; más allá no se afirma nada.',
+    'an.reviewBusy': 'El motor está en pausa durante la revisión de la partida',
+    'rv.aria': 'Revisión de la partida',
+    'rv.run': 'Revisar partida',
+    'rv.cancel': 'Cancelar',
+    'rv.progress': 'Revisando: {done} de {total} posiciones',
+    'rv.privacy': 'Se ejecuta en tu navegador; no se envía nada.',
+    'rv.doneIn': 'Partida revisada en {s} s',
+    'rv.intro': 'La revisión marca imprecisiones (?!), errores (?), errores graves (??) y reyes forzados demostrados (corona) en esta partida.',
+    'rv.failed': 'La revisión se detuvo por un error.',
     'an.expand': 'Más detalles del motor',
     'an.title': 'Tablero de análisis',
     'an.analyze': 'Analizar',
@@ -9405,6 +9697,296 @@ function analysisLinesToShow(data, { wanted = 3, legal = 3, kingMoves = [], chan
   return { lines: keep.slice(0, wanted), max };
 }
 
+/**
+ * Game review (analysis board, stage 3; ANALYSIS.md, "Game review"): every threshold and limit of the review, in one
+ * place. The page, the worker, the tests and scripts/analysis-review-check.mjs all read them from here.
+ *
+ * The percentage thresholds belong to the estimate curve (ANALYSIS_LOGISTIC_K in src/analysis-engine.js, fitted at
+ * search depth 5) and to that depth: if the curve or the depth changes, they must be measured again (ANALYSIS.md, "Game
+ * review thresholds").
+ *
+ * Every top-level name starts with `ANALYSIS_` (the page shares one script scope).
+ */
+const ANALYSIS_REVIEW = Object.freeze({
+  /**
+   * The drop in the mover's estimated winning chance (percentage points) from which a move is labelled. A drop exactly
+   * at a threshold gets that label. Proposed in ANALYSIS.md ("Game review thresholds"): 35 / 25 / 15.
+   */
+  thresholds: Object.freeze({ inaccuracy: 15, mistake: 25, blunder: 35 }),
+  /** search depth per position: the depth the estimate curve was fitted at (estimateScore: mean of depths 4 and 5) */
+  depth: 5,
+  /**
+   * lines searched per position: a move among them that the search itself scores within the Inaccuracy threshold of
+   * the best line is never labelled (and the best line never is)
+   */
+  lines: 3,
+  /**
+   * the solver's limit for the proven marks: forced Kings within this many moves of the side that builds it (the
+   * threshold study used 3 too, so its event rates apply)
+   */
+  proofMaxN: 3,
+  /**
+   * the solver's budget per position (positions visited); when it runs out nothing is claimed for that position. The
+   * same on every device, like the table's cap, so a game gives the same marks on a phone and on a desktop.
+   */
+  proofNodes: Object.freeze({ desktop: 300000, touch: 300000 }),
+  /**
+   * the search table's cap (entries). A review starts with an empty table and keeps it from position to position; the
+   * live engine goes on with it afterwards.
+   */
+  ttMax: Object.freeze({ desktop: 200000, touch: 200000 }),
+  /**
+   * safety limit per position (ms of searching): a position that takes longer (never seen in the measurements) is left
+   * without an estimate, and its move without a percentage label
+   */
+  positionMs: Object.freeze({ desktop: 15000, touch: 15000 }),
+});
+
+
+/**
+ * Game review (analysis board, stage 3; ANALYSIS.md, "Game review"). Pure: no DOM, no timers; the time comes from a
+ * `now` function passed in. Two parts:
+ *
+ *  - AnalysisReviewJob: goes through the positions of a game, one after the other, in time slices (it runs in the
+ *    computer player's Web Worker, src/bot-worker.js; whole positions per slice): the analysis search to ANALYSIS_REVIEW.depth with
+ *    ANALYSIS_REVIEW.lines lines (the table is kept from position to position), then the proof search (forced Kings
+ *    within ANALYSIS_REVIEW.proofMaxN moves, under a node budget). Each position gives a small plain record
+ *    (analysisReviewPosition).
+ *  - analysisClassifyReview: from those records, the mark of every move: a percentage label (inaccuracy, mistake,
+ *    blunder: the drop in the mover's estimated chance, thresholds in src/analysis-review-constants.js) or a proven
+ *    mark ("allowed a forced King", "missed a forced King"), which takes precedence.
+ *
+ * Every top-level name starts with `analysis` / `Analysis` / `ANALYSIS_` (the page shares one script scope).
+ */
+
+/** The kinds of marks, worst first among the percentage labels; 'allowed' and 'missed' are the proven marks. */
+const ANALYSIS_REVIEW_KINDS = Object.freeze(['allowed', 'missed', 'blunder', 'mistake', 'inaccuracy']);
+
+/** Is `kind` a proven (solver) mark? */
+const analysisReviewProven = (kind) => kind === 'allowed' || kind === 'missed';
+
+const analysisReviewOther = (c) => (c === 'r' ? 'w' : 'r');
+
+/**
+ * The record of one reviewed position (plain data, it goes through postMessage):
+ *   turn        the side to move
+ *   terminal    null, or {winner: 'r' | 'w' | null} when the game is over in this position (a King, a repetition draw)
+ *   score       AnalysisSearch.estimateScore at the review depth (side to move's view), or null (not searched)
+ *   depth       the depth reached
+ *   lines       the best lines: [{move: notation, score}], best first
+ *   proof       null, or {kind: 'win' | 'loss', n, side (the colour that forces the King), line: [notation]}
+ *   provedNone  the largest n for which the proof showed neither a win nor a loss (0 if not even n = 1 was settled)
+ *   noMoves     the side to move has no legal move
+ */
+function analysisReviewPosition(state, search, proof, maxN = ANALYSIS_REVIEW.proofMaxN) {
+  if (state.result) return { turn: state.turn, terminal: { winner: state.result.winner || null }, score: null, depth: 0, lines: [], proof: null, provedNone: 0, noMoves: false };
+  let provedNone = 0;
+  if (proof) {
+    if (proof.result) provedNone = proof.result.n - 1;
+    else if (proof.reason === 'cap') provedNone = maxN;
+    else if (proof.reason === 'budget') provedNone = Math.max(0, proof.n - 1);
+  }
+  return {
+    turn: state.turn,
+    terminal: null,
+    score: search && search.lines.length ? search.estimateScore : null,
+    depth: search ? search.depth : 0,
+    lines: search ? search.lines.map((l) => ({ move: l.notation, score: l.score })) : [],
+    proof: proof && proof.result ? { kind: proof.result.kind, n: proof.result.n, side: proof.result.side, line: proof.result.line.map((p) => p.notation) } : null,
+    provedNone,
+    noMoves: Boolean(search && search.rootMoves.length === 0),
+  };
+}
+
+class AnalysisReviewJob {
+  /**
+   * @param states  the positions of the game line, from the start (engine states; the last may be over)
+   * @param o       {depth, lines, proofMaxN, proofNodes, ttMax, positionMs, table (the search table, shared)}
+   */
+  constructor(states, o = {}) {
+    this.states = states;
+    this.depth = o.depth || ANALYSIS_REVIEW.depth;
+    this.lines = o.lines || ANALYSIS_REVIEW.lines;
+    this.proofMaxN = o.proofMaxN || ANALYSIS_REVIEW.proofMaxN;
+    this.proofNodes = o.proofNodes || ANALYSIS_REVIEW.proofNodes.desktop;
+    this.ttMax = o.ttMax || ANALYSIS_REVIEW.ttMax.desktop;
+    this.positionMs = o.positionMs || ANALYSIS_REVIEW.positionMs.desktop;
+    this.table = o.table || new Map();
+    this.results = [];
+    this.i = 0; // the next position to review
+    this.elapsed = 0;
+    this.done = states.length === 0;
+  }
+
+  get total() {
+    return this.states.length;
+  }
+
+  /**
+   * Reviews whole positions until `sliceMs` have passed (at least one). Each position is searched and proved in one
+   * piece, never interrupted by the slice (a depth-5 search takes about 0.1-0.2 s), so the result does not depend on
+   * the timing: with the same table the same game always gives the same marks, on every device. Returns the records
+   * of the positions finished in this call ([{i, pos}]), in order.
+   */
+  run(now, sliceMs = 50) {
+    const out = [];
+    const t0 = now();
+    do {
+      const st = this.states[this.i];
+      if (st.result || st.config.mode !== 'basic') {
+        this.finish(out, analysisReviewPosition(st, null, null, this.proofMaxN));
+        continue;
+      }
+      if (this.table.size > this.ttMax) this.table.clear();
+      const p0 = now();
+      const search = new AnalysisSearch(st, { lines: this.lines, ttMax: this.ttMax, table: this.table });
+      // the safety limit is the only deadline: past it the search stops short of the review depth
+      search.step(now, p0 + this.positionMs, this.depth);
+      const searched = search.done || search.depth >= this.depth;
+      const proof = new AnalysisProof(st, { maxN: this.proofMaxN, maxNodes: this.proofNodes, tableMax: Math.max(this.proofNodes, 50000) });
+      proof.step(this.proofNodes);
+      const pos = analysisReviewPosition(st, searched ? search : null, proof, this.proofMaxN);
+      if (!searched) pos.limit = true;
+      this.finish(out, pos);
+    } while (!this.done && now() - t0 < sliceMs);
+    this.elapsed += now() - t0;
+    return out;
+  }
+
+  finish(out, pos) {
+    this.results.push(pos);
+    out.push({ i: this.i, pos });
+    this.i++;
+    if (this.i >= this.states.length) this.done = true;
+  }
+}
+
+/**
+ * The score a line's estimate uses: its search score moved by the same amount as the best line's (estimateScore is
+ * the mean of the last two depths), as on the page (analysisEstimateOf in src/ui.js). King scores stay as they are.
+ */
+function analysisReviewLineScore(pos, score) {
+  const best = pos.lines.length ? pos.lines[0].score : score;
+  if (typeof pos.score !== 'number' || analysisKingDistance(score) || analysisKingDistance(best)) return score;
+  return score + (pos.score - best);
+}
+
+/**
+ * The marks of a reviewed game.
+ * @param positions  analysisReviewPosition records of the game line, positions[0] = the start
+ * @param moves      the moves between them: moves[i] = {notation, player} leads from positions[i] to positions[i + 1]
+ * @param o          {thresholds, proofMaxN, chance (score -> chance of the side to move; default the page's curve)}
+ * @returns {marks, chances}
+ *   marks[i]  for moves[i]: {ply, player, notation, before, after (the mover's chance, 0..1, or null), drop
+ *             (percentage points, or null), kind (null | 'inaccuracy' | 'mistake' | 'blunder' | 'allowed' | 'missed'),
+ *             n (moves of the forced King, proven marks), alsoAllowed (a 'missed' move that also allowed a forced King,
+ *             its n), better (the engine's preferred move in the position before, notation, or null), line (the
+ *             solver's line, proven marks), lineFrom ('before' | 'after': the position the line starts from), lost (the
+ *             mover was proven lost before this move or earlier: no percentage label)}
+ *   chances[i]  Red's estimated chance in positions[i] (0..1; a proof or the end of the game counts as certain), or
+ *               null where nothing is known
+ */
+function analysisClassifyReview(positions, moves, o = {}) {
+  const th = o.thresholds || ANALYSIS_REVIEW.thresholds;
+  const maxN = o.proofMaxN || ANALYSIS_REVIEW.proofMaxN;
+  const chance = o.chance || analysisWinChance;
+  const lostFrom = { r: false, w: false }; // proven lost before one of this player's moves: no more percentage labels
+  const marks = [];
+  const n = Math.min(moves.length, positions.length - 1);
+  for (let i = 0; i < n; i++) {
+    const mv = moves[i];
+    const me = mv.player;
+    const opp = analysisReviewOther(me);
+    const A = positions[i];
+    const B = positions[i + 1];
+    const m = { ply: i + 1, player: me, notation: mv.notation, before: null, after: null, drop: null, kind: null, n: 0, alsoAllowed: 0, better: null, line: null, lineFrom: null, lost: false };
+    marks.push(m);
+    if (!A || !B || A.terminal) continue;
+
+    // the mover's chance before (the estimate of the position before) and after (the opponent's estimate, mirrored)
+    if (typeof A.score === 'number') m.before = chance(A.score);
+    if (B.terminal) m.after = B.terminal.winner === me ? 1 : B.terminal.winner === opp ? 0 : 0.5;
+    else if (typeof B.score === 'number') m.after = 1 - chance(B.score);
+    if (m.before !== null && m.after !== null) m.drop = Math.round(100 * (m.before - m.after) * 1e6) / 1e6;
+
+    // the engine's preferred move in the position before: a proven winning move, else the best line
+    const winBefore = A.proof && A.proof.kind === 'win' && A.proof.side === me ? A.proof : null;
+    const lostBefore = A.proof && A.proof.kind === 'loss' && A.proof.side === opp ? A.proof : null;
+    m.better = winBefore && winBefore.line.length ? winBefore.line[0] : A.lines.length ? A.lines[0].move : null;
+    if (m.better === mv.notation) m.better = null;
+
+    // the facts after the move: the opponent now forces a King (proved), or the mover still does
+    const oppWinsAfter = !B.terminal && B.proof && B.proof.kind === 'win' && B.proof.side === opp ? B.proof : null;
+    const stillWinning = (B.terminal && B.terminal.winner === me) || Boolean(!B.terminal && B.proof && B.proof.kind === 'loss' && B.proof.side === me);
+    // "missed": the mover could force a King and the move played no longer does, as far as the solver looks (it
+    // settled the position after up to its limit, or found a forced King for the opponent there)
+    const settledAfter = Boolean(oppWinsAfter) || (!B.terminal && B.provedNone >= maxN) || Boolean(B.terminal && B.terminal.winner !== me);
+    // "allowed": the opponent forces a King after the move, and before it the mover was not lost within that many moves
+    const notLostBefore = (n2) => Boolean(winBefore) || A.provedNone >= n2;
+    if (winBefore && !stillWinning && settledAfter) {
+      m.kind = 'missed';
+      m.n = winBefore.n;
+      m.line = winBefore.line.slice();
+      m.lineFrom = 'before';
+      if (oppWinsAfter) m.alsoAllowed = oppWinsAfter.n;
+    } else if (oppWinsAfter && !lostBefore && notLostBefore(oppWinsAfter.n)) {
+      m.kind = 'allowed';
+      m.n = oppWinsAfter.n;
+      m.line = oppWinsAfter.line.slice();
+      m.lineFrom = 'after';
+    }
+
+    // the already-lost rule: from a proven lost position on, that player's moves get no percentage labels
+    if (lostBefore) lostFrom[me] = true;
+    m.lost = lostFrom[me];
+    if (m.kind || m.lost || m.drop === null || stillWinning) continue;
+
+    // the best move, and a move among the top lines that the search scores close to the best, are never labelled
+    const j = A.lines.findIndex((l) => l.move === mv.notation);
+    if (j === 0) continue;
+    if (j > 0) {
+      const lineDrop = 100 * (m.before - chance(analysisReviewLineScore(A, A.lines[j].score)));
+      if (lineDrop < th.inaccuracy) continue;
+    }
+    if (m.drop >= th.blunder) m.kind = 'blunder';
+    else if (m.drop >= th.mistake) m.kind = 'mistake';
+    else if (m.drop >= th.inaccuracy) m.kind = 'inaccuracy';
+  }
+
+  const chances = positions.map((p) => {
+    if (!p) return null;
+    if (p.terminal) return p.terminal.winner === 'r' ? 1 : p.terminal.winner === 'w' ? 0 : 0.5;
+    if (p.proof) return p.proof.side === 'r' ? 1 : 0;
+    if (typeof p.score !== 'number') return null;
+    const c = chance(p.score);
+    return p.turn === 'r' ? c : 1 - c;
+  });
+  return { marks, chances };
+}
+
+/** Per player: how many moves got each kind of mark ({r: {inaccuracy, mistake, blunder, king}, w: {...}}). */
+function analysisReviewCounts(marks) {
+  const out = { r: { inaccuracy: 0, mistake: 0, blunder: 0, king: 0 }, w: { inaccuracy: 0, mistake: 0, blunder: 0, king: 0 } };
+  for (const m of marks) {
+    if (!m || !m.kind) continue;
+    out[m.player][analysisReviewProven(m.kind) ? 'king' : m.kind]++;
+  }
+  return out;
+}
+
+/**
+ * The flagged move before or after ply `from` (dir -1 or +1) in `marks`, as a ply (1 = the first move), or null.
+ */
+function analysisReviewStep(marks, from, dir) {
+  if (dir > 0) {
+    for (let i = Math.max(0, from); i < marks.length; i++) if (marks[i] && marks[i].kind && marks[i].ply > from) return marks[i].ply;
+  } else {
+    for (let i = Math.min(marks.length, from - 1) - 1; i >= 0; i--) if (marks[i] && marks[i].kind) return marks[i].ply;
+  }
+  return null;
+}
+
+
 
 /**
  * Puzzles (Classic): the shared, pure part. Used by the miner, the build and verify scripts and the Puzzles screen.
@@ -10222,6 +10804,13 @@ class PuzzleSession {
  *               {type: 'analysisPause'} | {type: 'analysisResume'}  (the page's tab was hidden / shown again)
  * Message out:  {type: 'analysis', id, data}  (AnalysisJob.snapshot(): at each new depth, a proof, the end, and
  *               about every 0.4 s for the speed), never after a stop.
+ *
+ * The game review (ANALYSIS.md, "Game review") runs here too, one position after the other, in the same slices; it
+ * replaces any analysis (the page does not start one while the review runs) and shares the analysis table:
+ * Messages in:  {type: 'review', id, states, proofNodes, ttMax, positionMs}  |  {type: 'reviewStop'}
+ *               (analysisPause / analysisResume pause it as well)
+ * Messages out: {type: 'reviewPosition', id, i, total, pos}  (src/analysis-review.js analysisReviewPosition, in order)
+ *               {type: 'reviewDone', id, ms}  (ms: searching time in all)  |  {type: 'reviewError', id, message}
  */
 let table = createTable();
 
@@ -10229,9 +10818,11 @@ const ANALYSIS_SLICE_MS = 50;
 const ANALYSIS_REPORT_MS = 400;
 let analysisTable = null; // the search's table, kept while the analysis board is open (positions repeat when stepping)
 let analysisJob = null; // {id, job, paused, timer, lastReport}
+let reviewJob = null; // {id, job, paused, timer, post}
 
 function analysisStart(msg, post) {
   analysisStop(false);
+  reviewStop();
   if (!analysisTable || msg.freshTable) analysisTable = new Map();
   const job = new AnalysisJob(msg.state, {
     lines: msg.lines,
@@ -10281,17 +10872,66 @@ function analysisStop(free) {
   if (free) analysisTable = null;
 }
 
+function reviewStart(msg, post) {
+  analysisStop(false);
+  reviewStop();
+  analysisTable = new Map(); // a fresh table: the same game always gives the same marks (it is kept afterwards)
+  const job = new AnalysisReviewJob(msg.states, { proofNodes: msg.proofNodes, ttMax: msg.ttMax, positionMs: msg.positionMs, table: analysisTable });
+  reviewJob = { id: msg.id, job, paused: false, timer: 0, post };
+  reviewSchedule();
+}
+
+function reviewSchedule() {
+  const r = reviewJob;
+  if (!r || r.paused || r.timer) return;
+  r.timer = setTimeout(() => reviewSlice(r), 0);
+}
+
+function reviewSlice(r) {
+  r.timer = 0;
+  if (reviewJob !== r || r.paused) return;
+  let done;
+  try {
+    done = r.job.run(() => performance.now(), ANALYSIS_SLICE_MS);
+  } catch (e) {
+    r.post({ type: 'reviewError', id: r.id, message: String((e && e.message) || e) });
+    reviewJob = null;
+    return;
+  }
+  for (const d of done) r.post({ type: 'reviewPosition', id: r.id, i: d.i, total: r.job.total, pos: d.pos });
+  if (r.job.done) {
+    r.post({ type: 'reviewDone', id: r.id, ms: Math.round(r.job.elapsed) });
+    reviewJob = null;
+    return;
+  }
+  reviewSchedule();
+}
+
+function reviewStop() {
+  if (reviewJob && reviewJob.timer) clearTimeout(reviewJob.timer);
+  reviewJob = null;
+}
+
 /** Messages of the analysis board; true if `msg` was one of them. Answers go through `post`. */
 function handleAnalysis(msg, post) {
   if (!msg) return false;
   if (msg.type === 'analyse') analysisStart(msg, post);
-  else if (msg.type === 'analysisStop') analysisStop(Boolean(msg.free));
+  else if (msg.type === 'analysisStop') {
+    analysisStop(Boolean(msg.free));
+    if (msg.free) reviewStop();
+  } else if (msg.type === 'review') reviewStart(msg, post);
+  else if (msg.type === 'reviewStop') reviewStop();
   else if (msg.type === 'analysisPause') {
     if (analysisJob) analysisJob.paused = true;
+    if (reviewJob) reviewJob.paused = true;
   } else if (msg.type === 'analysisResume') {
     if (analysisJob) {
       analysisJob.paused = false;
       analysisSchedule();
+    }
+    if (reviewJob) {
+      reviewJob.paused = false;
+      reviewSchedule();
     }
   } else return false;
   return true;
@@ -12935,6 +13575,9 @@ function openAnalysis(record, { at = null, source = 'imported', prev = null, hid
   leaveOnline();
   session = next;
   analysisView = { source, prev };
+  analysisReview = null;
+  analysisReviewArrow = null;
+  analysisReviewLegend = false;
   session.subscribe(() => {
     selection = null;
     render();
@@ -13011,9 +13654,12 @@ function leaveAnalysis() {
   analysisDrawings.clear();
   analysisDrawMode = false;
   analysisDrawStart = null;
-  analysisEngineStop(true);
+  analysisEngineStop(true); // also ends a review in the worker
   analysisStoppedKey = null;
   analysisExpanded = false;
+  analysisReview = null;
+  analysisReviewArrow = null;
+  analysisReviewLegend = false;
 }
 
 /** Back from the analysis board to the finished local or computer game it was opened from. */
@@ -13060,7 +13706,7 @@ function renderAnalysisMoves() {
       if (!it.game) cls.push('var');
       html +=
         (num ? `<span class="anum">${num}</span>` : '') +
-        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${escapeAttr(moveTitle(it.player, it.ply))}">${moverDisc(it.player)}${showNotation(it.notation)}</button>`;
+        analysisMoveButton(it, cls);
     }
   }
   html += '</div>';
@@ -13130,6 +13776,7 @@ function analysisEngineBlock() {
   if (botNoWorker) return 'an.noWorker';
   if (session.state.result) return 'an.overHere';
   if (session.noMoves) return 'an.noMoves';
+  if (analysisReview && analysisReview.status === 'running') return 'an.reviewBusy';
   if (!analysisPrefs().engine) return 'an.engineOff';
   return null;
 }
@@ -13226,7 +13873,7 @@ function onAnalysisAnswer(msg) {
 
 /** The tab was hidden or shown: the engine pauses (its time limit counts only searching time). */
 function analysisVisibility() {
-  if (analysisRun && botWorker) botWorker.postMessage({ type: document.hidden ? 'analysisPause' : 'analysisResume' });
+  if ((analysisRun || (analysisReview && analysisReview.status === 'running')) && botWorker) botWorker.postMessage({ type: document.hidden ? 'analysisPause' : 'analysisResume' });
 }
 
 /** A chance (0..1) as a whole percentage, "64". */
@@ -13346,7 +13993,9 @@ function renderEngine() {
   panel.hidden = false;
   panel.classList.toggle('open', analysisExpanded);
   analysisLinesShown = shownLines.map((l) => l.pv.slice(0, ANALYSIS_LIMITS.pvMoves));
-  analysisSyncArrows(arrows, prefs.arrows && !block && !selection ? shownLines.map((l) => l.pv[0]) : null, st.config.size);
+  // "Show better move" (game review): that move alone, in the engine's arrow colour, in the position it was asked for
+  const better = analysisReviewArrow && analysisReviewArrow.posKey === analysisPositionKey(st) && !selection ? analysisReviewArrow.move : null;
+  analysisSyncArrows(arrows, better ? [better] : prefs.arrows && !block && !selection ? shownLines.map((l) => l.pv[0]) : null, st.config.size);
 }
 
 let analysisLinesShown = []; // the lines in the panel (notation), for a click on one of their moves
@@ -13571,6 +14220,386 @@ function onEngineChange(e) {
   } else if (e.target.id === 'an-arrows') {
     setAnalysisPref('arrows', e.target.checked);
     render();
+  }
+}
+
+// ------------------------------------------------------------------------------------------------
+// Analysis board, game review (ANALYSIS.md, "Game review"): the engine goes over every position of the game line in
+// the worker (src/analysis-review.js AnalysisReviewJob, the same search at depth 5 as the estimate curve was fitted
+// at, and the solver for forced Kings within 3 moves); analysisClassifyReview marks the moves. Classic games, finished
+// or loaded; not from a puzzle. The live engine is paused while it runs. Nothing is stored or sent anywhere, and the
+// marks are not exported.
+// ------------------------------------------------------------------------------------------------
+
+let analysisReview = null; // {id, status: 'running' | 'done', total, got, positions, marks, chances, counts, byNode, ms}
+let analysisReviewSeq = 0;
+let analysisReviewArrow = null; // "Show better move": {posKey, move}, drawn in the engine's arrow colour there
+let analysisReviewLegend = false; // the legend ("?") is open
+
+/** May this board be reviewed? Classic, a game line with moves, not opened from a puzzle, a worker available. */
+function analysisReviewAllowed() {
+  return Boolean(analysisView && session && session.tree && !analysisFromPuzzle() && session.config.mode === 'basic' && session.tree.gameLine.length > 1 && !botNoWorker);
+}
+
+/** "Review game": the positions of the game line go to the worker; the live engine stops until the review is over. */
+function analysisReviewStart() {
+  if (!analysisReviewAllowed() || (analysisReview && analysisReview.status === 'running')) return;
+  const worker = botWorkerOrNull();
+  if (!worker) return;
+  analysisEngineStop(false);
+  const tree = session.tree;
+  const states = tree.gameLine.map((id) => tree.nodes[id].state);
+  const touch = touchFirst();
+  analysisReview = { id: ++analysisReviewSeq, status: 'running', total: states.length, got: 0, positions: [], marks: [], chances: [], counts: null, byNode: new Map(), ms: 0 };
+  analysisReviewArrow = null;
+  worker.postMessage({
+    type: 'review',
+    id: analysisReview.id,
+    states,
+    proofNodes: touch ? ANALYSIS_REVIEW.proofNodes.touch : ANALYSIS_REVIEW.proofNodes.desktop,
+    ttMax: touch ? ANALYSIS_REVIEW.ttMax.touch : ANALYSIS_REVIEW.ttMax.desktop,
+    positionMs: touch ? ANALYSIS_REVIEW.positionMs.touch : ANALYSIS_REVIEW.positionMs.desktop,
+  });
+  if (typeof document !== 'undefined' && document.hidden) worker.postMessage({ type: 'analysisPause' });
+  render();
+}
+
+/** Cancel: the review stops and its partial results go; the live engine comes back. */
+function analysisReviewCancel() {
+  if (!analysisReview) return;
+  if (botWorker) botWorker.postMessage({ type: 'reviewStop' });
+  analysisReview = null;
+  analysisReviewArrow = null;
+  render();
+}
+
+/** The marks from the positions received so far (they arrive in order, so the marks fill in from the start). */
+function analysisReviewClassify() {
+  const r = analysisReview;
+  const tree = session.tree;
+  const positions = r.positions.slice(0, r.got);
+  const moves = tree.gameLine.slice(1, r.got).map((id) => ({ notation: tree.nodes[id].state.last.notation, player: tree.nodes[id].state.last.player }));
+  const out = analysisClassifyReview(positions, moves);
+  r.marks = out.marks;
+  r.chances = out.chances;
+  r.counts = analysisReviewCounts(out.marks);
+  r.byNode = new Map();
+  out.marks.forEach((m, i) => r.byNode.set(tree.gameLine[i + 1], m));
+}
+
+/** A message of the worker about the review. */
+function onReviewAnswer(msg) {
+  const r = analysisReview;
+  if (!r || msg.id !== r.id || !analysisView) return;
+  if (msg.type === 'reviewError') {
+    analysisReview = null;
+    setNotice(t('rv.failed'));
+  } else if (msg.type === 'reviewPosition') {
+    r.positions[msg.i] = msg.pos;
+    while (r.got < r.total && r.positions[r.got]) r.got++;
+    analysisReviewClassify();
+  } else if (msg.type === 'reviewDone') {
+    r.status = 'done';
+    r.ms = msg.ms;
+    r.got = r.total;
+    analysisReviewClassify();
+  }
+  render();
+}
+
+/** The review's mark of a node of the game line, or null. */
+function analysisReviewMark(nodeId) {
+  if (!analysisReview || !analysisReview.byNode) return null;
+  const m = analysisReview.byNode.get(nodeId);
+  return m && m.kind ? m : null;
+}
+
+/** Draws the review panel (fixed height: nothing moves when the results arrive). */
+function renderReview() {
+  const panel = byId('reviewpanel');
+  if (!analysisReviewAllowed()) {
+    panel.hidden = true;
+    panel.innerHTML = '';
+    return;
+  }
+  panel.hidden = false;
+  const r = analysisReview;
+  let head;
+  if (!r) head = `<button type="button" id="rv-run" class="rvrun">${t('rv.run')}</button>`;
+  else if (r.status === 'running') {
+    const pct = Math.round((100 * r.got) / Math.max(1, r.total));
+    head =
+      `<span class="rvprog" role="progressbar" aria-valuemin="0" aria-valuemax="${r.total}" aria-valuenow="${r.got}" aria-label="${escapeAttr(t('rv.progress', { done: r.got, total: r.total }))}"><i style="width:${pct}%"></i></span>` +
+      `<span class="rvpct muted small">${escapeAttr(t('rv.progress', { done: r.got, total: r.total }))}</span>` +
+      `<button type="button" id="rv-cancel" class="rvrun">${t('rv.cancel')}</button>`;
+  } else head = analysisReviewSummary(r);
+  head += `<button type="button" id="rv-help" class="rvicon rvhelp" aria-expanded="${analysisReviewLegend}" title="${escapeAttr(t('rv.legend'))}" aria-label="${escapeAttr(t('rv.legend'))}">?</button>`;
+  let html = `<div class="rvhead">${head}</div>`;
+  if (!r) html += `<div class="rvbody"><p class="rvintro muted small">${t('rv.intro')} ${t('rv.privacy')}</p></div>`;
+  else {
+    // the move shown: its mark in words (or the better move drawn here), and what can be shown of it
+    const tree = session.tree;
+    const mark = analysisReviewMark(tree.current);
+    const here = analysisReviewArrow && analysisReviewArrow.posKey === analysisPositionKey(session.state) ? analysisReviewArrow.move : null;
+    let line = '';
+    if (mark) line = `${analysisReviewSymbol(mark)}<span>${escapeAttr(analysisReviewWords(mark))}</span>`;
+    else if (here) line = `<span>${escapeAttr(t('rv.betterHere', { m: showNotation(here) }))}</span>`;
+    html +=
+      `<div class="rvbody">${analysisReviewGraph()}` +
+      `<p class="rvmark" id="rv-mark">${line}</p>` +
+      `<div class="rvacts">${analysisReviewJump(-1)}<button type="button" id="rv-better" class="rvrun rvact"${mark && mark.better ? '' : ' disabled'}>${t('rv.better')}</button>` +
+      `<button type="button" id="rv-line" class="rvrun rvact"${mark && mark.line && mark.line.length ? '' : ' disabled'}>${t('rv.line')}</button>${analysisReviewJump(1)}</div></div>`;
+  }
+  if (analysisReviewLegend) html += analysisReviewLegendHtml();
+  panel.innerHTML = html;
+}
+
+/**
+ * The graph of the review: Red's estimated chance after every move of the game (Red from below, as the estimate bar),
+ * the marked moves on it (symbol and colour), the move shown as a line. Fixed height; a click goes to that move.
+ */
+function analysisReviewGraph() {
+  const r = analysisReview;
+  const tree = session.tree;
+  const last = r.total - 1; // positions 0..last
+  const W = Math.max(1, last);
+  const ys = [];
+  let prev = 0.5;
+  for (let i = 0; i < r.got && i < r.chances.length; i++) {
+    const c = typeof r.chances[i] === 'number' ? r.chances[i] : prev;
+    prev = c;
+    ys.push(100 - 100 * c);
+  }
+  let svg = `<svg viewBox="0 0 ${W} 100" preserveAspectRatio="none" aria-hidden="true"><rect class="rvgw" x="0" y="0" width="${W}" height="100"/>`;
+  if (ys.length) {
+    const pts = ys.map((y, i) => `${i} ${y.toFixed(2)}`).join(' L');
+    svg += `<path class="rvgr" d="M0 100 L${pts} L${ys.length - 1} 100 Z"/><path class="rvgl" d="M${pts}"/>`;
+  }
+  svg += `<line class="rvgmid" x1="0" y1="50" x2="${W}" y2="50"/>`;
+  const at = tree.gameLine.indexOf(tree.gameLineAncestor ? tree.gameLineAncestor(tree.current) : tree.current);
+  if (at >= 0) svg += `<line class="rvgcur" x1="${at}" y1="0" x2="${at}" y2="100"/>`;
+  svg += '</svg>';
+  let marks = '';
+  for (const m of r.marks) {
+    if (!m.kind || m.ply >= ys.length) continue;
+    const words = `${moveTitle(m.player, m.ply)}, ${m.notation}: ${analysisReviewWords(m)}`;
+    marks +=
+      `<button type="button" class="rvgm" data-ply="${m.ply}" style="left:${((100 * m.ply) / W).toFixed(2)}%;top:${Math.min(86, Math.max(14, ys[m.ply])).toFixed(2)}%" ` +
+      `title="${escapeAttr(words)}" aria-label="${escapeAttr(words)}" data-rvtip="${escapeAttr(words)}">${analysisReviewSymbol(m)}</button>`;
+  }
+  return `<div class="rvgraph" id="rv-graph" role="group" aria-label="${escapeAttr(t('rv.graphAria'))}">${svg}${marks}<span class="rvgtip" id="rv-gtip" hidden></span></div>`;
+}
+
+/** The summary: for each side the number of each mark (symbol and number; the words in the title and label). */
+function analysisReviewSummary(r) {
+  const kinds = [
+    ['inaccuracy', 'inaccuracy'],
+    ['mistake', 'mistake'],
+    ['blunder', 'blunder'],
+    ['king', 'allowed'],
+  ];
+  const side = (c) =>
+    `<span class="rvside" role="group" aria-label="${escapeAttr(t('rv.sumSide.' + c))}">${moverDisc(c)}` +
+    kinds
+      .map(([k, kind]) => {
+        const words = `${t('rv.sumSide.' + c)}: ${t('rv.kind.' + k)} ${r.counts[c][k]}`;
+        return `<span class="rvcount${r.counts[c][k] ? '' : ' zero'}" title="${escapeAttr(words)}" aria-label="${escapeAttr(words)}" data-rvtip="${escapeAttr(words)}">${analysisReviewSymbol({ kind })}<b>${r.counts[c][k]}</b></span>`;
+      })
+      .join('') +
+    '</span>';
+  return `<span class="rvsum" id="rv-sum" title="${escapeAttr(t('rv.doneIn', { s: Math.max(1, Math.round(r.ms / 1000)) }))}">${side('r')}${side('w')}</span>`;
+}
+
+/** The game line's position of the move shown (a variation counts as the game move it branches from). */
+function analysisReviewAt() {
+  const tree = session.tree;
+  return tree.depth(tree.gameLineAncestor(tree.current));
+}
+
+/** "Previous mistake" (dir -1) / "Next mistake" (+1): to the marked move before or after the move shown. */
+function analysisReviewJump(dir) {
+  const target = analysisReview ? analysisReviewStep(analysisReview.marks, analysisReviewAt(), dir) : null;
+  const label = t(dir < 0 ? 'rv.prev' : 'rv.next');
+  const icon = dir < 0 ? '<path d="M11 2v12L3 8z"/>' : '<path d="M5 2v12l8-6z"/>';
+  return `<button type="button" class="rvicon rvjump" id="${dir < 0 ? 'rv-prev' : 'rv-next'}" data-ply="${target === null ? '' : target}" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}"${target === null ? ' disabled' : ''}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${icon}</svg></button>`;
+}
+
+/** The game-line position under a pointer on the graph (0 = the start), or null. */
+function analysisReviewGraphIndex(e) {
+  const g = byId('rv-graph');
+  if (!g || !analysisReview) return null;
+  const box = g.getBoundingClientRect();
+  const W = Math.max(1, analysisReview.total - 1);
+  const i = Math.round(((e.clientX - box.left) / Math.max(1, box.width)) * W);
+  return Math.max(0, Math.min(analysisReview.got - 1, i));
+}
+
+/** Hover on the graph: the move and the estimate there, in a label inside the graph's box (nothing moves). */
+function analysisReviewGraphHover(e) {
+  const tip = byId('rv-gtip');
+  if (!tip) return;
+  const i = e.type === 'pointerleave' ? null : analysisReviewGraphIndex(e);
+  const c = i === null ? null : analysisReview.chances[i];
+  if (i === null || typeof c !== 'number') {
+    tip.hidden = true;
+    return;
+  }
+  const st = session.tree.nodes[session.tree.gameLine[i]].state;
+  const move = i > 0 && st.last ? `${moveTitle(st.last.player, i)}, ${st.last.notation}` : t('nav.first');
+  tip.textContent = `${move} · ${t('an.chanceAria', { r: analysisPct(c), w: analysisPct(1 - c) })}`;
+  tip.hidden = false;
+}
+
+/** "Show better move": back to the position before the marked move, with the engine's preferred move as an arrow. */
+function analysisReviewShowBetter() {
+  const tree = session.tree;
+  const mark = analysisReviewMark(tree.current);
+  if (!mark || !mark.better) return;
+  const parent = tree.nodes[tree.current].parent;
+  analysisReviewArrow = { posKey: analysisPositionKey(tree.nodes[parent].state), move: mark.better };
+  session.gotoNode(parent);
+}
+
+/**
+ * "Show the line" (proven marks): the solver's line becomes a variation in the tree (from the position after the move
+ * for "allowed", before it for "missed"), and the board shows its first move; the right arrow steps along it.
+ */
+function analysisReviewShowLine() {
+  const tree = session.tree;
+  const mark = analysisReviewMark(tree.current);
+  if (!mark || !mark.line || !mark.line.length) return;
+  const from = mark.lineFrom === 'before' ? tree.nodes[tree.current].parent : tree.current;
+  if (from !== tree.current) tree.goto(from);
+  const depth = tree.depth(from);
+  if (!session.playLine(mark.line)) {
+    render();
+    return;
+  }
+  session.gotoNode(tree.path()[depth + 1]);
+}
+
+/** The badge on the board: the symbol of the move shown, on its destination square (game review). */
+function renderReviewBadge() {
+  const layer = byId('anreview');
+  const mark = analysisView && session.state && session.tree ? analysisReviewMark(session.tree.current) : null;
+  const last = session && session.state && session.state.last;
+  if (!mark || !last || !last.move || !last.move.to) {
+    layer.innerHTML = '';
+    return;
+  }
+  const n = session.state.config.size;
+  const k = squareIndex(last.move.to, n);
+  const x = (k % n) * CELL + 25;
+  const y = (n - 1 - Math.floor(k / n)) * CELL + CELL - 25;
+  const proven = analysisReviewProven(mark.kind);
+  const inner = proven
+    ? `<path transform="translate(${x - 12} ${y - 12}) scale(1.5)" d="M1.5 4.5l3.6 3L8 2.5l2.9 5 3.6-3-1.3 8.2H2.8z M2.8 13.2h10.4v1.6H2.8z"/>`
+    : `<text x="${x}" y="${y + 1}">${ANALYSIS_REVIEW_SYMBOLS[mark.kind]}</text>`;
+  layer.innerHTML = `<svg viewBox="0 0 ${n * CELL} ${n * CELL}"><g class="rvbadge ${analysisReviewClass(mark.kind)}" data-kind="${mark.kind}"><title>${escapeAttr(analysisReviewWords(mark))}</title><circle cx="${x}" cy="${y}" r="20"/>${inner}</g></svg>`;
+}
+
+/** A move of the analysis tree as a button; a reviewed move of the game line carries its mark (symbol and words). */
+function analysisMoveButton(it, cls) {
+  const mark = it.game ? analysisReviewMark(it.id) : null;
+  let title = moveTitle(it.player, it.ply);
+  if (mark) {
+    cls.push('rvmarked');
+    title += ` · ${analysisReviewWords(mark)}`;
+  }
+  const tip = mark ? ` data-rvtip="${escapeAttr(analysisReviewWords(mark))}" aria-label="${escapeAttr(`${title}: ${it.notation}`)}"` : '';
+  return `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${escapeAttr(title)}"${tip}>${moverDisc(it.player)}${showNotation(it.notation)}${mark ? analysisReviewSymbol(mark) : ''}</button>`;
+}
+
+/** The text symbol of a percentage label; the proven marks have the crown. */
+const ANALYSIS_REVIEW_SYMBOLS = { inaccuracy: '?!', mistake: '?', blunder: '??' };
+const ICON_CROWN = '<svg class="rvcrown" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5l3.6 3L8 2.5l2.9 5 3.6-3-1.3 8.2H2.8z"/><rect x="2.8" y="13.2" width="10.4" height="1.6"/></svg>';
+
+/** The CSS class of a mark's colour (always shown together with its symbol). */
+const analysisReviewClass = (kind) => (analysisReviewProven(kind) ? 'rv-king' : `rv-${kind}`);
+
+/** A mark's symbol as HTML (colour and symbol together; the words are in the title or label around it). */
+function analysisReviewSymbol(mark, extra = '') {
+  const inner = analysisReviewProven(mark.kind) ? ICON_CROWN : ANALYSIS_REVIEW_SYMBOLS[mark.kind];
+  return `<span class="rvsym ${analysisReviewClass(mark.kind)}${extra}" aria-hidden="true">${inner}</span>`;
+}
+
+/** A mark in words: "Blunder: the estimated chance fell 38 points", "Allowed a forced King in 2 moves". */
+function analysisReviewWords(mark) {
+  if (mark.kind === 'allowed') return t('rv.allowed', { n: mark.n });
+  if (mark.kind === 'missed') return t('rv.missed', { n: mark.n }) + (mark.alsoAllowed ? `, ${t('rv.alsoAllowed', { n: mark.alsoAllowed })}` : '');
+  return t('rv.drop', { kind: t('rv.kind.' + mark.kind), n: Math.round(mark.drop) });
+}
+
+/** The legend (the "?" button): every symbol in words, with the thresholds and the solver's limit. */
+function analysisReviewLegendHtml() {
+  const th = ANALYSIS_REVIEW.thresholds;
+  const row = (kind, text) => `<li>${analysisReviewSymbol({ kind })}<b>${t('rv.kind.' + kind)}</b><span>${text}</span></li>`;
+  return (
+    `<div class="rvlegend" id="rv-legend" role="dialog" aria-label="${escapeAttr(t('rv.legend'))}"><div class="rvleghead"><b>${t('rv.legend')}</b>` +
+    `<button type="button" id="rv-legclose" class="rvicon" title="${escapeAttr(t('rv.legendClose'))}" aria-label="${escapeAttr(t('rv.legendClose'))}">×</button></div><ul>` +
+    row('inaccuracy', t('rv.leg.range', { a: th.inaccuracy, b: th.mistake - 1 })) +
+    row('mistake', t('rv.leg.range', { a: th.mistake, b: th.blunder - 1 })) +
+    row('blunder', t('rv.leg.more', { a: th.blunder })) +
+    row('allowed', t('rv.leg.allowed')) +
+    row('missed', t('rv.leg.missed')) +
+    `</ul><p class="muted small">${t('rv.leg.note', { n: ANALYSIS_REVIEW.proofMaxN })}` +
+    (analysisReview && analysisReview.status === 'done' ? ` ${t('rv.doneIn', { s: Math.max(1, Math.round(analysisReview.ms / 1000)) })}.` : '') +
+    `</p></div>`
+  );
+}
+
+// Long press on a touch screen (a title is never shown there): a marked move, a symbol or a graph mark says its mark
+// in words in the notice line, and the press does not also count as a tap.
+let analysisReviewPress = null; // {el, timer, fired}
+function analysisReviewPressStart(e) {
+  if (e.pointerType !== 'touch') return;
+  const el = e.target.closest && e.target.closest('[data-rvtip]');
+  if (!el) return;
+  analysisReviewPressEnd();
+  const press = { el, fired: false, timer: 0, x: e.clientX, y: e.clientY };
+  press.timer = setTimeout(() => {
+    press.fired = true;
+    setNotice(el.dataset.rvtip, true);
+  }, 500);
+  analysisReviewPress = press;
+}
+function analysisReviewPressEnd() {
+  if (analysisReviewPress && !analysisReviewPress.fired) {
+    clearTimeout(analysisReviewPress.timer);
+    analysisReviewPress = null;
+  }
+}
+function analysisReviewPressClick(e) {
+  const p = analysisReviewPress;
+  if (p && p.fired) {
+    analysisReviewPress = null;
+    if (p.el.contains(e.target)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
+}
+
+/** A click in the review panel. */
+function onReviewClick(e) {
+  const b = e.target.closest('button');
+  if (!analysisView) return;
+  if (!b || b.classList.contains('rvgm')) {
+    // the graph: a mark, or any point, goes to that move of the game
+    const ply = b ? Number(b.dataset.ply) : e.target.closest('#rv-graph') ? analysisReviewGraphIndex(e) : null;
+    if (ply !== null && analysisReview) session.gotoNode(session.tree.gameLine[ply]);
+    return;
+  }
+  if (b.id === 'rv-run') analysisReviewStart();
+  else if (b.id === 'rv-cancel') analysisReviewCancel();
+  else if (b.classList.contains('rvjump') && b.dataset.ply) session.gotoNode(session.tree.gameLine[Number(b.dataset.ply)]);
+  else if (b.id === 'rv-better') analysisReviewShowBetter();
+  else if (b.id === 'rv-line') analysisReviewShowLine();
+  else if (b.id === 'rv-help' || b.id === 'rv-legclose') {
+    analysisReviewLegend = !analysisReviewLegend;
+    renderReview();
+    const focus = byId(analysisReviewLegend ? 'rv-legclose' : 'rv-help');
+    if (focus) focus.focus();
   }
 }
 
@@ -13953,6 +14982,7 @@ function botWorkerOrNull() {
     botWorker.onmessage = (ev) => {
       const type = ev.data && ev.data.type;
       if (type === 'analysis' || type === 'analysisError') onAnalysisAnswer(ev.data);
+      else if (type === 'reviewPosition' || type === 'reviewDone' || type === 'reviewError') onReviewAnswer(ev.data);
       else if (type === 'refutation') onRefuteAnswer(ev.data);
       else onBotAnswer(ev.data);
     };
@@ -13978,6 +15008,7 @@ function stopBotWorker() {
   botWorker = null;
   botTableFor = null;
   analysisRun = null; // an analysis in it ends too (the next render starts it again where wanted)
+  if (analysisReview && analysisReview.status === 'running') analysisReview = null; // and a review (it can be started again)
 }
 
 /** Starts or drops the computer's search so that it matches the session on screen. Called after every render. */
@@ -14910,6 +15941,8 @@ function render() {
   renderNet();
   analysisEngineSync(); // the analysis board's engine, panel, estimate bar and arrows (hidden on every other screen)
   renderEngine();
+  renderReview();
+  renderReviewBadge();
   renderDrawings();
   if (!session.state) {
     renderNotReady();
@@ -14974,8 +16007,12 @@ function renderMovesSheet() {
   btn.querySelector('.mlabel').textContent = who ? t('mv.' + who) : t('btn.moves');
   btn.classList.toggle('by-r', Boolean(m) && m.player === 'r');
   btn.classList.toggle('by-w', Boolean(m) && m.player === 'w');
-  byId('mcur').innerHTML = m ? `${moverDisc(m.player)}${Math.ceil(ply / 2)}. ${escapeAttr(showNotation(m.notation))}` : '';
-  btn.setAttribute('aria-label', m ? `${t('btn.moves')}: ${moveTitle(m.player, ply)}, ${m.notation}` : t('btn.moves'));
+  // the analysis board after a review: the move's mark, its symbol after the move and its words in the label
+  const mark = analysisView && m && session.tree ? analysisReviewMark(session.tree.current) : null;
+  byId('mcur').innerHTML = m ? `${moverDisc(m.player)}${Math.ceil(ply / 2)}. ${escapeAttr(showNotation(m.notation))}${mark ? analysisReviewSymbol(mark) : ''}` : '';
+  btn.setAttribute('aria-label', m ? `${t('btn.moves')}: ${moveTitle(m.player, ply)}, ${m.notation}${mark ? `, ${analysisReviewWords(mark)}` : ''}` : t('btn.moves'));
+  if (mark) btn.dataset.rvtip = analysisReviewWords(mark);
+  else delete btn.dataset.rvtip;
 }
 
 function setMovesSheet(open) {
@@ -16137,6 +17174,25 @@ function bindEvents() {
   byId('moves-toggle').addEventListener('click', () => setMovesSheet(!movesSheet));
   byId('enginepanel').addEventListener('click', onEngineClick);
   byId('enginepanel').addEventListener('change', onEngineChange);
+  byId('reviewpanel').addEventListener('click', onReviewClick);
+  byId('reviewpanel').addEventListener('pointermove', (e) => e.pointerType !== 'touch' && e.target.closest('#rv-graph') && analysisReviewGraphHover(e));
+  byId('reviewpanel').addEventListener('pointerleave', analysisReviewGraphHover);
+  byId('reviewpanel').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && analysisReviewLegend) {
+      analysisReviewLegend = false;
+      renderReview();
+      byId('rv-help').focus();
+    }
+  });
+  document.addEventListener('pointerdown', analysisReviewPressStart);
+  document.addEventListener('pointerup', analysisReviewPressEnd);
+  document.addEventListener('pointercancel', analysisReviewPressEnd);
+  document.addEventListener('pointermove', (e) => {
+    const p = analysisReviewPress;
+    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) analysisReviewPressEnd(); // a scroll, not a press
+  });
+  document.addEventListener('click', analysisReviewPressClick, true);
+  document.addEventListener('contextmenu', (e) => e.target.closest && e.target.closest('[data-rvtip]') && e.preventDefault());
   byId('sheetback').addEventListener('click', () => setMovesSheet(false));
   byId('step-down').addEventListener('click', () => selection && setCount(Math.max(1, selection.count - 1)));
   byId('step-up').addEventListener('click', () => selection && setCount(selection.count + 1));

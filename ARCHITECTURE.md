@@ -490,9 +490,23 @@ involved.
   `renderEngine()` draws the panel (`#enginepanel`), the estimate bar (`#evalbar`) and the arrows (`#anarrows`, an
   SVG over the board with the board's coordinates). Settings: `settings.analysis` holds only the user's choices
   (`analysisSettings` in `src/storage.js` adds the device defaults).
+- Game review (stage 3, ANALYSIS.md "Game review"): `src/analysis-review-constants.js` (`ANALYSIS_REVIEW`: the
+  thresholds 15 / 25 / 35 points, depth 5, 3 lines, the solver's limit of 3 moves and its budget, the table cap, the
+  safety limit; the one place for them), `src/analysis-review.js` (pure: `AnalysisReviewJob` reviews the game line's
+  positions one by one, each in one piece, with a table kept between them; `analysisClassifyReview` turns the records
+  into marks: proven "allowed" / "missed" first, the already-lost rule, the best move and close top lines never
+  labelled; `analysisReviewCounts`, `analysisReviewStep`). Worker messages `review` / `reviewStop` in,
+  `reviewPosition` (in order) / `reviewDone` / `reviewError` out; a review starts a fresh analysis table and replaces
+  any analysis. In `src/ui.js`: `analysisReview` (the state while the board is open), `renderReview()` (the panel
+  `#reviewpanel`: head with Review game, progress and Cancel or the summary, the graph, the mark of the move shown,
+  Previous / Next mistake, Show better move, Show the line, the legend), `renderReviewBadge()` (`#anreview`, the
+  symbol on the board), the symbols in the move tree and the Moves strip, and the long-press labels
+  (`data-rvtip`). `analysisEngineBlock()` pauses the live engine while a review runs.
+  `scripts/analysis-review-check.mjs` compares the review's rates with the threshold study on stored self-play games.
 - Tests: `test/analysis-tree.test.js`, `test/analysis-engine.test.js` (playing levels unchanged, lines legal, shipped
   puzzles found and proved, proofs, cancellation, cache, settings), `test/analysis-guard.test.js` (the guard in the
-  page code), and the browser tests.
+  page code), `test/analysis-review.test.js` (the classifier with fixed fake evaluations, the review job and its worker
+  messages), and the browser tests (`scripts/e2e-layout.cjs` check `review`).
 
 ## Phone interface (December 2026, milestone 10)
 Only `src/style.css`, `src/index.template.html`, `src/ui.js`, `src/i18n.js` and the two socket clients changed; engine,

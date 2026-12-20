@@ -287,7 +287,8 @@ depth 6-7 and more (in simpler positions much more), where the right curve is fl
 little too confident; positions with large scores are few. It is labelled "estimate".
 
 ## Game review thresholds (suggestions, December 2026)
-Suggestions for stage 3 (the game review); nothing of this is in the page. Same data as "Calibration" above (3,198
+Suggestions for stage 3, measured before it was built; the game review now uses the proposed thresholds and rules
+("Game review" below, where the "Consistency check" compares the two). Same data as "Calibration" above (3,198
 held-out games between equal bots, every position scored at depth 5, proofs up to 3 moves), with the refitted curve.
 
 **Lichess's scale.** Lichess (source: `lila`, `modules/tree/src/main/Advice.scala`, with `WinPercent.winningChances` in
@@ -376,6 +377,117 @@ moves.
 Limits: bot games only (humans make other mistakes, and the noisy bot's errors are random); proofs only up to 3 moves
 here (the review would look further, so it would find more "allowed" and "missed" events); one search depth (5).
 
+## Game review (stage 3, December 2026)
+**Review game** on the analysis board marks the inaccuracies, mistakes and blunders of a game, and the moves that
+allowed or missed a forced King that the solver can prove. Code: `src/analysis-review.js` (pure),
+`src/analysis-review-constants.js` (every threshold and limit, in one file), the worker messages in
+`src/bot-worker.js`, the panel in `src/ui.js` (ARCHITECTURE.md).
+
+**Where.** Classic games on the analysis board: finished games (Analyze), replays and loaded games. Not on a board
+opened from a puzzle (its root is the puzzle position; there is no game to review), not in Marathon (no panel), never
+during a live game (the board itself is not reachable then: "Fair-play rules"). Everything runs in the browser's worker;
+nothing is sent to or stored on a server, and the marks are not exported (Copy game and Download game save the game as
+loaded, as before). The marks stay while the board is open and go when it is left.
+
+**How it runs.** The positions of the game line (the moves as loaded; variations are not reviewed) go to the computer
+player's worker, which reviews them one after the other and reports each as soon as it is done:
+- the analysis search (`AnalysisSearch`, as the live engine) to **depth 5**, the depth the estimate curve was fitted at
+  (the estimate is the mean of the best scores of depths 4 and 5, as in "Calibration"), with **3 lines**;
+- the proof search (`AnalysisProof`, the puzzle solver) for forced Kings **within 3 moves** of the side that builds it
+  (**the solver depth limit**; the same as in the threshold study, so its event rates apply; a limit of 4 would cost
+  about 0.35 s more per position), with a budget of **300,000 positions per position**: when it runs out, nothing is
+  claimed for that position.
+- The search table starts empty with each review and is kept from position to position (cap 200,000 entries, then
+  cleared); the live engine goes on with it afterwards. Each position is searched in one piece, not in 50 ms slices,
+  so the result does not depend on timing: the same game gives the same marks on every device
+  (`test/analysis-review.test.js` checks that the slice length changes nothing; the browser test gets the same marks on
+  a desktop and a phone). A Cancel takes effect after the position being searched (about 0.1-0.2 s).
+- **Time budget per position:** the search to depth 5 plus the solver's 300,000 positions, with a safety limit of 15 s
+  (a position that needs longer gets no estimate, and its move no percentage label; never seen in the measurements).
+- **Timings** (this machine): in Chromium a stored 38-move game took **4.3 s** and a 65-move game **7.9 s** (about
+  0.11-0.12 s per position). In Node, the 200 games of the consistency check took 179 ms per position (4 games at a time
+  on 4 cores; 129 ms in the strong games, 205 ms in the noisy ones, which have more tactics and longer proofs), 6.6 s
+  per game. Chromium's "CPU slowed 4x / 6x" setting does not slow the worker (the same times came out), so the time on
+  a real phone was not measured; a phone's CPU is typically 2 to 4 times slower, so about 10-20 s for a 40-move game.
+- A progress bar counts the positions; **Cancel** stops the worker and drops the partial result. The marks and the
+  graph fill in from the start while the review runs. The live engine is paused meanwhile (its panel says so) and
+  starts again when the review is over or cancelled; a hidden tab pauses the review like the engine.
+
+**How a move is judged** (`analysisClassifyReview`), for the move from position A to position B:
+1. The mover's estimated chance before (the curve at A's score) and after (100 % minus the curve at B's score, which is
+   from the opponent's side; a King built by the move counts as 100 %, a repetition draw as 50 %). The **drop** is the
+   difference in percentage points, as in the threshold study.
+2. **Proven marks first** (their own category and wording, shown with a crown):
+   - **Missed a forced King**: the mover could force a King within 3 moves (proved in A), and after the move the
+     solver settles B with no forced King for the mover within its limit (or finds one for the opponent). A slower
+     move that still forces a King is not "missed" (and gets no percentage label either). If the move also allowed a
+     forced King, the mark says so ("..., and allowed one in n moves").
+   - **Allowed a forced King**: after the move the opponent can force a King within 3 moves (proved in B), and before
+     it the mover was not lost within that many moves (A was settled that far without a loss).
+3. **The already-lost rule**: when A was a proven loss for the mover (every move lets the opponent force a King within
+   3 moves), that move and all of that player's later moves get no percentage label; proven marks are still given.
+4. **Never labelled**: the engine's best move (the search's first line, or a proven winning move); a move among the
+   engine's 3 lines that the search itself scores less than the Inaccuracy threshold (15 points) below the best line
+   (my reading of "within the engine's top lines": a line the engine scores 40 points worse is not a good alternative,
+   so a move there can still be labelled); a move that keeps a proven forced King.
+5. Otherwise the drop decides: **Inaccuracy from 15, Mistake from 25, Blunder from 35 percentage points** (a drop
+   exactly at a threshold gets that label): the values proposed in "Game review thresholds". They belong to the curve
+   (k = 0.0091) and to depth 5; if either changes they must be measured again.
+
+**What is shown** (on phones and desktops; fixed heights, so nothing moves when the results arrive, which the browser
+test checks):
+- In the move list and the phones' Moves strip, a symbol after each marked move: **?!** inaccuracy (yellow), **?**
+  mistake (orange), **??** blunder (red), a **crown** for the proven marks (violet). The colour always comes with the
+  symbol; each colour has at least 3:1 contrast on every background it is drawn on (the panel, the current move, the
+  movers' tints, the legend, the badge: `test/marker-contrast.test.js`). Titles, labels and a long press on a touch
+  screen (shown in the notice line) say the mark in words ("Blunder: the estimated chance fell 38 points", "Allowed a
+  forced King in 2 moves"). The **?** button opens the legend (the thresholds and the solver's limit).
+- On a marked move: a badge with its symbol on the move's destination square, its words in the panel, **Show better
+  move** (goes back one move and draws the engine's preferred move as an arrow in the engine arrow colour; the panel
+  says "The engine prefers ... here") and, for the proven marks, **Show the line** (the solver's line becomes a
+  variation in the tree, from the position after the move for "allowed", before it for "missed"; the board shows its
+  first move and the right arrow steps along it).
+- A graph of Red's estimated chance over the game (Red from below, as the estimate bar; a proof counts as 0 or 100 %),
+  with the marked moves on it as their symbols and the move shown as a line; a click goes to that move, hovering shows
+  the move and the estimate. A fixed 64 px box.
+- When the review is done, a summary in the panel's head: for each side the number of inaccuracies, mistakes, blunders
+  and proven marks; **Previous mistake** / **Next mistake** jump between marked moves. No accuracy percentage (not yet).
+- Place: on a desktop at the bottom of the right column (on a screen about 800 px high the page then scrolls a
+  little); between 700 and 1100 px and on phones after the engine panel. On the analysis board the phones' Moves strip
+  now has one fixed width (132 px), so a symbol (or a longer move) never moves the step buttons.
+
+### Consistency check (200 self-play games)
+`node scripts/analysis-review-check.mjs --scores scores-depth5-heldout4000.jsonl.gz --games 200 <the four runs>`
+(the files are on the data branch `data/selfplay-cloud-1`; 5.5 minutes on 4 cores): the first 200 held-out games in
+the threshold study's order, equal-strength pairings only (72 strong, 128 noisy; 6,234 moves after the random
+opening, not counting the move that ends the game, as in the study). Three ways, to separate the causes of a
+difference:
+
+| Way | Labels per game (?! / ? / ??) | Proven marks per game (allowed / missed) | Marked moves per game | Strong games | Noisy games |
+|---|---|---|---|---|---|
+| A: the study's rule on its stored scores | 4.72 (2.75 / 1.10 / 0.87) | 0.62 (0.45 / 0.17) | 5.33 | 1.17 | 7.67 |
+| B: the review's classifier on the stored scores (no top lines there) | 4.43 (2.68 / 1.04 / 0.71) | 0.61 (0.44 / 0.17) | 5.04 | 1.17 | 7.22 |
+| C: the review as the page runs it | 3.61 (2.06 / 0.89 / 0.67) | 0.61 (0.44 / 0.17) | **4.21** | **0.06** | 6.55 |
+
+- **A reproduces the study** for these games (study, all 3,198 games: 5.0 labels per game, 1.3 in the strong games;
+  here 4.7 and 1.2), so the sample is representative.
+- **A to B** (5.33 to 5.04): a move with a percentage label and a proven event now has one mark, not two; the
+  already-lost rule and "keeps a proven forced King" remove a few more labels.
+- **B to C** (5.04 to 4.21; strong games 1.17 to 0.06): the scores are the same (the stored depth-5 scores and the
+  review's own scores, with its kept table and three lines, give a different mark on only 20 of the 6,234 moves, by a
+  point or so at a threshold). The cause is **the rule that the best move and close top lines are never labelled**:
+  171 moves, of which 119 were the engine's own best move (81 in the strong games) and 52 a top line within 15 points
+  of it. In the strong games both players are this depth-5 search, so they play the review's best move nearly every
+  time: the study's 1.2-1.3 labels per game there were the estimate moving from one position to the next (depth 5 sees
+  more one move later), not errors of the move. A review cannot blame a move it would have played itself.
+- **Proven marks** are unchanged by the classifier (0.61 per game; the study: 0.47 allowed and 0.16 missed per game),
+  and there are none in the strong games, as in the study.
+- So the review marks about **4.2 moves per game** between bots of this kind (the target was "about 5"), almost none
+  between strong (depth-5) players (the study's 1.3 was noise, see above), and about 6.5 per game in the noisy games.
+  If testers find too few marks in human games, the Inaccuracy threshold is the one to lower first.
+
+Not verified: real human games (their rates are unknown) and the time on a real phone.
+
 ## Tests
 - `test/analysis-tree.test.js`: tree operations (add, branch, promote, delete, navigate), position keys, positions
   without legal moves, the session interface, `playLine`, the fair-play guard.
@@ -388,12 +500,17 @@ here (the review would look further, so it would find more "allowed" and "missed
 - `test/analysis-curve.test.js`: the refitted estimate curve: 50 % at equal evaluation, increasing, both sides add up to
   100 %, the fitted steepness.
 - `test/analysis-guard.test.js`: the guard in the page code.
+- `test/analysis-review.test.js`: the game review's classifier with fixed fake evaluations (each threshold exactly at
+  and just below the boundary, the real curve, the best move and close top lines never labelled, "allowed" and
+  "missed" overriding the percentage labels and needing settled proofs, the already-lost rule, a King and a
+  repetition draw, positions without an estimate, the counts and Previous / Next), the review job on a short real game
+  (depth 5, the lines in the moves' own notation), its independence of the slice length, and the worker messages.
+- `test/marker-contrast.test.js`: also the review colours (3:1 on every background they are drawn on).
+- Browser tests (`npm run test:e2e:layout`, check `review`): a stored game reviewed with the real engine on a desktop
+  and a phone: Cancel, the paused engine, the exact marks and summary, the jumps, the badge, the Moves strip, Show
+  better move, Show the line, the legend, a click on the graph, 44 px targets, no sideways scrolling, and nothing
+  moving while the results arrive.
 - Browser tests (`npm run test:e2e`, `npm run test:e2e:mobile`): a loaded game, stepping, a variation, engine lines and
   arrows, a line's moves played into the tree, Stop, Lines and Show arrows, a Marathon game with the engine disabled,
   no Analyze during a live game; on phones the engine strip (off by default, one line and an arrow when switched on,
   expanded, the move tree in the Moves sheet), with no sideways scrolling and tap targets of at least 44 px.
-
-## Next: game review (stage 3)
-A pass over a finished game with the same proof search, marking each move that allowed a forced King ("allowed a
-forced King in n") or missed one ("missed a forced win in n"), with the line, on the analysis board. Suggested
-thresholds for the percentage labels: "Game review thresholds (suggestions)" above.

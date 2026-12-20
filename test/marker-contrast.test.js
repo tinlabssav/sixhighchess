@@ -98,3 +98,30 @@ test('every marker draws its dark halo (the CSS uses the variables, the page dra
   assert.ok(/\.mkh\s*\{[^}]*stroke:\s*var\(--mk-halo\)/.test(css), 'halo shapes do not use --mk-halo');
   assert.ok(/class="ahalo"/.test(ui) && /class="uhalo/.test(ui), 'arrows without a halo');
 });
+
+// Game review (ANALYSIS.md, "Game review"): the marks' colours (always with their symbol) on every background they are
+// drawn on: the panel (move list, Moves strip, review panel), the current move, the movers' tints and hover, the
+// legend, the graph, and the board badge's dark disk.
+test('every review mark colour reaches 3:1 on the move list, the review panel and the board badge', () => {
+  const panel = hex(cssVar('--panel'));
+  const rgba = (r, g, b) => [r / 255, g / 255, b / 255];
+  const backgrounds = {
+    panel,
+    'panel 2 (legend)': hex(cssVar('--panel-2')),
+    'current move': hex('#3a3220'),
+    'hovered move': hex('#292929'),
+    "Red's move (tint)": over(rgba(220, 74, 85), 0.18, panel),
+    "White's move (tint)": over(rgba(248, 245, 238), 0.12, panel),
+    'board badge': hex(cssVar('--mk-halo')),
+  };
+  const report = [];
+  for (const kind of ['inaccuracy', 'mistake', 'blunder', 'king']) {
+    const fg = hex(cssVar(`--rv-${kind}`));
+    for (const [bg, c] of Object.entries(backgrounds)) {
+      const r = ratio(fg, c);
+      if (r < MIN) report.push(`${kind} on ${bg}: ${r.toFixed(2)}:1`);
+    }
+  }
+  assert.deepEqual(report, []);
+  for (const kind of ['inaccuracy', 'mistake', 'blunder', 'king']) assert.ok(new RegExp(`\\.rv-${kind}\\s*\\{[^}]*var\\(--rv-${kind}\\)`).test(css), `.rv-${kind} does not use --rv-${kind}`);
+});

@@ -57,3 +57,14 @@ test('the engine runs only on the analysis board, and a running online game cann
   assert.match(ui, /const analysisFromPuzzle = \(\) => Boolean\(analysisView && analysisView\.source === 'puzzle'\);/);
   assert.match(body('renderEngine'), /if \(!analysisView\) \{\n    panel\.hidden = true;/);
 });
+
+test('the game review runs only on the analysis board, for Classic, never from a puzzle', () => {
+  const allowed = body('analysisReviewAllowed');
+  for (const part of ['analysisView', '!analysisFromPuzzle()', "session.config.mode === 'basic'"]) assert.ok(allowed.includes(part), `analysisReviewAllowed checks ${part}`);
+  assert.match(body('analysisReviewStart'), /^\nfunction analysisReviewStart\(\) \{\n  if \(!analysisReviewAllowed\(\)/);
+  assert.equal([...ui.matchAll(/type: 'review',/g)].length, 1, 'the review is sent to the worker only from analysisReviewStart');
+  assert.ok(body('analysisReviewStart').includes("type: 'review',"));
+  assert.match(body('renderReview'), /if \(!analysisReviewAllowed\(\)\) \{\n    panel\.hidden = true;/);
+  // the marks are never exported: the export takes the record as loaded on the analysis board
+  assert.ok(!/analysisReview/.test(body('currentRecord')), 'the export does not read the review');
+});
