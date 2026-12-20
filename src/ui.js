@@ -664,8 +664,10 @@ function onPopState() {
     if ((!online || online.id !== id) && !(replayView && replayView.id === id)) openGame(id);
   } else if (kind === 'puzzle') {
     const m = PUZZLE_HASH.exec(location.hash);
-    if (!puzzleView || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
-  } else if (kind === 'local' && analysisView && analysisView.prev) {
+    const from = analysisView && analysisView.prev && analysisView.prev.kind === 'puzzle' ? analysisView.prev : null;
+    if (from && (!m || m[1] === from.session.puzzle.id)) analysisBackToPuzzle(); // Back from "Analyze this position"
+    else if (!puzzleView || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
+  } else if (kind === 'local' && analysisView && analysisView.prev && analysisView.prev.kind === 'local') {
     analysisBackToGame(); // Back from the analysis board to the finished local or computer game it came from
   } else if (kind === 'local' || kind === 'analysis') {
     if (screenKind() !== kind) {
@@ -918,7 +920,36 @@ function analyzePuzzle() {
   const p = session.puzzle;
   const before = puzzleMoves(p);
   const record = gameRecordFrom({ config: { ...puzzleConfig(p), winPoints: 6 }, moves: before, result: null });
-  openAnalysis(record, { source: 'puzzle', hidden: before.length });
+  // the puzzle screen is kept (its session and state: result bar, progress), so Back to puzzles returns to it as it was
+  const prev = { kind: 'puzzle', session, view: puzzleView };
+  openAnalysis(record, { source: 'puzzle', hidden: before.length, prev });
+}
+
+/** Back from the analysis board to the puzzle screen it was opened from, as it was (no opening animation). */
+function analysisBackToPuzzle() {
+  const prev = analysisView.prev;
+  leaveOnline();
+  session = prev.session; // its own subscription (startPuzzle) still redraws the page
+  puzzleView = prev.view;
+  puzzleView.timer = 0;
+  if (puzzleOver(session)) puzzleView.card = 'closed'; // the card was seen: the compact result bar keeps its actions
+  selection = null;
+  lastShownIndex = -1;
+  setNotice('');
+  render();
+}
+
+/** The Back to puzzles button: back in history when the puzzle is the entry below, so Back and Forward stay right. */
+function analysisToPuzzles() {
+  const prev = analysisView && analysisView.prev;
+  if (!prev || prev.kind !== 'puzzle') return;
+  const st = typeof history !== 'undefined' && navOk() ? history.state || {} : {};
+  if (st.s === 'analysis' && st.back === 'puzzle' && !st.overlay) {
+    history.back(); // onPopState restores the puzzle screen
+    return;
+  }
+  analysisBackToPuzzle();
+  navGo();
 }
 
 /** Leaves the analysis board (its variations go). */
@@ -1002,7 +1033,11 @@ function renderAnalysisActions(el) {
   el.innerHTML =
     `<button type="button" class="anact" id="btn-anpromote"${tree.isOnMainLine(cur) ? ' disabled' : ''}>${t('an.promote')}</button>` +
     `<button type="button" class="anact" id="btn-andelete"${tree.canDelete(cur) ? '' : ' disabled'}>${t('an.delete')}</button>` +
-    (analysisFromPuzzle() ? '' : `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>`) +
+    (analysisFromPuzzle()
+      ? analysisView.prev && analysisView.prev.kind === 'puzzle'
+        ? `<button type="button" class="anact primary" id="btn-anpuzzles">${t('an.backToPuzzles')}</button>`
+        : ''
+      : `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>`) +
     (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '') +
     exportButtons() +
     analysisDrawButtons();
@@ -4180,6 +4215,7 @@ function bindEvents() {
     else if (b.id === 'btn-anpromote') session.promote();
     else if (b.id === 'btn-andelete') session.deleteVariation();
     else if (b.id === 'btn-angame') session.backToGameLine();
+    else if (b.id === 'btn-anpuzzles') analysisToPuzzles();
     else if (b.id === 'btn-anpen') {
       analysisDrawMode = !analysisDrawMode;
       if (analysisDrawMode) selection = null;

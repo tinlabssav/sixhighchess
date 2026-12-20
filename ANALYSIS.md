@@ -24,7 +24,9 @@ Code: ARCHITECTURE.md, "Analysis board and engine analysis".
   draw depend on it: legal moves and the engine use it (a move that only the Ko rule forbids is refused and never
   analysed). Copy game, Download game, Back to the game and Play on from here are not offered there (a puzzle's game
   is not shared this way, and Play on would start a game with it). Imported games, replays and finished games still
-  show the whole game.
+  show the whole game. **Back to puzzles** (December 2026, second batch; also the browser's Back button) returns to
+  the puzzle screen it came from as it was (result bar, progress, moves): `analyzePuzzle` keeps the puzzle's session
+  and `puzzleView` in `analysisView.prev` (`kind: 'puzzle'`) and `analysisBackToPuzzle` puts them back.
 
 ## Variation tree
 `AnalysisTree` keeps every position reached (as an engine state, so Ko and repetition are exact). The game line (the

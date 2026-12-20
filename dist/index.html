@@ -307,6 +307,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .anote { margin: 8px 0 2px; font-family: var(--body); }
 .mactions .anact { color: var(--ink); border: 1px solid var(--line); padding: 4px 9px; }
 .mactions .anact:disabled { border-color: transparent; }
+.mactions .anact.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
 .app.analysis .mactions { flex-wrap: wrap; justify-content: flex-start; }
 .mactions { display: flex; justify-content: space-around; align-items: center; gap: 6px; border-top: 1px solid var(--line); min-height: 40px; padding: 4px 8px; font-size: 13px; }
 .mactions button { background: transparent; border: 0; padding: 6px 14px; cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r); }
@@ -765,6 +766,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .mactions .ask { padding: 0 6px; color: var(--ink); }
   .movespanel:not(.open) #btn-copygame, .movespanel:not(.open) #btn-download { display: none; }
   .movespanel:not(.open) .anact, .app.analysis .movespanel:not(.open) #btn-playon { display: none; }
+  .movespanel:not(.open) .anact#btn-anpuzzles { display: inline-flex; align-items: center; justify-content: center; } /* always within reach */
   .app.analysis .movespanel.open #moves { min-height: 160px; }
   /* the engine strip under the board: the estimate and the best line; the expand button shows the rest */
   /* The control bar (previous, Moves, next) comes before the engine strip, so the strip's content never moves the step
@@ -2329,6 +2331,7 @@ const STRINGS = {
     'an.promote': 'Make main line',
     'an.delete': 'Delete from here',
     'an.backToGame': 'Back to the game',
+    'an.backToPuzzles': 'Back to puzzles',
     'an.noExport': 'Variations are not saved: Copy game and Download game save only the game itself, and the variations are gone when you leave this board.',
     'an.empty': 'No moves yet. Make a move on the board.',
     'an.noMoves': 'No legal moves in this position',
@@ -2894,6 +2897,7 @@ const STRINGS = {
     'an.promote': 'Legyen fővonal',
     'an.delete': 'Törlés innen',
     'an.backToGame': 'Vissza a játszmához',
+    'an.backToPuzzles': 'Vissza a feladványokhoz',
     'an.noExport': 'A változatok nem mentődnek: a Játszma másolása és a Játszma letöltése csak magát a játszmát menti, a változatok pedig eltűnnek, ha elhagyod ezt a táblát.',
     'an.empty': 'Még nincs lépés. Lépj a táblán.',
     'an.noMoves': 'Ebben az állásban nincs szabályos lépés',
@@ -3459,6 +3463,7 @@ const STRINGS = {
     'an.promote': 'Zur Hauptvariante',
     'an.delete': 'Ab hier löschen',
     'an.backToGame': 'Zurück zur Partie',
+    'an.backToPuzzles': 'Zurück zu den Rätseln',
     'an.noExport': 'Varianten werden nicht gespeichert: Partie kopieren und Partie herunterladen speichern nur die Partie selbst, und die Varianten verschwinden, wenn du dieses Brett verlässt.',
     'an.empty': 'Noch keine Züge. Mach einen Zug auf dem Brett.',
     'an.noMoves': 'In dieser Stellung gibt es keinen erlaubten Zug',
@@ -4024,6 +4029,7 @@ const STRINGS = {
     'an.promote': 'En ligne principale',
     'an.delete': 'Supprimer à partir d’ici',
     'an.backToGame': 'Retour à la partie',
+    'an.backToPuzzles': 'Retour aux problèmes',
     'an.noExport': 'Les variantes ne sont pas enregistrées : « Copier la partie » et « Télécharger la partie » n’enregistrent que la partie elle-même, et les variantes disparaissent quand vous quittez cet échiquier.',
     'an.empty': 'Aucun coup pour l’instant. Jouez un coup sur l’échiquier.',
     'an.noMoves': 'Aucun coup légal dans cette position',
@@ -4589,6 +4595,7 @@ const STRINGS = {
     'an.promote': 'Сделать главной',
     'an.delete': 'Удалить отсюда',
     'an.backToGame': 'Назад к партии',
+    'an.backToPuzzles': 'Назад к задачам',
     'an.noExport': 'Варианты не сохраняются: «Копировать партию» и «Скачать партию» сохраняют только саму партию, а варианты пропадут, когда вы уйдёте с этой доски.',
     'an.empty': 'Ходов пока нет. Сделайте ход на доске.',
     'an.noMoves': 'В этой позиции нет допустимых ходов',
@@ -5154,6 +5161,7 @@ const STRINGS = {
     'an.promote': 'Hacer línea principal',
     'an.delete': 'Borrar desde aquí',
     'an.backToGame': 'Volver a la partida',
+    'an.backToPuzzles': 'Volver a los problemas',
     'an.noExport': 'Las variantes no se guardan: Copiar partida y Descargar partida guardan solo la partida, y las variantes desaparecen al salir de este tablero.',
     'an.empty': 'Aún no hay jugadas. Haz una jugada en el tablero.',
     'an.noMoves': 'No hay jugadas legales en esta posición',
@@ -12677,8 +12685,10 @@ function onPopState() {
     if ((!online || online.id !== id) && !(replayView && replayView.id === id)) openGame(id);
   } else if (kind === 'puzzle') {
     const m = PUZZLE_HASH.exec(location.hash);
-    if (!puzzleView || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
-  } else if (kind === 'local' && analysisView && analysisView.prev) {
+    const from = analysisView && analysisView.prev && analysisView.prev.kind === 'puzzle' ? analysisView.prev : null;
+    if (from && (!m || m[1] === from.session.puzzle.id)) analysisBackToPuzzle(); // Back from "Analyze this position"
+    else if (!puzzleView || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
+  } else if (kind === 'local' && analysisView && analysisView.prev && analysisView.prev.kind === 'local') {
     analysisBackToGame(); // Back from the analysis board to the finished local or computer game it came from
   } else if (kind === 'local' || kind === 'analysis') {
     if (screenKind() !== kind) {
@@ -12931,7 +12941,36 @@ function analyzePuzzle() {
   const p = session.puzzle;
   const before = puzzleMoves(p);
   const record = gameRecordFrom({ config: { ...puzzleConfig(p), winPoints: 6 }, moves: before, result: null });
-  openAnalysis(record, { source: 'puzzle', hidden: before.length });
+  // the puzzle screen is kept (its session and state: result bar, progress), so Back to puzzles returns to it as it was
+  const prev = { kind: 'puzzle', session, view: puzzleView };
+  openAnalysis(record, { source: 'puzzle', hidden: before.length, prev });
+}
+
+/** Back from the analysis board to the puzzle screen it was opened from, as it was (no opening animation). */
+function analysisBackToPuzzle() {
+  const prev = analysisView.prev;
+  leaveOnline();
+  session = prev.session; // its own subscription (startPuzzle) still redraws the page
+  puzzleView = prev.view;
+  puzzleView.timer = 0;
+  if (puzzleOver(session)) puzzleView.card = 'closed'; // the card was seen: the compact result bar keeps its actions
+  selection = null;
+  lastShownIndex = -1;
+  setNotice('');
+  render();
+}
+
+/** The Back to puzzles button: back in history when the puzzle is the entry below, so Back and Forward stay right. */
+function analysisToPuzzles() {
+  const prev = analysisView && analysisView.prev;
+  if (!prev || prev.kind !== 'puzzle') return;
+  const st = typeof history !== 'undefined' && navOk() ? history.state || {} : {};
+  if (st.s === 'analysis' && st.back === 'puzzle' && !st.overlay) {
+    history.back(); // onPopState restores the puzzle screen
+    return;
+  }
+  analysisBackToPuzzle();
+  navGo();
 }
 
 /** Leaves the analysis board (its variations go). */
@@ -13015,7 +13054,11 @@ function renderAnalysisActions(el) {
   el.innerHTML =
     `<button type="button" class="anact" id="btn-anpromote"${tree.isOnMainLine(cur) ? ' disabled' : ''}>${t('an.promote')}</button>` +
     `<button type="button" class="anact" id="btn-andelete"${tree.canDelete(cur) ? '' : ' disabled'}>${t('an.delete')}</button>` +
-    (analysisFromPuzzle() ? '' : `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>`) +
+    (analysisFromPuzzle()
+      ? analysisView.prev && analysisView.prev.kind === 'puzzle'
+        ? `<button type="button" class="anact primary" id="btn-anpuzzles">${t('an.backToPuzzles')}</button>`
+        : ''
+      : `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>`) +
     (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '') +
     exportButtons() +
     analysisDrawButtons();
@@ -16193,6 +16236,7 @@ function bindEvents() {
     else if (b.id === 'btn-anpromote') session.promote();
     else if (b.id === 'btn-andelete') session.deleteVariation();
     else if (b.id === 'btn-angame') session.backToGameLine();
+    else if (b.id === 'btn-anpuzzles') analysisToPuzzles();
     else if (b.id === 'btn-anpen') {
       analysisDrawMode = !analysisDrawMode;
       if (analysisDrawMode) selection = null;

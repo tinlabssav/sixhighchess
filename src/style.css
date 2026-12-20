@@ -290,6 +290,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .anote { margin: 8px 0 2px; font-family: var(--body); }
 .mactions .anact { color: var(--ink); border: 1px solid var(--line); padding: 4px 9px; }
 .mactions .anact:disabled { border-color: transparent; }
+.mactions .anact.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
 .app.analysis .mactions { flex-wrap: wrap; justify-content: flex-start; }
 .mactions { display: flex; justify-content: space-around; align-items: center; gap: 6px; border-top: 1px solid var(--line); min-height: 40px; padding: 4px 8px; font-size: 13px; }
 .mactions button { background: transparent; border: 0; padding: 6px 14px; cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r); }
@@ -748,6 +749,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .mactions .ask { padding: 0 6px; color: var(--ink); }
   .movespanel:not(.open) #btn-copygame, .movespanel:not(.open) #btn-download { display: none; }
   .movespanel:not(.open) .anact, .app.analysis .movespanel:not(.open) #btn-playon { display: none; }
+  .movespanel:not(.open) .anact#btn-anpuzzles { display: inline-flex; align-items: center; justify-content: center; } /* always within reach */
   .app.analysis .movespanel.open #moves { min-height: 160px; }
   /* the engine strip under the board: the estimate and the best line; the expand button shows the rest */
   /* The control bar (previous, Moves, next) comes before the engine strip, so the strip's content never moves the step

@@ -171,7 +171,9 @@ phone held sideways; never over the board) shows the result and keeps the card's
 **Analyze this position**, **Leaderboard** (on the site) and **Show result**, which reopens the card. While the puzzle is
 over the move panel keeps only the step buttons (on phones they replace the puzzle's buttons in the control bar). Try
 again starts afresh, so the card shows once more after the next solve. **Analyze this position** opens the analysis
-board on the puzzle position only (ANALYSIS.md, "From a puzzle"): no solution and nothing of the source game. Review mode (`?review`) behaves the same.
+board on the puzzle position only (ANALYSIS.md, "From a puzzle"): no solution and nothing of the source game. There,
+**Back to puzzles** (and the browser's Back button) returns to the same puzzle screen as it was: the result bar (the
+card is not shown again), the progress and the moves, without the opening animation. Review mode (`?review`) behaves the same.
 
 A move is checked with the shared solver: any move that still wins within the moves left is right (with the
 uniqueness rule above that is the main line's move except at the last step), and off the main line the defender's

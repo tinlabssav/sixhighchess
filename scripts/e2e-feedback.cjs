@@ -263,6 +263,46 @@ checks.koNote = async ({ newPage, project, tag, base }) => {
   return "opponent's last move first in the list (and the strip), kept after moves; Ko-only destinations marked, a note on tap, in puzzles and games";
 };
 
+// 5. "Back to puzzles" on the analysis board opened from a solved puzzle returns to the same puzzle screen as it was
+// (result bar, progress, moves; no opening animation, no front page); the browser's Back button does the same.
+checks.backToPuzzles = async ({ newPage, project, tag, base }) => {
+  const page = await newPage();
+  const press = presser(page, project);
+  await page.goto(`${base}/#puzzle/15130b1802`);
+  await page.waitForSelector('.app.puzzle');
+  for (const m of ['1c5-d3']) await playMove(page, project, m);
+  await page.waitForFunction(() => document.querySelectorAll('#moves .mv:not(.pzlast)').length === 2);
+  await playMove(page, project, 'c5-d5#');
+  await page.waitForSelector('#banner:not([hidden]) .bcard');
+  const screen = () =>
+    page.evaluate(() => ({
+      hash: location.hash,
+      puzzle: document.querySelector('.app').classList.contains('puzzle'),
+      bar: !document.getElementById('resultbar').hidden,
+      card: Boolean(document.querySelector('#banner:not([hidden]) .bcard')),
+      progress: document.querySelector('.pzprog span').textContent,
+      moves: [...document.querySelectorAll('#moves .mv')].map((b) => b.textContent),
+      intro: document.getElementById('board').dataset.intro,
+    }));
+  const want = { hash: '#puzzle/15130b1802', puzzle: true, bar: true, card: false, progress: '1 of 100 solved', intro: '' };
+  for (const how of ['button', 'back', 'button']) {
+    // from the card the first time, from the result bar after that
+    await press(how === 'back' ? '#resultbar [data-pz="analyze"]' : await page.isVisible('#banner [data-pz="analyze"]') ? '#banner [data-pz="analyze"]' : '#resultbar [data-pz="analyze"]');
+    await page.waitForSelector('.app.analysis');
+    assert.ok(await page.isVisible('#btn-anpuzzles'), `${tag}: no Back to puzzles button`);
+    assert.equal(await page.textContent('#btn-anpuzzles'), 'Back to puzzles');
+    await playMove(page, project, '1c5-d3'); // a variation on the analysis board
+    if (how === 'back') await page.goBack();
+    else await press('#btn-anpuzzles');
+    await page.waitForSelector('.app.puzzle:not(.analysis)');
+    await page.waitForTimeout(100);
+    const got = await screen();
+    assert.deepEqual({ ...got, moves: undefined }, { ...want, moves: undefined }, `${tag} (${how}): ${JSON.stringify(got)}`);
+    assert.equal(got.moves.length, 4, `${tag} (${how}): moves ${got.moves}`);
+  }
+  return 'Back to puzzles (button and browser Back) returns to the same puzzle: result bar, progress, moves, no animation';
+};
+
 const ONLINE_CHECKS = new Set(['resultOnline']);
 
 // 1 (online). Two players, a real local server, real time: after the King neither player gets the card at once, both
