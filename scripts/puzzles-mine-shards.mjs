@@ -15,7 +15,7 @@
 //   node scripts/puzzles-mine-shards.mjs --out <dir> --report
 //
 // Options: --minutes M (stop after M minutes), --games N (at most N more games), --threads T, --window W (positions
-// before the end of each game), --nodes K (solver budget per question; the check with history gets twice that),
+// before the end of each game), --skip S (leave out the last S of them: a second pass), --nodes K (solver budget per question; the check with history gets twice that),
 // --push (commit and push the output folder), --push-minutes P (default 20), --label TEXT (commit messages).
 import { isMain } from './is-main.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -159,7 +159,7 @@ if (isMainThread && isMain(import.meta.url)) {
   const minutes = Number(arg('minutes', Infinity));
   const maxGames = Number(arg('games', Infinity));
   const threads = Number(arg('threads', Math.max(1, Math.min(8, os.cpus().length - 1))));
-  const options = { window: Number(arg('window', 16)), maxNodes: Number(arg('nodes', 100000)), strictLast: true };
+  const options = { window: Number(arg('window', 16)), skip: Number(arg('skip', 0)), maxNodes: Number(arg('nodes', 100000)), strictLast: true };
   const push = argv.includes('--push');
   const pushEvery = Number(arg('push-minutes', 20)) * 60000;
   const label = arg('label', 'mine2');
@@ -177,7 +177,7 @@ if (isMainThread && isMain(import.meta.url)) {
   }
   fs.mkdirSync(out, { recursive: true });
   log(`${shards.length} shards in ${dirs.length} folders; ${shards.reduce((a, s) => a + s.done.size, 0)} games already mined; ` +
-    `window ${options.window}, ${options.maxNodes} positions per question, ${threads} threads; engine ${engineVersion().slice(0, 12)}\n`);
+    `window ${options.window}, skip ${options.skip}, ${options.maxNodes} positions per question, ${threads} threads; engine ${engineVersion().slice(0, 12)}\n`);
 
   // games are read shard by shard when first needed (a shard of 1000 games is about 1 MB of text)
   const gamesOf = (sh) => {

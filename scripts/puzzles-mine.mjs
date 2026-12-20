@@ -54,14 +54,14 @@ const sameDefend = (a, b) => a && b && a.m === b.m && a.save === b.save;
  * Looks at one stored game. Returns {candidates: [...], stats}. A candidate is proved under the real rules and
  * without Ko and repetition ('free'), with the same answer.
  */
-export function mineGame(line, { window = 24, maxNodes = 400000, strictLast = false } = {}) {
+export function mineGame(line, { window = 24, skip = 0, maxNodes = 400000, strictLast = false } = {}) {
   const stats = { positions: 0, win: 0, defend: 0, nonUnique: 0, obvious: 0, historyDiffers: 0, budget: 0, noMoves: 0 };
   const out = [];
   if (line.mode !== 'basic') return { candidates: out, stats };
   const states = storedStates(line);
   const { record } = parseGameText(line.record);
   const last = states.length - 1; // the final state (game over)
-  for (let i = Math.max(0, last - window); i < last; i++) {
+  for (let i = Math.max(0, last - window); i < last - skip; i++) {
     const s = states[i];
     if (s.result) continue;
     stats.positions++;
