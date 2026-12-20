@@ -4,6 +4,7 @@
 //   npm run puzzles:build -- --mined <dir>,<dir> --per-band 1000 --threads 4
 //
 // --mined: output folders of scripts/puzzles-mine-shards.mjs (a checkout of the data branch data/puzzles-mine-2).
+// --rate-only: stop after rating (fills the rating cache), --per-pattern N (default 3), --per-game N (default 2).
 //
 // Steps:
 //  1. Every puzzle already in puzzles/classic.json is kept as it is (id, moves, line, type, N or M, band, level), so
@@ -179,7 +180,7 @@ export async function readCandidates(mined = []) {
   for (const f of files) all = all.concat(readJsonl(path.join(MINED_DIR, f)));
   const funnel = {};
   if (mined.length) {
-    const { readMined } = await import('./puzzles-mine-shards.mjs');
+    const { readMined } = await import('./puzzles-mined.mjs');
     for (const dir of mined) {
       const r = readMined(dir);
       all = all.concat(r.candidates);
@@ -450,6 +451,7 @@ if (isMainThread && isMain(import.meta.url)) {
   }
   report.pool = pool;
   log(`pool after rating: ${JSON.stringify(pool)}\n`);
+  if (argv.includes('--rate-only')) process.exit(0); // only fill the rating cache (e.g. while mining goes on)
 
   // 5-6. choose; replace new puzzles that fail the reference check
   const rejected = new Set();
