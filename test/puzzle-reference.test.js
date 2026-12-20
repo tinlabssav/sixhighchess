@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { legalMoves, applyMove } from '../src/engine.js';
 import { Solver, SolverError } from '../src/solver.js';
-import { puzzleState, puzzleMoves } from '../src/puzzles.js';
+import { puzzleState, puzzleMoves, puzzleId } from '../src/puzzles.js';
 import { readStore, storedStates } from '../scripts/game-store.mjs';
 import { ReferenceSolver, ReferenceStuck, referenceCheckPuzzle } from '../scripts/puzzle-reference.mjs';
 
@@ -92,5 +92,17 @@ test('every shipped puzzle: the moves replay from the start and stop exactly at 
       s = applyMove(s, p.line[0]);
       assert.ok(!s.result, `${p.id}: the saving move does not end the game`);
     }
+  }
+});
+
+test('every puzzle of the first set is still shipped with the same moves, or blocked', () => {
+  const first = JSON.parse(fs.readFileSync(new URL('./fixtures/puzzle-ids-2026-12-18.json', import.meta.url), 'utf8')).ids;
+  const blocked = new Set(JSON.parse(fs.readFileSync(new URL('../puzzles/blocklist.json', import.meta.url), 'utf8')).ids);
+  assert.equal(first.length, 300);
+  for (const id of first) {
+    if (blocked.has(id)) continue;
+    const p = byId.get(id);
+    assert.ok(p, `${id} is shipped`);
+    assert.equal(puzzleId(p.config, p.moves), id, `${id}: the moves are unchanged`);
   }
 });
