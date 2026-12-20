@@ -5,7 +5,7 @@
 - `src/clock.js`: chess clocks, time is always passed in. First moves are free, clocks start after both players moved, base 0 starts with the increment.
 - `src/session.js`: `LocalSession` wraps engine and clock, history navigation, take-back, resign, tick. This is the interface the UI uses.
 - `src/i18n.js`: six languages, tests check all keys and placeholders. The product name is the key `app.name` ("Turrifex").
-- `src/storage.js`: saved settings under `turrifex.settings.v1`, one JSON object (language, first move, repetition draw, arrow direction, `name`: the player's name for online games, `nameSeen`, and `newGame`: each front page window's remembered values). `settingsVersion` (now 2) and `upgradeSettings()` bring older objects up to date once: version 2 sets the Up arrow to "fewer disks" for everyone and marks a typed (non-guest) name as confirmed. The old single New game window's fields (`mode`, `size`, `unlimited`, `baseMin`, `incSec`, `onlineColor`, `botLevel`, `botColor`) are read only to give the windows their first values. Settings saved before the rename (`sixmaking.settings.v1`) are read once, copied to the new key and the old key is removed.
+- `src/storage.js`: saved settings under `turrifex.settings.v1`, one JSON object (language, first move, repetition draw, arrow direction, `towerBadge` (`number` or `piece`), `name`: the player's name for online games, `nameSeen`, and `newGame`: each front page window's remembered values). `settingsVersion` (now 2) and `upgradeSettings()` bring older objects up to date once: version 2 sets the Up arrow to "fewer disks" for everyone and marks a typed (non-guest) name as confirmed. The old single New game window's fields (`mode`, `size`, `unlimited`, `baseMin`, `incSec`, `onlineColor`, `botLevel`, `botColor`) are read only to give the windows their first values. Settings saved before the rename (`sixmaking.settings.v1`) are read once, copied to the new key and the old key is removed.
 - `src/ui.js`, `src/style.css`, `src/index.template.html`: the browser UI. `build.mjs` inlines everything into `dist/index.html`.
 
 ## Front page and game windows (December 2026)
@@ -76,6 +76,15 @@ This replaces the single New game window that the milestone sections below still
   `--mk-select`, `--mk-last`, `--mk-ko`, `--mk-hint`, `--mk-arrow`, `--mk-draw`). `test/marker-contrast.test.js` reads them,
   rebuilds the wood square colours from the board's SVG filters and the disk colours from `ui.js`, and fails if a marker
   falls below 3:1 against any of them (WCAG contrast, opacity blended).
+- Tower badge (Settings, December 2026): `src/tower-badge.js` (pure) holds `TOWER_BADGE_MODES` (`number`, the
+  default, and `piece`), `towerBadgeMode(settings)`, `towerBadgePiece(h)` (the engine's `pieceName`), the six
+  silhouettes `TOWER_BADGE_ICONS` (SVG path data in a 20 x 20 box, drawn for this project) and `towerBadgeInner` (the
+  inside of the badge: the number, or the icon 17 units high in the same 11-unit circle). `renderBoard` draws every
+  board, so the setting applies everywhere; each badge has `role="img"` and the label "Queen, 5 disks"
+  (`badgeLabel`), and in piece mode a tower's square carries `data-rvtip` (its tower text), so a long press on a touch
+  screen says the number (the same long press as the game review's marks). The Rules page's table takes its pieces
+  from `towerBadgePiece` and shows the icons. `test/tower-badge.test.js` checks the icons against the engine's moves
+  (`reachTargets`, every square of both boards) and their 3:1 contrast; `scripts/e2e-badge.cjs` the boards.
 
 ## Hosting (milestone 1: hello world on Cloudflare)
 - `wrangler.jsonc`: one Worker, `turrifex`. Everything in `dist/` is served as static files (`/` is the game,
@@ -500,9 +509,14 @@ involved.
   into marks: proven "allowed" / "missed" first, the already-lost rule, the best move and close top lines never
   labelled; `analysisReviewCounts`, `analysisReviewStep`). Worker messages `review` / `reviewStop` in,
   `reviewPosition` (in order) / `reviewDone` / `reviewError` out; a review starts a fresh analysis table and replaces
-  any analysis. In `src/ui.js`: `analysisReview` (the state while the board is open), `renderReview()` (the panel
-  `#reviewpanel`: head with Review game, progress and Cancel or the summary, the graph, the mark of the move shown,
-  Previous / Next mistake, Show better move, Show the line, the legend), `renderReviewBadge()` (`#anreview`, the
+  any analysis. In `src/ui.js`: `analysisReview` (the state while the board is open), `analysisReviewBlock()` (why
+  this board cannot be reviewed: a translation key, or null), `renderReview()` (the panel `#reviewpanel`, a direct
+  child of `.stage`: the title row with the legend and, as a sheet, a close button; Review game, progress and Cancel or
+  the summary; the graph, the mark of the move shown, Previous / Next mistake, Show better move, Show the line, the
+  legend; from 1100 px the first column of the analysis board's three-column grid), `renderReviewStrip()` (`#reviewstrip`
+  in `.boardcol`, below 1100 px: Review game, progress, or the counts and the jumps; `analysisReviewSheet` opens the
+  panel as a bottom sheet over the shared `#sheetback`, class `rvback`: no dimming), `reviewCurrent()` (the result
+  card's Review game: `analyzeCurrent()`, then `analysisReviewStart()`), `renderReviewBadge()` (`#anreview`, the
   symbol on the board), the symbols in the move tree and the Moves strip, and the long-press labels
   (`data-rvtip`). `analysisEngineBlock()` pauses the live engine while a review runs.
   `scripts/analysis-review-check.mjs` compares the review's rates with the threshold study on stored self-play games.
