@@ -272,7 +272,6 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
   #side-top { order: 1; } .boardcol { order: 2; } #side-bottom { order: 3; } .movespanel { order: 4; } .homepanel { order: 3; }
   .pside, .movespanel, .homepanel { max-width: 760px; width: 100%; margin: 0 auto; }
   .enginepanel { order: 5; max-width: 760px; width: 100%; margin: 0 auto; } /* after the move panel: the step buttons never move */
-  .reviewpanel { order: 6; max-width: 760px; width: 100%; margin: 0 auto; } /* after the engine panel: nothing above it moves */
   .evalbar { display: none !important; }
   .boardwrap { width: min(100%, 100vw - 32px); min-width: 0; }
   .clock { font-size: 40px; }
@@ -420,10 +419,18 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 
 /* analysis board, game review (ANALYSIS.md, "Game review"): fixed rows (head, graph, the mark of the move shown, its
    actions), so the panel never changes height while the results arrive and nothing around it moves */
-.reviewpanel { --rv-head: 32px; --rv-graph: 64px; --rv-mark: 22px; --rv-act: 32px; position: relative; display: grid; gap: 6px; padding: 8px 12px;
-  grid-template-rows: var(--rv-head) calc(var(--rv-graph) + var(--rv-mark) + var(--rv-act) + 12px); }
+.reviewpanel { --rv-title: 32px; --rv-head: 32px; --rv-graph: 64px; --rv-mark: 22px; --rv-act: 32px; position: relative; display: grid; gap: 6px; padding: 8px 12px;
+  grid-template-rows: var(--rv-title) var(--rv-head) calc(var(--rv-graph) + var(--rv-mark) + var(--rv-act) + 12px); align-content: start; }
 .reviewpanel[hidden] { display: none; }
 .reviewpanel > * { min-width: 0; }
+.rvtitle { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rvtitle h2 { flex: 1 1 auto; min-width: 0; margin: 0; font: 600 16px var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rvrun.rvgo { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.rvrun.rvgo:disabled { background: var(--panel-2); color: var(--muted); border-color: var(--line); opacity: 1; cursor: default; }
+.rvwhy { color: var(--ink); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+/* the review strip and the sheet's close button: only below 1100 px */
+.reviewstrip, .reviewpanel .rvclose { display: none; }
 .rvhead { display: flex; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; overflow: hidden; }
 .rvrun { flex: none; border: 1px solid var(--line); background: var(--panel-2); border-radius: var(--r); padding: 5px 12px; cursor: pointer; font-weight: 600; }
 .rvrun:hover { border-color: var(--muted); }
@@ -438,6 +445,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .rvicon:hover:not(:disabled) { border-color: var(--muted); }
 .rvicon:disabled { opacity: 0.38; cursor: default; }
 .rvhelp { margin-left: auto; }
+.rvtitle .rvhelp { margin-left: 0; }
 .rvsym { display: inline-flex; align-items: center; margin-left: 3px; font: 700 13px var(--mono); letter-spacing: -0.02em; }
 .rvsym.rv-inaccuracy { color: var(--rv-inaccuracy); }
 .rvsym.rv-mistake { color: var(--rv-mistake); }
@@ -484,6 +492,67 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .rvbadge.rv-mistake { color: var(--rv-mistake); }
 .rvbadge.rv-blunder { color: var(--rv-blunder); }
 .rvbadge.rv-king { color: var(--rv-king); }
+
+/* From 1100 px: the analysis board gets a third column left of the board for the game review. The panel is there on
+   every analysis board (with the reason when this one cannot be reviewed) and its rows have fixed heights, so the board
+   never shifts sideways or down when the results arrive. The right column keeps the engine, the steps and the moves. */
+@media (min-width: 1100.02px) {
+  .app.analysis .stage { grid-template-columns: minmax(220px, 280px) minmax(0, 760px) 340px; gap: 24px; }
+  .app.analysis .reviewpanel { align-self: start; }
+  .reviewpanel { --rv-head: 52px; --rv-graph: 96px; --rv-mark: 40px; padding: 10px 12px 12px;
+    grid-template-rows: var(--rv-title) var(--rv-head) calc(var(--rv-graph) + var(--rv-mark) + 2 * var(--rv-act) + 18px); }
+  .rvhead { flex-wrap: wrap; align-content: center; row-gap: 6px; white-space: normal; }
+  .rvhead .rvgo { flex: 1 1 100%; min-height: 40px; }
+  .rvhead .rvprog { flex: 1 1 100%; }
+  .rvhead .rvpct { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rvhead #rv-cancel { margin-left: auto; }
+  .rvhead .rvsum { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .rvbody { grid-template-rows: var(--rv-graph) var(--rv-mark) calc(2 * var(--rv-act) + 6px); }
+  .rvmark { align-items: flex-start; white-space: normal; line-height: 1.4; }
+  .rvmark .rvsym { margin-top: 2px; }
+  .rvmark span:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .rvacts { display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; grid-template-rows: var(--rv-act) var(--rv-act); gap: 6px; }
+  .rvacts #rv-prev { grid-area: 1 / 1; }
+  .rvacts #rv-better { grid-area: 1 / 2; }
+  .rvacts #rv-next { grid-area: 1 / 3; }
+  .rvacts #rv-line { grid-area: 2 / 1 / 3 / 4; }
+  .rvlegend { top: calc(var(--rv-title) + 12px); }
+}
+
+/* Below 1100 px (phones, sideways phones, tablets) the review lives in the strip under the board; its details open as
+   a bottom sheet over the lower part of the page, without dimming the board. */
+@media (max-width: 1100px) {
+  /* the game review: the strip under the board (fixed height), the panel only as a bottom sheet opened from it */
+  .reviewpanel:not(.open) { display: none; }
+  .reviewpanel.open:not([hidden]) {
+    display: grid; position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; max-width: 760px; margin: 0 auto; border-bottom: 0;
+    padding-bottom: max(10px, env(safe-area-inset-bottom)); box-shadow: 0 -16px 40px -12px #000;
+  }
+  .reviewpanel.open .rvclose { display: grid; }
+  .sheetback.rvback:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 8; background: transparent; }
+  .reviewstrip:not([hidden]) {
+    display: flex; align-items: center; gap: 8px; width: 100%; max-width: 760px; height: 48px; margin: 0 auto; padding: 0 2px; overflow: hidden;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
+  }
+  .reviewstrip > * { flex: none; }
+  .reviewstrip .rvrun { min-height: 40px; }
+  .reviewstrip .rvicon { width: 44px; height: 44px; }
+  .rswhy { flex: 1 1 auto; min-width: 0; margin: 0; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .reviewstrip .rvgo:disabled + .rswhy { color: var(--ink); }
+  .rsmore { margin-left: auto; }
+  .rsmore svg, .rschev { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .reviewstrip .rvprog { flex: 1 1 auto; }
+  .reviewstrip .rvpct { font-variant-numeric: tabular-nums; }
+  .rssum {
+    flex: 1 1 auto; min-width: 0; height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 8px; cursor: pointer; text-align: left;
+    border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2);
+  }
+  .rssum:hover { border-color: var(--muted); }
+  .rssum .rvsum { flex: 0 1 auto; flex-direction: column; align-items: flex-start; gap: 0; line-height: 19px; }
+  .rssum .rvside { gap: 4px; }
+  .rssum .rvcount { font-size: 13px; }
+  .rschev { flex: none; margin-left: auto; }
+}
 
 .pside { display: flex; flex-direction: column; gap: 4px; }
 .rrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 22px; font-size: 13px; color: var(--muted); } /* wraps rather than overflow (Marathon score on narrow screens) */
@@ -881,7 +950,9 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
      options as well). */
   .enginepanel { order: 6; max-width: none; padding: 4px 8px 6px; gap: 4px; --eng-head: 44px; --eng-row: 22px; --eng-line: 44px; --eng-opts: 44px; }
   .enginepanel:not(.open) { grid-template-rows: var(--eng-head) var(--eng-row) var(--eng-line); }
-  .reviewpanel { order: 7; max-width: none; padding: 4px 8px 6px; --rv-head: 44px; --rv-act: 44px; }
+  .reviewpanel { --rv-title: 44px; --rv-head: 44px; --rv-act: 44px; padding: 4px 8px 6px; }
+  .reviewpanel.open:not([hidden]) { max-width: none; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .reviewstrip { order: 5; max-width: none; } /* after the bottom player, just above the step buttons */
   .rvrun { min-height: 44px; }
   .rvicon { width: 44px; height: 44px; }
   .rvsum { gap: 16px; }
@@ -897,7 +968,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .enginepanel:not(.open) .eline { border-top: 0; }
   .pvm { min-height: 44px; min-width: 44px; padding: 0 6px; font-size: 14px; vertical-align: top; }
   .engn { min-width: 44px; min-height: 44px; }
-  .app.analysis .boardwrap { width: min(100%, max(220px, calc(100vh - 380px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 380px))); }
+  /* the rows around the board, the review strip (48 px and a gap) included, so the step buttons stay on the first screen */
+  .app.analysis .boardwrap { width: min(100%, max(220px, calc(100vh - 434px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 434px))); }
   .atree .mv { min-height: 44px; padding: 0 8px; font-size: 15px; }
   .atree { line-height: 2.4; }
   .mactions .anact { min-height: 44px; }
@@ -1044,6 +1116,10 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   </header>
 
   <main class="stage">
+    <!-- analysis board: the game review (ANALYSIS.md, "Game review"). Wide screens: its own column left of the board,
+         always there on the analysis board (fixed rows, so nothing moves when it fills). Narrower: a bottom sheet,
+         opened from the review strip under the board. -->
+    <section id="reviewpanel" class="panel reviewpanel" data-i18n-aria="rv.aria" hidden></section>
     <section class="boardcol">
       <div id="netbar" class="netbar" role="status" aria-live="polite" hidden></div>
       <div id="status" class="status" role="status" aria-live="polite"></div>
@@ -1065,6 +1141,9 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
         <button type="button" id="step-up" class="stepbtn" data-i18n-title="step.more">+</button>
         <button type="button" id="step-cancel" class="stepcancel" data-i18n="step.cancel">Put down</button>
       </div>
+      <!-- analysis board below 1100 px: Review game, its progress, then the counts and the jumps between mistakes, in one
+           row of fixed height between the bottom player and the step buttons; the details open as a bottom sheet -->
+      <div id="reviewstrip" class="reviewstrip" role="group" data-i18n-aria="rv.aria" hidden></div>
       <!-- puzzles: after "View board", the result and its actions in one row under the board (not over it) -->
       <div id="resultbar" class="resultbar" role="group" data-i18n-aria="pz.resultAria" hidden></div>
       <div id="notice" class="notice" role="alert"></div>
@@ -1093,8 +1172,6 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
         <div id="mactions" class="mactions"></div>
       </div>
       <div id="side-bottom" class="pside"></div>
-      <!-- analysis board: the game review (ANALYSIS.md, "Game review"); a fixed height, so nothing moves when it fills -->
-      <section id="reviewpanel" class="panel reviewpanel" data-i18n-aria="rv.aria" hidden></section>
     </aside>
   </main>
   <div id="sheetback" class="sheetback" hidden></div>
@@ -2478,6 +2555,12 @@ const STRINGS = {
     'rv.doneIn': 'Game reviewed in {s} s',
     'rv.intro': 'The review marks inaccuracies (?!), mistakes (?), blunders (??) and proven forced Kings (crown) in this game.',
     'rv.failed': 'The game review stopped because of an error.',
+    'rv.na.puzzle': 'A puzzle position cannot be reviewed.',
+    'rv.na.classic': 'Only Classic games can be reviewed.',
+    'rv.na.noMoves': 'No moves to review yet.',
+    'rv.na.noWorker': 'This browser cannot run the review.',
+    'rv.short': 'Marks the mistakes',
+    'rv.details': 'Review details',
     'an.expand': 'More engine details',
     'an.title': 'Analysis board',
     'an.analyze': 'Analyze',
@@ -3078,6 +3161,12 @@ const STRINGS = {
     'rv.doneIn': 'A játszma értékelve ({s} mp)',
     'rv.intro': 'Az értékelés megjelöli a játszma pontatlanságait (?!), hibáit (?), súlyos hibáit (??) és a bizonyítottan kikényszeríthető királyokat (korona).',
     'rv.failed': 'Az értékelés hiba miatt leállt.',
+    'rv.na.puzzle': 'Feladványállás nem értékelhető.',
+    'rv.na.classic': 'Csak klasszikus játszma értékelhető.',
+    'rv.na.noMoves': 'Még nincs értékelhető lépés.',
+    'rv.na.noWorker': 'Ez a böngésző nem tudja futtatni az értékelést.',
+    'rv.short': 'Megjelöli a hibákat',
+    'rv.details': 'Az értékelés részletei',
     'an.expand': 'További részletek',
     'an.title': 'Elemző tábla',
     'an.analyze': 'Elemzés',
@@ -3678,6 +3767,12 @@ const STRINGS = {
     'rv.doneIn': 'Partie ausgewertet in {s} s',
     'rv.intro': 'Die Auswertung markiert Ungenauigkeiten (?!), Fehler (?), grobe Fehler (??) und bewiesene erzwungene Könige (Krone) in dieser Partie.',
     'rv.failed': 'Die Auswertung wurde wegen eines Fehlers abgebrochen.',
+    'rv.na.puzzle': 'Eine Rätselstellung wird nicht ausgewertet.',
+    'rv.na.classic': 'Nur klassische Partien werden ausgewertet.',
+    'rv.na.noMoves': 'Noch keine Züge zum Auswerten.',
+    'rv.na.noWorker': 'Dieser Browser kann das nicht ausführen.',
+    'rv.short': 'Markiert die Fehler',
+    'rv.details': 'Details der Auswertung',
     'an.expand': 'Mehr Engine-Details',
     'an.title': 'Analysebrett',
     'an.analyze': 'Analysieren',
@@ -4278,6 +4373,12 @@ const STRINGS = {
     'rv.doneIn': 'Partie revue en {s} s',
     'rv.intro': 'La revue signale les imprécisions (?!), les erreurs (?), les gaffes (??) et les rois forcés prouvés (couronne) de cette partie.',
     'rv.failed': 'La revue s’est arrêtée à cause d’une erreur.',
+    'rv.na.puzzle': 'Une position de problème ne se revoit pas.',
+    'rv.na.classic': 'Seules les parties classiques se revoient.',
+    'rv.na.noMoves': 'Aucun coup à revoir pour l’instant.',
+    'rv.na.noWorker': 'Ce navigateur ne peut pas la lancer.',
+    'rv.short': 'Signale les erreurs',
+    'rv.details': 'Détails de la revue',
     'an.expand': 'Plus de détails du moteur',
     'an.title': 'Échiquier d’analyse',
     'an.analyze': 'Analyser',
@@ -4878,6 +4979,12 @@ const STRINGS = {
     'rv.doneIn': 'Партия разобрана за {s} с',
     'rv.intro': 'Разбор отмечает в партии неточности (?!), ошибки (?), грубые ошибки (??) и доказанные вынужденные короли (корона).',
     'rv.failed': 'Разбор остановлен из-за ошибки.',
+    'rv.na.puzzle': 'Позицию из задачи не разбирают.',
+    'rv.na.classic': 'Разбор только для классических партий.',
+    'rv.na.noMoves': 'Пока нет ходов для разбора.',
+    'rv.na.noWorker': 'Этот браузер не может его запустить.',
+    'rv.short': 'Отмечает ошибки',
+    'rv.details': 'Подробности разбора',
     'an.expand': 'Подробнее',
     'an.title': 'Доска анализа',
     'an.analyze': 'Анализ',
@@ -5478,6 +5585,12 @@ const STRINGS = {
     'rv.doneIn': 'Partida revisada en {s} s',
     'rv.intro': 'La revisión marca imprecisiones (?!), errores (?), errores graves (??) y reyes forzados demostrados (corona) en esta partida.',
     'rv.failed': 'La revisión se detuvo por un error.',
+    'rv.na.puzzle': 'Una posición de problema no se revisa.',
+    'rv.na.classic': 'Solo se revisan las partidas clásicas.',
+    'rv.na.noMoves': 'Todavía no hay jugadas que revisar.',
+    'rv.na.noWorker': 'Este navegador no puede ejecutarla.',
+    'rv.short': 'Marca los errores',
+    'rv.details': 'Detalles de la revisión',
     'an.expand': 'Más detalles del motor',
     'an.title': 'Tablero de análisis',
     'an.analyze': 'Analizar',
@@ -13604,6 +13717,7 @@ function openAnalysis(record, { at = null, source = 'imported', prev = null, hid
   analysisReview = null;
   analysisReviewArrow = null;
   analysisReviewLegend = false;
+  analysisReviewSheet = false;
   session.subscribe(() => {
     selection = null;
     render();
@@ -13686,6 +13800,7 @@ function leaveAnalysis() {
   analysisReview = null;
   analysisReviewArrow = null;
   analysisReviewLegend = false;
+  analysisReviewSheet = false;
 }
 
 /** Back from the analysis board to the finished local or computer game it was opened from. */
@@ -13767,10 +13882,28 @@ function renderAnalysisActions(el) {
     analysisDrawButtons();
 }
 
-/** The Analyze button for the move panel (icon) or the result card (text). */
+/**
+ * May the game on screen be reviewed straight from its result card? A finished Classic game with moves (never a
+ * puzzle: its analysis board starts at the puzzle position), where Analyze is offered and a worker can run.
+ */
+const canReviewCurrent = () =>
+  canAnalyze() && !puzzleView && session.config.mode === 'basic' && session.finalState.plies > 0 && !botNoWorker;
+
+/** "Review game" on the result card: the analysis board, at the start of the game, with the review already running. */
+function reviewCurrent() {
+  if (!canReviewCurrent()) return;
+  analyzeCurrent();
+  if (analysisView) analysisReviewStart();
+}
+
+/** The Analyze button for the move panel (icon) or the result card (text; with Review game next to it where possible). */
 function analyzeButton(where) {
   if (!canAnalyze()) return '';
-  if (where === 'banner') return `<button type="button" id="bn-analyze">${t(puzzleView ? 'an.puzzle' : 'an.analyze')}</button>`;
+  if (where === 'banner')
+    return (
+      `<button type="button" id="bn-analyze">${t(puzzleView ? 'an.puzzle' : 'an.analyze')}</button>` +
+      (canReviewCurrent() ? `<button type="button" id="bn-review">${t('rv.run')}</button>` : '')
+    );
   return `<button type="button" id="btn-analyze" title="${t('an.analyze')}" aria-label="${t('an.analyze')}">${ICON_ANALYZE}</button>`;
 }
 
@@ -14261,10 +14394,25 @@ let analysisReview = null; // {id, status: 'running' | 'done', total, got, posit
 let analysisReviewSeq = 0;
 let analysisReviewArrow = null; // "Show better move": {posKey, move}, drawn in the engine's arrow colour there
 let analysisReviewLegend = false; // the legend ("?") is open
+let analysisReviewSheet = false; // below 1100 px: the review panel is open as a bottom sheet (from the review strip)
+
+/**
+ * Why this analysis board cannot be reviewed (a translation key), or null if it can: Classic only, not opened from a
+ * puzzle (its root is the puzzle position), a game line with moves, a worker available. A live game never gets here:
+ * the analysis board is not reachable during one ("Fair-play rules").
+ */
+function analysisReviewBlock() {
+  if (!analysisView || !session || !session.tree) return 'none';
+  if (analysisFromPuzzle()) return 'rv.na.puzzle';
+  if (session.config.mode !== 'basic') return 'rv.na.classic';
+  if (session.tree.gameLine.length <= 1) return 'rv.na.noMoves';
+  if (botNoWorker) return 'rv.na.noWorker';
+  return null;
+}
 
 /** May this board be reviewed? Classic, a game line with moves, not opened from a puzzle, a worker available. */
 function analysisReviewAllowed() {
-  return Boolean(analysisView && session && session.tree && !analysisFromPuzzle() && session.config.mode === 'basic' && session.tree.gameLine.length > 1 && !botNoWorker);
+  return analysisReviewBlock() === null;
 }
 
 /** "Review game": the positions of the game line go to the worker; the live engine stops until the review is over. */
@@ -14340,18 +14488,32 @@ function analysisReviewMark(nodeId) {
   return m && m.kind ? m : null;
 }
 
-/** Draws the review panel (fixed height: nothing moves when the results arrive). */
+/**
+ * Draws the review panel and the review strip. Fixed rows in both, so nothing moves when the results arrive. From
+ * 1100 px the panel is a column of its own left of the board, there on every analysis board (with the reason when this
+ * one cannot be reviewed), so the board never shifts. Narrower, the strip under the board holds Review game, the
+ * progress and then the counts with Previous / Next mistake, and the panel opens from it as a bottom sheet.
+ */
 function renderReview() {
   const panel = byId('reviewpanel');
-  if (!analysisReviewAllowed()) {
+  if (!analysisView || !session || !session.tree) {
+    analysisReviewSheet = false;
     panel.hidden = true;
     panel.innerHTML = '';
+    panel.classList.remove('open');
+    renderReviewStrip();
     return;
   }
   panel.hidden = false;
-  const r = analysisReview;
+  panel.classList.toggle('open', analysisReviewSheet);
+  const block = analysisReviewBlock();
+  const r = block ? null : analysisReview;
+  const help = block ? '' : `<button type="button" id="rv-help" class="rvicon rvhelp" aria-expanded="${analysisReviewLegend}" title="${escapeAttr(t('rv.legend'))}" aria-label="${escapeAttr(t('rv.legend'))}">?</button>`;
+  const close = `<button type="button" id="rv-close" class="rvicon rvclose" title="${escapeAttr(t('btn.close'))}" aria-label="${escapeAttr(t('btn.close'))}">×</button>`;
+  let html = `<div class="rvtitle"><h2>${t('rv.aria')}</h2>${help}${close}</div>`;
   let head;
-  if (!r) head = `<button type="button" id="rv-run" class="rvrun">${t('rv.run')}</button>`;
+  if (block) head = `<button type="button" id="rv-run" class="rvrun rvgo" disabled aria-describedby="rv-why">${t('rv.run')}</button>`;
+  else if (!r) head = `<button type="button" id="rv-run" class="rvrun rvgo">${t('rv.run')}</button>`;
   else if (r.status === 'running') {
     const pct = Math.round((100 * r.got) / Math.max(1, r.total));
     head =
@@ -14359,9 +14521,9 @@ function renderReview() {
       `<span class="rvpct muted small">${escapeAttr(t('rv.progress', { done: r.got, total: r.total }))}</span>` +
       `<button type="button" id="rv-cancel" class="rvrun">${t('rv.cancel')}</button>`;
   } else head = analysisReviewSummary(r);
-  head += `<button type="button" id="rv-help" class="rvicon rvhelp" aria-expanded="${analysisReviewLegend}" title="${escapeAttr(t('rv.legend'))}" aria-label="${escapeAttr(t('rv.legend'))}">?</button>`;
-  let html = `<div class="rvhead">${head}</div>`;
-  if (!r) html += `<div class="rvbody"><p class="rvintro muted small">${t('rv.intro')} ${t('rv.privacy')}</p></div>`;
+  html += `<div class="rvhead">${head}</div>`;
+  if (block) html += `<div class="rvbody"><p class="rvintro rvwhy muted small" id="rv-why">${t(block)}</p></div>`;
+  else if (!r) html += `<div class="rvbody"><p class="rvintro muted small">${t('rv.intro')} ${t('rv.privacy')}</p></div>`;
   else {
     // the move shown: its mark in words (or the better move drawn here), and what can be shown of it
     const tree = session.tree;
@@ -14376,8 +14538,59 @@ function renderReview() {
       `<div class="rvacts">${analysisReviewJump(-1)}<button type="button" id="rv-better" class="rvrun rvact"${mark && mark.better ? '' : ' disabled'}>${t('rv.better')}</button>` +
       `<button type="button" id="rv-line" class="rvrun rvact"${mark && mark.line && mark.line.length ? '' : ' disabled'}>${t('rv.line')}</button>${analysisReviewJump(1)}</div></div>`;
   }
-  if (analysisReviewLegend) html += analysisReviewLegendHtml();
+  if (analysisReviewLegend && !block) html += analysisReviewLegendHtml();
   panel.innerHTML = html;
+  renderReviewStrip();
+}
+
+/**
+ * The review strip (below 1100 px, under the board): one row of fixed height. Before the review: Review game and the
+ * details button; while it runs: the progress and Cancel; after it: the counts for each side (a button that opens the
+ * details sheet) and Previous / Next mistake. Where the board cannot be reviewed: the button disabled, with the reason.
+ */
+function renderReviewStrip() {
+  const strip = byId('reviewstrip');
+  if (!analysisView || !session || !session.tree) {
+    strip.hidden = true;
+    strip.innerHTML = '';
+    return;
+  }
+  strip.hidden = false;
+  const block = analysisReviewBlock();
+  const r = block ? null : analysisReview;
+  const more = (label) =>
+    `<button type="button" id="rs-more" class="rvicon rsmore" aria-expanded="${analysisReviewSheet}" aria-controls="reviewpanel" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}">` +
+    `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5"/></svg></button>`;
+  let html;
+  if (block) html = `<button type="button" id="rs-run" class="rvrun rvgo" disabled aria-describedby="rs-why">${t('rv.run')}</button><span class="rswhy muted small" id="rs-why">${t(block)}</span>`;
+  else if (!r) html = `<button type="button" id="rs-run" class="rvrun rvgo">${t('rv.run')}</button><span class="rswhy muted small">${t('rv.short')}</span>${more(t('rv.details'))}`;
+  else if (r.status === 'running') {
+    const pct = Math.round((100 * r.got) / Math.max(1, r.total));
+    const words = t('rv.progress', { done: r.got, total: r.total });
+    html =
+      `<span class="rvprog" role="progressbar" aria-valuemin="0" aria-valuemax="${r.total}" aria-valuenow="${r.got}" aria-label="${escapeAttr(words)}"><i style="width:${pct}%"></i></span>` +
+      `<span class="rvpct muted small">${r.got} / ${r.total}</span>` +
+      `<button type="button" id="rs-cancel" class="rvrun">${t('rv.cancel')}</button>`;
+  } else {
+    html =
+      `<button type="button" id="rs-sum" class="rssum" aria-expanded="${analysisReviewSheet}" aria-controls="reviewpanel" title="${escapeAttr(t('rv.details'))}">${analysisReviewSummary(r, 'rs')}` +
+      `<svg class="rschev" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5"/></svg><span class="vh">${t('rv.details')}</span></button>` +
+      analysisReviewJump(-1, 'rs') +
+      analysisReviewJump(1, 'rs');
+  }
+  strip.innerHTML = html;
+  strip.classList.toggle('done', Boolean(r && r.status === 'done'));
+}
+
+/** Opens or closes the review details as a bottom sheet (below 1100 px); focus goes into it and back. */
+function setReviewSheet(open) {
+  if (open && !(analysisView && session && session.tree)) return;
+  analysisReviewSheet = open;
+  if (open) setMovesSheet(false);
+  renderReview();
+  renderMovesSheet(); // the backdrop is shared with the Moves sheet
+  const focus = byId(open ? 'rv-close' : analysisReview && analysisReview.status === 'done' ? 'rs-sum' : 'rs-more');
+  if (focus && focus.offsetParent !== null) focus.focus({ preventScroll: true });
 }
 
 /**
@@ -14417,7 +14630,7 @@ function analysisReviewGraph() {
 }
 
 /** The summary: for each side the number of each mark (symbol and number; the words in the title and label). */
-function analysisReviewSummary(r) {
+function analysisReviewSummary(r, where = 'rv') {
   const kinds = [
     ['inaccuracy', 'inaccuracy'],
     ['mistake', 'mistake'],
@@ -14433,6 +14646,7 @@ function analysisReviewSummary(r) {
       })
       .join('') +
     '</span>';
+  if (where === 'rs') return `<span class="rvsum">${side('r')}${side('w')}</span>`; // inside the strip's button (its title says what it opens)
   return `<span class="rvsum" id="rv-sum" title="${escapeAttr(t('rv.doneIn', { s: Math.max(1, Math.round(r.ms / 1000)) }))}">${side('r')}${side('w')}</span>`;
 }
 
@@ -14443,11 +14657,11 @@ function analysisReviewAt() {
 }
 
 /** "Previous mistake" (dir -1) / "Next mistake" (+1): to the marked move before or after the move shown. */
-function analysisReviewJump(dir) {
+function analysisReviewJump(dir, where = 'rv') {
   const target = analysisReview ? analysisReviewStep(analysisReview.marks, analysisReviewAt(), dir) : null;
   const label = t(dir < 0 ? 'rv.prev' : 'rv.next');
   const icon = dir < 0 ? '<path d="M11 2v12L3 8z"/>' : '<path d="M5 2v12l8-6z"/>';
-  return `<button type="button" class="rvicon rvjump" id="${dir < 0 ? 'rv-prev' : 'rv-next'}" data-ply="${target === null ? '' : target}" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}"${target === null ? ' disabled' : ''}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${icon}</svg></button>`;
+  return `<button type="button" class="rvicon rvjump" id="${where}-${dir < 0 ? 'prev' : 'next'}" data-ply="${target === null ? '' : target}" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}"${target === null ? ' disabled' : ''}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${icon}</svg></button>`;
 }
 
 /** The game-line position under a pointer on the graph (0 = the start), or null. */
@@ -14617,6 +14831,7 @@ function onReviewClick(e) {
     return;
   }
   if (b.id === 'rv-run') analysisReviewStart();
+  else if (b.id === 'rv-close') setReviewSheet(false);
   else if (b.id === 'rv-cancel') analysisReviewCancel();
   else if (b.classList.contains('rvjump') && b.dataset.ply) session.gotoNode(session.tree.gameLine[Number(b.dataset.ply)]);
   else if (b.id === 'rv-better') analysisReviewShowBetter();
@@ -14627,6 +14842,16 @@ function onReviewClick(e) {
     const focus = byId(analysisReviewLegend ? 'rv-legclose' : 'rv-help');
     if (focus) focus.focus();
   }
+}
+
+/** A click in the review strip (below 1100 px). */
+function onReviewStripClick(e) {
+  const b = e.target.closest('button');
+  if (!b || !analysisView) return;
+  if (b.id === 'rs-run') analysisReviewStart();
+  else if (b.id === 'rs-cancel') analysisReviewCancel();
+  else if (b.id === 'rs-more' || b.id === 'rs-sum') setReviewSheet(!analysisReviewSheet);
+  else if (b.classList.contains('rvjump') && b.dataset.ply) session.gotoNode(session.tree.gameLine[Number(b.dataset.ply)]);
 }
 
 function onServerEvent(msg) {
@@ -16063,7 +16288,9 @@ function renderMovesSheet() {
   const open = movesSheet && !homeView && Boolean(session && session.state);
   const panel = document.querySelector('.movespanel');
   panel.classList.toggle('open', open);
-  byId('sheetback').hidden = !open;
+  const back = byId('sheetback');
+  back.hidden = !open && !analysisReviewSheet;
+  back.classList.toggle('rvback', !open && analysisReviewSheet); // the review sheet keeps the board visible (no dimming)
   const btn = byId('moves-toggle');
   btn.setAttribute('aria-expanded', String(open));
   const i = session && session.state ? session.index : 0;
@@ -16086,6 +16313,10 @@ function renderMovesSheet() {
 
 function setMovesSheet(open) {
   movesSheet = open;
+  if (open && analysisReviewSheet) {
+    analysisReviewSheet = false;
+    renderReview();
+  }
   renderMovesSheet();
   if (open) {
     const cur = byId('moves').querySelector('.cur');
@@ -17167,6 +17398,10 @@ function onKeyDown(e) {
     if (e.key === 'Escape') closeOverlays();
     return;
   }
+  if (e.key === 'Escape' && analysisReviewSheet && !analysisReviewLegend) {
+    setReviewSheet(false);
+    return;
+  }
   if (e.key === 'Escape' && (movesSheet || document.querySelector('.top.menuopen'))) {
     setMenu(false);
     setMovesSheet(false);
@@ -17248,6 +17483,7 @@ function bindEvents() {
   byId('reviewpanel').addEventListener('pointerleave', analysisReviewGraphHover);
   byId('reviewpanel').addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && analysisReviewLegend) {
+      e.stopPropagation(); // the legend only; the sheet stays open
       analysisReviewLegend = false;
       renderReview();
       byId('rv-help').focus();
@@ -17262,7 +17498,8 @@ function bindEvents() {
   });
   document.addEventListener('click', analysisReviewPressClick, true);
   document.addEventListener('contextmenu', (e) => e.target.closest && e.target.closest('[data-rvtip]') && e.preventDefault());
-  byId('sheetback').addEventListener('click', () => setMovesSheet(false));
+  byId('sheetback').addEventListener('click', () => (analysisReviewSheet ? setReviewSheet(false) : setMovesSheet(false)));
+  byId('reviewstrip').addEventListener('click', onReviewStripClick);
   byId('step-down').addEventListener('click', () => selection && setCount(Math.max(1, selection.count - 1)));
   byId('step-up').addEventListener('click', () => selection && setCount(selection.count + 1));
   byId('step-cancel').addEventListener('click', () => setCount(0));
@@ -17502,6 +17739,7 @@ function bindEvents() {
     else if (b.id === 'bn-watch' && session.next) goToGame(session.next, false);
     else if (b.id === 'bn-new') newGameAgain();
     else if (b.id === 'bn-analyze') analyzeCurrent();
+    else if (b.id === 'bn-review') reviewCurrent();
     else if (b.id === 'bn-lobby') showOverlay('lobby');
     else if (b.id === 'bn-copygame') copyGame();
     else if (b.id === 'bn-download') downloadGame();
