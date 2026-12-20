@@ -1,18 +1,28 @@
-// Builds the shipped puzzle file puzzles/classic.json from the mined candidates (data/puzzles/*.jsonl, written by
-// npm run puzzles:mine). Not part of npm test.
+// Builds the shipped puzzle file puzzles/classic.json (PUZZLES.md, "How puzzles are shipped"). Not part of npm test.
 //
-//   npm run puzzles:build                 (rates new candidates with the bot levels, then writes the file)
-//   npm run puzzles:build -- --target 300 --threads 4
+//   npm run puzzles:build                                     (candidates in data/puzzles/*.jsonl.gz only)
+//   npm run puzzles:build -- --mined <dir>,<dir> --per-band 1000 --threads 4
 //
-// Steps (PUZZLES.md, "How puzzles are shipped"):
-//  1. read every candidate; drop the ids in puzzles/blocklist.json;
-//  2. quality: a win must have one winning move at every step (the last step too unless --any-last);
-//     at most --per-game puzzles from one stored game, and never two from the same forced sequence;
-//  3. remove duplicates: the same position under any rotation or reflection (the rules are symmetric: test/solver.test.js);
-//  4. difficulty: each bot level plays the puzzle with the same budget; the lowest level that solves it (2 of 3 seeds)
-//     is cached in data/puzzles/ratings.json, so a rebuild only rates new puzzles;
-//  5. bands Easy / Medium / Hard from that level and the length, order within each band, choose --target puzzles,
-//     and write puzzles/classic.json (format: src/puzzles.js).
+// --mined: output folders of scripts/puzzles-mine-shards.mjs (a checkout of the data branch data/puzzles-mine-2).
+// --rate-only: stop after rating (fills the rating cache), --per-pattern N (default 3), --per-game N (default 2).
+//
+// Steps:
+//  1. Every puzzle already in puzzles/classic.json is kept as it is (id, moves, line, type, N or M, band, level), so
+//     saved progress and leaderboard entries stay valid. Only one that the independent reference check
+//     (scripts/puzzle-reference.mjs) proves wrong is left out, and its id goes into puzzles/blocklist.json.
+//  2. Candidates: drop blocked ids, wins in one (trivial), wins whose last step has two King moves, positions with no
+//     legal move; one forced sequence gives one candidate; at most --per-game puzzles per stored game.
+//  3. Duplicates: the same position under any of the 16 symmetries (8 board symmetries and the colour swap,
+//     puzzleSymmetryKey) is one puzzle, also against the kept puzzles.
+//  4. Difficulty: each bot level plays the puzzle; the lowest level that solves it (2 of 3 seeds) gives the band,
+//     cached in data/puzzles/ratings.json.
+//  5. Choice per band, up to --per-band puzzles (kept ones included), half win and half defend as far as the data
+//     allows, spreading over lengths, side to move, game phase and the piece that makes the first solving move; at most
+//     --per-pattern puzzles with the same solution pattern (puzzlePattern) and --per-game per stored game.
+//  6. Every chosen new puzzle must pass the reference check (cached in data/puzzles/reference.json); a failure is
+//     replaced by the next candidate.
+//  7. Order within a band: difficulty score, then the solver's proof size (`nodes`, positions the shared solver visits to
+//     prove the puzzle without history: a finer key), then fewer legal moves. Write puzzles/classic.json.
 import { isMain } from './is-main.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
@@ -22,21 +32,25 @@ import path from 'node:path';
 import { ROOT, engineVersion } from './game-store.mjs';
 import { virtualClock, POSITIONS_PER_MS } from './bot-match-lib.mjs';
 import { chooseMove, BOT_LEVEL_IDS } from '../src/bot.js';
-import { formatMove } from '../src/engine.js';
-import { SOLVER_VERSION } from '../src/solver.js';
-import { puzzleId, PuzzlePlay, PUZZLE_FILE_VERSION, PUZZLE_BANDS } from '../src/puzzles.js';
+import { formatMove, parseMove, applyMove, squareIndex, legalMoves } from '../src/engine.js';
+import { SOLVER_VERSION, solverAnalyzeWin, solverAnalyzeDefend, SolverError } from '../src/solver.js';
+import { puzzleId, puzzleState, puzzleSymmetryKey, PuzzlePlay, PUZZLE_FILE_VERSION, PUZZLE_BANDS, PUZZLE_MAX_N, PUZZLE_MAX_K } from '../src/puzzles.js';
+import { referenceCheckPuzzle } from './puzzle-reference.mjs';
 
 /** Where npm run puzzles:mine writes its candidates (scripts/puzzles-mine.mjs). */
 export const MINED_DIR = path.join(ROOT, 'data', 'puzzles');
 export const PUZZLE_FILE = path.join(ROOT, 'puzzles', 'classic.json');
 export const BLOCKLIST_FILE = path.join(ROOT, 'puzzles', 'blocklist.json');
 const RATINGS_FILE = path.join(MINED_DIR, 'ratings.json');
+const REFERENCE_FILE = path.join(MINED_DIR, 'reference.json');
 
 /** The bot's budget per move when rating, the same for every level: 100 000 positions on the virtual clock. */
 export const RATE_NODES = 100000;
 export const RATE_SEEDS = [1, 2, 3];
 /** Version of the rating method: ratings cached with another version are made again. */
 const RATE_VERSION = 1;
+/** Version of the reference check (scripts/puzzle-reference.mjs): results cached with another version are made again. */
+export const REFERENCE_VERSION = 1;
 
 /**
  * Does the bot at `level` solve the puzzle with this seed? It plays the solver's side; a move counts when the shared
@@ -67,10 +81,28 @@ export function rateLevel(puzzle) {
   return BOT_LEVEL_IDS.length;
 }
 
-if (!isMainThread && workerData === 'rate') {
-  parentPort.on('message', (p) => {
-    if (p === 'done') process.exit(0);
-    parentPort.postMessage({ id: p.id, level: rateLevel(p) });
+/** Positions the shared solver visits to prove the puzzle without history, from a fresh table (the finer order key). */
+export function proofNodes(p) {
+  const s = puzzleState(p);
+  try {
+    const a = p.type === 'win'
+      ? solverAnalyzeWin(s, { maxN: PUZZLE_MAX_N, history: 'free' })
+      : solverAnalyzeDefend(s, { maxK: PUZZLE_MAX_K, maxWin: PUZZLE_MAX_N, history: 'free' });
+    return a ? a.nodes : null;
+  } catch (e) {
+    if (e instanceof SolverError) return null;
+    throw e;
+  }
+}
+
+if (!isMainThread && workerData === 'build') {
+  parentPort.on('message', (job) => {
+    if (job === 'done') process.exit(0);
+    let value;
+    if (job.kind === 'rate') value = rateLevel(job.p);
+    else if (job.kind === 'ref') value = referenceCheckPuzzle(job.p, puzzleState(job.p)) || true;
+    else if (job.kind === 'nodes') value = proofNodes(job.p);
+    parentPort.postMessage({ id: job.p.id, kind: job.kind, value });
   });
 }
 
@@ -89,6 +121,47 @@ export function bandOf(score) {
   return score <= 1.5 ? 'easy' : score <= 3 ? 'medium' : 'hard';
 }
 
+/**
+ * The solution pattern of a puzzle: its type and length and, for each of the solver's moves of the main line, the
+ * shape of the move: 'P' for a disk placed, else the height of the tower it starts from (the piece: 1 pawn .. 5 queen),
+ * the disks moved, whether it lands on an own ('s') or an opponent's ('o') tower, and the height of the tower it makes.
+ * Example: "w2:31o2,22s6" (King in 2: a knight moves one disk onto an opponent's single disk, then a rook of two moves
+ * onto an own tower of four). A defence adds the position's tall towers (height 3 or more, own or opponent's colour on
+ * top), e.g. "d4:41s3|o3o4s3s5". Puzzles with the same pattern play alike; the build ships at
+ * most --per-pattern of each.
+ */
+export function puzzlePattern(p) {
+  let s = puzzleState(p);
+  const shapes = [];
+  p.line.forEach((m, i) => {
+    const mv = parseMove(s, m);
+    if (i % 2 === 0) {
+      if (mv.type === 'place') shapes.push('P');
+      else {
+        const size = s.config.size;
+        const h = s.cells[squareIndex(mv.from, size)].length;
+        const dest = s.cells[squareIndex(mv.to, size)];
+        const onto = dest[dest.length - 1] === s.turn ? 's' : 'o'; // onto an own or an opponent's tower
+        shapes.push(`${h}${mv.count}${onto}${dest.length + mv.count}`);
+      }
+    }
+    if (i < p.line.length - 1) s = applyMove(s, mv);
+  });
+  if (p.type === 'win') return `w${p.n}:${shapes.join(',')}`;
+  // a defence is one move, so its shape alone says little: add the tall towers of the position (height 3 or more,
+  // 's' own colour on top, 'o' the opponent's), which is where the threats are
+  const start = puzzleState(p);
+  const tall = start.cells.filter((c) => c.length >= 3).map((c) => `${c[c.length - 1] === start.turn ? 's' : 'o'}${c.length}`).sort();
+  return `d${p.m}:${shapes.join(',')}|${tall.join('')}`;
+}
+
+/** The variety class of a puzzle (the choice takes these in turn): length, side to move, game phase, first piece. */
+function varietyOf(p) {
+  const ply = p.moves ? p.moves.split(' ').length : 0;
+  const phase = ply < 20 ? 0 : ply < 30 ? 1 : ply < 40 ? 2 : 3;
+  return `${lengthOf(p)}|${p.side}|${phase}|${p._pattern.split(':')[1].split(',')[0].slice(0, 1)}`; // first piece: P or 1-5
+}
+
 /** The lines of a candidates file (.jsonl, or .jsonl.gz as committed); a cut-off last line (a run in progress) is skipped. */
 function readJsonl(file) {
   const buf = fs.readFileSync(file);
@@ -105,71 +178,106 @@ function readJsonl(file) {
   return out;
 }
 
-/** The candidates after steps 1-3 (no rating yet), with their id, and the counts of what was dropped. */
-export function selectCandidates({ anyLast = false, perGame = 2, blocklist = new Set() } = {}) {
-  const drop = { blocked: 0, lastStep: 0, sameLine: 0, perGame: 0, duplicate: 0 };
-  // a round's file is committed compressed (<run>.jsonl.gz; *.jsonl is not committed): read one of the two, not both
+/** Every candidate: data/puzzles/*.jsonl(.gz) and the mined folders. */
+export async function readCandidates(mined = []) {
   const names = fs.existsSync(MINED_DIR) ? fs.readdirSync(MINED_DIR) : [];
   const files = names.filter((f) => f.endsWith('.jsonl.gz') || (f.endsWith('.jsonl') && !names.includes(f + '.gz'))).sort();
   let all = [];
   for (const f of files) all = all.concat(readJsonl(path.join(MINED_DIR, f)));
-  const read = all.length;
-  for (const c of all) c.id = puzzleId(c.config, c.moves);
-  // quality: a unique last step unless allowed
-  all = all.filter((c) => {
-    if (blocklist.has(c.id)) return !++drop.blocked;
-    if (c.type === 'win' && !anyLast && c.steps[c.steps.length - 1] !== 1) return !++drop.lastStep;
-    return true;
-  });
-  // one forced sequence gives one puzzle: drop a candidate whose position lies on an earlier candidate's main line
-  const bySource = new Map();
+  const funnel = {};
+  if (mined.length) {
+    const { readMined } = await import('./puzzles-mined.mjs');
+    for (const dir of mined) {
+      const r = readMined(dir);
+      all = all.concat(r.candidates);
+      funnel[path.basename(dir)] = r.funnel;
+    }
+  }
+  return { all, funnel };
+}
+
+/**
+ * Steps 2 and 3 on the candidates (no rating yet). `kept`: the puzzles kept from the current file. Returns the
+ * candidates left and the counts of what was dropped, per reason.
+ */
+export function filterCandidates(all, { kept = [], blocklist = new Set(), perGame = 2 } = {}) {
+  const drop = { sameId: 0, blocked: 0, shipped: 0, trivial: 0, lastStep: 0, stuck: 0, sameLine: 0, perGame: 0, duplicate: 0 };
+  const byType = { win: { read: 0 }, defend: { read: 0 } }; // the same counts per type
+  for (const c of all) byType[c.type].read++;
+  const count = (reason, c, k = 1) => {
+    drop[reason] += k;
+    byType[c.type][reason] = (byType[c.type][reason] || 0) + k;
+  };
+  const keptIds = new Set(kept.map((p) => p.id));
+  const seenIds = new Set();
+  let list = [];
   for (const c of all) {
+    c.id = puzzleId(c.config, c.moves);
+    if (seenIds.has(c.id)) {
+      count('sameId', c);
+      continue;
+    }
+    seenIds.add(c.id);
+    if (blocklist.has(c.id)) count('blocked', c);
+    else if (keptIds.has(c.id)) count('shipped', c);
+    else if (c.type === 'win' && c.n === 1) count('trivial', c);
+    else if (c.type === 'win' && c.steps[c.steps.length - 1] !== 1) count('lastStep', c);
+    else if (c.legal === 0) count('stuck', c);
+    else list.push(c);
+  }
+  // one forced sequence gives one puzzle: drop a candidate whose position lies on an earlier one's main line
+  const byGame = new Map();
+  for (const c of list) {
     const [game, ply] = c.source.split('@');
     c._game = game;
     c._ply = Number(ply);
-    if (!bySource.has(game)) bySource.set(game, []);
-    bySource.get(game).push(c);
+    if (!byGame.has(game)) byGame.set(game, []);
+    byGame.get(game).push(c);
   }
-  const kept = [];
-  for (const list of bySource.values()) {
-    list.sort((a, b) => a._ply - b._ply);
+  const keptPerGame = new Map();
+  for (const p of kept) {
+    const g = p.source.split('@')[0];
+    keptPerGame.set(g, (keptPerGame.get(g) || 0) + 1);
+  }
+  list = [];
+  for (const [game, cands] of byGame) {
+    cands.sort((a, b) => a._ply - b._ply);
     const mine = [];
-    for (const c of list) {
+    for (const c of cands) {
       const moves = c.moves ? c.moves.split(' ') : [];
       const onLine = mine.some((a) => {
         const prefix = (a.moves ? a.moves.split(' ') : []).concat(a.line);
-        return moves.length > prefix.length - a.line.length && moves.length <= prefix.length &&
-          moves.every((m, i) => m === prefix[i]);
+        return moves.length > prefix.length - a.line.length && moves.length <= prefix.length && moves.every((m, i) => m === prefix[i]);
       });
-      if (onLine) {
-        drop.sameLine++;
-        continue;
-      }
-      mine.push(c);
+      if (onLine) count('sameLine', c);
+      else mine.push(c);
     }
-    // at most perGame from one game: prefer those right after a mistake, then the longer ones
-    mine.sort((a, b) => (b.mistake === true) - (a.mistake === true) || lengthOf(b) - lengthOf(a));
-    drop.perGame += Math.max(0, mine.length - perGame);
-    kept.push(...mine.slice(0, perGame));
+    mine.sort((a, b) => (b.mistake === true) - (a.mistake === true) || lengthOf(b) - lengthOf(a) || (a.id < b.id ? -1 : 1));
+    const room = Math.max(0, perGame - (keptPerGame.get(game) || 0));
+    for (const c of mine.slice(room)) count('perGame', c);
+    list.push(...mine.slice(0, room));
   }
-  // duplicates (the same position under a symmetry): keep the first after a mistake, else the first by id
-  kept.sort((a, b) => (b.mistake === true) - (a.mistake === true) || (a.id < b.id ? -1 : 1));
-  const seen = new Set();
+  // duplicates up to the 16 symmetries, against the kept puzzles too
+  const seen = new Set(kept.map((p) => puzzleSymmetryKey(puzzleState(p))));
+  list.sort((a, b) => (b.mistake === true) - (a.mistake === true) || lengthOf(b) - lengthOf(a) || (a.id < b.id ? -1 : 1));
   const out = [];
-  for (const c of kept) {
-    if (seen.has(c.canon)) {
-      drop.duplicate++;
+  for (const c of list) {
+    const k = puzzleSymmetryKey(puzzleState(c));
+    if (seen.has(k)) {
+      count('duplicate', c);
       continue;
     }
-    seen.add(c.canon);
+    seen.add(k);
+    c._sym = k;
     out.push(c);
   }
-  return { candidates: out, read, drop };
+  for (const c of out) byType[c.type].left = (byType[c.type].left || 0) + 1;
+  return { candidates: out, drop, byType };
 }
 
-/** The shipped form of a candidate. */
+/** The shipped form of a puzzle. */
 export function shippedPuzzle(c, engine) {
-  const p = {
+  return {
     id: c.id,
     type: c.type,
     side: c.side,
@@ -178,111 +286,104 @@ export function shippedPuzzle(c, engine) {
     band: c.band,
     rank: c.rank,
     level: c.level,
+    nodes: c.nodes,
     config: c.config,
     moves: c.moves,
     source: c.source,
-    engine,
+    engine: c.engine && c.shipped ? c.engine : engine,
   };
-  return p;
 }
 
-function readBlocklist() {
-  if (!fs.existsSync(BLOCKLIST_FILE)) return new Set();
-  const b = JSON.parse(fs.readFileSync(BLOCKLIST_FILE, 'utf8'));
-  return new Set(b.ids || []);
+function readJson(file, dflt) {
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : dflt;
 }
 
-async function rateAll(list, threads, log) {
-  const cache = fs.existsSync(RATINGS_FILE) ? JSON.parse(fs.readFileSync(RATINGS_FILE, 'utf8')) : {};
-  const todo = list.filter((c) => !cache[c.id] || cache[c.id].v !== RATE_VERSION);
-  log(`rating ${todo.length} puzzles (${list.length - todo.length} cached) with ${BOT_LEVEL_IDS.join(', ')} at ${RATE_NODES} positions per move\n`);
+/** Runs jobs ({kind, p}) on worker threads; `done(job, value)` is called for each result. */
+async function runJobs(jobs, threads, done, log, what) {
+  if (!jobs.length) return;
   const t0 = Date.now();
   let next = 0;
-  let done = 0;
+  let finished = 0;
   await new Promise((resolve) => {
-    if (!todo.length) return resolve();
     let running = 0;
-    for (let t = 0; t < Math.max(1, Math.min(threads, todo.length)); t++) {
-      const w = new Worker(new URL(import.meta.url), { workerData: 'rate' });
+    for (let t = 0; t < Math.max(1, Math.min(threads, jobs.length)); t++) {
+      const w = new Worker(new URL(import.meta.url), { workerData: 'build' });
       running++;
-      const feed = () => w.postMessage(next < todo.length ? todo[next++] : 'done');
-      w.on('message', ({ id, level }) => {
-        cache[id] = { v: RATE_VERSION, level };
-        if (++done % 25 === 0) {
-          fs.writeFileSync(RATINGS_FILE, JSON.stringify(cache));
-          log(`  ${done}/${todo.length} rated, ${Math.round((Date.now() - t0) / 1000)} s\n`);
-        }
+      const feed = () => w.postMessage(next < jobs.length ? jobs[next++] : 'done');
+      w.on('message', ({ id, kind, value }) => {
+        done({ id, kind }, value);
+        if (++finished % 200 === 0) log(`  ${what}: ${finished}/${jobs.length}, ${Math.round((Date.now() - t0) / 1000)} s\n`);
         feed();
       });
+      w.on('error', (e) => log(`worker error: ${e.stack || e}\n`));
       w.on('exit', () => --running === 0 && resolve());
       feed();
     }
   });
-  fs.mkdirSync(MINED_DIR, { recursive: true });
-  fs.writeFileSync(RATINGS_FILE, JSON.stringify(cache));
-  for (const c of list) c.level = cache[c.id].level;
 }
+
+/** The fields a worker needs to replay and check a puzzle. */
+const jobPuzzle = (c) => ({ id: c.id, type: c.type, side: c.side, n: c.n, m: c.m, line: c.line, config: c.config, moves: c.moves });
 
 /**
- * At most `max` candidates to rate (rating every candidate takes long): those already rated, then in turn one from each
- * group of the same type and length (after a mistake first, then by id), so every type and length is represented.
+ * Chooses puzzles for one band: the kept ones first, then new ones up to `target`, half of each type as far as the
+ * data allows. Within a type the variety classes are taken in turn (each class: after a mistake first, then by id).
+ * Respects the per-pattern and per-game limits and skips ids in `rejected`.
  */
-export function rateSubset(list, max) {
-  const cache = fs.existsSync(RATINGS_FILE) ? JSON.parse(fs.readFileSync(RATINGS_FILE, 'utf8')) : {};
-  const out = list.filter((c) => cache[c.id] && cache[c.id].v === RATE_VERSION).slice(0, max);
-  const groups = new Map();
-  for (const c of list) {
-    if (out.includes(c)) continue;
-    const k = `${c.type}${lengthOf(c)}`;
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(c);
+export function chooseBand(kept, pool, target, { perPattern, perGame, patternCount, gameCount, rejected }) {
+  const chosen = [];
+  const want = { win: Math.ceil(target / 2), defend: Math.floor(target / 2) };
+  const have = { win: 0, defend: 0 };
+  for (const p of kept) have[p.type]++;
+  const queues = {};
+  for (const type of ['win', 'defend']) {
+    const classes = new Map();
+    for (const c of pool.filter((x) => x.type === type)) {
+      const v = varietyOf(c);
+      if (!classes.has(v)) classes.set(v, []);
+      classes.get(v).push(c);
+    }
+    for (const list of classes.values()) list.sort((a, b) => (b.mistake === true) - (a.mistake === true) || (a.id < b.id ? -1 : 1));
+    queues[type] = [...classes.keys()].sort().map((k) => classes.get(k));
   }
-  for (const g of groups.values()) g.sort((a, b) => (b.mistake === true) - (a.mistake === true) || (a.id < b.id ? -1 : 1));
-  while (out.length < max && [...groups.values()].some((g) => g.length)) {
-    for (const g of groups.values()) if (g.length && out.length < max) out.push(g.shift());
-  }
-  return out;
-}
-
-/** Chooses about `target` puzzles: balanced between bands, and between types within a band as far as the data allows. */
-export function choose(list, target) {
-  const perBand = Math.ceil(target / PUZZLE_BANDS.length);
-  const out = [];
-  const pick = (pool, n) => {
-    // alternate types; within a type, take the lengths in turn (variety, not easiest first), after a mistake first
-    const byType = { win: [], defend: [] };
-    for (const c of pool) byType[c.type].push(c);
-    const order = (a, b) => (b.mistake === true) - (a.mistake === true) || (a.id < b.id ? -1 : 1);
-    for (const k of Object.keys(byType)) {
-      const groups = new Map();
-      for (const c of byType[k].sort(order)) {
-        if (!groups.has(lengthOf(c))) groups.set(lengthOf(c), []);
-        groups.get(lengthOf(c)).push(c);
+  const take = (type) => {
+    const lists = queues[type];
+    while (lists.some((l) => l.length)) {
+      for (const l of lists) {
+        while (l.length) {
+          const c = l.shift();
+          if (rejected.has(c.id)) continue;
+          if ((patternCount.get(c._pattern) || 0) >= perPattern) continue;
+          if ((gameCount.get(c._game) || 0) >= perGame) continue;
+          patternCount.set(c._pattern, (patternCount.get(c._pattern) || 0) + 1);
+          gameCount.set(c._game, (gameCount.get(c._game) || 0) + 1);
+          lists.push(lists.shift()); // next time start with the next class
+          return c;
+        }
       }
-      const lists = [...groups.keys()].sort((a, b) => a - b).map((len) => groups.get(len));
-      const turns = [];
-      while (lists.some((g) => g.length)) for (const g of lists) if (g.length) turns.push(g.shift());
-      byType[k] = turns;
     }
-    const res = [];
-    let turn = 0;
-    while (res.length < n && (byType.win.length || byType.defend.length)) {
-      const k = turn++ % 2 === 0 ? 'win' : 'defend';
-      const from = byType[k].length ? byType[k] : byType[k === 'win' ? 'defend' : 'win'];
-      res.push(from.shift());
-    }
-    return res;
+    return null;
   };
-  const left = [];
-  for (const band of PUZZLE_BANDS) {
-    const pool = list.filter((c) => c.band === band);
-    const got = pick(pool, perBand);
-    out.push(...got);
-    left.push(...pool.filter((c) => !got.includes(c)));
+  let total = kept.length;
+  for (const type of ['win', 'defend']) {
+    while (have[type] < want[type] && total < target) {
+      const c = take(type);
+      if (!c) break;
+      chosen.push(c);
+      have[type]++;
+      total++;
+    }
   }
-  // a band with too few: fill up from the others
-  if (out.length < target) out.push(...pick(left, target - out.length));
-  return out;
+  // one type short: fill up with the other
+  for (const type of ['win', 'defend']) {
+    while (total < target) {
+      const c = take(type);
+      if (!c) break;
+      chosen.push(c);
+      total++;
+    }
+  }
+  return chosen;
 }
 
 if (isMainThread && isMain(import.meta.url)) {
@@ -291,29 +392,135 @@ if (isMainThread && isMain(import.meta.url)) {
     const i = argv.indexOf(`--${name}`);
     return i >= 0 ? argv[i + 1] : dflt;
   };
-  const target = Number(arg('target', 300));
+  const perBand = Number(arg('per-band', 1000));
+  const perGame = Number(arg('per-game', 2));
+  const perPattern = Number(arg('per-pattern', 3));
   const threads = Number(arg('threads', Math.max(1, Math.min(8, os.cpus().length))));
-  const anyLast = argv.includes('--any-last');
+  const mined = String(arg('mined', '')).split(',').filter(Boolean).map((d) => path.resolve(d));
   const log = (s) => process.stderr.write(s);
-  const blocklist = readBlocklist();
-  const { candidates, read, drop } = selectCandidates({ anyLast, perGame: Number(arg('per-game', 2)), blocklist });
-  log(`${read} candidates read; dropped ${JSON.stringify(drop)}; ${candidates.length} left\n`);
-  const rateMax = Number(arg('rate-max', 0));
-  if (rateMax && candidates.length > rateMax) {
-    const kept = rateSubset(candidates, rateMax);
-    log(`rating only ${kept.length} of ${candidates.length} (--rate-max): the same number from each type and length\n`);
-    candidates.splice(0, candidates.length, ...kept);
+  const report = { built: new Date().toISOString().slice(0, 10), options: { perBand, perGame, perPattern, mined: mined.map((d) => path.basename(d)) } };
+
+  const blockFile = readJson(BLOCKLIST_FILE, { ids: [] });
+  const blocklist = new Set(blockFile.ids || []);
+  const current = readJson(PUZZLE_FILE, { puzzles: [] }).puzzles;
+  const ratings = readJson(RATINGS_FILE, {});
+  const reference = readJson(REFERENCE_FILE, {});
+  const saveCaches = () => {
+    fs.writeFileSync(RATINGS_FILE, JSON.stringify(ratings));
+    fs.writeFileSync(REFERENCE_FILE, JSON.stringify(reference));
+  };
+  const refOf = (id) => (reference[id] && reference[id].v === REFERENCE_VERSION ? reference[id].ok : undefined);
+
+  // 1. kept puzzles, each confirmed by the reference check (cached)
+  let kept = current.filter((p) => !blocklist.has(p.id)).map((p) => ({ ...p, shipped: true }));
+  const refJobs = kept.filter((p) => refOf(p.id) === undefined).map((p) => ({ kind: 'ref', p: jobPuzzle(p) }));
+  log(`${kept.length} puzzles kept from ${path.relative(ROOT, PUZZLE_FILE)}; reference check of ${refJobs.length} (others cached)\n`);
+  await runJobs(refJobs, threads, ({ id }, value) => (reference[id] = { v: REFERENCE_VERSION, ok: value }), log, 'reference (kept)');
+  saveCaches();
+  const failedKept = kept.filter((p) => refOf(p.id) !== true);
+  if (failedKept.length) {
+    blockFile.reasons = blockFile.reasons || {};
+    for (const p of failedKept) {
+      blockFile.ids.push(p.id);
+      blockFile.reasons[p.id] = `failed the reference check: ${refOf(p.id)}`;
+      blocklist.add(p.id);
+      log(`  kept puzzle ${p.id} FAILED the reference check (${refOf(p.id)}): put on the blocklist\n`);
+    }
+    fs.writeFileSync(BLOCKLIST_FILE, JSON.stringify(blockFile, null, 2) + '\n');
+    kept = kept.filter((p) => refOf(p.id) === true);
   }
-  await rateAll(candidates, threads, log);
+  report.kept = { checked: current.length, failedReference: failedKept.map((p) => ({ id: p.id, why: refOf(p.id) })) };
+
+  // 2-3. candidates
+  const { all, funnel } = await readCandidates(mined);
+  report.mining = funnel;
+  const { candidates, drop, byType } = filterCandidates(all, { kept, blocklist, perGame });
+  log(`${all.length} candidates read; dropped ${JSON.stringify(drop)}; ${candidates.length} left\n`);
+  report.candidates = { read: all.length, dropped: drop, left: candidates.length, byType };
+  for (const c of candidates) c._pattern = puzzlePattern(c);
+  for (const p of kept) {
+    p._pattern = puzzlePattern(p);
+    p._game = p.source.split('@')[0];
+  }
+
+  // 4. difficulty (cached)
+  const rateJobs = candidates.filter((c) => !ratings[c.id] || ratings[c.id].v !== RATE_VERSION).map((c) => ({ kind: 'rate', p: jobPuzzle(c) }));
+  log(`rating ${rateJobs.length} candidates (${candidates.length - rateJobs.length} cached)\n`);
+  let sinceSave = 0;
+  await runJobs(rateJobs, threads, ({ id }, level) => {
+    ratings[id] = { v: RATE_VERSION, level };
+    if (++sinceSave % 500 === 0) saveCaches();
+  }, log, 'rating');
+  saveCaches();
   for (const c of candidates) {
+    c.level = ratings[c.id].level;
     c.score = difficulty(c);
     c.band = bandOf(c.score);
   }
-  const chosen = choose(candidates, target);
+  const pool = {};
+  for (const band of PUZZLE_BANDS) {
+    pool[band] = {};
+    for (const type of ['win', 'defend']) pool[band][type] = candidates.filter((c) => c.band === band && c.type === type).length;
+  }
+  report.pool = pool;
+  log(`pool after rating: ${JSON.stringify(pool)}\n`);
+  if (argv.includes('--rate-only')) process.exit(0); // only fill the rating cache (e.g. while mining goes on)
+
+  // 5-6. choose; replace new puzzles that fail the reference check
+  const rejected = new Set();
+  let chosen;
+  for (let round = 1; ; round++) {
+    const patternCount = new Map();
+    const gameCount = new Map();
+    for (const p of kept) {
+      patternCount.set(p._pattern, (patternCount.get(p._pattern) || 0) + 1);
+      gameCount.set(p._game, (gameCount.get(p._game) || 0) + 1);
+    }
+    chosen = [];
+    for (const band of PUZZLE_BANDS) {
+      const k = kept.filter((p) => p.band === band);
+      chosen.push(...k, ...chooseBand(k, candidates.filter((c) => c.band === band), perBand, { perPattern, perGame, patternCount, gameCount, rejected }));
+    }
+    const todo = chosen.filter((c) => !c.shipped && refOf(c.id) === undefined).map((c) => ({ kind: 'ref', p: jobPuzzle(c) }));
+    log(`choice round ${round}: ${chosen.length} puzzles; reference check of ${todo.length} new ones\n`);
+    await runJobs(todo, threads, ({ id }, value) => {
+      reference[id] = { v: REFERENCE_VERSION, ok: value };
+      if (++sinceSave % 100 === 0) saveCaches();
+    }, log, 'reference');
+    saveCaches();
+    const bad = chosen.filter((c) => !c.shipped && refOf(c.id) !== true);
+    if (!bad.length) break;
+    for (const c of bad) {
+      rejected.add(c.id);
+      log(`  ${c.id} failed the reference check (${refOf(c.id)}); replaced\n`);
+    }
+  }
+  const candById = new Map(candidates.map((c) => [c.id, c]));
+  report.referenceRejected = [...rejected].map((id) => ({ id, type: candById.get(id).type, band: candById.get(id).band, why: refOf(id) }));
+  report.accepted = {};
+  for (const band of PUZZLE_BANDS) {
+    for (const type of ['win', 'defend']) {
+      const here = chosen.filter((c) => c.band === band && c.type === type);
+      report.accepted[`${band} ${type}`] = { kept: here.filter((c) => c.shipped).length, new: here.filter((c) => !c.shipped).length, pool: pool[band][type] };
+    }
+  }
+
+  // 7. proof size, order, write
+  const nodeJobs = chosen.filter((c) => !Number.isFinite(ratings[c.id] && ratings[c.id].nodes)).map((c) => ({ kind: 'nodes', p: jobPuzzle(c) }));
+  log(`proof size of ${nodeJobs.length} puzzles\n`);
+  await runJobs(nodeJobs, threads, ({ id }, value) => {
+    ratings[id] = { ...(ratings[id] || { v: RATE_VERSION, level: null }), nodes: value };
+  }, log, 'proof size');
+  saveCaches();
+  for (const c of chosen) {
+    c.nodes = ratings[c.id].nodes;
+    if (c.legal === undefined) c.legal = legalMoves(puzzleState(c)).length;
+    if (c.shipped) c.score = difficulty(c);
+  }
   for (const band of PUZZLE_BANDS) {
     chosen
       .filter((c) => c.band === band)
-      .sort((a, b) => a.score - b.score || a.legal - b.legal || (a.id < b.id ? -1 : 1))
+      .sort((a, b) => a.score - b.score || a.nodes - b.nodes || a.legal - b.legal || (a.id < b.id ? -1 : 1))
       .forEach((c, i) => (c.rank = i));
   }
   chosen.sort((a, b) => PUZZLE_BANDS.indexOf(a.band) - PUZZLE_BANDS.indexOf(b.band) || a.rank - b.rank);
@@ -322,20 +529,24 @@ if (isMainThread && isMain(import.meta.url)) {
     v: PUZZLE_FILE_VERSION,
     solver: SOLVER_VERSION,
     mode: 'basic',
-    built: new Date().toISOString().slice(0, 10),
+    built: report.built,
     count: chosen.length,
     puzzles: chosen.map((c) => shippedPuzzle(c, engine)),
   };
   fs.mkdirSync(path.dirname(PUZZLE_FILE), { recursive: true });
-  fs.writeFileSync(PUZZLE_FILE, JSON.stringify(file, null, 0).replace(/\},\{"id"/g, '},\n{"id"') + '\n');
-  // report
+  const text = JSON.stringify(file, null, 0).replace(/\},\{"id"/g, '},\n{"id"') + '\n';
+  fs.writeFileSync(PUZZLE_FILE, text);
+
   const table = {};
   for (const c of chosen) {
-    const k = `${c.band} ${c.type}`;
+    const k = `${c.band} ${c.type}${c.type === 'win' ? c.n : c.m}`;
     table[k] = (table[k] || 0) + 1;
   }
-  const levels = {};
-  for (const c of candidates) levels[c.level] = (levels[c.level] || 0) + 1;
-  log(`\nwrote ${path.relative(ROOT, PUZZLE_FILE)}: ${chosen.length} puzzles ${JSON.stringify(table)}\n`);
-  log(`lowest solving level over all ${candidates.length} candidates (0 beginner .. 3 hard, 4 none): ${JSON.stringify(levels)}\n`);
+  const patterns = new Map();
+  for (const c of chosen) patterns.set(c._pattern, (patterns.get(c._pattern) || 0) + 1);
+  report.shipped = { count: chosen.length, kept: kept.length, bytes: Buffer.byteLength(text), gzipBytes: zlib.gzipSync(text).length, byBandKind: table, patterns: patterns.size, sides: { r: chosen.filter((c) => c.side === 'r').length, w: chosen.filter((c) => c.side === 'w').length } };
+  fs.mkdirSync(path.join(ROOT, 'docs', 'puzzles'), { recursive: true });
+  fs.writeFileSync(path.join(ROOT, 'docs', 'puzzles', 'build.json'), JSON.stringify(report, null, 1) + '\n');
+  log(`\nwrote ${path.relative(ROOT, PUZZLE_FILE)}: ${chosen.length} puzzles (${(report.shipped.bytes / 1024).toFixed(0)} KB, ${(report.shipped.gzipBytes / 1024).toFixed(0)} KB gzipped) ${JSON.stringify(table)}\n`);
+  log(`report: docs/puzzles/build.json\n`);
 }

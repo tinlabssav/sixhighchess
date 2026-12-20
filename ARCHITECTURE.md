@@ -407,11 +407,14 @@ Details, rules and the mining log: PUZZLES.md.
 - `src/ui.js`, section "Puzzles": the Puzzles button, `#puzzles` / `#puzzle/<id>` addresses, the panel in the right
   column (task, difficulty, progress, disks in hand, review tools with `?review`), the actions under the move list,
   the Solved / Solution shown card, progress in localStorage.
-- `build.mjs`: copies `puzzles/classic.json` to `dist/puzzles/`, embeds the easiest puzzles (at most 50 KB) as
-  `PUZZLES_EMBEDDED`, and sets `PUZZLES_URL` with a version query (the file's hash). The page loads the full file only
-  on http(s).
-- Scripts (not in `npm test`): `puzzles:mine` (stored games → candidates), `puzzles:build` (candidates → the shipped
-  file, with bot-level difficulty), `puzzles:verify` (re-proves the file; CI runs a daily sample of 20).
+- `build.mjs`: copies `puzzles/classic.json` to `dist/puzzles/`, writes one file per band
+  (`dist/puzzles/classic-<band>.json`), embeds the easiest puzzles (at most 50 KB) as `PUZZLES_EMBEDDED`, and sets
+  `PUZZLES_BAND_URLS` (and `PUZZLES_URL`, the whole file) with version queries (each file's hash). On http(s) the page
+  loads a band's file when that band is first needed, and all bands for a `#puzzle/<id>` it does not know yet.
+- Scripts (not in `npm test`): `puzzles:mine` (stored games → candidates), `scripts/puzzles-mine-shards.mjs` (the
+  resumable miner for the large runs on a data branch), `puzzles:build` (candidates → the shipped file, with bot-level
+  difficulty; keeps every shipped puzzle), `puzzles:verify` (re-proves the file with the shared solver and the
+  independent reference check, `scripts/puzzle-reference.mjs`; CI runs a daily sample of 20).
 
 ## Puzzle results and the leaderboard (milestone 14)
 After a puzzle is finished on the site (solved, or Show solution) the page shows who else solved it; a leaderboard

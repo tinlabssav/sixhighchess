@@ -22,7 +22,7 @@ jobs:
       - name: Run tests
         run: npm test
       - name: Re-prove a sample of the shipped puzzles (a different sample every day)
-        run: npm run puzzles:verify -- --sample 20
+        run: npm run puzzles:verify -- --sample 20 --threads 4
       - name: Check dist/ is up to date
         run: |
           node build.mjs

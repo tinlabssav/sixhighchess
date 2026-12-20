@@ -10,7 +10,9 @@ import { Solver } from '../src/solver.js';
 import { PuzzlePlay, puzzleRefutation, puzzleState } from '../src/puzzles.js';
 import { PuzzleSession } from '../src/puzzle-session.js';
 
-const { puzzles } = JSON.parse(fs.readFileSync(new URL('../puzzles/classic.json', import.meta.url), 'utf8'));
+// the first shipped set (300 puzzles), so the samples below stay the same size however many puzzles are shipped
+const FIRST = new Set(JSON.parse(fs.readFileSync(new URL('./fixtures/puzzle-ids-2026-12-18.json', import.meta.url), 'utf8')).ids);
+const puzzles = JSON.parse(fs.readFileSync(new URL('../puzzles/classic.json', import.meta.url), 'utf8')).puzzles.filter((p) => FIRST.has(p.id));
 
 function naiveAttackerWins(s, n, a) {
   for (const m of legalMoves(s)) {

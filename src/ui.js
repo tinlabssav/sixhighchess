@@ -2396,7 +2396,8 @@ function openComputerChoice() {
 // Puzzles (Classic): puzzles mined from bot games and proved by the shared solver (PUZZLES.md). A PuzzleSession is on
 // the board; `puzzleView` is set while the puzzle screen is shown. Progress stays in this browser only
 // (PUZZLE_STORAGE_KEY). The single-file page carries the easiest puzzles (PUZZLES_EMBEDDED, written by build.mjs); the
-// site loads the full set from PUZZLES_URL (a version query, so an update is never hidden by a cached old file).
+// site loads each band's file from PUZZLES_BAND_URLS when that band (or an unknown #puzzle/<id>) is first needed (a
+// version query, so an update is never hidden by a cached old file); PUZZLES_URL, the whole set, is the fallback.
 // Addresses: #puzzles opens the screen, #puzzle/<id> one puzzle; ?review adds the review tools (PUZZLES.md).
 // ------------------------------------------------------------------------------------------------
 
@@ -2449,6 +2450,39 @@ function puzzleEmbedded() {
   return typeof PUZZLES_EMBEDDED !== 'undefined' && PUZZLES_EMBEDDED && Array.isArray(PUZZLES_EMBEDDED.puzzles) ? PUZZLES_EMBEDDED.puzzles : [];
 }
 
+const puzzleBandsLoaded = new Set(); // bands whose file (PUZZLES_BAND_URLS) was loaded
+const puzzleBandLoading = {}; // band -> promise while its file loads
+
+/**
+ * Loads one band's puzzle file from the site (once; PUZZLES.md, "The page"), so a phone fetches only the band it plays.
+ * Its puzzles replace the embedded ones of that band. Returns a promise while loading, else null (loaded, offline, or
+ * an older build without band files: then the whole file is loaded instead).
+ */
+function puzzleLoadBand(band) {
+  if (typeof PUZZLES_BAND_URLS === 'undefined' || !PUZZLES_BAND_URLS || !PUZZLES_BAND_URLS[band]) return puzzleLoadFull();
+  if (puzzleFull || puzzleBandsLoaded.has(band) || !(location.protocol === 'https:' || location.protocol === 'http:')) return null;
+  if (puzzleBandLoading[band]) return puzzleBandLoading[band];
+  puzzleBandLoading[band] = fetch(PUZZLES_BAND_URLS[band])
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (data && data.v === PUZZLE_FILE_VERSION && Array.isArray(data.puzzles)) {
+        puzzleList = puzzlesKnown().filter((p) => p.band !== band).concat(data.puzzles.filter((p) => p.band === band));
+        puzzleBandsLoaded.add(band);
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      delete puzzleBandLoading[band];
+    });
+  return puzzleBandLoading[band];
+}
+
+/** Loads every band (a link to a puzzle that is not known yet). Returns a promise, or null if nothing is to load. */
+function puzzleLoadAll() {
+  const waits = PUZZLE_BANDS.map(puzzleLoadBand).filter(Boolean);
+  return waits.length ? Promise.all(waits) : null;
+}
+
 /** Loads the full puzzle file from the site (once); the embedded puzzles are used until then, and offline. */
 function puzzleLoadFull() {
   if (puzzleFull || puzzleLoading) return puzzleLoading;
@@ -2475,14 +2509,16 @@ function puzzlesKnown() {
 
 /** Opens the puzzle screen: puzzle `id` if given (and known), else the next one of the chosen band. */
 async function openPuzzles(id = null) {
-  if (!puzzlesKnown().length || (id && !puzzleList.some((p) => p.id === id))) {
-    const wait = puzzleLoadFull();
+  const band = puzzleProgressGet().band;
+  const unknownId = id && !puzzlesKnown().some((p) => p.id === id);
+  if (unknownId || !puzzlesKnown().some((p) => p.band === band)) {
+    const wait = unknownId ? puzzleLoadAll() : puzzleLoadBand(band);
     if (wait) {
       if (homeView) setNotice(t('pz.loading'), true); // the front page has no status line
       else byId('status').innerHTML = `<strong>${t('pz.loading')}</strong>`;
       await wait;
     }
-  } else puzzleLoadFull();
+  } else puzzleLoadBand(id ? puzzlesKnown().find((p) => p.id === id).band : band);
   const list = puzzlesKnown();
   if (!list.length) {
     setNotice(t('pz.none'));
@@ -2712,11 +2748,18 @@ function puzzleNext() {
   startPuzzle(puzzlePick(puzzleProgressGet().band, cur));
 }
 
-function puzzleSetBand(band) {
+async function puzzleSetBand(band) {
   if (!PUZZLE_BANDS.includes(band)) return;
   const pr = puzzleProgressGet();
   pr.band = band;
   puzzleProgressSave();
+  // the band's file: wait for it only if no puzzle of the band is known yet (else it loads in the background)
+  const wait = puzzleLoadBand(band);
+  if (wait && !puzzlesKnown().some((p) => p.band === band)) {
+    byId('status').innerHTML = `<strong>${t('pz.loading')}</strong>`;
+    await wait;
+    if (!puzzleView || puzzleProgressGet().band !== band) return; // the player went elsewhere meanwhile
+  }
   startPuzzle(puzzlePick(band, null));
 }
 

@@ -1,0 +1,274 @@
+{
+ "built": "2026-12-20",
+ "options": {
+  "perBand": 1000,
+  "perGame": 2,
+  "perPattern": 3,
+  "mined": [
+   "mine2",
+   "mine2-deep"
+  ]
+ },
+ "kept": {
+  "checked": 300,
+  "failedReference": []
+ },
+ "mining": {
+  "mine2": {
+   "selfplay-cloud-1": {
+    "games": 30000,
+    "candidates": 16448,
+    "win": 15488,
+    "defend": 960,
+    "positions": 240000,
+    "nonUnique": 75113,
+    "obvious": 2290,
+    "historyDiffers": 3743,
+    "budget": 63083,
+    "noMoves": 9
+   },
+   "selfplay-cloud-2": {
+    "games": 30000,
+    "candidates": 16335,
+    "win": 15368,
+    "defend": 967,
+    "positions": 240000,
+    "nonUnique": 75419,
+    "obvious": 2207,
+    "historyDiffers": 3743,
+    "budget": 63078,
+    "noMoves": 3
+   },
+   "selfplay-laptop2": {
+    "games": 30000,
+    "candidates": 16067,
+    "win": 15095,
+    "defend": 972,
+    "positions": 240000,
+    "nonUnique": 75897,
+    "obvious": 2239,
+    "historyDiffers": 3577,
+    "budget": 62929,
+    "noMoves": 9
+   },
+   "selfplay-laptop3": {
+    "games": 30000,
+    "candidates": 16258,
+    "win": 15305,
+    "defend": 953,
+    "positions": 240000,
+    "nonUnique": 75410,
+    "obvious": 2295,
+    "historyDiffers": 3619,
+    "budget": 63335,
+    "noMoves": 4
+   }
+  },
+  "mine2-deep": {
+   "selfplay-cloud-1": {
+    "games": 3373,
+    "candidates": 800,
+    "win": 109,
+    "defend": 691,
+    "positions": 26984,
+    "nonUnique": 335,
+    "obvious": 0,
+    "historyDiffers": 43,
+    "budget": 21717,
+    "noMoves": 0
+   },
+   "selfplay-cloud-2": {
+    "games": 3373,
+    "candidates": 756,
+    "win": 96,
+    "defend": 660,
+    "positions": 26984,
+    "nonUnique": 311,
+    "obvious": 0,
+    "historyDiffers": 25,
+    "budget": 21770,
+    "noMoves": 2
+   },
+   "selfplay-laptop2": {
+    "games": 3373,
+    "candidates": 785,
+    "win": 95,
+    "defend": 690,
+    "positions": 26984,
+    "nonUnique": 270,
+    "obvious": 0,
+    "historyDiffers": 22,
+    "budget": 21976,
+    "noMoves": 0
+   },
+   "selfplay-laptop3": {
+    "games": 3371,
+    "candidates": 774,
+    "win": 112,
+    "defend": 662,
+    "positions": 26967,
+    "nonUnique": 313,
+    "obvious": 0,
+    "historyDiffers": 35,
+    "budget": 21993,
+    "noMoves": 0
+   }
+  }
+ },
+ "candidates": {
+  "read": 78195,
+  "dropped": {
+   "sameId": 93,
+   "blocked": 0,
+   "shipped": 300,
+   "trivial": 3039,
+   "lastStep": 2561,
+   "stuck": 0,
+   "sameLine": 19796,
+   "perGame": 1103,
+   "duplicate": 561
+  },
+  "left": 50742,
+  "byType": {
+   "win": {
+    "read": 68375,
+    "trivial": 3039,
+    "shipped": 150,
+    "lastStep": 2561,
+    "sameId": 65,
+    "sameLine": 18993,
+    "perGame": 321,
+    "duplicate": 520,
+    "left": 42726
+   },
+   "defend": {
+    "read": 9820,
+    "shipped": 150,
+    "sameId": 28,
+    "perGame": 782,
+    "sameLine": 803,
+    "duplicate": 41,
+    "left": 8016
+   }
+  }
+ },
+ "pool": {
+  "easy": {
+   "win": 19939,
+   "defend": 5030
+  },
+  "medium": {
+   "win": 5096,
+   "defend": 1940
+  },
+  "hard": {
+   "win": 17691,
+   "defend": 1046
+  }
+ },
+ "referenceRejected": [
+  {
+   "id": "502c531e07",
+   "type": "defend",
+   "band": "easy",
+   "why": "reference: a position with no legal move was reached"
+  },
+  {
+   "id": "18769c87dc",
+   "type": "defend",
+   "band": "easy",
+   "why": "reference: a position with no legal move was reached"
+  },
+  {
+   "id": "1f3bcf7c6e",
+   "type": "defend",
+   "band": "easy",
+   "why": "reference: a position with no legal move was reached"
+  },
+  {
+   "id": "bb27dd362a",
+   "type": "defend",
+   "band": "medium",
+   "why": "reference: a position with no legal move was reached"
+  },
+  {
+   "id": "20c2e1ee5e",
+   "type": "win",
+   "band": "hard",
+   "why": "reference: a position with no legal move was reached"
+  },
+  {
+   "id": "6c653e5af0",
+   "type": "defend",
+   "band": "hard",
+   "why": "reference: a position with no legal move was reached"
+  },
+  {
+   "id": "a54cb97aca",
+   "type": "defend",
+   "band": "hard",
+   "why": "reference: a position with no legal move was reached"
+  }
+ ],
+ "accepted": {
+  "easy win": {
+   "kept": 50,
+   "new": 450,
+   "pool": 19939
+  },
+  "easy defend": {
+   "kept": 50,
+   "new": 450,
+   "pool": 5030
+  },
+  "medium win": {
+   "kept": 50,
+   "new": 450,
+   "pool": 5096
+  },
+  "medium defend": {
+   "kept": 50,
+   "new": 450,
+   "pool": 1940
+  },
+  "hard win": {
+   "kept": 50,
+   "new": 450,
+   "pool": 17691
+  },
+  "hard defend": {
+   "kept": 50,
+   "new": 450,
+   "pool": 1046
+  }
+ },
+ "shipped": {
+  "count": 3000,
+  "kept": 300,
+  "bytes": 1256909,
+  "gzipBytes": 248530,
+  "byBandKind": {
+   "easy win1": 17,
+   "easy defend2": 157,
+   "easy defend4": 135,
+   "easy win2": 255,
+   "easy defend6": 107,
+   "easy win3": 228,
+   "easy defend8": 101,
+   "medium defend6": 175,
+   "medium win4": 187,
+   "medium win3": 313,
+   "medium defend4": 205,
+   "medium defend8": 120,
+   "hard win4": 235,
+   "hard win3": 265,
+   "hard defend8": 263,
+   "hard defend6": 237
+  },
+  "patterns": 2248,
+  "sides": {
+   "r": 1566,
+   "w": 1434
+  }
+ }
+}
