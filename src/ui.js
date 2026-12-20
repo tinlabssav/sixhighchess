@@ -9,6 +9,8 @@ import { AnalysisSession } from './analysis-session.js';
 import { analysisAllowed, analysisPositionKey } from './analysis-tree.js';
 import { AnalysisCache, ANALYSIS_LIMITS, analysisWinChance, analysisKingDistance } from './analysis-engine.js';
 import { AnalysisSmoother, ANALYSIS_STABLE, analysisLinesToShow } from './analysis-display.js';
+import { ANALYSIS_REVIEW } from './analysis-review-constants.js';
+import { analysisClassifyReview, analysisReviewCounts, analysisReviewStep, analysisReviewProven } from './analysis-review.js';
 import { exportGameText, parseGameText, gameRecordFrom, gameRecordOfSession, gameRecordDate, gameTextFileName, GAME_TEXT_MAX_LENGTH } from './game-record.js';
 import { BASE_MINUTES, INCREMENT_SECONDS, clockConfig, formatBase, formatControl, nearestIndex, parseNumber } from './clock.js';
 import { t, setLanguage, getLanguage, detectLanguage, isSupportedLanguage, errorKey } from './i18n.js';
@@ -883,6 +885,9 @@ function openAnalysis(record, { at = null, source = 'imported', prev = null, hid
   leaveOnline();
   session = next;
   analysisView = { source, prev };
+  analysisReview = null;
+  analysisReviewArrow = null;
+  analysisReviewLegend = false;
   session.subscribe(() => {
     selection = null;
     render();
@@ -959,9 +964,12 @@ function leaveAnalysis() {
   analysisDrawings.clear();
   analysisDrawMode = false;
   analysisDrawStart = null;
-  analysisEngineStop(true);
+  analysisEngineStop(true); // also ends a review in the worker
   analysisStoppedKey = null;
   analysisExpanded = false;
+  analysisReview = null;
+  analysisReviewArrow = null;
+  analysisReviewLegend = false;
 }
 
 /** Back from the analysis board to the finished local or computer game it was opened from. */
@@ -1078,6 +1086,7 @@ function analysisEngineBlock() {
   if (botNoWorker) return 'an.noWorker';
   if (session.state.result) return 'an.overHere';
   if (session.noMoves) return 'an.noMoves';
+  if (analysisReview && analysisReview.status === 'running') return 'an.reviewBusy';
   if (!analysisPrefs().engine) return 'an.engineOff';
   return null;
 }
@@ -1174,7 +1183,7 @@ function onAnalysisAnswer(msg) {
 
 /** The tab was hidden or shown: the engine pauses (its time limit counts only searching time). */
 function analysisVisibility() {
-  if (analysisRun && botWorker) botWorker.postMessage({ type: document.hidden ? 'analysisPause' : 'analysisResume' });
+  if ((analysisRun || (analysisReview && analysisReview.status === 'running')) && botWorker) botWorker.postMessage({ type: document.hidden ? 'analysisPause' : 'analysisResume' });
 }
 
 /** A chance (0..1) as a whole percentage, "64". */
@@ -1520,6 +1529,129 @@ function onEngineChange(e) {
     setAnalysisPref('arrows', e.target.checked);
     render();
   }
+}
+
+// ------------------------------------------------------------------------------------------------
+// Analysis board, game review (ANALYSIS.md, "Game review"): the engine goes over every position of the game line in
+// the worker (src/analysis-review.js AnalysisReviewJob, the same search at depth 5 as the estimate curve was fitted
+// at, and the solver for forced Kings within 3 moves); analysisClassifyReview marks the moves. Classic games, finished
+// or loaded; not from a puzzle. The live engine is paused while it runs. Nothing is stored or sent anywhere, and the
+// marks are not exported.
+// ------------------------------------------------------------------------------------------------
+
+let analysisReview = null; // {id, status: 'running' | 'done', total, got, positions, marks, chances, counts, byNode, ms}
+let analysisReviewSeq = 0;
+let analysisReviewArrow = null; // "Show better move": {posKey, move}, drawn in the engine's arrow colour there
+let analysisReviewLegend = false; // the legend ("?") is open
+
+/** May this board be reviewed? Classic, a game line with moves, not opened from a puzzle, a worker available. */
+function analysisReviewAllowed() {
+  return Boolean(analysisView && session && session.tree && !analysisFromPuzzle() && session.config.mode === 'basic' && session.tree.gameLine.length > 1 && !botNoWorker);
+}
+
+/** "Review game": the positions of the game line go to the worker; the live engine stops until the review is over. */
+function analysisReviewStart() {
+  if (!analysisReviewAllowed() || (analysisReview && analysisReview.status === 'running')) return;
+  const worker = botWorkerOrNull();
+  if (!worker) return;
+  analysisEngineStop(false);
+  const tree = session.tree;
+  const states = tree.gameLine.map((id) => tree.nodes[id].state);
+  const touch = touchFirst();
+  analysisReview = { id: ++analysisReviewSeq, status: 'running', total: states.length, got: 0, positions: [], marks: [], chances: [], counts: null, byNode: new Map(), ms: 0 };
+  analysisReviewArrow = null;
+  worker.postMessage({
+    type: 'review',
+    id: analysisReview.id,
+    states,
+    proofNodes: touch ? ANALYSIS_REVIEW.proofNodes.touch : ANALYSIS_REVIEW.proofNodes.desktop,
+    ttMax: touch ? ANALYSIS_REVIEW.ttMax.touch : ANALYSIS_REVIEW.ttMax.desktop,
+    positionMs: touch ? ANALYSIS_REVIEW.positionMs.touch : ANALYSIS_REVIEW.positionMs.desktop,
+  });
+  if (typeof document !== 'undefined' && document.hidden) worker.postMessage({ type: 'analysisPause' });
+  render();
+}
+
+/** Cancel: the review stops and its partial results go; the live engine comes back. */
+function analysisReviewCancel() {
+  if (!analysisReview) return;
+  if (botWorker) botWorker.postMessage({ type: 'reviewStop' });
+  analysisReview = null;
+  analysisReviewArrow = null;
+  render();
+}
+
+/** The marks from the positions received so far (they arrive in order, so the marks fill in from the start). */
+function analysisReviewClassify() {
+  const r = analysisReview;
+  const tree = session.tree;
+  const positions = r.positions.slice(0, r.got);
+  const moves = tree.gameLine.slice(1, r.got).map((id) => ({ notation: tree.nodes[id].state.last.notation, player: tree.nodes[id].state.last.player }));
+  const out = analysisClassifyReview(positions, moves);
+  r.marks = out.marks;
+  r.chances = out.chances;
+  r.counts = analysisReviewCounts(out.marks);
+  r.byNode = new Map();
+  out.marks.forEach((m, i) => r.byNode.set(tree.gameLine[i + 1], m));
+}
+
+/** A message of the worker about the review. */
+function onReviewAnswer(msg) {
+  const r = analysisReview;
+  if (!r || msg.id !== r.id || !analysisView) return;
+  if (msg.type === 'reviewError') {
+    analysisReview = null;
+    setNotice(t('rv.failed'));
+  } else if (msg.type === 'reviewPosition') {
+    r.positions[msg.i] = msg.pos;
+    while (r.got < r.total && r.positions[r.got]) r.got++;
+    analysisReviewClassify();
+  } else if (msg.type === 'reviewDone') {
+    r.status = 'done';
+    r.ms = msg.ms;
+    r.got = r.total;
+    analysisReviewClassify();
+  }
+  render();
+}
+
+/** The review's mark of a node of the game line, or null. */
+function analysisReviewMark(nodeId) {
+  if (!analysisReview || !analysisReview.byNode) return null;
+  const m = analysisReview.byNode.get(nodeId);
+  return m && m.kind ? m : null;
+}
+
+/** Draws the review panel (fixed height: nothing moves when the results arrive). */
+function renderReview() {
+  const panel = byId('reviewpanel');
+  if (!analysisReviewAllowed()) {
+    panel.hidden = true;
+    panel.innerHTML = '';
+    return;
+  }
+  panel.hidden = false;
+  const r = analysisReview;
+  let head;
+  if (!r) head = `<button type="button" id="rv-run" class="rvrun">${t('rv.run')}</button>`;
+  else if (r.status === 'running') {
+    const pct = Math.round((100 * r.got) / Math.max(1, r.total));
+    head =
+      `<span class="rvprog" role="progressbar" aria-valuemin="0" aria-valuemax="${r.total}" aria-valuenow="${r.got}" aria-label="${escapeAttr(t('rv.progress', { done: r.got, total: r.total }))}"><i style="width:${pct}%"></i></span>` +
+      `<span class="rvpct muted small">${escapeAttr(t('rv.progress', { done: r.got, total: r.total }))}</span>` +
+      `<button type="button" id="rv-cancel" class="rvrun">${t('rv.cancel')}</button>`;
+  } else head = `<span class="rvnote muted small">${t('rv.doneIn', { s: Math.max(1, Math.round(r.ms / 1000)) })}</span>`;
+  let html = `<div class="rvhead">${head}</div>`;
+  html += `<div class="rvbody">${r ? '' : `<p class="rvintro muted small">${t('rv.intro')} ${t('rv.privacy')}</p>`}</div>`;
+  panel.innerHTML = html;
+}
+
+/** A click in the review panel. */
+function onReviewClick(e) {
+  const b = e.target.closest('button');
+  if (!b || !analysisView) return;
+  if (b.id === 'rv-run') analysisReviewStart();
+  else if (b.id === 'rv-cancel') analysisReviewCancel();
 }
 
 function onServerEvent(msg) {
@@ -1901,6 +2033,7 @@ function botWorkerOrNull() {
     botWorker.onmessage = (ev) => {
       const type = ev.data && ev.data.type;
       if (type === 'analysis' || type === 'analysisError') onAnalysisAnswer(ev.data);
+      else if (type === 'reviewPosition' || type === 'reviewDone' || type === 'reviewError') onReviewAnswer(ev.data);
       else if (type === 'refutation') onRefuteAnswer(ev.data);
       else onBotAnswer(ev.data);
     };
@@ -1926,6 +2059,7 @@ function stopBotWorker() {
   botWorker = null;
   botTableFor = null;
   analysisRun = null; // an analysis in it ends too (the next render starts it again where wanted)
+  if (analysisReview && analysisReview.status === 'running') analysisReview = null; // and a review (it can be started again)
 }
 
 /** Starts or drops the computer's search so that it matches the session on screen. Called after every render. */
@@ -2858,6 +2992,7 @@ function render() {
   renderNet();
   analysisEngineSync(); // the analysis board's engine, panel, estimate bar and arrows (hidden on every other screen)
   renderEngine();
+  renderReview();
   renderDrawings();
   if (!session.state) {
     renderNotReady();
@@ -4085,6 +4220,7 @@ function bindEvents() {
   byId('moves-toggle').addEventListener('click', () => setMovesSheet(!movesSheet));
   byId('enginepanel').addEventListener('click', onEngineClick);
   byId('enginepanel').addEventListener('change', onEngineChange);
+  byId('reviewpanel').addEventListener('click', onReviewClick);
   byId('sheetback').addEventListener('click', () => setMovesSheet(false));
   byId('step-down').addEventListener('click', () => selection && setCount(Math.max(1, selection.count - 1)));
   byId('step-up').addEventListener('click', () => selection && setCount(selection.count + 1));

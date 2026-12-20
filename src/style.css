@@ -249,6 +249,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
   #side-top { order: 1; } .boardcol { order: 2; } #side-bottom { order: 3; } .movespanel { order: 4; } .homepanel { order: 3; }
   .pside, .movespanel, .homepanel { max-width: 760px; width: 100%; margin: 0 auto; }
   .enginepanel { order: 5; max-width: 760px; width: 100%; margin: 0 auto; } /* after the move panel: the step buttons never move */
+  .reviewpanel { order: 6; max-width: 760px; width: 100%; margin: 0 auto; } /* after the engine panel: nothing above it moves */
   .evalbar { display: none !important; }
   .boardwrap { width: min(100%, 100vw - 32px); min-width: 0; }
   .clock { font-size: 40px; }
@@ -393,6 +394,23 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .mactions .andrawbtn.on { color: #3fbf6f; background: #16281c; box-shadow: inset 0 0 0 1px #3fbf6f; }
 .mactions .andrawbtn:disabled { opacity: 0.4; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .evalbar .evfill, .engest .hbar i, .anarrow { transition: none; } }
+
+/* analysis board, game review (ANALYSIS.md, "Game review"): fixed rows (head, graph, the mark of the move shown, its
+   actions), so the panel never changes height while the results arrive and nothing around it moves */
+.reviewpanel { --rv-head: 32px; --rv-graph: 64px; --rv-mark: 22px; --rv-act: 32px; position: relative; display: grid; gap: 6px; padding: 8px 12px;
+  grid-template-rows: var(--rv-head) calc(var(--rv-graph) + var(--rv-mark) + var(--rv-act) + 12px); }
+.reviewpanel[hidden] { display: none; }
+.reviewpanel > * { min-width: 0; }
+.rvhead { display: flex; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.rvrun { flex: none; border: 1px solid var(--line); background: var(--panel-2); border-radius: var(--r); padding: 5px 12px; cursor: pointer; font-weight: 600; }
+.rvrun:hover { border-color: var(--muted); }
+.rvnote { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rvprog { flex: 1 1 auto; min-width: 60px; height: 10px; background: #2a2a2a; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.rvprog i { display: block; height: 100%; background: var(--accent); transition: width 0.25s linear; }
+.rvpct { flex: none; }
+.rvbody { display: grid; grid-template-rows: var(--rv-graph) var(--rv-mark) var(--rv-act); gap: 6px; min-height: 0; overflow: hidden; }
+.rvintro { grid-row: 1 / -1; margin: 0; align-self: start; font-size: 13.5px; line-height: 1.45; }
+@media (prefers-reduced-motion: reduce) { .rvprog i { transition: none; } }
 
 .pside { display: flex; flex-direction: column; gap: 4px; }
 .rrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 22px; font-size: 13px; color: var(--muted); } /* wraps rather than overflow (Marathon score on narrow screens) */
@@ -788,7 +806,9 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
      options as well). */
   .enginepanel { order: 6; max-width: none; padding: 4px 8px 6px; gap: 4px; --eng-head: 44px; --eng-row: 22px; --eng-line: 44px; --eng-opts: 44px; }
   .enginepanel:not(.open) { grid-template-rows: var(--eng-head) var(--eng-row) var(--eng-line); }
-  .app.analysis #hint { order: 7; }
+  .reviewpanel { order: 7; max-width: none; padding: 4px 8px 6px; --rv-head: 44px; --rv-act: 44px; }
+  .rvrun { min-height: 44px; }
+  .app.analysis #hint { order: 8; }
   .engtoggle { min-height: 44px; }
   .engrun { min-height: 44px; }
   .engexpand { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); cursor: pointer; }
