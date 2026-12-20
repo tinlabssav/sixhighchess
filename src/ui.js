@@ -26,6 +26,7 @@ import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
 import { RESULT_DELAY_MS, resultDelayWanted, resultPerspective } from './result-view.js';
 import { watchViewport } from './viewport.js';
+import { towerBadgeMode, towerBadgeInner, towerBadgePiece } from './tower-badge.js';
 import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard } from './puzzle-social.js';
 import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
 
@@ -50,7 +51,7 @@ const DISK = {
 // colour, who can join, level). firstPlayer is for local games only: online, red always moves first.
 // name: the player's name for online games (a guest name such as Guest4821 until one is chosen); nameSeen: the browser
 // has a confirmed name (saved, or the "Your name" window dismissed), so that window does not open again.
-const DEFAULT_SETTINGS = { firstPlayer: 'r', drawOnThreefold: true, language: null, arrowUpMore: false, name: null, nameSeen: false, newGame: null, settingsVersion: SETTINGS_VERSION };
+const DEFAULT_SETTINGS = { firstPlayer: 'r', drawOnThreefold: true, language: null, arrowUpMore: false, name: null, nameSeen: false, newGame: null, towerBadge: 'number', settingsVersion: SETTINGS_VERSION };
 const OVERLAYS = ['newgame', 'namepop', 'leavegame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal', 'leaderboard'];
 const LIFT = 26; // how far selected disks rise above the tower
 
@@ -86,6 +87,8 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const disksText = (n) => t('disks', { n });
 const colourName = (c) => t('color.' + c);
 const pieceLabel = (h) => t('piece.' + pieceName(h));
+/** A tower badge's label: the piece and the number of disks, "Queen, 5 disks" (whichever the badge shows). */
+const badgeLabel = (h) => t('badge.label', { piece: pieceLabel(h).replace(/^./, (c) => c.toLocaleUpperCase(getLanguage())), disks: disksText(h) });
 const showNotation = (n) => n.replace('#', '♚︎');
 const otherColor = (c) => (c === 'r' ? 'w' : 'r');
 /** Translated text for an error code; codes without their own text get a generic one that names the code. */
@@ -122,6 +125,7 @@ function loadSettings() {
   if (s.firstPlayer !== 'r' && s.firstPlayer !== 'w') s.firstPlayer = 'r';
   s.drawOnThreefold = s.drawOnThreefold !== false; // default: three-fold repetition is a draw
   s.arrowUpMore = s.arrowUpMore === true; // default (settings version 2): Up selects fewer disks, Down more
+  s.towerBadge = towerBadgeMode(s); // Settings, Tower badge: 'number' (default) or 'piece' (src/tower-badge.js)
   // each game window's remembered values; the first time, from the old single New game window's settings
   s.newGame = newGameSettings(s);
   s.nameSeen = s.nameSeen === true;
@@ -219,6 +223,7 @@ function writeForms() {
   set('lang', settings.language);
   set('first', settings.firstPlayer);
   set('arrows', settings.arrowUpMore ? 'more' : 'fewer');
+  set('towerBadge', settings.towerBadge);
   byId('threefold').checked = settings.drawOnThreefold;
   byId('playerName').value = settings.name || '';
   byId('nameMsg').textContent = '';
@@ -350,9 +355,13 @@ function applyStaticText() {
 }
 
 function renderRules() {
-  const pieces = ['pawn', 'rook', 'knight', 'bishop', 'queen', 'king'];
-  const rows = pieces
-    .map((p, i) => `<tr><td>${i + 1 === 6 ? '6+' : i + 1}</td><td>${cap(t('piece.' + p))}</td><td>${t('rules.land.' + p)}</td></tr>`)
+  // the heights 1..5 and 6+ with the engine's piece names (src/tower-badge.js) and the badge's chess-piece icon
+  const rows = [1, 2, 3, 4, 5, KING_HEIGHT]
+    .map((h) => {
+      const p = towerBadgePiece(h);
+      const icon = `<svg class="rpiece" viewBox="0 0 20 20" aria-hidden="true">${towerBadgeInner(h, 10, 10, 'piece', { size: 20 })}</svg>`;
+      return `<tr><td>${h === KING_HEIGHT ? `${h}+` : h}</td><td>${icon}${cap(t('piece.' + p))}</td><td>${t('rules.land.' + p)}</td></tr>`;
+    })
     .join('');
   byId('rules-body').innerHTML =
     `<p>${t('rules.goal')}</p><p>${t('rules.turn')}</p>` +
@@ -3771,7 +3780,9 @@ function renderBoard() {
       if (actionable && canAct) cls.push('actionable');
       if (pulse && lastSquares.has(sq)) cls.push('pulse');
       const tone = (f + r) % 2 ? 'onlight' : 'ondark';
-      svg += `<g class="${cls.join(' ')}" data-sq="${sq}">`;
+      // the tower badge in chess-piece mode: a long press on a touch screen says the tower in words, the number included
+      const tip = stack && settings.towerBadge === 'piece' ? ` data-rvtip="${escapeAttr(towerText(sq, stack))}"` : '';
+      svg += `<g class="${cls.join(' ')}" data-sq="${sq}"${tip}>`;
       svg += `<rect class="sq" x="${x}" y="${y}" width="${CELL}" height="${CELL}"/>`;
       if (ringSquares.has(sq)) svg += markRing('lastring', 'mkh-last', x, y, 4);
       if (f === 0) svg += `<text class="coord ${tone}" x="${x + 6}" y="${y + 15}">${r + 1}</text>`;
@@ -3783,7 +3794,10 @@ function renderBoard() {
         const liftFrom = isSel ? stack.length - selection.count : null;
         svg += `<g class="stack"><ellipse class="shadow" cx="${x + CELL / 2}" cy="${y + CELL - 17}" rx="38" ry="12" filter="url(#softShadow)"/>${stackSvg(stack, x + CELL / 2, y + CELL - 30, liftFrom)}</g>`;
         const h = stack.length;
-        svg += `<g class="badge"><circle cx="${x + CELL - 16}" cy="${y + 17}" r="11"/><text x="${x + CELL - 16}" y="${y + 17.5}">${h >= KING_HEIGHT ? '♚︎' : h}</text></g>`;
+        // the badge: the number of disks, or the chess piece the tower moves like (Settings, Tower badge); the same size
+        // in both modes, and a label with both ("Queen, 5 disks")
+        const label = badgeLabel(h);
+        svg += `<g class="badge" role="img" aria-label="${escapeAttr(label)}" data-h="${h}"><title>${escapeAttr(label)}</title><circle cx="${x + CELL - 16}" cy="${y + 17}" r="11"/>${towerBadgeInner(h, x + CELL - 16, y + 17, settings.towerBadge, { size: 17 })}</g>`;
         svg += `<title>${towerText(sq, stack)}</title>`;
       } else if (canPlace && !selection) {
         const c = DISK[st.turn];
@@ -4861,6 +4875,13 @@ function bindEvents() {
   });
   byId('settings-close').addEventListener('click', closeOverlays);
   byId('puzzleNames').addEventListener('change', (e) => setPuzzleNames(e.target.checked));
+  document.querySelectorAll('input[name="towerBadge"]').forEach((el) =>
+    el.addEventListener('change', () => {
+      settings.towerBadge = towerBadgeMode({ towerBadge: el.value });
+      saveSettings();
+      render(); // every board on the page is drawn by renderBoard
+    }),
+  );
   byId('btn-pzdel').addEventListener('click', () => {
     byId('pzdel-ask').hidden = false;
     byId('pzdel-msg').textContent = '';

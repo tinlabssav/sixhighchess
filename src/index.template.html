@@ -284,6 +284,14 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
         <label><input type="radio" name="lang" value="es"><span>Español</span></label>
       </div>
     </fieldset>
+    <fieldset>
+      <legend id="lbl-badge" data-i18n="set.badge">Tower badge</legend>
+      <div class="seg" role="radiogroup" aria-labelledby="lbl-badge" aria-describedby="badgeHint">
+        <label><input type="radio" name="towerBadge" value="number" checked><span data-i18n="set.badge.number">Number</span></label>
+        <label><input type="radio" name="towerBadge" value="piece"><span data-i18n="set.badge.piece">Chess piece</span></label>
+      </div>
+      <p id="badgeHint" class="muted small" data-i18n="set.badge.hint"></p>
+    </fieldset>
     <fieldset class="namefield">
       <legend><label for="playerName" data-i18n="set.name">Your name</label></legend>
       <input type="text" id="playerName" maxlength="80" autocomplete="nickname" spellcheck="false" dir="auto" aria-describedby="nameHint nameMsg">

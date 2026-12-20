@@ -20,6 +20,9 @@ Notes:
 - The commercial font Abolition is **not** included. If it is installed on a reader's computer, the page uses it for
   the title; otherwise Saira Extra Condensed.
 - Development tools (Wrangler, Playwright) are not part of the page and are not listed here.
+- The chess-piece icons of the tower badge (Settings, Tower badge; `src/tower-badge.js`) are drawn for this project as
+  inline SVG paths, after the classic Staunton silhouettes. They are not taken from a font, an emoji set or another
+  icon set, so no licence applies; the page loads nothing for them.
 
 ## SIL Open Font License 1.1
 

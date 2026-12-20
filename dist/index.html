@@ -177,6 +177,10 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .badge { pointer-events: none; }
 .badge circle { fill: rgba(0, 0, 0, 0.5); }
 .badge text { fill: #fff; font: 700 12px var(--body); text-anchor: middle; dominant-baseline: central; }
+/* Settings, Tower badge, "Chess piece": the piece's silhouette in the same circle (test/tower-badge.test.js: 3:1) */
+.badge .bpiece { fill: #fff; }
+.rpiece { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
+.rpiece .bpiece { fill: currentColor; }
 .kinglabel { pointer-events: none; }
 .kinglabel rect { fill: rgba(10, 10, 10, 0.85); }
 .kinglabel text { fill: #f6d27a; font: 700 10.5px var(--body); text-anchor: middle; }
@@ -1360,6 +1364,14 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
         <label><input type="radio" name="lang" value="ru"><span>Русский</span></label>
         <label><input type="radio" name="lang" value="es"><span>Español</span></label>
       </div>
+    </fieldset>
+    <fieldset>
+      <legend id="lbl-badge" data-i18n="set.badge">Tower badge</legend>
+      <div class="seg" role="radiogroup" aria-labelledby="lbl-badge" aria-describedby="badgeHint">
+        <label><input type="radio" name="towerBadge" value="number" checked><span data-i18n="set.badge.number">Number</span></label>
+        <label><input type="radio" name="towerBadge" value="piece"><span data-i18n="set.badge.piece">Chess piece</span></label>
+      </div>
+      <p id="badgeHint" class="muted small" data-i18n="set.badge.hint"></p>
     </fieldset>
     <fieldset class="namefield">
       <legend><label for="playerName" data-i18n="set.name">Your name</label></legend>
@@ -2561,6 +2573,11 @@ const STRINGS = {
     'rv.na.noWorker': 'This browser cannot run the review.',
     'rv.short': 'Marks the mistakes',
     'rv.details': 'Review details',
+    'set.badge': 'Tower badge',
+    'set.badge.number': 'Number',
+    'set.badge.piece': 'Chess piece',
+    'set.badge.hint': 'The small badge on each tower: its number of disks, or the chess piece it moves like.',
+    'badge.label': '{piece}, {disks}',
     'an.expand': 'More engine details',
     'an.title': 'Analysis board',
     'an.analyze': 'Analyze',
@@ -3167,6 +3184,11 @@ const STRINGS = {
     'rv.na.noWorker': 'Ez a böngésző nem tudja futtatni az értékelést.',
     'rv.short': 'Megjelöli a hibákat',
     'rv.details': 'Az értékelés részletei',
+    'set.badge': 'Torony jelölése',
+    'set.badge.number': 'Szám',
+    'set.badge.piece': 'Sakkfigura',
+    'set.badge.hint': 'A kis jel minden tornyon: a korongok száma, vagy az a sakkfigura, amelyként a torony lép.',
+    'badge.label': '{piece}, {disks}',
     'an.expand': 'További részletek',
     'an.title': 'Elemző tábla',
     'an.analyze': 'Elemzés',
@@ -3773,6 +3795,11 @@ const STRINGS = {
     'rv.na.noWorker': 'Dieser Browser kann das nicht ausführen.',
     'rv.short': 'Markiert die Fehler',
     'rv.details': 'Details der Auswertung',
+    'set.badge': 'Turmmarke',
+    'set.badge.number': 'Zahl',
+    'set.badge.piece': 'Schachfigur',
+    'set.badge.hint': 'Die kleine Marke auf jedem Turm: die Zahl seiner Scheiben oder die Schachfigur, deren Gangart er hat.',
+    'badge.label': '{piece}, {disks}',
     'an.expand': 'Mehr Engine-Details',
     'an.title': 'Analysebrett',
     'an.analyze': 'Analysieren',
@@ -4379,6 +4406,11 @@ const STRINGS = {
     'rv.na.noWorker': 'Ce navigateur ne peut pas la lancer.',
     'rv.short': 'Signale les erreurs',
     'rv.details': 'Détails de la revue',
+    'set.badge': 'Pastille des tours',
+    'set.badge.number': 'Nombre',
+    'set.badge.piece': 'Pièce d’échecs',
+    'set.badge.hint': 'La petite pastille sur chaque tour : son nombre de disques, ou la pièce d’échecs dont elle a le déplacement.',
+    'badge.label': '{piece}, {disks}',
     'an.expand': 'Plus de détails du moteur',
     'an.title': 'Échiquier d’analyse',
     'an.analyze': 'Analyser',
@@ -4985,6 +5017,11 @@ const STRINGS = {
     'rv.na.noWorker': 'Этот браузер не может его запустить.',
     'rv.short': 'Отмечает ошибки',
     'rv.details': 'Подробности разбора',
+    'set.badge': 'Значок башни',
+    'set.badge.number': 'Число',
+    'set.badge.piece': 'Шахматная фигура',
+    'set.badge.hint': 'Маленький значок на каждой башне: число её дисков или шахматная фигура с теми же ходами.',
+    'badge.label': '{piece}, {disks}',
     'an.expand': 'Подробнее',
     'an.title': 'Доска анализа',
     'an.analyze': 'Анализ',
@@ -5591,6 +5628,11 @@ const STRINGS = {
     'rv.na.noWorker': 'Este navegador no puede ejecutarla.',
     'rv.short': 'Marca los errores',
     'rv.details': 'Detalles de la revisión',
+    'set.badge': 'Insignia de las torres',
+    'set.badge.number': 'Número',
+    'set.badge.piece': 'Pieza de ajedrez',
+    'set.badge.hint': 'La pequeña insignia de cada torre: su número de discos, o la pieza de ajedrez cuyo movimiento tiene.',
+    'badge.label': '{piece}, {disks}',
     'an.expand': 'Más detalles del motor',
     'an.title': 'Tablero de análisis',
     'an.analyze': 'Analizar',
@@ -12857,6 +12899,60 @@ function resultPerspective({ kind, me, result }) {
   return result.reason === 'repetition' ? 'draw' : null;
 }
 
+// The small badge on each tower (tester feedback, December 2026): its number of disks (the default), or the chess
+// piece it moves like. Pure: strings only, no DOM, so Node tests read it directly.
+//
+// The piece comes from the engine's own pieceName(height) (src/engine.js: 1 pawn, 2 rook, 3 knight, 4 bishop,
+// 5 queen, 6 or more a King), which test/tower-badge.test.js ties to the engine's movement table, so the icons can never
+// drift from the rules. The icons are silhouettes drawn for this project (no font, no emoji, no third-party file):
+// 20 x 20 units, filled with one colour, simple enough to read at the badge's size on a phone (about 10 px high).
+
+/** The choices in Settings, "Tower badge" (`settings.towerBadge`); the first is the default. */
+const TOWER_BADGE_MODES = ['number', 'piece'];
+
+/** The saved choice, cleaned: anything unknown is the default, the number. */
+function towerBadgeMode(stored) {
+  const v = stored && typeof stored === 'object' ? stored.towerBadge : null;
+  return TOWER_BADGE_MODES.includes(v) ? v : TOWER_BADGE_MODES[0];
+}
+
+/** The piece a tower of `height` disks moves like: the engine's own names. */
+const towerBadgePiece = (height) => pieceName(height);
+
+/** The silhouettes (SVG path data in a 20 x 20 box, the piece standing on y = 18), one per piece name. */
+const TOWER_BADGE_ICONS = Object.freeze({
+  // a round head on a collar, a flared body, a wide foot
+  pawn: 'M10 1.8a3 3 0 1 1 0 6a3 3 0 1 1 0-6z M6.8 8.4h6.4v1.6h-1.3l1.9 4.6H6.2l1.9-4.6H6.8z M4.6 15.2h10.8V18H4.6z',
+  // three battlements, a straight body, a wide foot
+  rook: 'M4.6 2h2.8v2.2h1.2V2h2.8v2.2h1.2V2h2.8v4.4l-1.8 1.4v6.8H6.4V7.8L4.6 6.4z M4.2 15.2h11.6V18H4.2z',
+  // a horse's head facing left: ears, forehead, muzzle, jaw, throat, the arched neck behind
+  knight:
+    'M14.9 15C16.3 11.2 16.1 6.4 12.6 3.6L11.6 1.6 10.4 3.4C8 3.6 5.6 5.8 3.6 8.8L3.2 10.4C3.6 11.6 4.8 12 5.8 11.4L8.4 10.2 9.8 10.2C8.4 11.6 7.4 13 6.6 15z M4.2 15.4h11.6V18H4.2z',
+  // a ball on a pointed mitre with a slit, a collar, a flared stem, a wide foot
+  bishop:
+    'M10 .9a1.5 1.5 0 1 1 0 3a1.5 1.5 0 1 1 0-3z M10 4.2C13 5.8 14 8.4 13 10.6H7C6 8.4 7 5.8 10 4.2z M11.9 5.9l-2.6 2.6.9.9 2.6-2.6z M6.8 11.2h6.4v1.4H6.8z M8.4 12.6h3.2l1.8 2.6H6.6z M4.2 15.4h11.6V18H4.2z',
+  // five points with balls, a crown, a band, a wide foot
+  queen:
+    'M2.6 4.6a1.4 1.4 0 1 1 2.8 0a1.4 1.4 0 1 1-2.8 0z M5.8 2.8a1.4 1.4 0 1 1 2.8 0a1.4 1.4 0 1 1-2.8 0z M8.6 2.1a1.4 1.4 0 1 1 2.8 0a1.4 1.4 0 1 1-2.8 0z M11.4 2.8a1.4 1.4 0 1 1 2.8 0a1.4 1.4 0 1 1-2.8 0z M14.6 4.6a1.4 1.4 0 1 1 2.8 0a1.4 1.4 0 1 1-2.8 0z M3.6 5.8l3.4 3.4.2-4.8 2.2 4.4.6-4.6.6 4.6 2.2-4.4.2 4.8 3.4-3.4-2.2 7H5.8z M5.6 13.4h8.8v1.4H5.6z M4.2 15.4h11.6V18H4.2z',
+  // a cross on top, a rounded crown, a band, a wide foot
+  king: 'M9.1.6h1.8v1.6h1.6v1.7h-1.6v2.2H9.1V3.9H7.5V2.2h1.6z M10 8.2C11.4 6 14.2 5.4 16 7.2c1 1.6-.4 4-1.6 5.8H5.6C4.4 11.2 3 8.8 4 7.2 5.8 5.4 8.6 6 10 8.2z M5.4 13.6h9.2V15H5.4z M4.2 15.6h11.6V18H4.2z',
+});
+
+/**
+ * The inside of a tower's badge, centred on (cx, cy): the number of disks (a King, 6 or more, keeps its crown sign
+ * in number mode, as before), or the piece's silhouette scaled to `size` units high (`classIcon` on its path).
+ */
+function towerBadgeInner(height, cx, cy, mode, { size = 15, kingSign = '♚︎' } = {}) {
+  const piece = towerBadgePiece(height);
+  if (mode !== 'piece' || !piece) {
+    return `<text x="${cx}" y="${cy + 0.5}">${piece === 'king' ? kingSign : height}</text>`;
+  }
+  const s = size / 20;
+  const x = +(cx - 10 * s).toFixed(2);
+  const y = +(cy - 10 * s).toFixed(2);
+  return `<path class="bpiece" data-piece="${piece}" transform="translate(${x} ${y}) scale(${+s.toFixed(4)})" d="${TOWER_BADGE_ICONS[piece]}"/>`;
+}
+
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -12879,7 +12975,7 @@ const DISK = {
 // colour, who can join, level). firstPlayer is for local games only: online, red always moves first.
 // name: the player's name for online games (a guest name such as Guest4821 until one is chosen); nameSeen: the browser
 // has a confirmed name (saved, or the "Your name" window dismissed), so that window does not open again.
-const DEFAULT_SETTINGS = { firstPlayer: 'r', drawOnThreefold: true, language: null, arrowUpMore: false, name: null, nameSeen: false, newGame: null, settingsVersion: SETTINGS_VERSION };
+const DEFAULT_SETTINGS = { firstPlayer: 'r', drawOnThreefold: true, language: null, arrowUpMore: false, name: null, nameSeen: false, newGame: null, towerBadge: 'number', settingsVersion: SETTINGS_VERSION };
 const OVERLAYS = ['newgame', 'namepop', 'leavegame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal', 'leaderboard'];
 const LIFT = 26; // how far selected disks rise above the tower
 
@@ -12915,6 +13011,8 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const disksText = (n) => t('disks', { n });
 const colourName = (c) => t('color.' + c);
 const pieceLabel = (h) => t('piece.' + pieceName(h));
+/** A tower badge's label: the piece and the number of disks, "Queen, 5 disks" (whichever the badge shows). */
+const badgeLabel = (h) => t('badge.label', { piece: pieceLabel(h).replace(/^./, (c) => c.toLocaleUpperCase(getLanguage())), disks: disksText(h) });
 const showNotation = (n) => n.replace('#', '♚︎');
 const otherColor = (c) => (c === 'r' ? 'w' : 'r');
 /** Translated text for an error code; codes without their own text get a generic one that names the code. */
@@ -12951,6 +13049,7 @@ function loadSettings() {
   if (s.firstPlayer !== 'r' && s.firstPlayer !== 'w') s.firstPlayer = 'r';
   s.drawOnThreefold = s.drawOnThreefold !== false; // default: three-fold repetition is a draw
   s.arrowUpMore = s.arrowUpMore === true; // default (settings version 2): Up selects fewer disks, Down more
+  s.towerBadge = towerBadgeMode(s); // Settings, Tower badge: 'number' (default) or 'piece' (src/tower-badge.js)
   // each game window's remembered values; the first time, from the old single New game window's settings
   s.newGame = newGameSettings(s);
   s.nameSeen = s.nameSeen === true;
@@ -13048,6 +13147,7 @@ function writeForms() {
   set('lang', settings.language);
   set('first', settings.firstPlayer);
   set('arrows', settings.arrowUpMore ? 'more' : 'fewer');
+  set('towerBadge', settings.towerBadge);
   byId('threefold').checked = settings.drawOnThreefold;
   byId('playerName').value = settings.name || '';
   byId('nameMsg').textContent = '';
@@ -13179,9 +13279,13 @@ function applyStaticText() {
 }
 
 function renderRules() {
-  const pieces = ['pawn', 'rook', 'knight', 'bishop', 'queen', 'king'];
-  const rows = pieces
-    .map((p, i) => `<tr><td>${i + 1 === 6 ? '6+' : i + 1}</td><td>${cap(t('piece.' + p))}</td><td>${t('rules.land.' + p)}</td></tr>`)
+  // the heights 1..5 and 6+ with the engine's piece names (src/tower-badge.js) and the badge's chess-piece icon
+  const rows = [1, 2, 3, 4, 5, KING_HEIGHT]
+    .map((h) => {
+      const p = towerBadgePiece(h);
+      const icon = `<svg class="rpiece" viewBox="0 0 20 20" aria-hidden="true">${towerBadgeInner(h, 10, 10, 'piece', { size: 20 })}</svg>`;
+      return `<tr><td>${h === KING_HEIGHT ? `${h}+` : h}</td><td>${icon}${cap(t('piece.' + p))}</td><td>${t('rules.land.' + p)}</td></tr>`;
+    })
     .join('');
   byId('rules-body').innerHTML =
     `<p>${t('rules.goal')}</p><p>${t('rules.turn')}</p>` +
@@ -16600,7 +16704,9 @@ function renderBoard() {
       if (actionable && canAct) cls.push('actionable');
       if (pulse && lastSquares.has(sq)) cls.push('pulse');
       const tone = (f + r) % 2 ? 'onlight' : 'ondark';
-      svg += `<g class="${cls.join(' ')}" data-sq="${sq}">`;
+      // the tower badge in chess-piece mode: a long press on a touch screen says the tower in words, the number included
+      const tip = stack && settings.towerBadge === 'piece' ? ` data-rvtip="${escapeAttr(towerText(sq, stack))}"` : '';
+      svg += `<g class="${cls.join(' ')}" data-sq="${sq}"${tip}>`;
       svg += `<rect class="sq" x="${x}" y="${y}" width="${CELL}" height="${CELL}"/>`;
       if (ringSquares.has(sq)) svg += markRing('lastring', 'mkh-last', x, y, 4);
       if (f === 0) svg += `<text class="coord ${tone}" x="${x + 6}" y="${y + 15}">${r + 1}</text>`;
@@ -16612,7 +16718,10 @@ function renderBoard() {
         const liftFrom = isSel ? stack.length - selection.count : null;
         svg += `<g class="stack"><ellipse class="shadow" cx="${x + CELL / 2}" cy="${y + CELL - 17}" rx="38" ry="12" filter="url(#softShadow)"/>${stackSvg(stack, x + CELL / 2, y + CELL - 30, liftFrom)}</g>`;
         const h = stack.length;
-        svg += `<g class="badge"><circle cx="${x + CELL - 16}" cy="${y + 17}" r="11"/><text x="${x + CELL - 16}" y="${y + 17.5}">${h >= KING_HEIGHT ? '♚︎' : h}</text></g>`;
+        // the badge: the number of disks, or the chess piece the tower moves like (Settings, Tower badge); the same size
+        // in both modes, and a label with both ("Queen, 5 disks")
+        const label = badgeLabel(h);
+        svg += `<g class="badge" role="img" aria-label="${escapeAttr(label)}" data-h="${h}"><title>${escapeAttr(label)}</title><circle cx="${x + CELL - 16}" cy="${y + 17}" r="11"/>${towerBadgeInner(h, x + CELL - 16, y + 17, settings.towerBadge, { size: 17 })}</g>`;
         svg += `<title>${towerText(sq, stack)}</title>`;
       } else if (canPlace && !selection) {
         const c = DISK[st.turn];
@@ -17690,6 +17799,13 @@ function bindEvents() {
   });
   byId('settings-close').addEventListener('click', closeOverlays);
   byId('puzzleNames').addEventListener('change', (e) => setPuzzleNames(e.target.checked));
+  document.querySelectorAll('input[name="towerBadge"]').forEach((el) =>
+    el.addEventListener('change', () => {
+      settings.towerBadge = towerBadgeMode({ towerBadge: el.value });
+      saveSettings();
+      render(); // every board on the page is drawn by renderBoard
+    }),
+  );
   byId('btn-pzdel').addEventListener('click', () => {
     byId('pzdel-ask').hidden = false;
     byId('pzdel-msg').textContent = '';

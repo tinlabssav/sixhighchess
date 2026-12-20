@@ -160,6 +160,10 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .badge { pointer-events: none; }
 .badge circle { fill: rgba(0, 0, 0, 0.5); }
 .badge text { fill: #fff; font: 700 12px var(--body); text-anchor: middle; dominant-baseline: central; }
+/* Settings, Tower badge, "Chess piece": the piece's silhouette in the same circle (test/tower-badge.test.js: 3:1) */
+.badge .bpiece { fill: #fff; }
+.rpiece { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
+.rpiece .bpiece { fill: currentColor; }
 .kinglabel { pointer-events: none; }
 .kinglabel rect { fill: rgba(10, 10, 10, 0.85); }
 .kinglabel text { fill: #f6d27a; font: 700 10.5px var(--body); text-anchor: middle; }
