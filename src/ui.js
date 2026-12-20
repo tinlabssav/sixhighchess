@@ -806,7 +806,7 @@ function importErrorText(res) {
 function loadGameText(text) {
   const res = parseGameText(text);
   const msg = byId('load-error');
-  if (!res.ok || !openAnalysis(res.record, { source: 'imported' })) {
+  if (!res.ok || !openAnalysis(res.record, { source: 'imported', at: 0 })) {
     msg.textContent = importErrorText(res.ok ? { code: 'IMPORT_RESULT' } : res);
     return;
   }
@@ -871,7 +871,7 @@ const canAnalyze = () => !analysisView && analysisAllowed(analysisContext());
 
 /**
  * Opens the analysis board with `record` (a game record whose moves replay through the engine), showing the position
- * `at` moves into it (default: the end). Returns false, changing nothing, if the record does not replay.
+ * `at` moves into it (default: the end; finished and loaded games pass 0, a puzzle's root is its end). Returns false, changing nothing, if the record does not replay.
  */
 function openAnalysis(record, { at = null, source = 'imported', prev = null, hidden = 0 } = {}) {
   let next;
@@ -900,7 +900,7 @@ function openAnalysis(record, { at = null, source = 'imported', prev = null, hid
   return true;
 }
 
-/** Analyze: the game on screen (finished) goes to the analysis board at the position shown. */
+/** Analyze: the game on screen (finished) goes to the analysis board, at its start (move 0). */
 function analyzeCurrent() {
   if (!canAnalyze()) return;
   const ctx = analysisContext();
@@ -908,7 +908,7 @@ function analyzeCurrent() {
   const record = currentRecord();
   // a finished local or computer game can be returned to with Back (its session is kept)
   const prev = ctx.kind === 'local' || ctx.kind === 'computer' ? { session, kind: 'local' } : null;
-  openAnalysis(record, { at: session.index, source: ctx.kind, prev });
+  openAnalysis(record, { at: 0, source: ctx.kind, prev }); // at the start of the game; the last button goes to the end
 }
 
 /**

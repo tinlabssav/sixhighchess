@@ -17,6 +17,9 @@ Code: ARCHITECTURE.md, "Analysis board and engine analysis".
   answers a request for the record of a live game with `live` and no moves. A spectator still sees the moves on the
   board, as before: someone could copy them by hand into another tool; that cannot be prevented.
 - Variations are never exported: Copy game and Download game save the game as loaded. The board says so.
+- **Where it opens** (December 2026, second batch): a finished game (Analyze on the result card or the move panel, a
+  replay) and a loaded game open at the start, move 0; the last button (and the move list) goes to the end. From a
+  puzzle it opens at the puzzle position, the root.
 - **From a puzzle** ("Analyze this position", December 2026): only the puzzle position. It is the root of the tree,
   labelled "Puzzle position"; the move list starts there, stepping back stops there (the first and previous buttons
   are disabled), and neither the solution nor anything of the game the puzzle came from is shown. The game up to the

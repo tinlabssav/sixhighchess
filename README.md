@@ -142,7 +142,7 @@ npm run puzzles:verify                 # re-prove every shipped puzzle (CI: a sa
 ### Analysis board
 Press **Analyze** on a finished game (its result card or the move panel), on a replay, after a local game or a game
 against the computer is over, or **Analyze this position** after finishing or giving up a puzzle. A game opened with
-**Load game** opens there directly. From a puzzle it shows only the puzzle position (labelled "Puzzle position"; the
+**Load game** opens there directly. A finished or loaded game opens at its start (move 0); the last button goes to the end. From a puzzle it shows only the puzzle position (labelled "Puzzle position"; the
 solution and the game it came from are not shown, and Copy game and Download game are not offered); **Back to puzzles**
 returns to the puzzle as you left it. Any legal move starts a variation; the move list shows them in parentheses;
 **Make main line**, **Delete from here** and **Back to the game** sit under the list. Variations are not saved (Copy
@@ -283,7 +283,7 @@ To try it on your phone:
   colours, the engine panel not moving the board or the step buttons. `ENGINES=firefox`, `PROJECTS=phone` or `ONLY=home,sheet` run a part.
 - Tester feedback checks (December 2026): `node build.mjs` and `npm run test:e2e:feedback` (serves `dist/` itself; the
   same `ENGINES`, `PROJECTS` and `ONLY` options). The pause before the result (against the computer, with a stand-in
-  computer and Playwright's fake clock), "You won" / "You lost", "Try this move again" and the puzzle status line, the opponent's last move in the puzzle move list, the Ko note, Back to puzzles. With `npm run dev:e2e` running, `ONLINE=http://localhost:8787 npm run
+  computer and Playwright's fake clock), "You won" / "You lost", "Try this move again" and the puzzle status line, the opponent's last move in the puzzle move list, the Ko note, Back to puzzles, the analysis board opening at move 0. With `npm run dev:e2e` running, `ONLINE=http://localhost:8787 npm run
   test:e2e:feedback` adds the online checks.
 
 ## Using the engine

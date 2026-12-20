@@ -443,6 +443,8 @@ async function openLoadedGame(page, text = GAME_TEXT) {
   await page.fill('#loadText', text);
   await page.evaluate(() => document.getElementById('btn-load').click());
   await page.waitForSelector('.app.analysis');
+  // a loaded game opens at its start (December 2026); these checks look at its last position
+  await page.evaluate(() => document.getElementById('nav-last').click());
   await page.evaluate(() => {
     const n = document.getElementById('notice');
     if (n) n.textContent = ''; // "Game loaded." floats over the bottom of a phone's screen

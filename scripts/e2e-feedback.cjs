@@ -303,6 +303,49 @@ checks.backToPuzzles = async ({ newPage, project, tag, base }) => {
   return 'Back to puzzles (button and browser Back) returns to the same puzzle: result bar, progress, moves, no animation';
 };
 
+// 6. The analysis board opens a finished game or a loaded one at the start (move 0); the step buttons still go to the
+// end. From a puzzle it still opens at the puzzle position (checked in e2e-layout.cjs, puzzleRoot).
+checks.analysisStart = async ({ newPage, project, tag, base }) => {
+  const page = await newPage();
+  const press = presser(page, project);
+  const cur = () => page.evaluate(() => (document.querySelector('#moves .cur') || {}).textContent || null);
+  // the last button (phones: it is in the Moves sheet; the bar under the board has the previous and next buttons)
+  const toEnd = async () => {
+    if (await page.isVisible('#nav-last')) return press('#nav-last');
+    for (let i = 0; i < 40 && !(await page.isDisabled('#nav-next')); i++) await press('#nav-next');
+  };
+  // a finished local game, Analyze on its result card
+  await page.goto(`${base}/`);
+  await press('[data-home="local"]');
+  if (await page.isVisible('#btn-start')) await press('#btn-start');
+  for (const m of RED_KING) await playMove(page, project, m);
+  await page.waitForSelector('#banner:not([hidden]) #bn-analyze');
+  await press('#bn-analyze');
+  await page.waitForSelector('.app.analysis');
+  assert.equal(await cur(), null, `${tag}: a finished game opens at ${await cur()}`);
+  assert.equal(await page.$$eval('.cell .disk', (x) => x.length), 0, `${tag}: the board is not the starting position`);
+  assert.ok(await page.isDisabled('#nav-first'));
+  await toEnd();
+  assert.match(await cur(), /b3-b1/, `${tag}: the last button`);
+  // a loaded game (Load game)
+  await page.goto(`${base}/`);
+  await press('[data-home="local"]');
+  if (await page.isVisible('#btn-start')) await press('#btn-start');
+  await page.evaluate(() => document.getElementById('btn-loadgame').click());
+  const rows = [];
+  for (let i = 0; i < RED_KING.length; i += 2) rows.push(`${i / 2 + 1}. ${RED_KING.slice(i, i + 2).join(' ')}`);
+  const text = ['Turrifex game record', 'Format: 1', 'Mode: Classic', 'Win points: 6', 'Board: 5x5', 'First move: Red', 'Repetition draw: yes',
+    'Time control: none', 'Red: -', 'White: -', 'Result: Red wins', 'Reason: king', 'Date: -', '', ...rows].join('\n');
+  await page.fill('#loadText', text);
+  await page.evaluate(() => document.getElementById('btn-load').click());
+  await page.waitForSelector('.app.analysis');
+  assert.equal(await cur(), null, `${tag}: a loaded game opens at ${await cur()}`);
+  assert.equal(await page.$$eval('.cell .disk', (x) => x.length), 0);
+  await toEnd();
+  assert.match(await cur(), /b3-b1/);
+  return 'a finished game and a loaded game open at move 0 on the analysis board; the last button goes to the end';
+};
+
 const ONLINE_CHECKS = new Set(['resultOnline']);
 
 // 1 (online). Two players, a real local server, real time: after the King neither player gets the card at once, both
