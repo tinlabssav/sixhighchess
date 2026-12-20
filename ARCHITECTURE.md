@@ -47,6 +47,36 @@ This replaces the single New game window that the milestone sections below still
 - Puzzles: `PuzzleSession.hint()` has two steps (goal, then tower); `goalShown` decides whether the status line and
   panel show the goal or only whose turn it is. `recordPuzzleHints` keeps the most steps per puzzle in the progress.
 
+## Tester feedback, December 2026 (second batch)
+- The pause before the result: `src/result-view.js` (pure) holds `RESULT_DELAY_MS` (2500 ms, the one place it is set)
+  and `resultDelayWanted({kind, sawLive, result})`. `src/ui.js` ("The pause before the result"): `resultHoldSync()` runs
+  on every render; `resultLive` is the session last drawn without a result, so a finished game that is opened or
+  reloaded never waits. When a move ends a game against an opponent (online, as player or spectator, or against the
+  computer: results `king`, `points`, `repetition`), `resultHold` keeps the result card and the result in the status line
+  back for `RESULT_DELAY_MS`; the status line says "Last move: ..." and the board keeps the last-move ring. A
+  capture-phase click or keydown (Enter, Esc) listener ends it at once (`resultHoldEnd`); a tap on the board then does
+  nothing else. Local games, replays, imports, the analysis board, puzzles, resignation, time-out, abandonment and abort
+  show the result at once. Browser test: `scripts/e2e-feedback.cjs`.
+- "You won" / "You lost": `resultPerspective({kind, me, result})` (src/result-view.js) gives `won`, `lost`, `draw` or
+  null. In the person's own online game or game against the computer, the result card, the status line and the page
+  title (`renderTitle`: "You won · Turrifex") say it from their side (`res.you.won`, `res.you.lost`, `res.draw`), with
+  the reason line kept. The card gets `pov won|lost|draw` (accent `--won` gold, `--lost` muted red, draw grey) and an
+  icon (`RESULT_ICONS`: a cup, a down arrow, an equals sign), so the words, the icon and the colour all differ. Local
+  games on one screen, spectators, replays and the analysis board keep "Red wins"; aborted and abandoned games keep
+  their own words.
+- Puzzle move list: `renderPuzzleMoves()` (src/ui.js) puts `states[0].last` (the opponent's last move) first, as
+  `.mv.pzlast` with the label `pz.oppLast` and `data-i="0"`, then the puzzle's moves with their game move numbers;
+  `renderMovesSheet` shows it at index 0 on phones.
+- Ko note: `koBlocked(state, from, count)` compares `legalNow` with `legalMoves({...state, prevKey: null})` (UI only; the
+  engine is unchanged), `computeDerived` keeps the result in `koTargets`, `renderBoard` draws `.kotgt`, and a click on
+  one keeps the selection and shows `ko.blocked`; a tower whose only moves are Ko-blocked gets the same note instead of
+  "No legal moves". Every game mode (the session decides whether a move is possible).
+- Board markers: every marker is a bright core over a dark halo (`.mkh`, drawn first by `markRing` in `ui.js`; arrows get
+  `.ahalo`/`.uhalo` and halo arrow heads). The colours are CSS variables in `style.css` (`--mk-halo`, `--mk-move`, `--mk-king`,
+  `--mk-select`, `--mk-last`, `--mk-ko`, `--mk-hint`, `--mk-arrow`, `--mk-draw`). `test/marker-contrast.test.js` reads them,
+  rebuilds the wood square colours from the board's SVG filters and the disk colours from `ui.js`, and fails if a marker
+  falls below 3:1 against any of them (WCAG contrast, opacity blended).
+
 ## Hosting (milestone 1: hello world on Cloudflare)
 - `wrangler.jsonc`: one Worker, `turrifex`. Everything in `dist/` is served as static files (`/` is the game,
   `/echo.html` the echo test page; Cloudflare shortens it to `/echo`). Only `/ws/*` runs the Worker script.

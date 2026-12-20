@@ -207,7 +207,7 @@ async function solvePuzzle(page, project, query = '') {
   };
   await pick('c5', 1);
   await sq('d3');
-  await page.waitForFunction(() => document.querySelectorAll('#moves .mv').length === 2);
+  await page.waitForFunction(() => document.querySelectorAll('#moves .mv:not(.pzlast)').length === 2);
   await page.waitForTimeout(400);
   const h = await page.$$eval('.cell[data-sq="c5"] .disk', (x) => x.length);
   await pick('c5', h);
@@ -443,6 +443,8 @@ async function openLoadedGame(page, text = GAME_TEXT) {
   await page.fill('#loadText', text);
   await page.evaluate(() => document.getElementById('btn-load').click());
   await page.waitForSelector('.app.analysis');
+  // a loaded game opens at its start (December 2026); these checks look at its last position
+  await page.evaluate(() => document.getElementById('nav-last').click());
   await page.evaluate(() => {
     const n = document.getElementById('notice');
     if (n) n.textContent = ''; // "Game loaded." floats over the bottom of a phone's screen
@@ -778,7 +780,7 @@ checks.draw = async ({ newPage, project, tag }) => {
   assert.equal(d.engine, 1, `${tag}: the engine's arrow is not shown with the drawings`);
   assert.equal(d.moves, before, `${tag}: drawing made a move`);
   assert.ok(!d.selecting, `${tag}: drawing selected a tower`);
-  const colours = await page.evaluate(() => [getComputedStyle(document.querySelector('#andraw .uarrow')).stroke, getComputedStyle(document.querySelector('#anarrows .anarrow line, #anarrows .anarrow path')).stroke]);
+  const colours = await page.evaluate(() => [getComputedStyle(document.querySelector('#andraw .uarrow')).stroke, getComputedStyle(document.querySelector('#anarrows .anarrow line:not(.ahalo), #anarrows .anarrow path:not(.ahalo)')).stroke]);
   assert.notEqual(colours[0], colours[1], `${tag}: same colour as the engine's arrows`);
   // the same circle again removes it
   if (project.name === 'desktop') await page.mouse.click(e5.x, e5.y, { button: 'right' });

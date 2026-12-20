@@ -18,7 +18,7 @@ function body(name) {
 test('the analysis board opens only from Load game, Analyze and "Analyze this position"', () => {
   const calls = [...ui.matchAll(/openAnalysis\(/g)].length;
   assert.equal(calls, 4, 'the definition and three callers');
-  assert.match(body('loadGameText'), /openAnalysis\(res\.record, \{ source: 'imported' \}\)/);
+  assert.match(body('loadGameText'), /openAnalysis\(res\.record, \{ source: 'imported', at: 0 \}\)/);
   assert.match(body('analyzeCurrent'), /^\nfunction analyzeCurrent\(\) \{\n  if \(!canAnalyze\(\)\) return;/);
   assert.match(body('analyzeCurrent'), /analyzePuzzle\(\)/);
   assert.equal([...ui.matchAll(/analyzePuzzle\(\)/g)].length, 2, 'analyzePuzzle is called only from analyzeCurrent (after its guard)');

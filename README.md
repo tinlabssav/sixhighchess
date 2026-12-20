@@ -40,6 +40,7 @@ src/puzzle-session.js    PuzzleSession: one puzzle on the board, with the LocalS
 src/analysis-tree.js     analysis board: the variation tree, position keys and the fair-play guard (pure; ANALYSIS.md)
 src/analysis-session.js  AnalysisSession: the analysis board's game, with the LocalSession interface
 src/analysis-engine.js   analysis board: multi-line search, proof search, estimate curve, result cache (pure; ANALYSIS.md)
+src/result-view.js       how a game's end is shown: RESULT_DELAY_MS, the pause before the result card (pure)
 scripts/analysis-calibrate.mjs  fits the estimate curve on the stored self-play games (npm run analysis:calibrate)
 scripts/analysis-perf.cjs       measures how responsive the page stays while the engine analyses
 puzzles/classic.json     the shipped puzzles (npm run puzzles:build); puzzles/blocklist.json: ids to leave out
@@ -109,14 +110,24 @@ On the front page choose **Play against Computer**: mode, a level (Beginner, Eas
 control and board size (and the target score in Marathon). The computer thinks in your browser (also in the offline file);
 Hard takes up to about 3 seconds a move. Take-back removes your last move and the computer's reply.
 
+**The end of a game** (online and against the computer): when a move builds the King, the final position stays on screen
+for 2.5 seconds with the last move marked, and then the result appears; a click, a tap, Enter or Esc shows it at once.
+A resignation, a lost time or an abort shows the result at once, as do games on one screen, replays and loaded games.
+The result says **You won** or **You lost** (a draw: Draw), with its reason (a King, on time, resignation), a gold cup
+or a muted red arrow, and the same words in the page title; spectators and games on one screen still read "Red wins".
+
 ### Puzzles
 Press **Puzzles** on the front page. Each puzzle is a position from a real (computer) game: either build a King in a given
 number of moves against every defence, or find the only move that does not lose. Pick a difficulty (Easy, Medium,
 Hard). At first only whose turn it is is shown: **Hint** reveals the goal (for example "build a King in 4 moves"),
 **Second hint** shows which tower to move, **Show solution** plays it through (the puzzle then does not count as
 solved), **Skip** and **Next** go on. After a wrong move the opponent's best answer is played on the board ("That move has a
-good answer", which does not give the goal away); **Try again** (or Enter) starts the puzzle again. A move that also wins,
-only more slowly, is told so.
+good answer", which does not give the goal away); **Try this move again** (or Enter) goes back to just before that
+move, keeping your right moves, and **Restart puzzle** starts it again (a puzzle solved after a wrong move is not
+"solved at the first try"). A line in the puzzle panel says "Correct so far" while you are on the right track, and
+"Not the right move" after a mistake. A move that also wins, only more slowly, is told so. The move list starts with the opponent's last move.
+A square you may not move to only because of the Ko rule is marked with a dashed red frame and a "no entry" sign, and
+tapping it says why (in games too).
 Which puzzles you solved, and how many hint steps you used on each (0, 1, 2, or 3 for the solution; the most ever
 used), stays in your browser; **Reset progress** forgets it.
 A puzzle has its own address (`#puzzle/<id>`). The offline file carries the easiest puzzles; the site loads all of
@@ -131,8 +142,9 @@ npm run puzzles:verify                 # re-prove every shipped puzzle (CI: a sa
 ### Analysis board
 Press **Analyze** on a finished game (its result card or the move panel), on a replay, after a local game or a game
 against the computer is over, or **Analyze this position** after finishing or giving up a puzzle. A game opened with
-**Load game** opens there directly. From a puzzle it shows only the puzzle position (labelled "Puzzle position"; the
-solution and the game it came from are not shown, and Copy game and Download game are not offered). Any legal move starts a variation; the move list shows them in parentheses;
+**Load game** opens there directly. A finished or loaded game opens at its start (move 0); the last button goes to the end. From a puzzle it shows only the puzzle position (labelled "Puzzle position"; the
+solution and the game it came from are not shown, and Copy game and Download game are not offered); **Back to puzzles**
+returns to the puzzle as you left it. Any legal move starts a variation; the move list shows them in parentheses;
 **Make main line**, **Delete from here** and **Back to the game** sit under the list. Variations are not saved (Copy
 game and Download game save the game itself). In Classic games the engine shows up to three lines with an estimated
 winning chance, "can force a King in N moves" when it proves one, and arrows on the board; click a move in a line to
@@ -269,6 +281,10 @@ To try it on your phone:
   Firefox and WebKit: the home button centred on the title, the name window with the keyboard opening and closing,
   the board not changing size when the address bar shows or hides, the puzzle result bar, the puzzle side and move
   colours, the engine panel not moving the board or the step buttons. `ENGINES=firefox`, `PROJECTS=phone` or `ONLY=home,sheet` run a part.
+- Tester feedback checks (December 2026): `node build.mjs` and `npm run test:e2e:feedback` (serves `dist/` itself; the
+  same `ENGINES`, `PROJECTS` and `ONLY` options). The pause before the result (against the computer, with a stand-in
+  computer and Playwright's fake clock), "You won" / "You lost", "Try this move again" and the puzzle status line, the opponent's last move in the puzzle move list, the Ko note, Back to puzzles, the analysis board opening at move 0. With `npm run dev:e2e` running, `ONLINE=http://localhost:8787 npm run
+  test:e2e:feedback` adds the online checks.
 
 ## Using the engine
 

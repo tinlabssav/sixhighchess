@@ -119,7 +119,7 @@ async function main() {
     };
     const tapSq = (p, sq) => p.tap(`.cell[data-sq="${sq}"]`);
     const tapRadio = (p, name, value) => p.tap(`label:has(> input[name="${name}"][value="${value}"])`);
-    const moves = (p) => p.$$eval('#moves .mv', (els) => els.map((e) => e.textContent).join(' '));
+    const moves = (p) => p.$$eval('#moves .mv:not(.pzlast)', (els) => els.map((e) => e.textContent).join(' '));
     const menu = async (p, id) => {
       await p.tap('#btn-menu');
       await p.tap(id);
@@ -285,7 +285,7 @@ async function main() {
       await tapSq(P, 'c5');
       await stepTo(P, 1);
       await tapSq(P, 'd3');
-      await P.waitForFunction(() => document.querySelectorAll('#moves .mv').length === 2); // the defender's reply
+      await P.waitForFunction(() => document.querySelectorAll('#moves .mv:not(.pzlast)').length === 2); // the defender's reply
       await tapSq(P, 'c5');
       await tapSq(P, 'd5');
       await P.waitForSelector('#banner:not([hidden]) .bcard');

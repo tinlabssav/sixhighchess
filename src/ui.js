@@ -22,6 +22,7 @@ import { LobbyConnection, lobbyToken } from './lobby-client.js';
 import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
+import { RESULT_DELAY_MS, resultDelayWanted, resultPerspective } from './result-view.js';
 import { watchViewport } from './viewport.js';
 import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard } from './puzzle-social.js';
 import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
@@ -56,6 +57,7 @@ let session = null;
 let selection = null; // { from: 'c3', count: 2 } - the top `count` disks of the tower on `from`
 let legalNow = [];
 let targetInfo = new Map(); // destination square -> { move, king, top }
+let koTargets = new Set(); // destinations of the selection that only the Ko rule forbids (shown, refused with a note)
 let pulsePly = -1;
 let dismissedBannerPly = -1;
 let hoverSquare = null;
@@ -74,6 +76,8 @@ let homeView = false; // the front page is shown: the board in its starting posi
 let openTicket = 0; // grows whenever another game is opened, so a late answer from the server is ignored
 let movesSheet = false; // phones: the Moves sheet (the whole move list and every action) is open
 let lastPointer = 'mouse'; // the kind of pointer of the last press on the board: 'touch' taps ignore the disk tapped
+let resultLive = null; // the session last drawn without a result (a game whose end is seen happening, see resultHoldSync)
+let resultHold = null; // the pause before the result card: { session, plies, timer, done } (src/result-view.js)
 
 const byId = (id) => document.getElementById(id);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -660,8 +664,10 @@ function onPopState() {
     if ((!online || online.id !== id) && !(replayView && replayView.id === id)) openGame(id);
   } else if (kind === 'puzzle') {
     const m = PUZZLE_HASH.exec(location.hash);
-    if (!puzzleView || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
-  } else if (kind === 'local' && analysisView && analysisView.prev) {
+    const from = analysisView && analysisView.prev && analysisView.prev.kind === 'puzzle' ? analysisView.prev : null;
+    if (from && (!m || m[1] === from.session.puzzle.id)) analysisBackToPuzzle(); // Back from "Analyze this position"
+    else if (!puzzleView || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
+  } else if (kind === 'local' && analysisView && analysisView.prev && analysisView.prev.kind === 'local') {
     analysisBackToGame(); // Back from the analysis board to the finished local or computer game it came from
   } else if (kind === 'local' || kind === 'analysis') {
     if (screenKind() !== kind) {
@@ -800,7 +806,7 @@ function importErrorText(res) {
 function loadGameText(text) {
   const res = parseGameText(text);
   const msg = byId('load-error');
-  if (!res.ok || !openAnalysis(res.record, { source: 'imported' })) {
+  if (!res.ok || !openAnalysis(res.record, { source: 'imported', at: 0 })) {
     msg.textContent = importErrorText(res.ok ? { code: 'IMPORT_RESULT' } : res);
     return;
   }
@@ -865,7 +871,7 @@ const canAnalyze = () => !analysisView && analysisAllowed(analysisContext());
 
 /**
  * Opens the analysis board with `record` (a game record whose moves replay through the engine), showing the position
- * `at` moves into it (default: the end). Returns false, changing nothing, if the record does not replay.
+ * `at` moves into it (default: the end; finished and loaded games pass 0, a puzzle's root is its end). Returns false, changing nothing, if the record does not replay.
  */
 function openAnalysis(record, { at = null, source = 'imported', prev = null, hidden = 0 } = {}) {
   let next;
@@ -894,7 +900,7 @@ function openAnalysis(record, { at = null, source = 'imported', prev = null, hid
   return true;
 }
 
-/** Analyze: the game on screen (finished) goes to the analysis board at the position shown. */
+/** Analyze: the game on screen (finished) goes to the analysis board, at its start (move 0). */
 function analyzeCurrent() {
   if (!canAnalyze()) return;
   const ctx = analysisContext();
@@ -902,7 +908,7 @@ function analyzeCurrent() {
   const record = currentRecord();
   // a finished local or computer game can be returned to with Back (its session is kept)
   const prev = ctx.kind === 'local' || ctx.kind === 'computer' ? { session, kind: 'local' } : null;
-  openAnalysis(record, { at: session.index, source: ctx.kind, prev });
+  openAnalysis(record, { at: 0, source: ctx.kind, prev }); // at the start of the game; the last button goes to the end
 }
 
 /**
@@ -914,7 +920,36 @@ function analyzePuzzle() {
   const p = session.puzzle;
   const before = puzzleMoves(p);
   const record = gameRecordFrom({ config: { ...puzzleConfig(p), winPoints: 6 }, moves: before, result: null });
-  openAnalysis(record, { source: 'puzzle', hidden: before.length });
+  // the puzzle screen is kept (its session and state: result bar, progress), so Back to puzzles returns to it as it was
+  const prev = { kind: 'puzzle', session, view: puzzleView };
+  openAnalysis(record, { source: 'puzzle', hidden: before.length, prev });
+}
+
+/** Back from the analysis board to the puzzle screen it was opened from, as it was (no opening animation). */
+function analysisBackToPuzzle() {
+  const prev = analysisView.prev;
+  leaveOnline();
+  session = prev.session; // its own subscription (startPuzzle) still redraws the page
+  puzzleView = prev.view;
+  puzzleView.timer = 0;
+  if (puzzleOver(session)) puzzleView.card = 'closed'; // the card was seen: the compact result bar keeps its actions
+  selection = null;
+  lastShownIndex = -1;
+  setNotice('');
+  render();
+}
+
+/** The Back to puzzles button: back in history when the puzzle is the entry below, so Back and Forward stay right. */
+function analysisToPuzzles() {
+  const prev = analysisView && analysisView.prev;
+  if (!prev || prev.kind !== 'puzzle') return;
+  const st = typeof history !== 'undefined' && navOk() ? history.state || {} : {};
+  if (st.s === 'analysis' && st.back === 'puzzle' && !st.overlay) {
+    history.back(); // onPopState restores the puzzle screen
+    return;
+  }
+  analysisBackToPuzzle();
+  navGo();
 }
 
 /** Leaves the analysis board (its variations go). */
@@ -998,7 +1033,11 @@ function renderAnalysisActions(el) {
   el.innerHTML =
     `<button type="button" class="anact" id="btn-anpromote"${tree.isOnMainLine(cur) ? ' disabled' : ''}>${t('an.promote')}</button>` +
     `<button type="button" class="anact" id="btn-andelete"${tree.canDelete(cur) ? '' : ' disabled'}>${t('an.delete')}</button>` +
-    (analysisFromPuzzle() ? '' : `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>`) +
+    (analysisFromPuzzle()
+      ? analysisView.prev && analysisView.prev.kind === 'puzzle'
+        ? `<button type="button" class="anact primary" id="btn-anpuzzles">${t('an.backToPuzzles')}</button>`
+        : ''
+      : `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>`) +
     (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '') +
     exportButtons() +
     analysisDrawButtons();
@@ -1273,7 +1312,9 @@ function analysisSyncArrows(layer, firstMoves, n) {
   let svg = layer.querySelector('svg');
   if (!svg || svg.dataset.n !== String(n)) {
     const S = n * CELL;
-    layer.innerHTML = `<svg viewBox="0 0 ${S} ${S}" data-n="${n}"><defs><marker id="anhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f0b429"/></marker></defs></svg>`;
+    layer.innerHTML = `<svg viewBox="0 0 ${S} ${S}" data-n="${n}"><defs><marker id="anhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill: var(--mk-arrow); stroke: none"/></marker>` +
+      // the head's halo: the same head on the (wider) halo line, a little larger, so it frames the bright head
+      `<marker id="anheadh" viewBox="-2 -2 14 14" refX="5" refY="5" markerWidth="3.06" markerHeight="3.06" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill: var(--mk-halo); stroke: var(--mk-halo); stroke-width: 2.4; stroke-linejoin: round"/></marker></defs></svg>`;
     svg = layer.querySelector('svg');
   }
   const want = new Map();
@@ -1319,7 +1360,8 @@ function analysisArrowSvg(text, i, n) {
   const place = /^\+([a-h][1-8])$/.exec(text);
   if (place) {
     const c = centre(place[1]);
-    return `<g class="${cls}" data-move="${text}"><circle cx="${c.x}" cy="${c.y}" r="24"/><path d="M${c.x - 13} ${c.y}h26M${c.x} ${c.y - 13}v26"/></g>`;
+    const plus = `M${c.x - 13} ${c.y}h26M${c.x} ${c.y - 13}v26`;
+    return `<g class="${cls}" data-move="${text}"><circle class="ahalo" cx="${c.x}" cy="${c.y}" r="24"/><path class="ahalo" d="${plus}"/><circle cx="${c.x}" cy="${c.y}" r="24"/><path d="${plus}"/></g>`;
   }
   const m = /^(\d+)?([a-h][1-8])-([a-h][1-8])/.exec(text);
   if (!m) return '';
@@ -1329,7 +1371,8 @@ function analysisArrowSvg(text, i, n) {
   const ux = (b.x - a.x) / len;
   const uy = (b.y - a.y) / len;
   // from the tower's edge to just short of the target's centre, so the head does not hide the target tower
-  let svg = `<g class="${cls}" data-move="${text}"><line x1="${a.x + ux * 18}" y1="${a.y + uy * 18}" x2="${b.x - ux * 22}" y2="${b.y - uy * 22}" marker-end="url(#anhead)"/>`;
+  const ends = `x1="${a.x + ux * 18}" y1="${a.y + uy * 18}" x2="${b.x - ux * 22}" y2="${b.y - uy * 22}"`;
+  let svg = `<g class="${cls}" data-move="${text}"><line class="ahalo" ${ends} marker-end="url(#anheadh)"/><line ${ends} marker-end="url(#anhead)"/>`;
   if (m[1]) {
     // only the top disks move: how many, in a badge at the start of the arrow
     svg += `<g class="ancount"><circle cx="${a.x}" cy="${a.y}" r="14"/><text x="${a.x}" y="${a.y + 0.5}">${m[1]}</text></g>`;
@@ -1419,10 +1462,12 @@ function renderDrawings() {
     const k = squareIndex(sq, n);
     return { x: (k % n) * CELL + CELL / 2, y: (n - 1 - Math.floor(k / n)) * CELL + CELL / 2 };
   };
-  let svg = `<svg viewBox="0 0 ${S} ${S}"><defs><marker id="anuhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3fbf6f"/></marker></defs>`;
+  let svg =
+    `<svg viewBox="0 0 ${S} ${S}"><defs><marker id="anuhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill: var(--mk-draw)"/></marker>` +
+    `<marker id="anuheadh" viewBox="-2 -2 14 14" refX="5" refY="5" markerWidth="2.8" markerHeight="2.8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill: var(--mk-halo); stroke: var(--mk-halo); stroke-width: 2.4; stroke-linejoin: round"/></marker></defs>`;
   for (const sq of d.circles) {
     const c = centre(sq);
-    svg += `<circle class="ucircle" data-sq="${sq}" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/>`;
+    svg += `<circle class="uhalo" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/><circle class="ucircle" data-sq="${sq}" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/>`;
   }
   for (const item of d.arrows) {
     const [from, to] = item.split('>');
@@ -1431,7 +1476,8 @@ function renderDrawings() {
     const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const ux = (b.x - a.x) / len;
     const uy = (b.y - a.y) / len;
-    svg += `<line class="uarrow" data-move="${item}" x1="${a.x + ux * 14}" y1="${a.y + uy * 14}" x2="${b.x - ux * 26}" y2="${b.y - uy * 26}" marker-end="url(#anuhead)"/>`;
+    const ends = `x1="${a.x + ux * 14}" y1="${a.y + uy * 14}" x2="${b.x - ux * 26}" y2="${b.y - uy * 26}"`;
+    svg += `<line class="uhalo" ${ends} marker-end="url(#anuheadh)"/><line class="uarrow" data-move="${item}" ${ends} marker-end="url(#anuhead)"/>`;
   }
   layer.innerHTML = svg + '</svg>';
 }
@@ -2082,7 +2128,8 @@ function startPuzzle(p, note = '', { intro = true } = {}) {
   session = new PuzzleSession(p);
   // card: the result card's state once the puzzle is over: 'auto' (shown once, when it ends), 'closed' (View board: the
   // compact result bar under the board instead, also while stepping through the moves), 'open' (reopened from the bar)
-  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto' };
+  // line: the lasting status line in the puzzle panel: null, 'ok' (right so far) or 'bad' (after a wrong move)
+  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto', line: null };
   const animate = intro && !reducedMotion() && session.startIntro(); // before subscribe: no render yet
   if (animate) puzzleView.timer = setTimeout(puzzleIntroMove, PUZZLE_INTRO_WAIT_MS);
   else puzzleResultOpened(p);
@@ -2145,11 +2192,15 @@ function puzzleAfterMove(res) {
     pr.attempts[id] = (pr.attempts[id] || 0) + 1;
     puzzleProgressSave();
     setNotice('');
+    puzzleView.line = 'bad';
+    render(); // the session drew the move before this was known
     puzzleRefuteStart(s, res.why);
     return;
   }
   if (s.solved) return puzzleSolved();
-  setNotice(t('pz.right'), true);
+  puzzleView.line = 'ok'; // stays until the next move (no message that fades away)
+  setNotice('');
+  render();
   puzzleView.timer = setTimeout(() => {
     if (session !== s) return;
     s.playReply();
@@ -2227,9 +2278,27 @@ function puzzleTryAgain() {
   cancelRefute();
   clearTimeout(puzzleView.timer);
   puzzleView.card = 'auto';
+  puzzleView.line = null;
   setNotice('');
   pulsePly = -1;
   session.restart();
+}
+
+/** True when "Try this move again" keeps something: a wrong move after at least one right move. */
+const puzzleCanRetryMove = (s) => (s.phase === 'refuted' || s.phase === 'wrong') && s.rightMoves > 0;
+
+/**
+ * "Try this move again" after a wrong move: back to the position before it, with the right moves before it kept. The
+ * wrong move still counts (attempts, "Solved at the first try", the leaderboard rules are unchanged).
+ */
+function puzzleRetryMove() {
+  if (!puzzleCanRetryMove(session)) return;
+  cancelRefute();
+  clearTimeout(puzzleView.timer);
+  setNotice('');
+  pulsePly = -1;
+  puzzleView.line = 'ok';
+  session.backToPlay();
 }
 
 function puzzleSolved() {
@@ -2241,6 +2310,7 @@ function puzzleSolved() {
     puzzleResultSend(session, 'solved');
   }
   setNotice('');
+  puzzleView.line = null;
   render();
 }
 
@@ -2262,6 +2332,7 @@ function puzzleShowSolution() {
   const s = session;
   clearTimeout(puzzleView.timer);
   cancelRefute();
+  puzzleView.line = null;
   if (s.phase !== 'solved' && s.phase !== 'shown') puzzleResultSend(s, 'gaveUp'); // the moves before the solution is shown
   recordPuzzleHints(puzzleProgressGet(), s.puzzle.id, PUZZLE_HINT_STEPS.solution);
   puzzleProgressSave();
@@ -2282,6 +2353,7 @@ function puzzleRecordHints() {
 function puzzleHint() {
   const h = session.hint();
   if (!h) return;
+  if (puzzleView.line === 'bad' && session.phase === 'play') puzzleView.line = session.rightMoves > 0 ? 'ok' : null; // back before the wrong move
   puzzleRecordHints();
   if (h.goal) return;
   if (h.place) setNotice(t('pz.hintPlace'), true);
@@ -2350,7 +2422,7 @@ function renderPuzzlePanel() {
   ).join('');
   // which side the player plays: the panel is tinted in that colour with a stripe, and says it in words ("You play Red");
   // the player's own row of disks in hand matches. The side is not a hint: the status line says whose turn it is anyway.
-  const you = `<p class="pzyou ${p.side}"><span class="disc"></span><b>${t('pz.youPlay.' + p.side)}</b></p>`;
+  const you = `<p class="pzyou ${p.side}"><span class="disc"></span><b>${t('pz.youPlay.' + p.side)}</b></p>` + puzzleLineHtml();
   top.className = `pside puzzlepanel side-${p.side} ${session.intro === 'before' ? session.state.turn : p.side}`;
   top.innerHTML =
     `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you +
@@ -2388,6 +2460,22 @@ function renderPuzzlePanel() {
   renderPuzzleStats();
 }
 
+/**
+ * The lasting status line of the puzzle panel: "✓ Correct so far" with the number of the player's right moves (never
+ * how many the puzzle needs), or "✗ Not the right move"; a mark and words, not colour alone. It stays until the next
+ * action changes it (a move, Try this move again, Try again, Show solution, another puzzle).
+ */
+function puzzleLineHtml() {
+  const s = session;
+  const line = puzzleView.line;
+  if (!line || puzzleOver(s)) return '';
+  if (line === 'bad') return `<p class="pzline bad" role="status"><span class="pzmark" aria-hidden="true">\u2717</span><b>${t('pz.line.bad')}</b></p>`;
+  return (
+    `<p class="pzline ok" role="status"><span class="pzmark" aria-hidden="true">\u2713</span><b>${t('pz.line.ok')}</b>` +
+    `<span class="pzcount">${t('pz.line.count', { n: s.rightMoves })}</span></p>`
+  );
+}
+
 function renderPuzzleActions() {
   const el = byId('mactions');
   const s = session;
@@ -2411,7 +2499,10 @@ function renderPuzzleActions() {
     (s.solved || s.phase === 'shown'
       ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>`
       : s.phase === 'refuted'
-        ? `<button type="button" class="primary" data-pz="again">${t('btn.retry')}</button><button type="button" data-pz="skip">${t('btn.skip')}</button>`
+        ? (puzzleCanRetryMove(s)
+            ? `<button type="button" class="primary" data-pz="retrymove">${t('btn.retryMove')}</button><button type="button" data-pz="again">${t('btn.restartPuzzle')}</button>`
+            : `<button type="button" class="primary" data-pz="again">${t('btn.retry')}</button>`) +
+          `<button type="button" data-pz="skip">${t('btn.skip')}</button>`
         : `<button type="button" data-pz="skip">${t('btn.skip')}</button>`);
 }
 
@@ -2488,6 +2579,7 @@ function onPuzzleClick(b) {
   else if (what === 'skip' || what === 'next') puzzleNext();
   else if (what === 'retry') puzzleRetry();
   else if (what === 'again') puzzleTryAgain();
+  else if (what === 'retrymove') puzzleRetryMove();
   else if (what === 'reset') {
     puzzleView.resetAsk = true;
     render();
@@ -2771,6 +2863,7 @@ function render() {
     renderNotReady();
     return;
   }
+  resultHoldSync();
   computeDerived();
   renderBoard();
   if (homeView) {
@@ -2778,6 +2871,7 @@ function render() {
     byId('banner').hidden = true;
     byId('resultbar').hidden = true;
     byId('notice').textContent = noticeText;
+    renderTitle();
     return;
   }
   if (puzzleView) renderPuzzlePanel();
@@ -2788,6 +2882,7 @@ function render() {
   renderNav();
   renderBanner();
   renderHint();
+  renderTitle();
   fillNames();
   botSync();
 }
@@ -2818,14 +2913,17 @@ function renderMovesSheet() {
   const btn = byId('moves-toggle');
   btn.setAttribute('aria-expanded', String(open));
   const i = session && session.state ? session.index : 0;
-  const m = i > 0 && session.moves[i - 1];
+  // a puzzle's moves are numbered as in its game; at its start the strip shows the opponent's last move
+  const base = puzzleView && session.state ? session.states[0].plies : 0;
+  const m = i > 0 ? session.moves[i - 1] : session && session.state && !homeView ? puzzleOpponentMove() : null;
+  const ply = base + i;
   // the move shown, with its mover's colour; against the computer the label above it says who: "You" or "Computer"
   const who = m && moverWho(m.player);
   btn.querySelector('.mlabel').textContent = who ? t('mv.' + who) : t('btn.moves');
   btn.classList.toggle('by-r', Boolean(m) && m.player === 'r');
   btn.classList.toggle('by-w', Boolean(m) && m.player === 'w');
-  byId('mcur').innerHTML = m ? `${moverDisc(m.player)}${Math.ceil(i / 2)}. ${escapeAttr(showNotation(m.notation))}` : '';
-  btn.setAttribute('aria-label', m ? `${t('btn.moves')}: ${moveTitle(m.player, i)}, ${m.notation}` : t('btn.moves'));
+  byId('mcur').innerHTML = m ? `${moverDisc(m.player)}${Math.ceil(ply / 2)}. ${escapeAttr(showNotation(m.notation))}` : '';
+  btn.setAttribute('aria-label', m ? `${t('btn.moves')}: ${moveTitle(m.player, ply)}, ${m.notation}` : t('btn.moves'));
 }
 
 function setMovesSheet(open) {
@@ -2988,6 +3086,7 @@ function computeDerived() {
   const n = st.config.size;
   legalNow = session.legalMoves();
   targetInfo = new Map();
+  koTargets = new Set();
   if (!selection) return;
   const fromStack = st.cells[squareIndex(selection.from, n)];
   const top = fromStack[fromStack.length - 1];
@@ -2996,6 +3095,27 @@ function computeDerived() {
     const king = st.cells[squareIndex(m.to, n)].length + m.count >= KING_HEIGHT;
     targetInfo.set(m.to, { move: m, king, top });
   }
+  for (const sq of koBlocked(st, selection.from, selection.count)) if (!targetInfo.has(sq)) koTargets.add(sq);
+}
+
+/**
+ * Destinations of the top `count` disks on `from` that only the Ko rule forbids: the moves that would be legal without
+ * the Ko information, compared with the legal ones. For the page only (a marker and a note); the rules are unchanged.
+ */
+function koBlocked(st, from, count) {
+  const out = [];
+  if (!session.canMove(st.turn) || !st.prevKey) return out;
+  const legal = new Set(legalNow.filter((m) => m.type === 'move' && m.from === from && m.count === count).map((m) => m.to));
+  for (const m of legalMoves({ ...st, prevKey: null })) {
+    if (m.type === 'move' && m.from === from && m.count === count && !legal.has(m.to)) out.push(m.to);
+  }
+  return out;
+}
+
+/** True when some disks of the tower on `sq` could move but for the Ko rule. */
+function koOnlyTower(st, sq) {
+  if (!session.canMove(st.turn) || !st.prevKey) return false;
+  return legalMoves({ ...st, prevKey: null }).some((m) => m.type === 'move' && m.from === sq);
 }
 
 function stackSvg(stack, cx, baseCy, liftFrom) {
@@ -3043,6 +3163,12 @@ function woodDefs(S) {
   );
 }
 
+/** A square marker: its dark halo, then the bright core (`cls`), `inset` px inside the square at (x, y). */
+function markRing(cls, haloCls, x, y, inset) {
+  const r = `x="${x + inset}" y="${y + inset}" width="${CELL - 2 * inset}" height="${CELL - 2 * inset}" rx="1"`;
+  return `<rect class="mkh ${haloCls}" ${r}/><rect class="${cls}" ${r}/>`;
+}
+
 function renderBoard() {
   const st = session.state;
   const n = st.config.size;
@@ -3087,11 +3213,11 @@ function renderBoard() {
       const tone = (f + r) % 2 ? 'onlight' : 'ondark';
       svg += `<g class="${cls.join(' ')}" data-sq="${sq}">`;
       svg += `<rect class="sq" x="${x}" y="${y}" width="${CELL}" height="${CELL}"/>`;
-      if (ringSquares.has(sq)) svg += `<rect class="lastring" x="${x + 2}" y="${y + 2}" width="${CELL - 4}" height="${CELL - 4}" rx="1"/>`;
+      if (ringSquares.has(sq)) svg += markRing('lastring', 'mkh-last', x, y, 4);
       if (f === 0) svg += `<text class="coord ${tone}" x="${x + 6}" y="${y + 15}">${r + 1}</text>`;
       if (r === 0) svg += `<text class="coord ${tone}" x="${x + CELL - 7}" y="${y + CELL - 7}" text-anchor="end">${'abcdefgh'[f]}</text>`;
-      if (isSel) svg += `<rect class="selring" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
-      else if (hintSq === sq) svg += `<rect class="hintring" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
+      if (isSel) svg += markRing('selring', 'mkh-sel', x, y, 5);
+      else if (hintSq === sq) svg += markRing('hintring', 'mkh-hint', x, y, 5);
 
       if (stack) {
         const liftFrom = isSel ? stack.length - selection.count : null;
@@ -3104,8 +3230,17 @@ function renderBoard() {
         svg += `<g class="ghost"><path d="M${x + CELL / 2 - 34} ${y + CELL - 30}v10a34 12 0 0 0 68 0v-10z" fill="${c.side}" stroke="${c.edge}"/><ellipse cx="${x + CELL / 2}" cy="${y + CELL - 30}" rx="34" ry="12" fill="${c.top}" stroke="${c.edge}"/></g>`;
       }
 
+      if (koTargets.has(sq)) {
+        // only the Ko rule forbids this destination: a dashed frame and a "no entry" sign (a tap tells why)
+        const cx = x + CELL / 2;
+        svg +=
+          `<g class="kotgt">${markRing('', 'mkh-ko', x, y, 5).replace('<rect class=""', '<rect')}` +
+          `<circle class="mkh mkh-ko" cx="${cx}" cy="${y + 24}" r="15"/>` +
+          `<circle cx="${cx}" cy="${y + 24}" r="15"/><path class="mkh mkh-ko" d="M${cx - 10} ${y + 34}L${cx + 10} ${y + 14}"/>` +
+          `<path d="M${cx - 10} ${y + 34}L${cx + 10} ${y + 14}"/></g>`;
+      }
       if (tgt) {
-        svg += `<rect class="tgt${tgt.king ? ' king' : ''}" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
+        svg += markRing(`tgt${tgt.king ? ' king' : ''}`, 'mkh-tgt', x, y, 5);
         if (tgt.king) {
           const label = sixth ? t('lbl.point.' + tgt.top) : t('res.win.' + tgt.top);
           svg += `<g class="kinglabel"><rect x="${x + 4}" y="${y + CELL - 24}" width="${CELL - 8}" height="17" rx="2"/><text x="${x + CELL / 2}" y="${y + CELL - 12.5}">♚︎ ${label}</text></g>`;
@@ -3192,7 +3327,83 @@ function updateClocks() {
   }
 }
 
+// ------------------------------------------------------------------------------------------------
+// The pause before the result (src/result-view.js, RESULT_DELAY_MS): when a move ends a game against an opponent
+// (online, as a player or a spectator, or against the computer), the final position stays on screen with the last move
+// highlighted and the result card comes RESULT_DELAY_MS later. Local games, replays, imports, the analysis board,
+// puzzles, a finished game that is opened or reloaded, and endings without a move (resignation, time, abandonment,
+// abort) show the result at once. The board is locked anyway (the game is over) and the clocks are stopped by the
+// session. A click, tap, Enter or Esc ends the pause (bindEvents).
+// ------------------------------------------------------------------------------------------------
+
+/** The kind of game on screen, for resultDelayWanted. */
+function resultViewKind() {
+  if (homeView || puzzleView || analysisView || replayView) return 'other';
+  if (online) return 'online';
+  return vsBot() ? 'computer' : 'local';
+}
+
+/** Called on every render: starts the pause when the game on screen has just been ended by a move. */
+function resultHoldSync() {
+  const s = session;
+  const fin = s && (s.finalState || s.state);
+  if (!fin) return;
+  if (!fin.result) {
+    resultLive = s; // seen while still being played
+    if (resultHold && resultHold.session === s) resultHoldClear(); // a take-back
+    return;
+  }
+  if (resultHold && resultHold.session === s && resultHold.plies === fin.plies) return;
+  const wanted = resultDelayWanted({ kind: resultViewKind(), sawLive: resultLive === s, result: fin.result });
+  if (resultLive === s) resultLive = null; // decided once per ending
+  resultHoldClear();
+  if (!wanted) return;
+  const hold = { session: s, plies: fin.plies, timer: 0, done: false };
+  hold.timer = setTimeout(() => {
+    if (resultHold === hold) resultHoldEnd();
+  }, RESULT_DELAY_MS);
+  resultHold = hold;
+}
+
+function resultHoldClear() {
+  if (resultHold) clearTimeout(resultHold.timer);
+  resultHold = null;
+}
+
+/** True while the result waits (the final position is shown without the result). */
+const resultHolding = () => Boolean(resultHold && !resultHold.done && resultHold.session === session && session.finalState && session.finalState.result);
+
+/** Ends the pause (timer, or a click, tap, Enter or Esc) and shows the result. False if there was none. */
+function resultHoldEnd() {
+  if (!resultHolding()) return false;
+  clearTimeout(resultHold.timer);
+  resultHold.done = true;
+  render();
+  return true;
+}
+
+/** 'won', 'lost' or 'draw' when the person played this game against an opponent (src/result-view.js), else null. */
+const resultPov = (result) => resultPerspective({ kind: resultViewKind(), me: session.localPlayer, result });
+
+// Icons of the result from the person's side (the words say it too: colour is never the only sign)
+const RESULT_ICONS = {
+  won: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/><path d="M12 13v4M8 20h8M9.5 17h5"/></svg>',
+  lost: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v8.5M8.5 12.5 12 16l3.5-3.5"/></svg>',
+  draw: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 10h8M8 14h8"/></svg>',
+};
+const resultIcon = (pov) => `<span class="resicon ${pov}">${RESULT_ICONS[pov]}</span>`;
+
+/** The result's title and reason line; `pov` ('won', 'lost', 'draw' or null) says it from the person's side. */
 function resultText(st) {
+  const r = st.result;
+  const pov = resultPov(r);
+  const out = resultTextColour(st);
+  if (pov) out.title = t(pov === 'draw' ? 'res.draw' : 'res.you.' + pov);
+  out.pov = pov;
+  return out;
+}
+
+function resultTextColour(st) {
   const r = st.result;
   if (r.reason === 'repetition') return { title: t('res.draw'), sub: t('res.drawSub') };
   if (r.reason === 'abandoned') return { title: t('res.abandoned'), sub: t('res.abandonedSub') };
@@ -3210,9 +3421,13 @@ function renderStatus() {
   if (puzzleView) return renderPuzzleStatus();
   const st = session.state;
   let html;
-  if (st.result) {
+  if (st.result && resultHolding() && st.last) {
+    // the pause before the result: the move that ended the game, by whom
+    html = `<span class="chip ${st.last.player}"></span><strong>${t('status.lastMove', { m: escapeAttr(showNotation(st.last.notation)) })}</strong>`;
+  } else if (st.result) {
     const r = resultText(st);
-    html = `<span class="chip ${st.result.winner || 'none'}"></span><strong>${r.title}</strong><span class="evt">${r.sub}</span>`;
+    const mark = r.pov ? resultIcon(r.pov) : `<span class="chip ${st.result.winner || 'none'}"></span>`;
+    html = `${mark}<strong${r.pov ? ` class="pov ${r.pov}"` : ''}>${r.title}</strong><span class="evt">${r.sub}</span>`;
   } else if (analysisView && session.noMoves) {
     // a position where the side to move has no legal move (a rules question is pending): said, never a crash
     html = `<span class="chip ${st.turn}"></span><strong>${t('status.toMove.' + st.turn)}</strong><span class="evt" id="an-nomoves">${t('an.noMoves')}</span>`;
@@ -3233,6 +3448,7 @@ function renderStatus() {
 
 function renderMoves() {
   if (analysisView) return renderAnalysisMoves();
+  if (puzzleView) return renderPuzzleMoves();
   const el = byId('moves');
   const moves = session.moves;
   const cell = (i) => {
@@ -3246,6 +3462,54 @@ function renderMoves() {
   el.innerHTML = html;
   if (session.index !== lastShownIndex) {
     lastShownIndex = session.index;
+    const cur = el.querySelector('.cur');
+    if (!cur) el.scrollTop = 0;
+    else if (cur.offsetTop < el.scrollTop) el.scrollTop = cur.offsetTop;
+    else if (cur.offsetTop + cur.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = cur.offsetTop + cur.offsetHeight - el.clientHeight;
+  }
+}
+
+/** The opponent's move that led to the puzzle position (none while the opening animation shows the earlier position). */
+const puzzleOpponentMove = () => (puzzleView && session.intro !== 'before' ? session.states[0].last || null : null);
+
+/**
+ * The puzzle's move list: first the opponent's last move, labelled ("Opponent's last move"; selecting it shows the
+ * puzzle position), then the moves played in the puzzle, numbered as in the game. Nothing earlier of the source game.
+ */
+function renderPuzzleMoves() {
+  const el = byId('moves');
+  const s = session;
+  const start = s.states[0];
+  const opp = puzzleOpponentMove();
+  const moves = s.moves;
+  const cell = (i) => {
+    const m = moves[i];
+    const ply = start.plies + i + 1;
+    const title = escapeAttr(moveTitle(m.player, ply));
+    return `<button type="button" class="mv by-${m.player}${s.index === i + 1 ? ' cur' : ''}" data-i="${i + 1}" title="${title}" aria-label="${title}: ${escapeAttr(m.notation)}">${moverDisc(m.player)}${showNotation(m.notation)}</button>`;
+  };
+  let html = '';
+  if (opp) {
+    const label = t('pz.oppLast');
+    html +=
+      `<div class="pzlastrow"><span class="pzlastlbl">${label}</span>` +
+      `<button type="button" class="mv pzlast by-${opp.player}${s.index === 0 ? ' cur' : ''}" data-i="0" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}: ${escapeAttr(opp.notation)}">` +
+      `<span class="pzlastn">${Math.ceil(start.plies / 2)}${start.plies % 2 ? '.' : '\u2026'}</span>${moverDisc(opp.player)}${showNotation(opp.notation)}</button></div>`;
+  }
+  for (let i = 0; i < moves.length; ) {
+    const ply = start.plies + i + 1;
+    const n = Math.ceil(ply / 2);
+    if (ply % 2 === 0) {
+      html += `<div class="mrow"><span class="n">${n}</span><span class="mgap">\u2026</span>${cell(i)}</div>`; // the second move of a pair
+      i += 1;
+    } else {
+      html += `<div class="mrow"><span class="n">${n}</span>${cell(i)}${i + 1 < moves.length ? cell(i + 1) : '<span></span>'}</div>`;
+      i += 2;
+    }
+  }
+  el.innerHTML = html;
+  if (s.index !== lastShownIndex) {
+    lastShownIndex = s.index;
     const cur = el.querySelector('.cur');
     if (!cur) el.scrollTop = 0;
     else if (cur.offsetTop < el.scrollTop) el.scrollTop = cur.offsetTop;
@@ -3500,7 +3764,7 @@ function renderBanner() {
       `</div></div>`;
     return;
   }
-  if (!st.result || dismissedBannerPly === st.plies) {
+  if (!st.result || dismissedBannerPly === st.plies || resultHolding()) {
     el.hidden = true;
     return;
   }
@@ -3528,7 +3792,7 @@ function renderBanner() {
     const w = st.result.winner;
     const winner = w && session.names[w] ? `<p class="winner"><span class="disc ${w}"></span>${nameSlot(w)}</p>` : '';
     el.innerHTML =
-      `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + winner + watch +
+      `<div class="bcard ${resultCardTone(st, r)}">${r.pov ? resultIcon(r.pov) : ''}<h2>${r.title}</h2><p>${r.sub}</p>` + winner + watch +
       (rematch ? `<div class="brow rm">${rematch}</div>` : '') +
       `<div class="brow rm"><button type="button"${rematch || watch ? '' : ' class="primary"'} id="bn-new">${t('btn.new')}</button>${lobbyBtn}</div>` +
       exportRow + moderationRow() + `</div>`;
@@ -3538,10 +3802,24 @@ function renderBanner() {
   const bw = st.result.winner;
   const botWon = vsBot() && bw === session.bot ? `<p class="winner"><span class="disc ${bw}"></span>${nameSlot(bw)}</p>` : '';
   el.innerHTML =
-    `<div class="bcard ${st.result.winner || 'draw'}"><h2>${r.title}</h2><p>${r.sub}</p>` + botWon +
+    `<div class="bcard ${resultCardTone(st, r)}">${r.pov ? resultIcon(r.pov) : ''}<h2>${r.title}</h2><p>${r.sub}</p>` + botWon +
     `<div class="brow"><button type="button" class="primary" id="bn-new">${t('btn.new')}</button>` +
     `<button type="button" id="bn-undo"${session.canUndo ? '' : ' disabled'}>${t('btn.takeBack')}</button>` +
     `<button type="button" id="bn-view">${t('btn.view')}</button>${analyzeButton('banner')}</div></div>`;
+}
+
+/** The result card's classes: the winner's colour, or (from the person's side) 'pov won', 'pov lost', 'pov draw'. */
+const resultCardTone = (st, r) => (r.pov ? `pov ${r.pov}` : st.result.winner || 'draw');
+
+/** The page title: "You won · Turrifex" (or lost, or a draw) once the result of the person's game is shown. */
+function renderTitle() {
+  let title = t('app.name');
+  const fin = !homeView && session && session.finalState;
+  if (fin && fin.result && !resultHolding()) {
+    const pov = resultPov(fin.result);
+    if (pov) title = `${t(pov === 'draw' ? 'res.draw' : 'res.you.' + pov)} · ${title}`;
+  }
+  if (document.title !== title) document.title = title;
 }
 
 function defaultHint() {
@@ -3549,7 +3827,7 @@ function defaultHint() {
   if (puzzleView) {
     if (session.viewing) return t('hint.viewing');
     if (session.phase === 'reply' || session.phase === 'wrong') return t('pz.replying');
-    if (session.phase === 'refuted') return t('pz.againHint');
+    if (session.phase === 'refuted') return t(puzzleCanRetryMove(session) ? 'pz.againHintMove' : 'pz.againHint');
     if (session.phase === 'solved' || session.phase === 'shown') return t('pz.hintDone');
   }
   if (replayView) return t('hint.replay');
@@ -3574,6 +3852,7 @@ function towerText(sq, stack) {
 
 function hintFor(sq) {
   const st = session.state;
+  if (selection && koTargets.has(sq)) return t('ko.blocked');
   const stack = st.cells[squareIndex(sq, st.config.size)];
   return stack ? towerText(sq, stack) : t('hover.empty', { sq });
 }
@@ -3621,7 +3900,7 @@ function onBoardClick(e) {
     return;
   }
   if (!session.canMove(st.turn)) {
-    if (puzzleView && session.phase === 'refuted') setNotice(t('pz.againHint'));
+    if (puzzleView && session.phase === 'refuted') setNotice(t(puzzleCanRetryMove(session) ? 'pz.againHintMove' : 'pz.againHint'));
     if (vsBot()) setNotice(errText('NOT_YOUR_TURN'));
     const me = online && session.localPlayer;
     if (me === 'r' || me === 'w') setNotice(errText(waitingForOpponent() ? 'WAITING_FOR_OPPONENT' : !session.connected ? 'OFFLINE' : session.pending ? 'PENDING' : st.turn !== me ? 'NOT_YOUR_TURN' : 'NOT_READY'));
@@ -3638,6 +3917,10 @@ function onBoardClick(e) {
     submitMove(targetInfo.get(sq).move);
     return;
   }
+  if (selection && koTargets.has(sq)) {
+    setNotice(t('ko.blocked')); // the selection stays
+    return;
+  }
   if (stack) {
     const h = stack.length;
     const count = level === null ? h : h - level;
@@ -3647,7 +3930,7 @@ function onBoardClick(e) {
       return;
     }
     if (!legalNow.some((m) => m.type === 'move' && m.from === sq)) {
-      setNotice(t('notice.noMoves', { sq }));
+      setNotice(koOnlyTower(st, sq) ? t('ko.blocked') : t('notice.noMoves', { sq }));
       selection = null;
       render();
       return;
@@ -3750,7 +4033,8 @@ function onKeyDown(e) {
   // Try again after a wrong move on the Puzzles screen (unless a button or field has the keyboard focus)
   if (k === 'Enter' && puzzleView && session.phase === 'refuted' && !/^(BUTTON|INPUT|TEXTAREA|SELECT|A)$/.test(tag || '')) {
     e.preventDefault();
-    puzzleTryAgain();
+    if (puzzleCanRetryMove(session)) puzzleRetryMove();
+    else puzzleTryAgain();
     return;
   }
   if (k === 'Escape') {
@@ -3876,6 +4160,31 @@ function bindEvents() {
     },
     true,
   );
+  // the pause before the result card: a click or tap anywhere, Enter or Esc shows the result at once. A tap on the board
+  // only does that (the game is over anyway); a button still does what it does.
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!resultHolding()) return;
+      const onBoard = Boolean(e.target.closest && e.target.closest('#board'));
+      resultHoldEnd();
+      if (onBoard) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    },
+    true,
+  );
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (!resultHolding() || (e.key !== 'Enter' && e.key !== 'Escape') || anyOverlayOpen()) return;
+      resultHoldEnd();
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    true,
+  );
   // puzzle screen: its buttons (panel, actions, banner) and the difficulty choice
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-pz]');
@@ -3922,6 +4231,7 @@ function bindEvents() {
     else if (b.id === 'btn-anpromote') session.promote();
     else if (b.id === 'btn-andelete') session.deleteVariation();
     else if (b.id === 'btn-angame') session.backToGameLine();
+    else if (b.id === 'btn-anpuzzles') analysisToPuzzles();
     else if (b.id === 'btn-anpen') {
       analysisDrawMode = !analysisDrawMode;
       if (analysisDrawMode) selection = null;

@@ -139,6 +139,19 @@ took the highlighted square for a hint); after the first move the last move is m
 opened" time for the leaderboard starts when input starts.
 At first only whose turn it is is shown ("Red to move"); the goal ("build a King in 2 moves", "find the only move that
 does not lose") appears after the first **Hint**, or once the puzzle is solved or its solution shown. A right move stays and the defender's best reply follows after a short pause; after the last move, "Solved".
+**Move list** (December 2026, second batch): the list starts with the opponent's last move, labelled "Opponent's last
+move", with its colour disk and its move number in the game; selecting it shows the puzzle position. It stays at the
+top while the puzzle goes on, and the puzzle's moves follow, numbered as in the game. Earlier moves of the source game
+are not shown. On phones the Moves strip shows it at the start.
+**Ko note**: a destination that only the Ko rule forbids (for example taking the one disk the opponent just moved
+straight back) gets a dashed red frame with a "no entry" sign, and tapping it says "Not allowed: the Ko rule forbids
+going back to the position before your opponent's last move." The page finds these by comparing the legal moves with
+the moves that would be legal without the Ko information; the rules are unchanged (also in games and on the analysis
+board).
+**Status line** (December 2026, second batch): instead of a message that faded after a few seconds, the puzzle panel
+(on phones the panel under the board) has a line that stays until the next action: "✓ Correct so far" with "Your right
+moves: N" (green) after a right move, "✗ Not the right move" (red) after a wrong one. A mark and words, not colour alone.
+It never says how many moves the puzzle needs (the goal stays hidden until a hint).
 A wrong move stays on the board and the opponent's best answer is played, with "That move has a good answer." (neutral:
 it does not give the goal away); see "Wrong moves" below. Hint, two steps: the first shows the goal; **Second hint** highlights the tower the solution starts from (or says
 to place a disk). "Solved at the first try" allows the first hint (the goal used to be shown from the start) but not
@@ -158,7 +171,9 @@ phone held sideways; never over the board) shows the result and keeps the card's
 **Analyze this position**, **Leaderboard** (on the site) and **Show result**, which reopens the card. While the puzzle is
 over the move panel keeps only the step buttons (on phones they replace the puzzle's buttons in the control bar). Try
 again starts afresh, so the card shows once more after the next solve. **Analyze this position** opens the analysis
-board on the puzzle position only (ANALYSIS.md, "From a puzzle"): no solution and nothing of the source game. Review mode (`?review`) behaves the same.
+board on the puzzle position only (ANALYSIS.md, "From a puzzle"): no solution and nothing of the source game. There,
+**Back to puzzles** (and the browser's Back button) returns to the same puzzle screen as it was: the result bar (the
+card is not shown again), the progress and the moves, without the opening animation. Review mode (`?review`) behaves the same.
 
 A move is checked with the shared solver: any move that still wins within the moves left is right (with the
 uniqueness rule above that is the main line's move except at the last step), and off the main line the defender's
@@ -180,8 +195,15 @@ opponent's answer, which is played on the board as usual:
   not in the fewest moves."
 - A move that **ends the game** (builds the opponent's King, or a repetition draw): "That move ends the game."
 
-Then **Try again** (also Enter) starts the puzzle from its position again; the wrong move still counts in `attempts`
-and against "Solved at the first try". Hint, Second hint and Show solution stay available (the second hint and the
+Then **Try this move again** (also Enter; December 2026) goes back to the position before the wrong move with the
+right moves before it kept (`PuzzleSession.backToPlay`), so a mistake at the third step does not mean replaying the first
+two; **Restart puzzle** starts the puzzle from its position again. On the first step there is nothing to keep, so only
+**Try again** (also Enter) is offered, as before. Either way the wrong move still counts in `attempts` and against
+"Solved at the first try"; nothing else changes. The scoring rules, unchanged: "Solved at the first try" means no wrong
+move, no second hint and no solution (the first hint, the goal, is allowed); the progress keeps the puzzle as solved
+(unless its solution was shown), the wrong moves (`attempts`) and the most hint steps; leaderboard points (Easy 1,
+Medium 2, Hard 3) need a solve with at most the first hint and count only the browser's first result on the puzzle
+(wrong moves do not take points away; they only rank results and fill the statistics). There is no streak. Hint, Second hint and Show solution stay available (the second hint and the
 solution first go back to the position before the wrong move), and the history buttons step through the moves.
 
 The page runs the search in the bot's Web Worker (message `refute`), so it never freezes: a small waiting sign after

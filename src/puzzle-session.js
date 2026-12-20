@@ -224,7 +224,15 @@ export class PuzzleSession {
     return reply;
   }
 
-  /** Back to the position before the wrong move (and its answer); used by the second hint and Show solution. */
+  /** How many of the player's moves on the board so far were right (the defender's replies not counted). */
+  get rightMoves() {
+    return Math.ceil(this.play.played.length / 2);
+  }
+
+  /**
+   * Back to the position before the wrong move (and its answer), with the right moves before it kept: "Try this move
+   * again", and also the first step of the second hint and of Show solution. The wrong move still counts in attempts.
+   */
   backToPlay() {
     if (this.phase !== 'wrong' && this.phase !== 'refuted') return;
     this.states.length = this.play.played.length + 1;
