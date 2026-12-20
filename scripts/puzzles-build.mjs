@@ -43,6 +43,20 @@ import { defendCacheEntry, defendVerdict, DEFEND_RULES_VERSION } from './puzzle-
 export const MINED_DIR = path.join(ROOT, 'data', 'puzzles');
 export const PUZZLE_FILE = path.join(ROOT, 'puzzles', 'classic.json');
 export const BLOCKLIST_FILE = path.join(ROOT, 'puzzles', 'blocklist.json');
+
+/** The text of puzzles/blocklist.json: one id, reason or removed puzzle per line. */
+export function blocklistText(blockFile) {
+  const lines = (list) => list.map((x) => `  ${x}`).join(',\n');
+  const parts = [];
+  for (const [k, v] of Object.entries(blockFile)) {
+    let body;
+    if (Array.isArray(v) && v.length) body = `[\n${lines(v.map((x) => JSON.stringify(x)))}\n ]`;
+    else if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length) body = `{\n${lines(Object.entries(v).map(([a, b]) => `${JSON.stringify(a)}: ${JSON.stringify(b)}`))}\n }`;
+    else body = JSON.stringify(v);
+    parts.push(` ${JSON.stringify(k)}: ${body}`);
+  }
+  return `{\n${parts.join(',\n')}\n}\n`;
+}
 const RATINGS_FILE = path.join(MINED_DIR, 'ratings.json');
 const REFERENCE_FILE = path.join(MINED_DIR, 'reference.json');
 /** Cached results of the Defend rules B and C (scripts/puzzle-defend-rules.mjs), per puzzle id. */
@@ -437,7 +451,7 @@ if (isMainThread && isMain(import.meta.url)) {
       blocklist.add(p.id);
       log(`  kept puzzle ${p.id} FAILED the reference check (${refOf(p.id)}): put on the blocklist\n`);
     }
-    fs.writeFileSync(BLOCKLIST_FILE, JSON.stringify(blockFile, null, 2) + '\n');
+    fs.writeFileSync(BLOCKLIST_FILE, blocklistText(blockFile));
     kept = kept.filter((p) => refOf(p.id) === true);
   }
   // kept Defend puzzles must pass the Defend rules too (normally done once by scripts/puzzles-defend-curate.mjs --apply)
@@ -452,7 +466,7 @@ if (isMainThread && isMain(import.meta.url)) {
       blocklist.add(p.id);
       log(`  kept puzzle ${p.id} failed the Defend rules (${JSON.stringify(defendOf(p))}): put on the blocklist\n`);
     }
-    fs.writeFileSync(BLOCKLIST_FILE, JSON.stringify(blockFile, null, 1) + '\n');
+    fs.writeFileSync(BLOCKLIST_FILE, blocklistText(blockFile));
     kept = kept.filter((p) => !defendOf(p));
   }
   report.kept = { checked: current.length, failedReference: failedKept.map((p) => ({ id: p.id, why: refOf(p.id) })), failedDefendRules: failedDefend.map((p) => ({ id: p.id, why: defendOf(p) })) };

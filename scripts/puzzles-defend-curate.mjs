@@ -15,7 +15,7 @@ import path from 'node:path';
 import { ROOT } from './game-store.mjs';
 import { PUZZLE_BANDS } from '../src/puzzles.js';
 import { defendCacheEntry, defendVerdict, WIN_CAP_DEFEND, DEFEND_HOLD_DEPTH, DEFEND_EVAL_DEPTH, DEFEND_SEARCH_NODES, DEFEND_RULES_VERSION } from './puzzle-defend-rules.mjs';
-import { PUZZLE_FILE, BLOCKLIST_FILE, DEFEND_CACHE_FILE } from './puzzles-build.mjs';
+import { PUZZLE_FILE, BLOCKLIST_FILE, DEFEND_CACHE_FILE, blocklistText } from './puzzles-build.mjs';
 /** The caps the report counts survivors for (the chosen one is WIN_CAP_DEFEND). */
 export const DEFEND_REPORT_CAPS = [0.6, 0.65, 0.7];
 
@@ -118,7 +118,7 @@ if (isMainThread && isMain(import.meta.url)) {
       blockFile.reasons[p.id] = reasonText(verdicts.get(p.id));
       blockFile.defendRemoved.push(p);
     }
-    fs.writeFileSync(BLOCKLIST_FILE, JSON.stringify(blockFile, null, 1) + '\n');
+    fs.writeFileSync(BLOCKLIST_FILE, blocklistText(blockFile));
     file.puzzles = file.puzzles.filter((p) => !verdicts.get(p.id));
     for (const band of PUZZLE_BANDS) file.puzzles.filter((p) => p.band === band).forEach((p, i) => (p.rank = i)); // the order stays, ranks close up
     file.count = file.puzzles.length;
