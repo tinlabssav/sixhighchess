@@ -78,4 +78,4 @@ test('curation: removed Defend puzzles are blocklisted with a reason and no long
 });
 
 // shipped Defend puzzles that pass in well under a second each (one per band)
-const SAMPLE = [];
+const SAMPLE = ['052255a466', '80b2d8acb2', '3af5451a21'];
