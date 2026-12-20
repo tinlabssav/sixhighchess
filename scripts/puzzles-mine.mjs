@@ -9,6 +9,8 @@
 // --threads T, --window W (positions looked at: the last W before the game's end, default 24), --nodes K (search budget
 // per question, default 400000 positions), --label NAME, --files a,b (only these stored files, by name part).
 // The last step of a win may have several King moves here (steps[] records how many); the build decides (PUZZLES.md).
+// `nodes` of a candidate: positions the solver visited to prove it without history (a finer difficulty key).
+// The large self-play runs (data branch) are mined by scripts/puzzles-mine-shards.mjs, which uses mineGame below.
 // See PUZZLES.md ("How puzzles are mined") for what is accepted.
 import { isMain } from './is-main.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -52,7 +54,7 @@ const sameDefend = (a, b) => a && b && a.m === b.m && a.save === b.save;
  * Looks at one stored game. Returns {candidates: [...], stats}. A candidate is proved under the real rules and
  * without Ko and repetition ('free'), with the same answer.
  */
-export function mineGame(line, { window = 24, maxNodes = 400000 } = {}) {
+export function mineGame(line, { window = 24, maxNodes = 400000, strictLast = false } = {}) {
   const stats = { positions: 0, win: 0, defend: 0, nonUnique: 0, obvious: 0, historyDiffers: 0, budget: 0, noMoves: 0 };
   const out = [];
   if (line.mode !== 'basic') return { candidates: out, stats };
@@ -68,7 +70,7 @@ export function mineGame(line, { window = 24, maxNodes = 400000 } = {}) {
         stats.noMoves++;
         continue;
       }
-      const free = solverAnalyzeWin(s, { maxN: PUZZLE_MAX_N, history: 'free', maxNodes, stopEarly: true, strictLast: false });
+      const free = solverAnalyzeWin(s, { maxN: PUZZLE_MAX_N, history: 'free', maxNodes, stopEarly: true, strictLast });
       let cand = null;
       if (free) {
         if (!free.ok) {
@@ -79,12 +81,12 @@ export function mineGame(line, { window = 24, maxNodes = 400000 } = {}) {
           stats.obvious++;
           continue;
         }
-        const strict = solverAnalyzeWin(s, { maxN: PUZZLE_MAX_N, history: 'strict', maxNodes: maxNodes * 2, stopEarly: true, strictLast: false });
+        const strict = solverAnalyzeWin(s, { maxN: PUZZLE_MAX_N, history: 'strict', maxNodes: maxNodes * 2, stopEarly: true, strictLast });
         if (!sameWin(free, strict)) {
           stats.historyDiffers++;
           continue;
         }
-        cand = { type: 'win', n: free.n, line: free.line, steps: free.steps.map((x) => x.wins), mistake: afterMistake(states[i - 1], free.n, maxNodes) };
+        cand = { type: 'win', n: free.n, line: free.line, steps: free.steps.map((x) => x.wins), nodes: free.nodes, mistake: afterMistake(states[i - 1], free.n, maxNodes) };
         stats.win++;
       } else {
         const fd = solverAnalyzeDefend(s, { maxK: PUZZLE_MAX_K, maxWin: PUZZLE_MAX_N, history: 'free', maxNodes });
@@ -95,7 +97,7 @@ export function mineGame(line, { window = 24, maxNodes = 400000 } = {}) {
           continue;
         }
         // for a defence, the game's own move here shows whether the bot found it (the previous move made the threat)
-        cand = { type: 'defend', m: fd.m, line: [fd.save], legal: fd.moves, mistake: record.moves[i] !== fd.save };
+        cand = { type: 'defend', m: fd.m, line: [fd.save], legal: fd.moves, nodes: fd.nodes, mistake: record.moves[i] !== fd.save };
         stats.defend++;
       }
       out.push({
