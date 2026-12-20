@@ -126,7 +126,8 @@ export function bandOf(score) {
  * shape of the move: 'P' for a disk placed, else the height of the tower it starts from (the piece: 1 pawn .. 5 queen),
  * the disks moved, whether it lands on an own ('s') or an opponent's ('o') tower, and the height of the tower it makes.
  * Example: "w2:31o2,22s6" (King in 2: a knight moves one disk onto an opponent's single disk, then a rook of two moves
- * onto an own tower of four). Puzzles with the same pattern play alike; the build ships at
+ * onto an own tower of four). A defence adds the position's tall towers (height 3 or more, own or opponent's colour on
+ * top), e.g. "d4:41s3|o3o4s3s5". Puzzles with the same pattern play alike; the build ships at
  * most --per-pattern of each.
  */
 export function puzzlePattern(p) {
@@ -146,7 +147,12 @@ export function puzzlePattern(p) {
     }
     if (i < p.line.length - 1) s = applyMove(s, mv);
   });
-  return `${p.type === 'win' ? `w${p.n}` : `d${p.m}`}:${shapes.join(',')}`;
+  if (p.type === 'win') return `w${p.n}:${shapes.join(',')}`;
+  // a defence is one move, so its shape alone says little: add the tall towers of the position (height 3 or more,
+  // 's' own colour on top, 'o' the opponent's), which is where the threats are
+  const start = puzzleState(p);
+  const tall = start.cells.filter((c) => c.length >= 3).map((c) => `${c[c.length - 1] === start.turn ? 's' : 'o'}${c.length}`).sort();
+  return `d${p.m}:${shapes.join(',')}|${tall.join('')}`;
 }
 
 /** The variety class of a puzzle (the choice takes these in turn): length, side to move, game phase, first piece. */
@@ -379,7 +385,7 @@ if (isMainThread && isMain(import.meta.url)) {
     const i = argv.indexOf(`--${name}`);
     return i >= 0 ? argv[i + 1] : dflt;
   };
-  const perBand = Number(arg('per-band', 100));
+  const perBand = Number(arg('per-band', 1000));
   const perGame = Number(arg('per-game', 2));
   const perPattern = Number(arg('per-pattern', 3));
   const threads = Number(arg('threads', Math.max(1, Math.min(8, os.cpus().length))));

@@ -10,7 +10,7 @@ const byId = new Map(puzzles.map((p) => [p.id, p]));
 test('solution pattern: type, length and the shape of each of the solver\'s moves', () => {
   assert.equal(puzzlePattern(byId.get('226e1c6e47')), 'w3:41s2,22o5,44o6');
   assert.equal(puzzlePattern(byId.get('0b595e8813')), 'w2:21s4,22o6');
-  assert.equal(puzzlePattern(byId.get('07f1a35559')), 'd2:52s3');
+  assert.equal(puzzlePattern(byId.get('07f1a35559')), 'd2:52s3|o5s4');
 });
 
 /** A shipped puzzle as a mined candidate. */
