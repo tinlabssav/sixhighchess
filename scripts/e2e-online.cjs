@@ -1002,6 +1002,8 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   assert.equal(await moves(F), '+c3 +c4');
   assert.equal(await F.$('#banner #bn-lobby'), null); // offline: no online play
   assert.equal(await F.evaluate(() => window.__pwned), undefined);
+  assert.ok(await F.isDisabled('#nav-prev'), 'a loaded game opens at move 0');
+  await F.click('#nav-last');
   step('Load game in the offline page: bad, too new, illegal and hostile texts are refused with a message; a good one opens on the analysis board');
 
   // engine analysis (ANALYSIS.md): on by default on a desktop, three lines, an estimate, arrows; a line's move plays into
@@ -1043,6 +1045,8 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
     await F.fill('#loadText', text);
     await F.click('#btn-load');
     await F.waitForSelector('#loadgame', { state: 'hidden' });
+    assert.ok(await F.isDisabled('#nav-prev'), 'a loaded game opens at move 0');
+    await F.click('#nav-last');
   };
   await loadText(marathon);
   assert.equal(await F.textContent('#an-block'), 'Engine analysis is available for Classic games only');
