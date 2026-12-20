@@ -414,7 +414,9 @@ Details, rules and the mining log: PUZZLES.md.
 - Scripts (not in `npm test`): `puzzles:mine` (stored games → candidates), `scripts/puzzles-mine-shards.mjs` (the
   resumable miner for the large runs on a data branch), `puzzles:build` (candidates → the shipped file, with bot-level
   difficulty; keeps every shipped puzzle), `puzzles:verify` (re-proves the file with the shared solver and the
-  independent reference check, `scripts/puzzle-reference.mjs`; CI runs a daily sample of 20).
+  independent reference check, `scripts/puzzle-reference.mjs`; CI runs a daily sample of 20),
+  `scripts/puzzles-defend-curate.mjs` (re-checks the Defend puzzles against the rules in `scripts/puzzle-defend-rules.mjs`:
+  the saving move must really hold; PUZZLES.md).
 
 ## Puzzle results and the leaderboard (milestone 14)
 After a puzzle is finished on the site (solved, or Show solution) the page shows who else solved it; a leaderboard
