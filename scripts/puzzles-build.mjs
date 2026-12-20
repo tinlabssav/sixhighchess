@@ -19,8 +19,9 @@
 //  5. Choice per band, up to --per-band puzzles (kept ones included), half win and half defend as far as the data
 //     allows, spreading over lengths, side to move, game phase and the piece that makes the first solving move; at most
 //     --per-pattern puzzles with the same solution pattern (puzzlePattern) and --per-game per stored game.
-//  6. Every chosen new puzzle must pass the reference check (cached in data/puzzles/reference.json); a failure is
-//     replaced by the next candidate.
+//  6. Every chosen new puzzle must pass the reference check (cached in data/puzzles/reference.json), and a new Defend
+//     puzzle the Defend rules B and C (scripts/puzzle-defend-rules.mjs, cached in data/puzzles/defend-rules.json); a
+//     failure is replaced by the next candidate. Kept Defend puzzles that fail those rules are blocklisted (step 1).
 //  7. Order within a band: difficulty score, then the solver's proof size (`nodes`, positions the shared solver visits to
 //     prove the puzzle without history: a finer key), then fewer legal moves. Write puzzles/classic.json.
 import { isMain } from './is-main.mjs';
@@ -36,6 +37,7 @@ import { formatMove, parseMove, applyMove, squareIndex, legalMoves } from '../sr
 import { SOLVER_VERSION, solverAnalyzeWin, solverAnalyzeDefend, SolverError } from '../src/solver.js';
 import { puzzleId, puzzleState, puzzleSymmetryKey, PuzzlePlay, PUZZLE_FILE_VERSION, PUZZLE_BANDS, PUZZLE_MAX_N, PUZZLE_MAX_K } from '../src/puzzles.js';
 import { referenceCheckPuzzle } from './puzzle-reference.mjs';
+import { defendCacheEntry, defendVerdict, DEFEND_RULES_VERSION } from './puzzle-defend-rules.mjs';
 
 /** Where npm run puzzles:mine writes its candidates (scripts/puzzles-mine.mjs). */
 export const MINED_DIR = path.join(ROOT, 'data', 'puzzles');
@@ -43,6 +45,8 @@ export const PUZZLE_FILE = path.join(ROOT, 'puzzles', 'classic.json');
 export const BLOCKLIST_FILE = path.join(ROOT, 'puzzles', 'blocklist.json');
 const RATINGS_FILE = path.join(MINED_DIR, 'ratings.json');
 const REFERENCE_FILE = path.join(MINED_DIR, 'reference.json');
+/** Cached results of the Defend rules B and C (scripts/puzzle-defend-rules.mjs), per puzzle id. */
+export const DEFEND_CACHE_FILE = path.join(MINED_DIR, 'defend-rules.json');
 
 /** The bot's budget per move when rating, the same for every level: 100 000 positions on the virtual clock. */
 export const RATE_NODES = 100000;
@@ -102,6 +106,7 @@ if (!isMainThread && workerData === 'build') {
     if (job.kind === 'rate') value = rateLevel(job.p);
     else if (job.kind === 'ref') value = referenceCheckPuzzle(job.p, puzzleState(job.p)) || true;
     else if (job.kind === 'nodes') value = proofNodes(job.p);
+    else if (job.kind === 'defend') value = defendCacheEntry(job.p);
     parentPort.postMessage({ id: job.p.id, kind: job.kind, value });
   });
 }
@@ -405,11 +410,17 @@ if (isMainThread && isMain(import.meta.url)) {
   const current = readJson(PUZZLE_FILE, { puzzles: [] }).puzzles;
   const ratings = readJson(RATINGS_FILE, {});
   const reference = readJson(REFERENCE_FILE, {});
+  const defendRules = readJson(DEFEND_CACHE_FILE, {});
   const saveCaches = () => {
     fs.writeFileSync(RATINGS_FILE, JSON.stringify(ratings));
     fs.writeFileSync(REFERENCE_FILE, JSON.stringify(reference));
+    fs.writeFileSync(DEFEND_CACHE_FILE, JSON.stringify(defendRules));
   };
   const refOf = (id) => (reference[id] && reference[id].v === REFERENCE_VERSION ? reference[id].ok : undefined);
+  // the Defend rules B and C (scripts/puzzle-defend-rules.mjs): undefined (not checked yet), null (accepted) or the verdict
+  const defendOf = (c) => (c.type !== 'defend' ? null : defendRules[c.id] && defendRules[c.id].v === DEFEND_RULES_VERSION ? defendVerdict(defendRules[c.id].results) : undefined);
+  const defendJobs = (list) => list.filter((c) => defendOf(c) === undefined).map((c) => ({ kind: 'defend', p: jobPuzzle(c) }));
+  const storeDefend = ({ id }, value) => (defendRules[id] = value);
 
   // 1. kept puzzles, each confirmed by the reference check (cached)
   let kept = current.filter((p) => !blocklist.has(p.id)).map((p) => ({ ...p, shipped: true }));
@@ -429,7 +440,22 @@ if (isMainThread && isMain(import.meta.url)) {
     fs.writeFileSync(BLOCKLIST_FILE, JSON.stringify(blockFile, null, 2) + '\n');
     kept = kept.filter((p) => refOf(p.id) === true);
   }
-  report.kept = { checked: current.length, failedReference: failedKept.map((p) => ({ id: p.id, why: refOf(p.id) })) };
+  // kept Defend puzzles must pass the Defend rules too (normally done once by scripts/puzzles-defend-curate.mjs --apply)
+  await runJobs(defendJobs(kept), threads, storeDefend, log, 'defend rules (kept)');
+  saveCaches();
+  const failedDefend = kept.filter((p) => defendOf(p));
+  if (failedDefend.length) {
+    blockFile.reasons = blockFile.reasons || {};
+    for (const p of failedDefend) {
+      blockFile.ids.push(p.id);
+      blockFile.reasons[p.id] = `failed the Defend rules: ${JSON.stringify(defendOf(p))}`;
+      blocklist.add(p.id);
+      log(`  kept puzzle ${p.id} failed the Defend rules (${JSON.stringify(defendOf(p))}): put on the blocklist\n`);
+    }
+    fs.writeFileSync(BLOCKLIST_FILE, JSON.stringify(blockFile, null, 1) + '\n');
+    kept = kept.filter((p) => !defendOf(p));
+  }
+  report.kept = { checked: current.length, failedReference: failedKept.map((p) => ({ id: p.id, why: refOf(p.id) })), failedDefendRules: failedDefend.map((p) => ({ id: p.id, why: defendOf(p) })) };
 
   // 2-3. candidates
   const { all, funnel } = await readCandidates(mined);
@@ -468,6 +494,7 @@ if (isMainThread && isMain(import.meta.url)) {
 
   // 5-6. choose; replace new puzzles that fail the reference check
   const rejected = new Set();
+  const defendRejected = new Set();
   let chosen;
   for (let round = 1; ; round++) {
     const patternCount = new Map();
@@ -487,16 +514,19 @@ if (isMainThread && isMain(import.meta.url)) {
       reference[id] = { v: REFERENCE_VERSION, ok: value };
       if (++sinceSave % 100 === 0) saveCaches();
     }, log, 'reference');
+    await runJobs(defendJobs(chosen.filter((c) => !c.shipped)), threads, storeDefend, log, 'defend rules');
     saveCaches();
-    const bad = chosen.filter((c) => !c.shipped && refOf(c.id) !== true);
+    const bad = chosen.filter((c) => !c.shipped && (refOf(c.id) !== true || defendOf(c)));
     if (!bad.length) break;
     for (const c of bad) {
       rejected.add(c.id);
-      log(`  ${c.id} failed the reference check (${refOf(c.id)}); replaced\n`);
+      if (defendOf(c)) defendRejected.add(c.id);
+      log(`  ${c.id} failed ${defendOf(c) ? `the Defend rules (${JSON.stringify(defendOf(c))})` : `the reference check (${refOf(c.id)})`}; replaced\n`);
     }
   }
   const candById = new Map(candidates.map((c) => [c.id, c]));
-  report.referenceRejected = [...rejected].map((id) => ({ id, type: candById.get(id).type, band: candById.get(id).band, why: refOf(id) }));
+  report.defendRulesRejected = [...defendRejected].map((id) => ({ id, band: candById.get(id).band, why: defendOf(candById.get(id)) }));
+  report.referenceRejected = [...rejected].filter((id) => !defendRejected.has(id)).map((id) => ({ id, type: candById.get(id).type, band: candById.get(id).band, why: refOf(id) }));
   report.accepted = {};
   for (const band of PUZZLE_BANDS) {
     for (const type of ['win', 'defend']) {

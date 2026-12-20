@@ -16,6 +16,7 @@
 // A position whose search does not finish DEFEND_HOLD_DEPTH within DEFEND_SEARCH_NODES positions is "unresolved" and
 // rejected. The budget counts positions, not milliseconds, so every machine gets the same answer.
 import { applyMove } from '../src/engine.js';
+import { puzzleState } from '../src/puzzles.js';
 import { AnalysisSearch, analysisWinChance, analysisKingDistance } from '../src/analysis-engine.js';
 import { ANALYSIS_REVIEW } from '../src/analysis-review-constants.js';
 import { MATE_NEAR } from '../src/bot.js';
@@ -98,4 +99,11 @@ export function defendVerdict(results, cap = WIN_CAP_DEFEND) {
 export function checkDefendRules(p, state, o = {}) {
   const results = defendLinePositions(state, p.line).map((s) => defendSearch(s, o));
   return { verdict: defendVerdict(results, o.cap), chance: results[results.length - 1].chance, results };
+}
+
+/** A cacheable result in plain form: {v, results: [{depth, unresolved, king, chance, nodes}], ms}. */
+export function defendCacheEntry(p) {
+  const t = Date.now();
+  const { results } = checkDefendRules(p, puzzleState(p));
+  return { v: DEFEND_RULES_VERSION, results: results.map(({ depth, unresolved, king, chance, nodes }) => ({ depth, unresolved, king, chance, nodes })), ms: Date.now() - t };
 }
