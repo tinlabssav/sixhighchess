@@ -1016,7 +1016,7 @@ function renderAnalysisMoves() {
       if (!it.game) cls.push('var');
       html +=
         (num ? `<span class="anum">${num}</span>` : '') +
-        `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${escapeAttr(moveTitle(it.player, it.ply))}">${moverDisc(it.player)}${showNotation(it.notation)}</button>`;
+        analysisMoveButton(it, cls);
     }
   }
   html += '</div>';
@@ -1641,9 +1641,91 @@ function renderReview() {
       `<span class="rvpct muted small">${escapeAttr(t('rv.progress', { done: r.got, total: r.total }))}</span>` +
       `<button type="button" id="rv-cancel" class="rvrun">${t('rv.cancel')}</button>`;
   } else head = `<span class="rvnote muted small">${t('rv.doneIn', { s: Math.max(1, Math.round(r.ms / 1000)) })}</span>`;
+  head += `<button type="button" id="rv-help" class="rvicon rvhelp" aria-expanded="${analysisReviewLegend}" title="${escapeAttr(t('rv.legend'))}" aria-label="${escapeAttr(t('rv.legend'))}">?</button>`;
   let html = `<div class="rvhead">${head}</div>`;
   html += `<div class="rvbody">${r ? '' : `<p class="rvintro muted small">${t('rv.intro')} ${t('rv.privacy')}</p>`}</div>`;
+  if (analysisReviewLegend) html += analysisReviewLegendHtml();
   panel.innerHTML = html;
+}
+
+/** A move of the analysis tree as a button; a reviewed move of the game line carries its mark (symbol and words). */
+function analysisMoveButton(it, cls) {
+  const mark = it.game ? analysisReviewMark(it.id) : null;
+  let title = moveTitle(it.player, it.ply);
+  if (mark) {
+    cls.push('rvmarked');
+    title += ` · ${analysisReviewWords(mark)}`;
+  }
+  const tip = mark ? ` data-rvtip="${escapeAttr(analysisReviewWords(mark))}" aria-label="${escapeAttr(`${title}: ${it.notation}`)}"` : '';
+  return `<button type="button" class="${cls.join(' ')}" data-node="${it.id}" title="${escapeAttr(title)}"${tip}>${moverDisc(it.player)}${showNotation(it.notation)}${mark ? analysisReviewSymbol(mark) : ''}</button>`;
+}
+
+/** The text symbol of a percentage label; the proven marks have the crown. */
+const ANALYSIS_REVIEW_SYMBOLS = { inaccuracy: '?!', mistake: '?', blunder: '??' };
+const ICON_CROWN = '<svg class="rvcrown" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5l3.6 3L8 2.5l2.9 5 3.6-3-1.3 8.2H2.8z"/><rect x="2.8" y="13.2" width="10.4" height="1.6"/></svg>';
+
+/** The CSS class of a mark's colour (always shown together with its symbol). */
+const analysisReviewClass = (kind) => (analysisReviewProven(kind) ? 'rv-king' : `rv-${kind}`);
+
+/** A mark's symbol as HTML (colour and symbol together; the words are in the title or label around it). */
+function analysisReviewSymbol(mark, extra = '') {
+  const inner = analysisReviewProven(mark.kind) ? ICON_CROWN : ANALYSIS_REVIEW_SYMBOLS[mark.kind];
+  return `<span class="rvsym ${analysisReviewClass(mark.kind)}${extra}" aria-hidden="true">${inner}</span>`;
+}
+
+/** A mark in words: "Blunder: the estimated chance fell 38 points", "Allowed a forced King in 2 moves". */
+function analysisReviewWords(mark) {
+  if (mark.kind === 'allowed') return t('rv.allowed', { n: mark.n });
+  if (mark.kind === 'missed') return t('rv.missed', { n: mark.n }) + (mark.alsoAllowed ? `, ${t('rv.alsoAllowed', { n: mark.alsoAllowed })}` : '');
+  return t('rv.drop', { kind: t('rv.kind.' + mark.kind), n: Math.round(mark.drop) });
+}
+
+/** The legend (the "?" button): every symbol in words, with the thresholds and the solver's limit. */
+function analysisReviewLegendHtml() {
+  const th = ANALYSIS_REVIEW.thresholds;
+  const row = (kind, text) => `<li>${analysisReviewSymbol({ kind })}<b>${t('rv.kind.' + kind)}</b><span>${text}</span></li>`;
+  return (
+    `<div class="rvlegend" id="rv-legend" role="dialog" aria-label="${escapeAttr(t('rv.legend'))}"><div class="rvleghead"><b>${t('rv.legend')}</b>` +
+    `<button type="button" id="rv-legclose" class="rvicon" title="${escapeAttr(t('rv.legendClose'))}" aria-label="${escapeAttr(t('rv.legendClose'))}">×</button></div><ul>` +
+    row('inaccuracy', t('rv.leg.range', { a: th.inaccuracy, b: th.mistake - 1 })) +
+    row('mistake', t('rv.leg.range', { a: th.mistake, b: th.blunder - 1 })) +
+    row('blunder', t('rv.leg.more', { a: th.blunder })) +
+    row('allowed', t('rv.leg.allowed')) +
+    row('missed', t('rv.leg.missed')) +
+    `</ul><p class="muted small">${t('rv.leg.note', { n: ANALYSIS_REVIEW.proofMaxN })}</p></div>`
+  );
+}
+
+// Long press on a touch screen (a title is never shown there): a marked move, a symbol or a graph mark says its mark
+// in words in the notice line, and the press does not also count as a tap.
+let analysisReviewPress = null; // {el, timer, fired}
+function analysisReviewPressStart(e) {
+  if (e.pointerType !== 'touch') return;
+  const el = e.target.closest && e.target.closest('[data-rvtip]');
+  if (!el) return;
+  analysisReviewPressEnd();
+  const press = { el, fired: false, timer: 0, x: e.clientX, y: e.clientY };
+  press.timer = setTimeout(() => {
+    press.fired = true;
+    setNotice(el.dataset.rvtip, true);
+  }, 500);
+  analysisReviewPress = press;
+}
+function analysisReviewPressEnd() {
+  if (analysisReviewPress && !analysisReviewPress.fired) {
+    clearTimeout(analysisReviewPress.timer);
+    analysisReviewPress = null;
+  }
+}
+function analysisReviewPressClick(e) {
+  const p = analysisReviewPress;
+  if (p && p.fired) {
+    analysisReviewPress = null;
+    if (p.el.contains(e.target)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
 }
 
 /** A click in the review panel. */
@@ -1652,6 +1734,12 @@ function onReviewClick(e) {
   if (!b || !analysisView) return;
   if (b.id === 'rv-run') analysisReviewStart();
   else if (b.id === 'rv-cancel') analysisReviewCancel();
+  else if (b.id === 'rv-help' || b.id === 'rv-legclose') {
+    analysisReviewLegend = !analysisReviewLegend;
+    renderReview();
+    const focus = byId(analysisReviewLegend ? 'rv-legclose' : 'rv-help');
+    if (focus) focus.focus();
+  }
 }
 
 function onServerEvent(msg) {
@@ -3057,8 +3145,12 @@ function renderMovesSheet() {
   btn.querySelector('.mlabel').textContent = who ? t('mv.' + who) : t('btn.moves');
   btn.classList.toggle('by-r', Boolean(m) && m.player === 'r');
   btn.classList.toggle('by-w', Boolean(m) && m.player === 'w');
-  byId('mcur').innerHTML = m ? `${moverDisc(m.player)}${Math.ceil(ply / 2)}. ${escapeAttr(showNotation(m.notation))}` : '';
-  btn.setAttribute('aria-label', m ? `${t('btn.moves')}: ${moveTitle(m.player, ply)}, ${m.notation}` : t('btn.moves'));
+  // the analysis board after a review: the move's mark, its symbol after the move and its words in the label
+  const mark = analysisView && m && session.tree ? analysisReviewMark(session.tree.current) : null;
+  byId('mcur').innerHTML = m ? `${moverDisc(m.player)}${Math.ceil(ply / 2)}. ${escapeAttr(showNotation(m.notation))}${mark ? analysisReviewSymbol(mark) : ''}` : '';
+  btn.setAttribute('aria-label', m ? `${t('btn.moves')}: ${moveTitle(m.player, ply)}, ${m.notation}${mark ? `, ${analysisReviewWords(mark)}` : ''}` : t('btn.moves'));
+  if (mark) btn.dataset.rvtip = analysisReviewWords(mark);
+  else delete btn.dataset.rvtip;
 }
 
 function setMovesSheet(open) {
@@ -4221,6 +4313,22 @@ function bindEvents() {
   byId('enginepanel').addEventListener('click', onEngineClick);
   byId('enginepanel').addEventListener('change', onEngineChange);
   byId('reviewpanel').addEventListener('click', onReviewClick);
+  byId('reviewpanel').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && analysisReviewLegend) {
+      analysisReviewLegend = false;
+      renderReview();
+      byId('rv-help').focus();
+    }
+  });
+  document.addEventListener('pointerdown', analysisReviewPressStart);
+  document.addEventListener('pointerup', analysisReviewPressEnd);
+  document.addEventListener('pointercancel', analysisReviewPressEnd);
+  document.addEventListener('pointermove', (e) => {
+    const p = analysisReviewPress;
+    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) analysisReviewPressEnd(); // a scroll, not a press
+  });
+  document.addEventListener('click', analysisReviewPressClick, true);
+  document.addEventListener('contextmenu', (e) => e.target.closest && e.target.closest('[data-rvtip]') && e.preventDefault());
   byId('sheetback').addEventListener('click', () => setMovesSheet(false));
   byId('step-down').addEventListener('click', () => selection && setCount(Math.max(1, selection.count - 1)));
   byId('step-up').addEventListener('click', () => selection && setCount(selection.count + 1));

@@ -47,6 +47,12 @@
   --mk-arrow-3: 0.8;
   --mk-draw: #63e397; /* your own arrows and circles */
   --mk-draw-opacity: 0.95;
+  /* game review marks (analysis board): always shown with their symbol (?! ? ?? and a crown), never colour alone;
+     test/marker-contrast.test.js checks 3:1 on every background they are drawn on */
+  --rv-inaccuracy: #f2d14b;
+  --rv-mistake: #ff9d47;
+  --rv-blunder: #ff6b6b;
+  --rv-king: #c4a1ff;
   --won: #e3b341;
   --won-bg: rgba(227, 179, 65, 0.12);
   --lost: #b9787d;
@@ -411,6 +417,23 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .rvbody { display: grid; grid-template-rows: var(--rv-graph) var(--rv-mark) var(--rv-act); gap: 6px; min-height: 0; overflow: hidden; }
 .rvintro { grid-row: 1 / -1; margin: 0; align-self: start; font-size: 13.5px; line-height: 1.45; }
 @media (prefers-reduced-motion: reduce) { .rvprog i { transition: none; } }
+.rvicon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); background: var(--panel-2); border-radius: var(--r); cursor: pointer; font: 700 15px var(--body); color: var(--ink); }
+.rvicon:hover:not(:disabled) { border-color: var(--muted); }
+.rvicon:disabled { opacity: 0.38; cursor: default; }
+.rvhelp { margin-left: auto; }
+.rvsym { display: inline-flex; align-items: center; margin-left: 3px; font: 700 13px var(--mono); letter-spacing: -0.02em; }
+.rvsym.rv-inaccuracy { color: var(--rv-inaccuracy); }
+.rvsym.rv-mistake { color: var(--rv-mistake); }
+.rvsym.rv-blunder { color: var(--rv-blunder); }
+.rvsym.rv-king { color: var(--rv-king); }
+.rvcrown { width: 13px; height: 13px; fill: currentColor; }
+.rvlegend { position: absolute; z-index: 6; left: 8px; right: 8px; top: calc(var(--rv-head) + 12px); bottom: 6px; overflow-y: auto; padding: 4px 10px 6px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 10px 30px -10px #000; }
+.rvleghead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rvlegend ul { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 3px; }
+.rvlegend li { display: grid; grid-template-columns: 26px auto; column-gap: 6px; font-size: 13px; line-height: 1.35; }
+.rvlegend li .rvsym { grid-row: span 2; margin: 0; justify-content: center; align-self: start; }
+.rvlegend li span:last-child { color: var(--muted); }
+.rvlegend p { margin: 4px 0 0; }
 
 .pside { display: flex; flex-direction: column; gap: 4px; }
 .rrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 22px; font-size: 13px; color: var(--muted); } /* wraps rather than overflow (Marathon score on narrow screens) */
@@ -808,6 +831,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .enginepanel:not(.open) { grid-template-rows: var(--eng-head) var(--eng-row) var(--eng-line); }
   .reviewpanel { order: 7; max-width: none; padding: 4px 8px 6px; --rv-head: 44px; --rv-act: 44px; }
   .rvrun { min-height: 44px; }
+  .rvicon { width: 44px; height: 44px; }
+  .mtoggle .mcur .rvsym { margin-left: 2px; }
   .app.analysis #hint { order: 8; }
   .engtoggle { min-height: 44px; }
   .engrun { min-height: 44px; }
