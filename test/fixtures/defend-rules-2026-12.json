@@ -1,0 +1,47 @@
+{
+ "about": "Defend puzzles used by test/puzzle-defend-rules.test.js, copied from puzzles/classic.json on 2026-12-20 (158d93cf60 is taken out by the Defend rules, so it is kept here).",
+ "puzzles": [
+  {
+   "id": "0b36af71f7",
+   "type": "defend",
+   "side": "w",
+   "m": 2,
+   "line": [
+    "1b4-d3"
+   ],
+   "band": "easy",
+   "rank": 17,
+   "level": 0,
+   "nodes": 498,
+   "config": {
+    "size": 5,
+    "firstPlayer": "r",
+    "drawOnThreefold": true
+   },
+   "moves": "+d4 +a2 +d2 +d5 +c2 +a3 +b2 d5-d4 +d3 a2-b2 +c4 +b4 c4-d4 +c4 d2-d3 1d4-c2 c2-b2 d4-c4 1c4-a3 a3-d3 c4-b4",
+   "source": "cloud2-s504001-505000/68@21",
+   "engine": "f82b51905782"
+  },
+  {
+   "id": "158d93cf60",
+   "type": "defend",
+   "side": "w",
+   "m": 2,
+   "line": [
+    "d4-c4"
+   ],
+   "band": "easy",
+   "rank": 18,
+   "level": 0,
+   "nodes": 2084,
+   "config": {
+    "size": 5,
+    "firstPlayer": "r",
+    "drawOnThreefold": true
+   },
+   "moves": "+d3 +b1 +d4 +e5 +c3 +e4 +c4 +b4 +b2 b1-b2 +d2 +e2 d4-d3 e2-d2 b2-d2 d3-c3 2c3-e4 1e4-c3 c3-c4 1e4-c4 +b3 +d4 b4-b3",
+   "source": "20261217-180355-c1-pool-depth5/786@23",
+   "engine": "f82b51905782"
+  }
+ ]
+}
