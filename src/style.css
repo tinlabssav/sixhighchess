@@ -434,6 +434,13 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .rvlegend li .rvsym { grid-row: span 2; margin: 0; justify-content: center; align-self: start; }
 .rvlegend li span:last-child { color: var(--muted); }
 .rvlegend p { margin: 4px 0 0; }
+.rvsum { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; overflow: hidden; }
+.rvside { display: inline-flex; align-items: center; gap: 5px; }
+.rvside .mdisc { margin-right: 1px; }
+.rvcount { display: inline-flex; align-items: center; gap: 2px; font: 600 13px var(--mono); }
+.rvcount .rvsym { margin: 0; }
+.rvcount.zero b { color: var(--muted); font-weight: 500; }
+.rvjump svg { fill: currentColor; }
 .rvgraph { position: relative; min-height: 0; cursor: pointer; border: 1px solid var(--line); border-radius: var(--r); background: #141414; }
 .rvgraph svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .rvgraph .rvgw { fill: rgba(248, 245, 238, 0.1); }
@@ -450,7 +457,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .rvmark span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .rvmark .rvsym { margin: 0; flex: none; }
 .rvacts { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.rvact { flex: 0 1 auto; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rvact { flex: 1 1 auto; min-width: 0; padding: 4px 8px; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rvact:disabled { opacity: 0.38; cursor: default; }
 /* the badge on the board: a dark disk with a ring and the symbol in the mark's colour */
 .rvbadge circle { fill: var(--mk-halo); stroke: currentColor; stroke-width: 3.5; }
@@ -858,6 +865,10 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .reviewpanel { order: 7; max-width: none; padding: 4px 8px 6px; --rv-head: 44px; --rv-act: 44px; }
   .rvrun { min-height: 44px; }
   .rvicon { width: 44px; height: 44px; }
+  .rvsum { gap: 16px; }
+  .reviewpanel .rvgm { min-height: 0; min-width: 18px; height: 18px; }
+  .rvact { font-size: 14px; }
+  .rvcount { font-size: 14px; }
   .mtoggle .mcur .rvsym { margin-left: 2px; }
   .app.analysis #hint { order: 8; }
   .engtoggle { min-height: 44px; }

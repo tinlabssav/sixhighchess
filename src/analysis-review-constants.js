@@ -26,10 +26,16 @@ export const ANALYSIS_REVIEW = Object.freeze({
    * threshold study used 3 too, so its event rates apply)
    */
   proofMaxN: 3,
-  /** the solver's budget per position (positions visited); when it runs out nothing is claimed for that position */
-  proofNodes: Object.freeze({ desktop: 300000, touch: 200000 }),
-  /** the search table's cap (entries; the table is shared with the live engine and kept between positions) */
-  ttMax: Object.freeze({ desktop: 300000, touch: 100000 }),
+  /**
+   * the solver's budget per position (positions visited); when it runs out nothing is claimed for that position. The
+   * same on every device, like the table's cap, so a game gives the same marks on a phone and on a desktop.
+   */
+  proofNodes: Object.freeze({ desktop: 300000, touch: 300000 }),
+  /**
+   * the search table's cap (entries). A review starts with an empty table and keeps it from position to position; the
+   * live engine goes on with it afterwards.
+   */
+  ttMax: Object.freeze({ desktop: 200000, touch: 200000 }),
   /**
    * safety limit per position (ms of searching): a position that takes longer (never seen in the measurements) is left
    * without an estimate, and its move without a percentage label

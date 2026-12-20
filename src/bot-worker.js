@@ -94,7 +94,7 @@ function analysisStop(free) {
 function reviewStart(msg, post) {
   analysisStop(false);
   reviewStop();
-  if (!analysisTable) analysisTable = new Map();
+  analysisTable = new Map(); // a fresh table: the same game always gives the same marks (it is kept afterwards)
   const job = new AnalysisReviewJob(msg.states, { proofNodes: msg.proofNodes, ttMax: msg.ttMax, positionMs: msg.positionMs, table: analysisTable });
   reviewJob = { id: msg.id, job, paused: false, timer: 0, post };
   reviewSchedule();

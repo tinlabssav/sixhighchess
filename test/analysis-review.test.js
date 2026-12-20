@@ -230,3 +230,16 @@ test('worker messages: review reports every position in order, then done; stop a
   assert.ok(!got.some((m) => m.id === 9));
   handleAnalysis({ type: 'analysisStop', free: true }, post);
 });
+
+test('the review does not depend on the timing: different slices, the same records', () => {
+  let s = newGame({ mode: 'basic' });
+  const states = [s];
+  for (const m of ['+c3', '+c2', '+b3', '+d3']) states.push((s = applyMove(s, m)));
+  const review = (slice, step) => {
+    let t = 0;
+    const job = new AnalysisReviewJob(states, { proofNodes: 50000 });
+    while (!job.done) job.run(() => (t += step), slice);
+    return job.results;
+  };
+  assert.deepEqual(review(1, 1), review(1000, 0.01));
+});

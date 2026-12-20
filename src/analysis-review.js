@@ -6,7 +6,7 @@ import { ANALYSIS_REVIEW } from './analysis-review-constants.js';
  * `now` function passed in. Two parts:
  *
  *  - AnalysisReviewJob: goes through the positions of a game, one after the other, in time slices (it runs in the
- *    computer player's Web Worker, src/bot-worker.js): the analysis search to ANALYSIS_REVIEW.depth with
+ *    computer player's Web Worker, src/bot-worker.js; whole positions per slice): the analysis search to ANALYSIS_REVIEW.depth with
  *    ANALYSIS_REVIEW.lines lines (the table is kept from position to position), then the proof search (forced Kings
  *    within ANALYSIS_REVIEW.proofMaxN moves, under a node budget). Each position gives a small plain record
  *    (analysisReviewPosition).
@@ -71,10 +71,8 @@ export class AnalysisReviewJob {
     this.positionMs = o.positionMs || ANALYSIS_REVIEW.positionMs.desktop;
     this.table = o.table || new Map();
     this.results = [];
-    this.i = 0; // the position being reviewed
-    this.cur = null; // {search, proof, elapsed}
+    this.i = 0; // the next position to review
     this.elapsed = 0;
-    this.proofRate = 200; // positions per millisecond, measured as it goes
     this.done = states.length === 0;
   }
 
@@ -83,47 +81,32 @@ export class AnalysisReviewJob {
   }
 
   /**
-   * Works for about `sliceMs` (at least one step). Returns the records of the positions finished in this slice
-   * ([{i, pos}]), in order.
+   * Reviews whole positions until `sliceMs` have passed (at least one). Each position is searched and proved in one
+   * piece, never interrupted by the slice (a depth-5 search takes about 0.1-0.2 s), so the result does not depend on
+   * the timing: with the same table the same game always gives the same marks, on every device. Returns the records
+   * of the positions finished in this call ([{i, pos}]), in order.
    */
   run(now, sliceMs = 50) {
     const out = [];
     const t0 = now();
-    while (!this.done && now() - t0 < sliceMs) {
+    do {
       const st = this.states[this.i];
       if (st.result || st.config.mode !== 'basic') {
         this.finish(out, analysisReviewPosition(st, null, null, this.proofMaxN));
         continue;
       }
-      if (!this.cur) {
-        if (this.table.size > this.ttMax) this.table.clear();
-        this.cur = {
-          search: new AnalysisSearch(st, { lines: this.lines, ttMax: this.ttMax, table: this.table }),
-          proof: new AnalysisProof(st, { maxN: this.proofMaxN, maxNodes: this.proofNodes, tableMax: Math.max(this.proofNodes, 50000) }),
-          elapsed: 0,
-        };
-      }
-      const c = this.cur;
-      const s0 = now();
-      const left = Math.max(1, sliceMs - (s0 - t0));
-      if (!c.search.done && c.search.depth < this.depth) c.search.step(now, s0 + left, this.depth);
-      else if (!c.proof.done) {
-        const p0 = now();
-        const n0 = c.proof.nodes;
-        c.proof.step(Math.max(500, Math.round(this.proofRate * left)));
-        const dt = now() - p0;
-        if (dt > 0 && c.proof.nodes > n0) this.proofRate = Math.max(5, Math.min(5000, (c.proof.nodes - n0) / dt));
-      }
-      c.elapsed += now() - s0;
-      const searched = c.search.done || c.search.depth >= this.depth;
-      if (searched && c.proof.done) this.finish(out, analysisReviewPosition(st, c.search, c.proof, this.proofMaxN));
-      else if (c.elapsed >= this.positionMs) {
-        // the safety limit: what is finished counts (a search short of the review depth gives no estimate)
-        const pos = analysisReviewPosition(st, searched ? c.search : null, c.proof.done ? c.proof : null, this.proofMaxN);
-        pos.limit = true;
-        this.finish(out, pos);
-      }
-    }
+      if (this.table.size > this.ttMax) this.table.clear();
+      const p0 = now();
+      const search = new AnalysisSearch(st, { lines: this.lines, ttMax: this.ttMax, table: this.table });
+      // the safety limit is the only deadline: past it the search stops short of the review depth
+      search.step(now, p0 + this.positionMs, this.depth);
+      const searched = search.done || search.depth >= this.depth;
+      const proof = new AnalysisProof(st, { maxN: this.proofMaxN, maxNodes: this.proofNodes, tableMax: Math.max(this.proofNodes, 50000) });
+      proof.step(this.proofNodes);
+      const pos = analysisReviewPosition(st, searched ? search : null, proof, this.proofMaxN);
+      if (!searched) pos.limit = true;
+      this.finish(out, pos);
+    } while (!this.done && now() - t0 < sliceMs);
     this.elapsed += now() - t0;
     return out;
   }
@@ -131,7 +114,6 @@ export class AnalysisReviewJob {
   finish(out, pos) {
     this.results.push(pos);
     out.push({ i: this.i, pos });
-    this.cur = null;
     this.i++;
     if (this.i >= this.states.length) this.done = true;
   }

@@ -1642,7 +1642,7 @@ function renderReview() {
       `<span class="rvprog" role="progressbar" aria-valuemin="0" aria-valuemax="${r.total}" aria-valuenow="${r.got}" aria-label="${escapeAttr(t('rv.progress', { done: r.got, total: r.total }))}"><i style="width:${pct}%"></i></span>` +
       `<span class="rvpct muted small">${escapeAttr(t('rv.progress', { done: r.got, total: r.total }))}</span>` +
       `<button type="button" id="rv-cancel" class="rvrun">${t('rv.cancel')}</button>`;
-  } else head = `<span class="rvnote muted small">${t('rv.doneIn', { s: Math.max(1, Math.round(r.ms / 1000)) })}</span>`;
+  } else head = analysisReviewSummary(r);
   head += `<button type="button" id="rv-help" class="rvicon rvhelp" aria-expanded="${analysisReviewLegend}" title="${escapeAttr(t('rv.legend'))}" aria-label="${escapeAttr(t('rv.legend'))}">?</button>`;
   let html = `<div class="rvhead">${head}</div>`;
   if (!r) html += `<div class="rvbody"><p class="rvintro muted small">${t('rv.intro')} ${t('rv.privacy')}</p></div>`;
@@ -1657,8 +1657,8 @@ function renderReview() {
     html +=
       `<div class="rvbody">${analysisReviewGraph()}` +
       `<p class="rvmark" id="rv-mark">${line}</p>` +
-      `<div class="rvacts"><button type="button" id="rv-better" class="rvrun rvact"${mark && mark.better ? '' : ' disabled'}>${t('rv.better')}</button>` +
-      `<button type="button" id="rv-line" class="rvrun rvact"${mark && mark.line && mark.line.length ? '' : ' disabled'}>${t('rv.line')}</button></div></div>`;
+      `<div class="rvacts">${analysisReviewJump(-1)}<button type="button" id="rv-better" class="rvrun rvact"${mark && mark.better ? '' : ' disabled'}>${t('rv.better')}</button>` +
+      `<button type="button" id="rv-line" class="rvrun rvact"${mark && mark.line && mark.line.length ? '' : ' disabled'}>${t('rv.line')}</button>${analysisReviewJump(1)}</div></div>`;
   }
   if (analysisReviewLegend) html += analysisReviewLegendHtml();
   panel.innerHTML = html;
@@ -1698,6 +1698,40 @@ function analysisReviewGraph() {
       `title="${escapeAttr(words)}" aria-label="${escapeAttr(words)}" data-rvtip="${escapeAttr(words)}">${analysisReviewSymbol(m)}</button>`;
   }
   return `<div class="rvgraph" id="rv-graph" role="group" aria-label="${escapeAttr(t('rv.graphAria'))}">${svg}${marks}<span class="rvgtip" id="rv-gtip" hidden></span></div>`;
+}
+
+/** The summary: for each side the number of each mark (symbol and number; the words in the title and label). */
+function analysisReviewSummary(r) {
+  const kinds = [
+    ['inaccuracy', 'inaccuracy'],
+    ['mistake', 'mistake'],
+    ['blunder', 'blunder'],
+    ['king', 'allowed'],
+  ];
+  const side = (c) =>
+    `<span class="rvside" role="group" aria-label="${escapeAttr(t('rv.sumSide.' + c))}">${moverDisc(c)}` +
+    kinds
+      .map(([k, kind]) => {
+        const words = `${t('rv.sumSide.' + c)}: ${t('rv.kind.' + k)} ${r.counts[c][k]}`;
+        return `<span class="rvcount${r.counts[c][k] ? '' : ' zero'}" title="${escapeAttr(words)}" aria-label="${escapeAttr(words)}" data-rvtip="${escapeAttr(words)}">${analysisReviewSymbol({ kind })}<b>${r.counts[c][k]}</b></span>`;
+      })
+      .join('') +
+    '</span>';
+  return `<span class="rvsum" id="rv-sum" title="${escapeAttr(t('rv.doneIn', { s: Math.max(1, Math.round(r.ms / 1000)) }))}">${side('r')}${side('w')}</span>`;
+}
+
+/** The game line's position of the move shown (a variation counts as the game move it branches from). */
+function analysisReviewAt() {
+  const tree = session.tree;
+  return tree.depth(tree.gameLineAncestor(tree.current));
+}
+
+/** "Previous mistake" (dir -1) / "Next mistake" (+1): to the marked move before or after the move shown. */
+function analysisReviewJump(dir) {
+  const target = analysisReview ? analysisReviewStep(analysisReview.marks, analysisReviewAt(), dir) : null;
+  const label = t(dir < 0 ? 'rv.prev' : 'rv.next');
+  const icon = dir < 0 ? '<path d="M11 2v12L3 8z"/>' : '<path d="M5 2v12l8-6z"/>';
+  return `<button type="button" class="rvicon rvjump" id="${dir < 0 ? 'rv-prev' : 'rv-next'}" data-ply="${target === null ? '' : target}" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}"${target === null ? ' disabled' : ''}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${icon}</svg></button>`;
 }
 
 /** The game-line position under a pointer on the graph (0 = the start), or null. */
@@ -1818,7 +1852,9 @@ function analysisReviewLegendHtml() {
     row('blunder', t('rv.leg.more', { a: th.blunder })) +
     row('allowed', t('rv.leg.allowed')) +
     row('missed', t('rv.leg.missed')) +
-    `</ul><p class="muted small">${t('rv.leg.note', { n: ANALYSIS_REVIEW.proofMaxN })}</p></div>`
+    `</ul><p class="muted small">${t('rv.leg.note', { n: ANALYSIS_REVIEW.proofMaxN })}` +
+    (analysisReview && analysisReview.status === 'done' ? ` ${t('rv.doneIn', { s: Math.max(1, Math.round(analysisReview.ms / 1000)) })}.` : '') +
+    `</p></div>`
   );
 }
 
@@ -1866,6 +1902,7 @@ function onReviewClick(e) {
   }
   if (b.id === 'rv-run') analysisReviewStart();
   else if (b.id === 'rv-cancel') analysisReviewCancel();
+  else if (b.classList.contains('rvjump') && b.dataset.ply) session.gotoNode(session.tree.gameLine[Number(b.dataset.ply)]);
   else if (b.id === 'rv-better') analysisReviewShowBetter();
   else if (b.id === 'rv-line') analysisReviewShowLine();
   else if (b.id === 'rv-help' || b.id === 'rv-legclose') {
