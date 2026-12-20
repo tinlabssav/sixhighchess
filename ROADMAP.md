@@ -211,3 +211,12 @@ Notes on milestones 15 and 16 (analysis board, ANALYSIS.md):
 - Stage 3 (next): a review pass over a finished game with the same proof search, marking moves that allowed a forced
   King or missed one.
 
+
+Classic recalibration and estimate refit (December 2026, CALIBRATION.md "Round 7", ANALYSIS.md "Calibration"):
+- Data: the 120,000 checked Classic self-play games on `data/selfplay-cloud-1` (current weights). The fitted weights
+  have converged by 10,000 games; more self-play of the same kind is not worth generating for the weights.
+- No default weight changed: the converged fit loses clearly at Medium and Easy and is level at Hard.
+- The analysis estimate uses a refitted curve, k = 0.0091 (was 0.0136; depth 5, games between equal bots, one curve for
+  all phases): the page's percentages are less confident than before.
+- Suggested for the game review (stage 3, to confirm): Blunder 35, Mistake 25, Inaccuracy 15 percentage points, and
+  proved forced Kings as their own mark (ANALYSIS.md, "Game review thresholds").
