@@ -122,6 +122,10 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .selring { fill: rgba(240, 180, 41, 0.18); stroke: #f0b429; stroke-width: 4; pointer-events: none; }
 .tgt { fill: rgba(70, 199, 154, 0.2); stroke: #2fb487; stroke-width: 3.5; pointer-events: none; }
 .tgt.king { fill: rgba(240, 180, 41, 0.24); stroke: #f0b429; }
+.kotgt { pointer-events: none; }
+.kotgt rect { fill: rgba(0, 0, 0, 0.12); stroke: #e5484d; stroke-width: 3; stroke-dasharray: 9 6; }
+.kotgt circle { fill: rgba(20, 10, 10, 0.75); stroke: #e5484d; stroke-width: 3.5; }
+.kotgt path { stroke: #e5484d; stroke-width: 3.5; stroke-linecap: round; }
 .shadow { fill: rgba(0, 0, 0, 0.5); pointer-events: none; }
 .disk.sel { filter: drop-shadow(0 0 7px rgba(255, 200, 60, 0.95)) drop-shadow(0 0 2px #ffd36a); animation: lift 0.2s ease-out; }
 @keyframes lift { from { transform: translateY(16px); } to { transform: none; } }
@@ -262,6 +266,12 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .mv.cur.by-r { box-shadow: inset 3px 0 0 var(--red); }
 .mv.cur.by-w { box-shadow: inset 3px 0 0 var(--white); }
 .mrow .mv { display: flex; align-items: center; }
+/* puzzles: the opponent's last move heads the list, labelled; the puzzle's moves follow, numbered as in the game */
+.pzlastrow { display: grid; grid-template-columns: 1fr auto; align-items: stretch; min-height: 28px; border-bottom: 1px solid var(--line); }
+.pzlastlbl { display: flex; align-items: center; padding: 0 10px; color: var(--muted); font: 500 12.5px var(--body); }
+.pzlastrow .mv { display: flex; align-items: center; }
+.pzlastn { color: #8f8f8f; margin-right: 8px; }
+.mrow .mgap { display: flex; align-items: center; padding: 0 10px; color: #777; }
 .mtoggle .mcur { display: inline-flex; align-items: center; }
 .mtoggle .mcur .mdisc { margin-right: 4px; }
 /* analysis board (ANALYSIS.md): the move tree flows as text; each variation is an indented line in parentheses */
@@ -772,6 +782,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .movespanel.open #moves { display: block; height: auto; flex: 1 1 auto; min-height: 88px; }
   .movespanel.open .mactions { flex: none; justify-content: space-around; border-left: 0; border-top: 1px solid var(--line); }
   .mrow { height: 44px; }
+  .pzlastrow { min-height: 44px; }
+  .pzlastlbl { font-size: 14px; }
   .mrow .n { color: #8f8f8f; font-size: 14px; }
   .mv { font-size: 15px; }
 

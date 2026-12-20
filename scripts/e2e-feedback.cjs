@@ -220,6 +220,49 @@ checks.puzzleRetry = async ({ newPage, project, tag, base }) => {
   return 'Correct so far (lasting, count only), Not the right move, Try this move again keeps the right moves, not a first-try solve';
 };
 
+// 4. Puzzles show the opponent's last move as the first entry of the move list (labelled, with its colour), and keep it
+// while the puzzle goes on; nothing earlier of the game. A destination forbidden only by Ko gets its own marker and a
+// note when tapped (tester's puzzle 385e999b8c: Red's last move 1d3-c1 (the player has White), so 1c1-d3 is forbidden; 2c1-d3 is not).
+checks.koNote = async ({ newPage, project, tag, base }) => {
+  const page = await newPage();
+  const press = presser(page, project);
+  await page.goto(`${base}/#puzzle/385e999b8c`);
+  await page.waitForSelector('.app.puzzle');
+  const entries = () => page.$$eval('#moves .mv', (els) => els.map((e) => `${e.className.match(/by-[rw]/)[0]}${e.classList.contains('pzlast') ? '*' : ''} ${e.textContent.replace(/^\d+[.\u2026]/, '')}`));
+  assert.deepEqual(await entries(), ['by-r* 1d3-c1'], `${tag}: move list at the start ${await entries()}`);
+  assert.equal(await page.textContent('.pzlastlbl'), "Opponent's last move");
+  if (project.touch) {
+    assert.match(await page.textContent('#mcur'), /1d3-c1/, `${tag}: the Moves strip at the start`);
+  }
+  // the one disk back to d3 is forbidden only by Ko: a marker, and a note when tapped
+  await press('.cell[data-sq="c1"] rect.sq', { position: { x: 12, y: 8 } });
+  await page.keyboard.press('1');
+  assert.equal(await page.$$eval('.cell[data-sq="d3"] .kotgt', (x) => x.length), 1, `${tag}: no Ko marker on d3`);
+  assert.equal(await page.$$eval('.cell[data-sq="d3"] .tgt', (x) => x.length), 0);
+  await press('.cell[data-sq="d3"] rect.sq', { position: { x: 12, y: 8 } });
+  assert.match(await page.textContent('#notice'), /Ko rule forbids/, `${tag}: no note for the Ko move`);
+  assert.deepEqual(await entries(), ['by-r* 1d3-c1'], `${tag}: the Ko move was played`);
+  // two disks may go: no Ko marker there; the solution keeps the opponent's move in the list
+  await page.keyboard.press('2');
+  assert.equal(await page.$$eval('.kotgt', (x) => x.length), 0, `${tag}: Ko marker for two disks`);
+  await press('.cell[data-sq="d3"] rect.sq', { position: { x: 12, y: 8 } });
+  await page.waitForSelector('#banner:not([hidden]) .bcard');
+  const after = await entries();
+  assert.deepEqual(after.slice(0, 2), ['by-r* 1d3-c1', 'by-w 2c1-d3'], `${tag}: move list after the move ${after}`);
+  // the same note in a game: a local game where Red could undo White's last move
+  await page.goto(`${base}/`);
+  await press('[data-home="local"]');
+  if (await page.isVisible('#btn-start')) await press('#btn-start');
+  // found with the engine: after these moves Red may not take one disk from b3 back to b5 (Ko)
+  for (const m of ['+b1', '+b3', '+b5', '+b4', 'b4-b5', '1b5-b3']) await playMove(page, project, m);
+  await press('.cell[data-sq="b3"] rect.sq', { position: { x: 12, y: 8 } });
+  await page.keyboard.press('1');
+  assert.equal(await page.$$eval('.cell[data-sq="b5"] .kotgt', (x) => x.length), 1, `${tag}: no Ko marker in a local game`);
+  await press('.cell[data-sq="b5"] rect.sq', { position: { x: 12, y: 8 } });
+  assert.match(await page.textContent('#notice'), /Ko rule forbids/, `${tag}: no note in a local game`);
+  return "opponent's last move first in the list (and the strip), kept after moves; Ko-only destinations marked, a note on tap, in puzzles and games";
+};
+
 const ONLINE_CHECKS = new Set(['resultOnline']);
 
 // 1 (online). Two players, a real local server, real time: after the King neither player gets the card at once, both

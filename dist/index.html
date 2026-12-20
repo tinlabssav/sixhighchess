@@ -139,6 +139,10 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .selring { fill: rgba(240, 180, 41, 0.18); stroke: #f0b429; stroke-width: 4; pointer-events: none; }
 .tgt { fill: rgba(70, 199, 154, 0.2); stroke: #2fb487; stroke-width: 3.5; pointer-events: none; }
 .tgt.king { fill: rgba(240, 180, 41, 0.24); stroke: #f0b429; }
+.kotgt { pointer-events: none; }
+.kotgt rect { fill: rgba(0, 0, 0, 0.12); stroke: #e5484d; stroke-width: 3; stroke-dasharray: 9 6; }
+.kotgt circle { fill: rgba(20, 10, 10, 0.75); stroke: #e5484d; stroke-width: 3.5; }
+.kotgt path { stroke: #e5484d; stroke-width: 3.5; stroke-linecap: round; }
 .shadow { fill: rgba(0, 0, 0, 0.5); pointer-events: none; }
 .disk.sel { filter: drop-shadow(0 0 7px rgba(255, 200, 60, 0.95)) drop-shadow(0 0 2px #ffd36a); animation: lift 0.2s ease-out; }
 @keyframes lift { from { transform: translateY(16px); } to { transform: none; } }
@@ -279,6 +283,12 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .mv.cur.by-r { box-shadow: inset 3px 0 0 var(--red); }
 .mv.cur.by-w { box-shadow: inset 3px 0 0 var(--white); }
 .mrow .mv { display: flex; align-items: center; }
+/* puzzles: the opponent's last move heads the list, labelled; the puzzle's moves follow, numbered as in the game */
+.pzlastrow { display: grid; grid-template-columns: 1fr auto; align-items: stretch; min-height: 28px; border-bottom: 1px solid var(--line); }
+.pzlastlbl { display: flex; align-items: center; padding: 0 10px; color: var(--muted); font: 500 12.5px var(--body); }
+.pzlastrow .mv { display: flex; align-items: center; }
+.pzlastn { color: #8f8f8f; margin-right: 8px; }
+.mrow .mgap { display: flex; align-items: center; padding: 0 10px; color: #777; }
 .mtoggle .mcur { display: inline-flex; align-items: center; }
 .mtoggle .mcur .mdisc { margin-right: 4px; }
 /* analysis board (ANALYSIS.md): the move tree flows as text; each variation is an indented line in parentheses */
@@ -789,6 +799,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .movespanel.open #moves { display: block; height: auto; flex: 1 1 auto; min-height: 88px; }
   .movespanel.open .mactions { flex: none; justify-content: space-around; border-left: 0; border-top: 1px solid var(--line); }
   .mrow { height: 44px; }
+  .pzlastrow { min-height: 44px; }
+  .pzlastlbl { font-size: 14px; }
   .mrow .n { color: #8f8f8f; font-size: 14px; }
   .mv { font-size: 15px; }
 
@@ -2400,6 +2412,7 @@ const STRINGS = {
     'pz.resultAria': 'Puzzle result',
     'pz.youPlay.r': 'You play Red',
     'pz.youPlay.w': 'You play White',
+    'pz.oppLast': 'Opponent\'s last move',
     'pz.you': 'You',
     'pz.allSolved': 'You have solved every puzzle of this difficulty; they come round again.',
     'pz.loading': 'Loading puzzles…',
@@ -2685,6 +2698,7 @@ const STRINGS = {
     'hover.tower.r': '{sq}: {piece}, {disks}, red on top. Bottom to top: {order}',
     'hover.tower.w': '{sq}: {piece}, {disks}, white on top. Bottom to top: {order}',
     'notice.noMoves': 'No legal moves from {sq} right now.',
+    'ko.blocked': 'Not allowed: the Ko rule forbids going back to the position before your opponent\'s last move.',
     'mv.title.r': 'Red, move {n}',
     'mv.title.w': 'White, move {n}',
     'mv.title.you': 'You, move {n}',
@@ -2963,6 +2977,7 @@ const STRINGS = {
     'pz.resultAria': 'A feladvány eredménye',
     'pz.youPlay.r': 'Te vagy a Piros',
     'pz.youPlay.w': 'Te vagy a Fehér',
+    'pz.oppLast': 'Az ellenfél utolsó lépése',
     'pz.you': 'Te',
     'pz.allSolved': 'Ennek a nehézségnek minden feladványát megoldottad; most elölről jönnek.',
     'pz.loading': 'Feladványok betöltése…',
@@ -3248,6 +3263,7 @@ const STRINGS = {
     'hover.tower.r': '{sq}: {piece}, {disks}, felül piros. Alulról felfelé: {order}',
     'hover.tower.w': '{sq}: {piece}, {disks}, felül fehér. Alulról felfelé: {order}',
     'notice.noMoves': 'A(z) {sq} mezőről most nincs szabályos lépés.',
+    'ko.blocked': 'Nem szabályos: a Ko-szabály tiltja, hogy visszaállítsd az ellenfeled utolsó lépése előtti állást.',
     'mv.title.r': 'Piros, {n}. lépés',
     'mv.title.w': 'Fehér, {n}. lépés',
     'mv.title.you': 'Te, {n}. lépés',
@@ -3526,6 +3542,7 @@ const STRINGS = {
     'pz.resultAria': 'Ergebnis des Rätsels',
     'pz.youPlay.r': 'Du spielst Rot',
     'pz.youPlay.w': 'Du spielst Weiß',
+    'pz.oppLast': 'Letzter Zug des Gegners',
     'pz.you': 'Du',
     'pz.allSolved': 'Du hast alle Rätsel dieser Schwierigkeit gelöst; sie kommen jetzt von vorn.',
     'pz.loading': 'Rätsel werden geladen …',
@@ -3811,6 +3828,7 @@ const STRINGS = {
     'hover.tower.r': '{sq}: {piece}, {disks}, oben Rot. Von unten nach oben: {order}',
     'hover.tower.w': '{sq}: {piece}, {disks}, oben Weiß. Von unten nach oben: {order}',
     'notice.noMoves': 'Von {sq} aus ist gerade kein Zug möglich.',
+    'ko.blocked': 'Nicht erlaubt: Die Ko-Regel verbietet, zur Stellung vor dem letzten Zug des Gegners zurückzukehren.',
     'mv.title.r': 'Rot, Zug {n}',
     'mv.title.w': 'Weiß, Zug {n}',
     'mv.title.you': 'Du, Zug {n}',
@@ -4089,6 +4107,7 @@ const STRINGS = {
     'pz.resultAria': 'Résultat du problème',
     'pz.youPlay.r': 'Vous jouez Rouge',
     'pz.youPlay.w': 'Vous jouez Blanc',
+    'pz.oppLast': 'Dernier coup de l\'adversaire',
     'pz.you': 'Vous',
     'pz.allSolved': 'Vous avez résolu tous les problèmes de cette difficulté ; ils recommencent.',
     'pz.loading': 'Chargement des problèmes…',
@@ -4374,6 +4393,7 @@ const STRINGS = {
     'hover.tower.r': '{sq} : {piece}, {disks}, rouge au sommet. De bas en haut : {order}',
     'hover.tower.w': '{sq} : {piece}, {disks}, blanc au sommet. De bas en haut : {order}',
     'notice.noMoves': 'Aucun coup possible depuis {sq} pour le moment.',
+    'ko.blocked': 'Interdit : la règle du ko interdit de revenir à la position d\'avant le dernier coup de l\'adversaire.',
     'mv.title.r': 'Rouge, coup {n}',
     'mv.title.w': 'Blanc, coup {n}',
     'mv.title.you': 'Vous, coup {n}',
@@ -4652,6 +4672,7 @@ const STRINGS = {
     'pz.resultAria': 'Результат задачи',
     'pz.youPlay.r': 'Вы играете за красных',
     'pz.youPlay.w': 'Вы играете за белых',
+    'pz.oppLast': 'Последний ход соперника',
     'pz.you': 'Вы',
     'pz.allSolved': 'Вы решили все задачи этой сложности; они пойдут по второму кругу.',
     'pz.loading': 'Загрузка задач…',
@@ -4937,6 +4958,7 @@ const STRINGS = {
     'hover.tower.r': '{sq}: {piece}, {disks}, сверху красный. Снизу вверх: {order}',
     'hover.tower.w': '{sq}: {piece}, {disks}, сверху белый. Снизу вверх: {order}',
     'notice.noMoves': 'С поля {sq} сейчас нет допустимых ходов.',
+    'ko.blocked': 'Нельзя: правило ко запрещает возвращаться к позиции перед последним ходом соперника.',
     'mv.title.r': 'Красные, ход {n}',
     'mv.title.w': 'Белые, ход {n}',
     'mv.title.you': 'Вы, ход {n}',
@@ -5215,6 +5237,7 @@ const STRINGS = {
     'pz.resultAria': 'Resultado del problema',
     'pz.youPlay.r': 'Juegas con las rojas',
     'pz.youPlay.w': 'Juegas con las blancas',
+    'pz.oppLast': 'Última jugada del rival',
     'pz.you': 'Tú',
     'pz.allSolved': 'Has resuelto todos los problemas de esta dificultad; vuelven a empezar.',
     'pz.loading': 'Cargando problemas…',
@@ -5500,6 +5523,7 @@ const STRINGS = {
     'hover.tower.r': '{sq}: {piece}, {disks}, rojo arriba. De abajo arriba: {order}',
     'hover.tower.w': '{sq}: {piece}, {disks}, blanco arriba. De abajo arriba: {order}',
     'notice.noMoves': 'Ahora mismo no hay jugadas legales desde {sq}.',
+    'ko.blocked': 'No permitido: la regla del ko prohíbe volver a la posición anterior a la última jugada del rival.',
     'mv.title.r': 'Rojas, jugada {n}',
     'mv.title.w': 'Blancas, jugada {n}',
     'mv.title.you': 'Tú, jugada {n}',
@@ -12046,6 +12070,7 @@ let session = null;
 let selection = null; // { from: 'c3', count: 2 } - the top `count` disks of the tower on `from`
 let legalNow = [];
 let targetInfo = new Map(); // destination square -> { move, king, top }
+let koTargets = new Set(); // destinations of the selection that only the Ko rule forbids (shown, refused with a note)
 let pulsePly = -1;
 let dismissedBannerPly = -1;
 let hoverSquare = null;
@@ -14859,14 +14884,17 @@ function renderMovesSheet() {
   const btn = byId('moves-toggle');
   btn.setAttribute('aria-expanded', String(open));
   const i = session && session.state ? session.index : 0;
-  const m = i > 0 && session.moves[i - 1];
+  // a puzzle's moves are numbered as in its game; at its start the strip shows the opponent's last move
+  const base = puzzleView && session.state ? session.states[0].plies : 0;
+  const m = i > 0 ? session.moves[i - 1] : session && session.state && !homeView ? puzzleOpponentMove() : null;
+  const ply = base + i;
   // the move shown, with its mover's colour; against the computer the label above it says who: "You" or "Computer"
   const who = m && moverWho(m.player);
   btn.querySelector('.mlabel').textContent = who ? t('mv.' + who) : t('btn.moves');
   btn.classList.toggle('by-r', Boolean(m) && m.player === 'r');
   btn.classList.toggle('by-w', Boolean(m) && m.player === 'w');
-  byId('mcur').innerHTML = m ? `${moverDisc(m.player)}${Math.ceil(i / 2)}. ${escapeAttr(showNotation(m.notation))}` : '';
-  btn.setAttribute('aria-label', m ? `${t('btn.moves')}: ${moveTitle(m.player, i)}, ${m.notation}` : t('btn.moves'));
+  byId('mcur').innerHTML = m ? `${moverDisc(m.player)}${Math.ceil(ply / 2)}. ${escapeAttr(showNotation(m.notation))}` : '';
+  btn.setAttribute('aria-label', m ? `${t('btn.moves')}: ${moveTitle(m.player, ply)}, ${m.notation}` : t('btn.moves'));
 }
 
 function setMovesSheet(open) {
@@ -15029,6 +15057,7 @@ function computeDerived() {
   const n = st.config.size;
   legalNow = session.legalMoves();
   targetInfo = new Map();
+  koTargets = new Set();
   if (!selection) return;
   const fromStack = st.cells[squareIndex(selection.from, n)];
   const top = fromStack[fromStack.length - 1];
@@ -15037,6 +15066,27 @@ function computeDerived() {
     const king = st.cells[squareIndex(m.to, n)].length + m.count >= KING_HEIGHT;
     targetInfo.set(m.to, { move: m, king, top });
   }
+  for (const sq of koBlocked(st, selection.from, selection.count)) if (!targetInfo.has(sq)) koTargets.add(sq);
+}
+
+/**
+ * Destinations of the top `count` disks on `from` that only the Ko rule forbids: the moves that would be legal without
+ * the Ko information, compared with the legal ones. For the page only (a marker and a note); the rules are unchanged.
+ */
+function koBlocked(st, from, count) {
+  const out = [];
+  if (!session.canMove(st.turn) || !st.prevKey) return out;
+  const legal = new Set(legalNow.filter((m) => m.type === 'move' && m.from === from && m.count === count).map((m) => m.to));
+  for (const m of legalMoves({ ...st, prevKey: null })) {
+    if (m.type === 'move' && m.from === from && m.count === count && !legal.has(m.to)) out.push(m.to);
+  }
+  return out;
+}
+
+/** True when some disks of the tower on `sq` could move but for the Ko rule. */
+function koOnlyTower(st, sq) {
+  if (!session.canMove(st.turn) || !st.prevKey) return false;
+  return legalMoves({ ...st, prevKey: null }).some((m) => m.type === 'move' && m.from === sq);
 }
 
 function stackSvg(stack, cx, baseCy, liftFrom) {
@@ -15145,6 +15195,12 @@ function renderBoard() {
         svg += `<g class="ghost"><path d="M${x + CELL / 2 - 34} ${y + CELL - 30}v10a34 12 0 0 0 68 0v-10z" fill="${c.side}" stroke="${c.edge}"/><ellipse cx="${x + CELL / 2}" cy="${y + CELL - 30}" rx="34" ry="12" fill="${c.top}" stroke="${c.edge}"/></g>`;
       }
 
+      if (koTargets.has(sq)) {
+        // only the Ko rule forbids this destination: a dashed frame and a "no entry" sign (a tap tells why)
+        svg +=
+          `<g class="kotgt"><rect x="${x + 4}" y="${y + 4}" width="${CELL - 8}" height="${CELL - 8}" rx="1"/>` +
+          `<circle cx="${x + CELL / 2}" cy="${y + 22}" r="13"/><path d="M${x + CELL / 2 - 9} ${y + 31}L${x + CELL / 2 + 9} ${y + 13}"/></g>`;
+      }
       if (tgt) {
         svg += `<rect class="tgt${tgt.king ? ' king' : ''}" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
         if (tgt.king) {
@@ -15354,6 +15410,7 @@ function renderStatus() {
 
 function renderMoves() {
   if (analysisView) return renderAnalysisMoves();
+  if (puzzleView) return renderPuzzleMoves();
   const el = byId('moves');
   const moves = session.moves;
   const cell = (i) => {
@@ -15367,6 +15424,54 @@ function renderMoves() {
   el.innerHTML = html;
   if (session.index !== lastShownIndex) {
     lastShownIndex = session.index;
+    const cur = el.querySelector('.cur');
+    if (!cur) el.scrollTop = 0;
+    else if (cur.offsetTop < el.scrollTop) el.scrollTop = cur.offsetTop;
+    else if (cur.offsetTop + cur.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = cur.offsetTop + cur.offsetHeight - el.clientHeight;
+  }
+}
+
+/** The opponent's move that led to the puzzle position (none while the opening animation shows the earlier position). */
+const puzzleOpponentMove = () => (puzzleView && session.intro !== 'before' ? session.states[0].last || null : null);
+
+/**
+ * The puzzle's move list: first the opponent's last move, labelled ("Opponent's last move"; selecting it shows the
+ * puzzle position), then the moves played in the puzzle, numbered as in the game. Nothing earlier of the source game.
+ */
+function renderPuzzleMoves() {
+  const el = byId('moves');
+  const s = session;
+  const start = s.states[0];
+  const opp = puzzleOpponentMove();
+  const moves = s.moves;
+  const cell = (i) => {
+    const m = moves[i];
+    const ply = start.plies + i + 1;
+    const title = escapeAttr(moveTitle(m.player, ply));
+    return `<button type="button" class="mv by-${m.player}${s.index === i + 1 ? ' cur' : ''}" data-i="${i + 1}" title="${title}" aria-label="${title}: ${escapeAttr(m.notation)}">${moverDisc(m.player)}${showNotation(m.notation)}</button>`;
+  };
+  let html = '';
+  if (opp) {
+    const label = t('pz.oppLast');
+    html +=
+      `<div class="pzlastrow"><span class="pzlastlbl">${label}</span>` +
+      `<button type="button" class="mv pzlast by-${opp.player}${s.index === 0 ? ' cur' : ''}" data-i="0" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}: ${escapeAttr(opp.notation)}">` +
+      `<span class="pzlastn">${Math.ceil(start.plies / 2)}${start.plies % 2 ? '.' : '\u2026'}</span>${moverDisc(opp.player)}${showNotation(opp.notation)}</button></div>`;
+  }
+  for (let i = 0; i < moves.length; ) {
+    const ply = start.plies + i + 1;
+    const n = Math.ceil(ply / 2);
+    if (ply % 2 === 0) {
+      html += `<div class="mrow"><span class="n">${n}</span><span class="mgap">\u2026</span>${cell(i)}</div>`; // the second move of a pair
+      i += 1;
+    } else {
+      html += `<div class="mrow"><span class="n">${n}</span>${cell(i)}${i + 1 < moves.length ? cell(i + 1) : '<span></span>'}</div>`;
+      i += 2;
+    }
+  }
+  el.innerHTML = html;
+  if (s.index !== lastShownIndex) {
+    lastShownIndex = s.index;
     const cur = el.querySelector('.cur');
     if (!cur) el.scrollTop = 0;
     else if (cur.offsetTop < el.scrollTop) el.scrollTop = cur.offsetTop;
@@ -15709,6 +15814,7 @@ function towerText(sq, stack) {
 
 function hintFor(sq) {
   const st = session.state;
+  if (selection && koTargets.has(sq)) return t('ko.blocked');
   const stack = st.cells[squareIndex(sq, st.config.size)];
   return stack ? towerText(sq, stack) : t('hover.empty', { sq });
 }
@@ -15773,6 +15879,10 @@ function onBoardClick(e) {
     submitMove(targetInfo.get(sq).move);
     return;
   }
+  if (selection && koTargets.has(sq)) {
+    setNotice(t('ko.blocked')); // the selection stays
+    return;
+  }
   if (stack) {
     const h = stack.length;
     const count = level === null ? h : h - level;
@@ -15782,7 +15892,7 @@ function onBoardClick(e) {
       return;
     }
     if (!legalNow.some((m) => m.type === 'move' && m.from === sq)) {
-      setNotice(t('notice.noMoves', { sq }));
+      setNotice(koOnlyTower(st, sq) ? t('ko.blocked') : t('notice.noMoves', { sq }));
       selection = null;
       render();
       return;

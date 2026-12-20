@@ -64,6 +64,13 @@ This replaces the single New game window that the milestone sections below still
   icon (`RESULT_ICONS`: a cup, a down arrow, an equals sign), so the words, the icon and the colour all differ. Local
   games on one screen, spectators, replays and the analysis board keep "Red wins"; aborted and abandoned games keep
   their own words.
+- Puzzle move list: `renderPuzzleMoves()` (src/ui.js) puts `states[0].last` (the opponent's last move) first, as
+  `.mv.pzlast` with the label `pz.oppLast` and `data-i="0"`, then the puzzle's moves with their game move numbers;
+  `renderMovesSheet` shows it at index 0 on phones.
+- Ko note: `koBlocked(state, from, count)` compares `legalNow` with `legalMoves({...state, prevKey: null})` (UI only; the
+  engine is unchanged), `computeDerived` keeps the result in `koTargets`, `renderBoard` draws `.kotgt`, and a click on
+  one keeps the selection and shows `ko.blocked`; a tower whose only moves are Ko-blocked gets the same note instead of
+  "No legal moves". Every game mode (the session decides whether a move is possible).
 
 ## Hosting (milestone 1: hello world on Cloudflare)
 - `wrangler.jsonc`: one Worker, `turrifex`. Everything in `dist/` is served as static files (`/` is the game,

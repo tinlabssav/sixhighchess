@@ -125,7 +125,9 @@ solved), **Skip** and **Next** go on. After a wrong move the opponent's best ans
 good answer", which does not give the goal away); **Try this move again** (or Enter) goes back to just before that
 move, keeping your right moves, and **Restart puzzle** starts it again (a puzzle solved after a wrong move is not
 "solved at the first try"). A line in the puzzle panel says "Correct so far" while you are on the right track, and
-"Not the right move" after a mistake. A move that also wins, only more slowly, is told so.
+"Not the right move" after a mistake. A move that also wins, only more slowly, is told so. The move list starts with the opponent's last move.
+A square you may not move to only because of the Ko rule is marked with a dashed red frame and a "no entry" sign, and
+tapping it says why (in games too).
 Which puzzles you solved, and how many hint steps you used on each (0, 1, 2, or 3 for the solution; the most ever
 used), stays in your browser; **Reset progress** forgets it.
 A puzzle has its own address (`#puzzle/<id>`). The offline file carries the easiest puzzles; the site loads all of
@@ -280,7 +282,7 @@ To try it on your phone:
   colours, the engine panel not moving the board or the step buttons. `ENGINES=firefox`, `PROJECTS=phone` or `ONLY=home,sheet` run a part.
 - Tester feedback checks (December 2026): `node build.mjs` and `npm run test:e2e:feedback` (serves `dist/` itself; the
   same `ENGINES`, `PROJECTS` and `ONLY` options). The pause before the result (against the computer, with a stand-in
-  computer and Playwright's fake clock), "You won" / "You lost", "Try this move again" and the puzzle status line. With `npm run dev:e2e` running, `ONLINE=http://localhost:8787 npm run
+  computer and Playwright's fake clock), "You won" / "You lost", "Try this move again" and the puzzle status line, the opponent's last move in the puzzle move list, the Ko note. With `npm run dev:e2e` running, `ONLINE=http://localhost:8787 npm run
   test:e2e:feedback` adds the online checks.
 
 ## Using the engine

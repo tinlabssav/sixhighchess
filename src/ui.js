@@ -57,6 +57,7 @@ let session = null;
 let selection = null; // { from: 'c3', count: 2 } - the top `count` disks of the tower on `from`
 let legalNow = [];
 let targetInfo = new Map(); // destination square -> { move, king, top }
+let koTargets = new Set(); // destinations of the selection that only the Ko rule forbids (shown, refused with a note)
 let pulsePly = -1;
 let dismissedBannerPly = -1;
 let hoverSquare = null;
@@ -2870,14 +2871,17 @@ function renderMovesSheet() {
   const btn = byId('moves-toggle');
   btn.setAttribute('aria-expanded', String(open));
   const i = session && session.state ? session.index : 0;
-  const m = i > 0 && session.moves[i - 1];
+  // a puzzle's moves are numbered as in its game; at its start the strip shows the opponent's last move
+  const base = puzzleView && session.state ? session.states[0].plies : 0;
+  const m = i > 0 ? session.moves[i - 1] : session && session.state && !homeView ? puzzleOpponentMove() : null;
+  const ply = base + i;
   // the move shown, with its mover's colour; against the computer the label above it says who: "You" or "Computer"
   const who = m && moverWho(m.player);
   btn.querySelector('.mlabel').textContent = who ? t('mv.' + who) : t('btn.moves');
   btn.classList.toggle('by-r', Boolean(m) && m.player === 'r');
   btn.classList.toggle('by-w', Boolean(m) && m.player === 'w');
-  byId('mcur').innerHTML = m ? `${moverDisc(m.player)}${Math.ceil(i / 2)}. ${escapeAttr(showNotation(m.notation))}` : '';
-  btn.setAttribute('aria-label', m ? `${t('btn.moves')}: ${moveTitle(m.player, i)}, ${m.notation}` : t('btn.moves'));
+  byId('mcur').innerHTML = m ? `${moverDisc(m.player)}${Math.ceil(ply / 2)}. ${escapeAttr(showNotation(m.notation))}` : '';
+  btn.setAttribute('aria-label', m ? `${t('btn.moves')}: ${moveTitle(m.player, ply)}, ${m.notation}` : t('btn.moves'));
 }
 
 function setMovesSheet(open) {
@@ -3040,6 +3044,7 @@ function computeDerived() {
   const n = st.config.size;
   legalNow = session.legalMoves();
   targetInfo = new Map();
+  koTargets = new Set();
   if (!selection) return;
   const fromStack = st.cells[squareIndex(selection.from, n)];
   const top = fromStack[fromStack.length - 1];
@@ -3048,6 +3053,27 @@ function computeDerived() {
     const king = st.cells[squareIndex(m.to, n)].length + m.count >= KING_HEIGHT;
     targetInfo.set(m.to, { move: m, king, top });
   }
+  for (const sq of koBlocked(st, selection.from, selection.count)) if (!targetInfo.has(sq)) koTargets.add(sq);
+}
+
+/**
+ * Destinations of the top `count` disks on `from` that only the Ko rule forbids: the moves that would be legal without
+ * the Ko information, compared with the legal ones. For the page only (a marker and a note); the rules are unchanged.
+ */
+function koBlocked(st, from, count) {
+  const out = [];
+  if (!session.canMove(st.turn) || !st.prevKey) return out;
+  const legal = new Set(legalNow.filter((m) => m.type === 'move' && m.from === from && m.count === count).map((m) => m.to));
+  for (const m of legalMoves({ ...st, prevKey: null })) {
+    if (m.type === 'move' && m.from === from && m.count === count && !legal.has(m.to)) out.push(m.to);
+  }
+  return out;
+}
+
+/** True when some disks of the tower on `sq` could move but for the Ko rule. */
+function koOnlyTower(st, sq) {
+  if (!session.canMove(st.turn) || !st.prevKey) return false;
+  return legalMoves({ ...st, prevKey: null }).some((m) => m.type === 'move' && m.from === sq);
 }
 
 function stackSvg(stack, cx, baseCy, liftFrom) {
@@ -3156,6 +3182,12 @@ function renderBoard() {
         svg += `<g class="ghost"><path d="M${x + CELL / 2 - 34} ${y + CELL - 30}v10a34 12 0 0 0 68 0v-10z" fill="${c.side}" stroke="${c.edge}"/><ellipse cx="${x + CELL / 2}" cy="${y + CELL - 30}" rx="34" ry="12" fill="${c.top}" stroke="${c.edge}"/></g>`;
       }
 
+      if (koTargets.has(sq)) {
+        // only the Ko rule forbids this destination: a dashed frame and a "no entry" sign (a tap tells why)
+        svg +=
+          `<g class="kotgt"><rect x="${x + 4}" y="${y + 4}" width="${CELL - 8}" height="${CELL - 8}" rx="1"/>` +
+          `<circle cx="${x + CELL / 2}" cy="${y + 22}" r="13"/><path d="M${x + CELL / 2 - 9} ${y + 31}L${x + CELL / 2 + 9} ${y + 13}"/></g>`;
+      }
       if (tgt) {
         svg += `<rect class="tgt${tgt.king ? ' king' : ''}" x="${x + 3}" y="${y + 3}" width="${CELL - 6}" height="${CELL - 6}" rx="1"/>`;
         if (tgt.king) {
@@ -3365,6 +3397,7 @@ function renderStatus() {
 
 function renderMoves() {
   if (analysisView) return renderAnalysisMoves();
+  if (puzzleView) return renderPuzzleMoves();
   const el = byId('moves');
   const moves = session.moves;
   const cell = (i) => {
@@ -3378,6 +3411,54 @@ function renderMoves() {
   el.innerHTML = html;
   if (session.index !== lastShownIndex) {
     lastShownIndex = session.index;
+    const cur = el.querySelector('.cur');
+    if (!cur) el.scrollTop = 0;
+    else if (cur.offsetTop < el.scrollTop) el.scrollTop = cur.offsetTop;
+    else if (cur.offsetTop + cur.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = cur.offsetTop + cur.offsetHeight - el.clientHeight;
+  }
+}
+
+/** The opponent's move that led to the puzzle position (none while the opening animation shows the earlier position). */
+const puzzleOpponentMove = () => (puzzleView && session.intro !== 'before' ? session.states[0].last || null : null);
+
+/**
+ * The puzzle's move list: first the opponent's last move, labelled ("Opponent's last move"; selecting it shows the
+ * puzzle position), then the moves played in the puzzle, numbered as in the game. Nothing earlier of the source game.
+ */
+function renderPuzzleMoves() {
+  const el = byId('moves');
+  const s = session;
+  const start = s.states[0];
+  const opp = puzzleOpponentMove();
+  const moves = s.moves;
+  const cell = (i) => {
+    const m = moves[i];
+    const ply = start.plies + i + 1;
+    const title = escapeAttr(moveTitle(m.player, ply));
+    return `<button type="button" class="mv by-${m.player}${s.index === i + 1 ? ' cur' : ''}" data-i="${i + 1}" title="${title}" aria-label="${title}: ${escapeAttr(m.notation)}">${moverDisc(m.player)}${showNotation(m.notation)}</button>`;
+  };
+  let html = '';
+  if (opp) {
+    const label = t('pz.oppLast');
+    html +=
+      `<div class="pzlastrow"><span class="pzlastlbl">${label}</span>` +
+      `<button type="button" class="mv pzlast by-${opp.player}${s.index === 0 ? ' cur' : ''}" data-i="0" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}: ${escapeAttr(opp.notation)}">` +
+      `<span class="pzlastn">${Math.ceil(start.plies / 2)}${start.plies % 2 ? '.' : '\u2026'}</span>${moverDisc(opp.player)}${showNotation(opp.notation)}</button></div>`;
+  }
+  for (let i = 0; i < moves.length; ) {
+    const ply = start.plies + i + 1;
+    const n = Math.ceil(ply / 2);
+    if (ply % 2 === 0) {
+      html += `<div class="mrow"><span class="n">${n}</span><span class="mgap">\u2026</span>${cell(i)}</div>`; // the second move of a pair
+      i += 1;
+    } else {
+      html += `<div class="mrow"><span class="n">${n}</span>${cell(i)}${i + 1 < moves.length ? cell(i + 1) : '<span></span>'}</div>`;
+      i += 2;
+    }
+  }
+  el.innerHTML = html;
+  if (s.index !== lastShownIndex) {
+    lastShownIndex = s.index;
     const cur = el.querySelector('.cur');
     if (!cur) el.scrollTop = 0;
     else if (cur.offsetTop < el.scrollTop) el.scrollTop = cur.offsetTop;
@@ -3720,6 +3801,7 @@ function towerText(sq, stack) {
 
 function hintFor(sq) {
   const st = session.state;
+  if (selection && koTargets.has(sq)) return t('ko.blocked');
   const stack = st.cells[squareIndex(sq, st.config.size)];
   return stack ? towerText(sq, stack) : t('hover.empty', { sq });
 }
@@ -3784,6 +3866,10 @@ function onBoardClick(e) {
     submitMove(targetInfo.get(sq).move);
     return;
   }
+  if (selection && koTargets.has(sq)) {
+    setNotice(t('ko.blocked')); // the selection stays
+    return;
+  }
   if (stack) {
     const h = stack.length;
     const count = level === null ? h : h - level;
@@ -3793,7 +3879,7 @@ function onBoardClick(e) {
       return;
     }
     if (!legalNow.some((m) => m.type === 'move' && m.from === sq)) {
-      setNotice(t('notice.noMoves', { sq }));
+      setNotice(koOnlyTower(st, sq) ? t('ko.blocked') : t('notice.noMoves', { sq }));
       selection = null;
       render();
       return;

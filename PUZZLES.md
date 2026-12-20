@@ -139,6 +139,15 @@ took the highlighted square for a hint); after the first move the last move is m
 opened" time for the leaderboard starts when input starts.
 At first only whose turn it is is shown ("Red to move"); the goal ("build a King in 2 moves", "find the only move that
 does not lose") appears after the first **Hint**, or once the puzzle is solved or its solution shown. A right move stays and the defender's best reply follows after a short pause; after the last move, "Solved".
+**Move list** (December 2026, second batch): the list starts with the opponent's last move, labelled "Opponent's last
+move", with its colour disk and its move number in the game; selecting it shows the puzzle position. It stays at the
+top while the puzzle goes on, and the puzzle's moves follow, numbered as in the game. Earlier moves of the source game
+are not shown. On phones the Moves strip shows it at the start.
+**Ko note**: a destination that only the Ko rule forbids (for example taking the one disk the opponent just moved
+straight back) gets a dashed red frame with a "no entry" sign, and tapping it says "Not allowed: the Ko rule forbids
+going back to the position before your opponent's last move." The page finds these by comparing the legal moves with
+the moves that would be legal without the Ko information; the rules are unchanged (also in games and on the analysis
+board).
 **Status line** (December 2026, second batch): instead of a message that faded after a few seconds, the puzzle panel
 (on phones the panel under the board) has a line that stays until the next action: "✓ Correct so far" with "Your right
 moves: N" (green) after a right move, "✗ Not the right move" (red) after a wrong one. A mark and words, not colour alone.
