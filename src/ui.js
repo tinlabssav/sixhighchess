@@ -26,6 +26,7 @@ import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
 import { RESULT_DELAY_MS, resultDelayWanted, resultPerspective } from './result-view.js';
 import { watchViewport } from './viewport.js';
+import { towerBadgeMode, towerBadgeInner, towerBadgePiece } from './tower-badge.js';
 import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard } from './puzzle-social.js';
 import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
 
@@ -50,7 +51,7 @@ const DISK = {
 // colour, who can join, level). firstPlayer is for local games only: online, red always moves first.
 // name: the player's name for online games (a guest name such as Guest4821 until one is chosen); nameSeen: the browser
 // has a confirmed name (saved, or the "Your name" window dismissed), so that window does not open again.
-const DEFAULT_SETTINGS = { firstPlayer: 'r', drawOnThreefold: true, language: null, arrowUpMore: false, name: null, nameSeen: false, newGame: null, settingsVersion: SETTINGS_VERSION };
+const DEFAULT_SETTINGS = { firstPlayer: 'r', drawOnThreefold: true, language: null, arrowUpMore: false, name: null, nameSeen: false, newGame: null, towerBadge: 'number', settingsVersion: SETTINGS_VERSION };
 const OVERLAYS = ['newgame', 'namepop', 'leavegame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'report', 'delgame', 'legal', 'leaderboard'];
 const LIFT = 26; // how far selected disks rise above the tower
 
@@ -86,6 +87,8 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const disksText = (n) => t('disks', { n });
 const colourName = (c) => t('color.' + c);
 const pieceLabel = (h) => t('piece.' + pieceName(h));
+/** A tower badge's label: the piece and the number of disks, "Queen, 5 disks" (whichever the badge shows). */
+const badgeLabel = (h) => t('badge.label', { piece: pieceLabel(h).replace(/^./, (c) => c.toLocaleUpperCase(getLanguage())), disks: disksText(h) });
 const showNotation = (n) => n.replace('#', '♚︎');
 const otherColor = (c) => (c === 'r' ? 'w' : 'r');
 /** Translated text for an error code; codes without their own text get a generic one that names the code. */
@@ -122,6 +125,7 @@ function loadSettings() {
   if (s.firstPlayer !== 'r' && s.firstPlayer !== 'w') s.firstPlayer = 'r';
   s.drawOnThreefold = s.drawOnThreefold !== false; // default: three-fold repetition is a draw
   s.arrowUpMore = s.arrowUpMore === true; // default (settings version 2): Up selects fewer disks, Down more
+  s.towerBadge = towerBadgeMode(s); // Settings, Tower badge: 'number' (default) or 'piece' (src/tower-badge.js)
   // each game window's remembered values; the first time, from the old single New game window's settings
   s.newGame = newGameSettings(s);
   s.nameSeen = s.nameSeen === true;
@@ -219,6 +223,7 @@ function writeForms() {
   set('lang', settings.language);
   set('first', settings.firstPlayer);
   set('arrows', settings.arrowUpMore ? 'more' : 'fewer');
+  set('towerBadge', settings.towerBadge);
   byId('threefold').checked = settings.drawOnThreefold;
   byId('playerName').value = settings.name || '';
   byId('nameMsg').textContent = '';
@@ -350,9 +355,13 @@ function applyStaticText() {
 }
 
 function renderRules() {
-  const pieces = ['pawn', 'rook', 'knight', 'bishop', 'queen', 'king'];
-  const rows = pieces
-    .map((p, i) => `<tr><td>${i + 1 === 6 ? '6+' : i + 1}</td><td>${cap(t('piece.' + p))}</td><td>${t('rules.land.' + p)}</td></tr>`)
+  // the heights 1..5 and 6+ with the engine's piece names (src/tower-badge.js) and the badge's chess-piece icon
+  const rows = [1, 2, 3, 4, 5, KING_HEIGHT]
+    .map((h) => {
+      const p = towerBadgePiece(h);
+      const icon = `<svg class="rpiece" viewBox="0 0 20 20" aria-hidden="true">${towerBadgeInner(h, 10, 10, 'piece', { size: 20 })}</svg>`;
+      return `<tr><td>${h === KING_HEIGHT ? `${h}+` : h}</td><td>${icon}${cap(t('piece.' + p))}</td><td>${t('rules.land.' + p)}</td></tr>`;
+    })
     .join('');
   byId('rules-body').innerHTML =
     `<p>${t('rules.goal')}</p><p>${t('rules.turn')}</p>` +
@@ -888,6 +897,7 @@ function openAnalysis(record, { at = null, source = 'imported', prev = null, hid
   analysisReview = null;
   analysisReviewArrow = null;
   analysisReviewLegend = false;
+  analysisReviewSheet = false;
   session.subscribe(() => {
     selection = null;
     render();
@@ -970,6 +980,7 @@ function leaveAnalysis() {
   analysisReview = null;
   analysisReviewArrow = null;
   analysisReviewLegend = false;
+  analysisReviewSheet = false;
 }
 
 /** Back from the analysis board to the finished local or computer game it was opened from. */
@@ -1051,10 +1062,28 @@ function renderAnalysisActions(el) {
     analysisDrawButtons();
 }
 
-/** The Analyze button for the move panel (icon) or the result card (text). */
+/**
+ * May the game on screen be reviewed straight from its result card? A finished Classic game with moves (never a
+ * puzzle: its analysis board starts at the puzzle position), where Analyze is offered and a worker can run.
+ */
+const canReviewCurrent = () =>
+  canAnalyze() && !puzzleView && session.config.mode === 'basic' && session.finalState.plies > 0 && !botNoWorker;
+
+/** "Review game" on the result card: the analysis board, at the start of the game, with the review already running. */
+function reviewCurrent() {
+  if (!canReviewCurrent()) return;
+  analyzeCurrent();
+  if (analysisView) analysisReviewStart();
+}
+
+/** The Analyze button for the move panel (icon) or the result card (text; with Review game next to it where possible). */
 function analyzeButton(where) {
   if (!canAnalyze()) return '';
-  if (where === 'banner') return `<button type="button" id="bn-analyze">${t(puzzleView ? 'an.puzzle' : 'an.analyze')}</button>`;
+  if (where === 'banner')
+    return (
+      `<button type="button" id="bn-analyze">${t(puzzleView ? 'an.puzzle' : 'an.analyze')}</button>` +
+      (canReviewCurrent() ? `<button type="button" id="bn-review">${t('rv.run')}</button>` : '')
+    );
   return `<button type="button" id="btn-analyze" title="${t('an.analyze')}" aria-label="${t('an.analyze')}">${ICON_ANALYZE}</button>`;
 }
 
@@ -1545,10 +1574,25 @@ let analysisReview = null; // {id, status: 'running' | 'done', total, got, posit
 let analysisReviewSeq = 0;
 let analysisReviewArrow = null; // "Show better move": {posKey, move}, drawn in the engine's arrow colour there
 let analysisReviewLegend = false; // the legend ("?") is open
+let analysisReviewSheet = false; // below 1100 px: the review panel is open as a bottom sheet (from the review strip)
+
+/**
+ * Why this analysis board cannot be reviewed (a translation key), or null if it can: Classic only, not opened from a
+ * puzzle (its root is the puzzle position), a game line with moves, a worker available. A live game never gets here:
+ * the analysis board is not reachable during one ("Fair-play rules").
+ */
+function analysisReviewBlock() {
+  if (!analysisView || !session || !session.tree) return 'none';
+  if (analysisFromPuzzle()) return 'rv.na.puzzle';
+  if (session.config.mode !== 'basic') return 'rv.na.classic';
+  if (session.tree.gameLine.length <= 1) return 'rv.na.noMoves';
+  if (botNoWorker) return 'rv.na.noWorker';
+  return null;
+}
 
 /** May this board be reviewed? Classic, a game line with moves, not opened from a puzzle, a worker available. */
 function analysisReviewAllowed() {
-  return Boolean(analysisView && session && session.tree && !analysisFromPuzzle() && session.config.mode === 'basic' && session.tree.gameLine.length > 1 && !botNoWorker);
+  return analysisReviewBlock() === null;
 }
 
 /** "Review game": the positions of the game line go to the worker; the live engine stops until the review is over. */
@@ -1624,18 +1668,32 @@ function analysisReviewMark(nodeId) {
   return m && m.kind ? m : null;
 }
 
-/** Draws the review panel (fixed height: nothing moves when the results arrive). */
+/**
+ * Draws the review panel and the review strip. Fixed rows in both, so nothing moves when the results arrive. From
+ * 1100 px the panel is a column of its own left of the board, there on every analysis board (with the reason when this
+ * one cannot be reviewed), so the board never shifts. Narrower, the strip under the board holds Review game, the
+ * progress and then the counts with Previous / Next mistake, and the panel opens from it as a bottom sheet.
+ */
 function renderReview() {
   const panel = byId('reviewpanel');
-  if (!analysisReviewAllowed()) {
+  if (!analysisView || !session || !session.tree) {
+    analysisReviewSheet = false;
     panel.hidden = true;
     panel.innerHTML = '';
+    panel.classList.remove('open');
+    renderReviewStrip();
     return;
   }
   panel.hidden = false;
-  const r = analysisReview;
+  panel.classList.toggle('open', analysisReviewSheet);
+  const block = analysisReviewBlock();
+  const r = block ? null : analysisReview;
+  const help = block ? '' : `<button type="button" id="rv-help" class="rvicon rvhelp" aria-expanded="${analysisReviewLegend}" title="${escapeAttr(t('rv.legend'))}" aria-label="${escapeAttr(t('rv.legend'))}">?</button>`;
+  const close = `<button type="button" id="rv-close" class="rvicon rvclose" title="${escapeAttr(t('btn.close'))}" aria-label="${escapeAttr(t('btn.close'))}">×</button>`;
+  let html = `<div class="rvtitle"><h2>${t('rv.aria')}</h2>${help}${close}</div>`;
   let head;
-  if (!r) head = `<button type="button" id="rv-run" class="rvrun">${t('rv.run')}</button>`;
+  if (block) head = `<button type="button" id="rv-run" class="rvrun rvgo" disabled aria-describedby="rv-why">${t('rv.run')}</button>`;
+  else if (!r) head = `<button type="button" id="rv-run" class="rvrun rvgo">${t('rv.run')}</button>`;
   else if (r.status === 'running') {
     const pct = Math.round((100 * r.got) / Math.max(1, r.total));
     head =
@@ -1643,9 +1701,9 @@ function renderReview() {
       `<span class="rvpct muted small">${escapeAttr(t('rv.progress', { done: r.got, total: r.total }))}</span>` +
       `<button type="button" id="rv-cancel" class="rvrun">${t('rv.cancel')}</button>`;
   } else head = analysisReviewSummary(r);
-  head += `<button type="button" id="rv-help" class="rvicon rvhelp" aria-expanded="${analysisReviewLegend}" title="${escapeAttr(t('rv.legend'))}" aria-label="${escapeAttr(t('rv.legend'))}">?</button>`;
-  let html = `<div class="rvhead">${head}</div>`;
-  if (!r) html += `<div class="rvbody"><p class="rvintro muted small">${t('rv.intro')} ${t('rv.privacy')}</p></div>`;
+  html += `<div class="rvhead">${head}</div>`;
+  if (block) html += `<div class="rvbody"><p class="rvintro rvwhy muted small" id="rv-why">${t(block)}</p></div>`;
+  else if (!r) html += `<div class="rvbody"><p class="rvintro muted small">${t('rv.intro')} ${t('rv.privacy')}</p></div>`;
   else {
     // the move shown: its mark in words (or the better move drawn here), and what can be shown of it
     const tree = session.tree;
@@ -1660,8 +1718,59 @@ function renderReview() {
       `<div class="rvacts">${analysisReviewJump(-1)}<button type="button" id="rv-better" class="rvrun rvact"${mark && mark.better ? '' : ' disabled'}>${t('rv.better')}</button>` +
       `<button type="button" id="rv-line" class="rvrun rvact"${mark && mark.line && mark.line.length ? '' : ' disabled'}>${t('rv.line')}</button>${analysisReviewJump(1)}</div></div>`;
   }
-  if (analysisReviewLegend) html += analysisReviewLegendHtml();
+  if (analysisReviewLegend && !block) html += analysisReviewLegendHtml();
   panel.innerHTML = html;
+  renderReviewStrip();
+}
+
+/**
+ * The review strip (below 1100 px, under the board): one row of fixed height. Before the review: Review game and the
+ * details button; while it runs: the progress and Cancel; after it: the counts for each side (a button that opens the
+ * details sheet) and Previous / Next mistake. Where the board cannot be reviewed: the button disabled, with the reason.
+ */
+function renderReviewStrip() {
+  const strip = byId('reviewstrip');
+  if (!analysisView || !session || !session.tree) {
+    strip.hidden = true;
+    strip.innerHTML = '';
+    return;
+  }
+  strip.hidden = false;
+  const block = analysisReviewBlock();
+  const r = block ? null : analysisReview;
+  const more = (label) =>
+    `<button type="button" id="rs-more" class="rvicon rsmore" aria-expanded="${analysisReviewSheet}" aria-controls="reviewpanel" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}">` +
+    `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5"/></svg></button>`;
+  let html;
+  if (block) html = `<button type="button" id="rs-run" class="rvrun rvgo" disabled aria-describedby="rs-why">${t('rv.run')}</button><span class="rswhy muted small" id="rs-why">${t(block)}</span>`;
+  else if (!r) html = `<button type="button" id="rs-run" class="rvrun rvgo">${t('rv.run')}</button><span class="rswhy muted small">${t('rv.short')}</span>${more(t('rv.details'))}`;
+  else if (r.status === 'running') {
+    const pct = Math.round((100 * r.got) / Math.max(1, r.total));
+    const words = t('rv.progress', { done: r.got, total: r.total });
+    html =
+      `<span class="rvprog" role="progressbar" aria-valuemin="0" aria-valuemax="${r.total}" aria-valuenow="${r.got}" aria-label="${escapeAttr(words)}"><i style="width:${pct}%"></i></span>` +
+      `<span class="rvpct muted small">${r.got} / ${r.total}</span>` +
+      `<button type="button" id="rs-cancel" class="rvrun">${t('rv.cancel')}</button>`;
+  } else {
+    html =
+      `<button type="button" id="rs-sum" class="rssum" aria-expanded="${analysisReviewSheet}" aria-controls="reviewpanel" title="${escapeAttr(t('rv.details'))}">${analysisReviewSummary(r, 'rs')}` +
+      `<svg class="rschev" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5"/></svg><span class="vh">${t('rv.details')}</span></button>` +
+      analysisReviewJump(-1, 'rs') +
+      analysisReviewJump(1, 'rs');
+  }
+  strip.innerHTML = html;
+  strip.classList.toggle('done', Boolean(r && r.status === 'done'));
+}
+
+/** Opens or closes the review details as a bottom sheet (below 1100 px); focus goes into it and back. */
+function setReviewSheet(open) {
+  if (open && !(analysisView && session && session.tree)) return;
+  analysisReviewSheet = open;
+  if (open) setMovesSheet(false);
+  renderReview();
+  renderMovesSheet(); // the backdrop is shared with the Moves sheet
+  const focus = byId(open ? 'rv-close' : analysisReview && analysisReview.status === 'done' ? 'rs-sum' : 'rs-more');
+  if (focus && focus.offsetParent !== null) focus.focus({ preventScroll: true });
 }
 
 /**
@@ -1701,7 +1810,7 @@ function analysisReviewGraph() {
 }
 
 /** The summary: for each side the number of each mark (symbol and number; the words in the title and label). */
-function analysisReviewSummary(r) {
+function analysisReviewSummary(r, where = 'rv') {
   const kinds = [
     ['inaccuracy', 'inaccuracy'],
     ['mistake', 'mistake'],
@@ -1717,6 +1826,7 @@ function analysisReviewSummary(r) {
       })
       .join('') +
     '</span>';
+  if (where === 'rs') return `<span class="rvsum">${side('r')}${side('w')}</span>`; // inside the strip's button (its title says what it opens)
   return `<span class="rvsum" id="rv-sum" title="${escapeAttr(t('rv.doneIn', { s: Math.max(1, Math.round(r.ms / 1000)) }))}">${side('r')}${side('w')}</span>`;
 }
 
@@ -1727,11 +1837,11 @@ function analysisReviewAt() {
 }
 
 /** "Previous mistake" (dir -1) / "Next mistake" (+1): to the marked move before or after the move shown. */
-function analysisReviewJump(dir) {
+function analysisReviewJump(dir, where = 'rv') {
   const target = analysisReview ? analysisReviewStep(analysisReview.marks, analysisReviewAt(), dir) : null;
   const label = t(dir < 0 ? 'rv.prev' : 'rv.next');
   const icon = dir < 0 ? '<path d="M11 2v12L3 8z"/>' : '<path d="M5 2v12l8-6z"/>';
-  return `<button type="button" class="rvicon rvjump" id="${dir < 0 ? 'rv-prev' : 'rv-next'}" data-ply="${target === null ? '' : target}" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}"${target === null ? ' disabled' : ''}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${icon}</svg></button>`;
+  return `<button type="button" class="rvicon rvjump" id="${where}-${dir < 0 ? 'prev' : 'next'}" data-ply="${target === null ? '' : target}" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}"${target === null ? ' disabled' : ''}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">${icon}</svg></button>`;
 }
 
 /** The game-line position under a pointer on the graph (0 = the start), or null. */
@@ -1901,6 +2011,7 @@ function onReviewClick(e) {
     return;
   }
   if (b.id === 'rv-run') analysisReviewStart();
+  else if (b.id === 'rv-close') setReviewSheet(false);
   else if (b.id === 'rv-cancel') analysisReviewCancel();
   else if (b.classList.contains('rvjump') && b.dataset.ply) session.gotoNode(session.tree.gameLine[Number(b.dataset.ply)]);
   else if (b.id === 'rv-better') analysisReviewShowBetter();
@@ -1911,6 +2022,16 @@ function onReviewClick(e) {
     const focus = byId(analysisReviewLegend ? 'rv-legclose' : 'rv-help');
     if (focus) focus.focus();
   }
+}
+
+/** A click in the review strip (below 1100 px). */
+function onReviewStripClick(e) {
+  const b = e.target.closest('button');
+  if (!b || !analysisView) return;
+  if (b.id === 'rs-run') analysisReviewStart();
+  else if (b.id === 'rs-cancel') analysisReviewCancel();
+  else if (b.id === 'rs-more' || b.id === 'rs-sum') setReviewSheet(!analysisReviewSheet);
+  else if (b.classList.contains('rvjump') && b.dataset.ply) session.gotoNode(session.tree.gameLine[Number(b.dataset.ply)]);
 }
 
 function onServerEvent(msg) {
@@ -3347,7 +3468,9 @@ function renderMovesSheet() {
   const open = movesSheet && !homeView && Boolean(session && session.state);
   const panel = document.querySelector('.movespanel');
   panel.classList.toggle('open', open);
-  byId('sheetback').hidden = !open;
+  const back = byId('sheetback');
+  back.hidden = !open && !analysisReviewSheet;
+  back.classList.toggle('rvback', !open && analysisReviewSheet); // the review sheet keeps the board visible (no dimming)
   const btn = byId('moves-toggle');
   btn.setAttribute('aria-expanded', String(open));
   const i = session && session.state ? session.index : 0;
@@ -3370,6 +3493,10 @@ function renderMovesSheet() {
 
 function setMovesSheet(open) {
   movesSheet = open;
+  if (open && analysisReviewSheet) {
+    analysisReviewSheet = false;
+    renderReview();
+  }
   renderMovesSheet();
   if (open) {
     const cur = byId('moves').querySelector('.cur');
@@ -3653,7 +3780,9 @@ function renderBoard() {
       if (actionable && canAct) cls.push('actionable');
       if (pulse && lastSquares.has(sq)) cls.push('pulse');
       const tone = (f + r) % 2 ? 'onlight' : 'ondark';
-      svg += `<g class="${cls.join(' ')}" data-sq="${sq}">`;
+      // the tower badge in chess-piece mode: a long press on a touch screen says the tower in words, the number included
+      const tip = stack && settings.towerBadge === 'piece' ? ` data-rvtip="${escapeAttr(towerText(sq, stack))}"` : '';
+      svg += `<g class="${cls.join(' ')}" data-sq="${sq}"${tip}>`;
       svg += `<rect class="sq" x="${x}" y="${y}" width="${CELL}" height="${CELL}"/>`;
       if (ringSquares.has(sq)) svg += markRing('lastring', 'mkh-last', x, y, 4);
       if (f === 0) svg += `<text class="coord ${tone}" x="${x + 6}" y="${y + 15}">${r + 1}</text>`;
@@ -3665,7 +3794,10 @@ function renderBoard() {
         const liftFrom = isSel ? stack.length - selection.count : null;
         svg += `<g class="stack"><ellipse class="shadow" cx="${x + CELL / 2}" cy="${y + CELL - 17}" rx="38" ry="12" filter="url(#softShadow)"/>${stackSvg(stack, x + CELL / 2, y + CELL - 30, liftFrom)}</g>`;
         const h = stack.length;
-        svg += `<g class="badge"><circle cx="${x + CELL - 16}" cy="${y + 17}" r="11"/><text x="${x + CELL - 16}" y="${y + 17.5}">${h >= KING_HEIGHT ? '♚︎' : h}</text></g>`;
+        // the badge: the number of disks, or the chess piece the tower moves like (Settings, Tower badge); the same size
+        // in both modes, and a label with both ("Queen, 5 disks")
+        const label = badgeLabel(h);
+        svg += `<g class="badge" role="img" aria-label="${escapeAttr(label)}" data-h="${h}"><title>${escapeAttr(label)}</title><circle cx="${x + CELL - 16}" cy="${y + 17}" r="11"/>${towerBadgeInner(h, x + CELL - 16, y + 17, settings.towerBadge, { size: 17 })}</g>`;
         svg += `<title>${towerText(sq, stack)}</title>`;
       } else if (canPlace && !selection) {
         const c = DISK[st.turn];
@@ -4451,6 +4583,10 @@ function onKeyDown(e) {
     if (e.key === 'Escape') closeOverlays();
     return;
   }
+  if (e.key === 'Escape' && analysisReviewSheet && !analysisReviewLegend) {
+    setReviewSheet(false);
+    return;
+  }
   if (e.key === 'Escape' && (movesSheet || document.querySelector('.top.menuopen'))) {
     setMenu(false);
     setMovesSheet(false);
@@ -4532,6 +4668,7 @@ function bindEvents() {
   byId('reviewpanel').addEventListener('pointerleave', analysisReviewGraphHover);
   byId('reviewpanel').addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && analysisReviewLegend) {
+      e.stopPropagation(); // the legend only; the sheet stays open
       analysisReviewLegend = false;
       renderReview();
       byId('rv-help').focus();
@@ -4546,7 +4683,8 @@ function bindEvents() {
   });
   document.addEventListener('click', analysisReviewPressClick, true);
   document.addEventListener('contextmenu', (e) => e.target.closest && e.target.closest('[data-rvtip]') && e.preventDefault());
-  byId('sheetback').addEventListener('click', () => setMovesSheet(false));
+  byId('sheetback').addEventListener('click', () => (analysisReviewSheet ? setReviewSheet(false) : setMovesSheet(false)));
+  byId('reviewstrip').addEventListener('click', onReviewStripClick);
   byId('step-down').addEventListener('click', () => selection && setCount(Math.max(1, selection.count - 1)));
   byId('step-up').addEventListener('click', () => selection && setCount(selection.count + 1));
   byId('step-cancel').addEventListener('click', () => setCount(0));
@@ -4737,6 +4875,13 @@ function bindEvents() {
   });
   byId('settings-close').addEventListener('click', closeOverlays);
   byId('puzzleNames').addEventListener('change', (e) => setPuzzleNames(e.target.checked));
+  document.querySelectorAll('input[name="towerBadge"]').forEach((el) =>
+    el.addEventListener('change', () => {
+      settings.towerBadge = towerBadgeMode({ towerBadge: el.value });
+      saveSettings();
+      render(); // every board on the page is drawn by renderBoard
+    }),
+  );
   byId('btn-pzdel').addEventListener('click', () => {
     byId('pzdel-ask').hidden = false;
     byId('pzdel-msg').textContent = '';
@@ -4786,6 +4931,7 @@ function bindEvents() {
     else if (b.id === 'bn-watch' && session.next) goToGame(session.next, false);
     else if (b.id === 'bn-new') newGameAgain();
     else if (b.id === 'bn-analyze') analyzeCurrent();
+    else if (b.id === 'bn-review') reviewCurrent();
     else if (b.id === 'bn-lobby') showOverlay('lobby');
     else if (b.id === 'bn-copygame') copyGame();
     else if (b.id === 'bn-download') downloadGame();

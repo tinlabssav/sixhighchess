@@ -39,6 +39,10 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
   </header>
 
   <main class="stage">
+    <!-- analysis board: the game review (ANALYSIS.md, "Game review"). Wide screens: its own column left of the board,
+         always there on the analysis board (fixed rows, so nothing moves when it fills). Narrower: a bottom sheet,
+         opened from the review strip under the board. -->
+    <section id="reviewpanel" class="panel reviewpanel" data-i18n-aria="rv.aria" hidden></section>
     <section class="boardcol">
       <div id="netbar" class="netbar" role="status" aria-live="polite" hidden></div>
       <div id="status" class="status" role="status" aria-live="polite"></div>
@@ -60,6 +64,9 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
         <button type="button" id="step-up" class="stepbtn" data-i18n-title="step.more">+</button>
         <button type="button" id="step-cancel" class="stepcancel" data-i18n="step.cancel">Put down</button>
       </div>
+      <!-- analysis board below 1100 px: Review game, its progress, then the counts and the jumps between mistakes, in one
+           row of fixed height between the bottom player and the step buttons; the details open as a bottom sheet -->
+      <div id="reviewstrip" class="reviewstrip" role="group" data-i18n-aria="rv.aria" hidden></div>
       <!-- puzzles: after "View board", the result and its actions in one row under the board (not over it) -->
       <div id="resultbar" class="resultbar" role="group" data-i18n-aria="pz.resultAria" hidden></div>
       <div id="notice" class="notice" role="alert"></div>
@@ -88,8 +95,6 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
         <div id="mactions" class="mactions"></div>
       </div>
       <div id="side-bottom" class="pside"></div>
-      <!-- analysis board: the game review (ANALYSIS.md, "Game review"); a fixed height, so nothing moves when it fills -->
-      <section id="reviewpanel" class="panel reviewpanel" data-i18n-aria="rv.aria" hidden></section>
     </aside>
   </main>
   <div id="sheetback" class="sheetback" hidden></div>
@@ -278,6 +283,14 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
         <label><input type="radio" name="lang" value="ru"><span>Русский</span></label>
         <label><input type="radio" name="lang" value="es"><span>Español</span></label>
       </div>
+    </fieldset>
+    <fieldset>
+      <legend id="lbl-badge" data-i18n="set.badge">Tower badge</legend>
+      <div class="seg" role="radiogroup" aria-labelledby="lbl-badge" aria-describedby="badgeHint">
+        <label><input type="radio" name="towerBadge" value="number" checked><span data-i18n="set.badge.number">Number</span></label>
+        <label><input type="radio" name="towerBadge" value="piece"><span data-i18n="set.badge.piece">Chess piece</span></label>
+      </div>
+      <p id="badgeHint" class="muted small" data-i18n="set.badge.hint"></p>
     </fieldset>
     <fieldset class="namefield">
       <legend><label for="playerName" data-i18n="set.name">Your name</label></legend>

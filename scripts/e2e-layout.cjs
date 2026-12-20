@@ -838,7 +838,10 @@ checks.review = async ({ newPage, project, tag }) => {
   await openLoadedGame(page, REVIEW_GAME);
   await page.evaluate(() => document.getElementById('nav-prev').click()); // the last position is over: no engine there
   const phone = project.name === 'phone';
-  const watch = phone ? ['.boardwrap', '#nav-prev', '#nav-next', '#moves-toggle', '#enginepanel', '#reviewpanel'] : ['.boardwrap', '#nav-first', '#nav-prev', '#nav-next', '#nav-last', '#enginepanel', '#moves', '#reviewpanel'];
+  // phones: the review strip under the board (Review game, then the counts and the jumps); the panel opens from it as a
+  // bottom sheet. Desktop: the panel in its own column left of the board.
+  const watch = phone ? ['.boardwrap', '#nav-prev', '#nav-next', '#moves-toggle', '#enginepanel', '#reviewstrip'] : ['.boardwrap', '#nav-first', '#nav-prev', '#nav-next', '#nav-last', '#enginepanel', '#moves', '#reviewpanel'];
+  const R = phone ? 'rs' : 'rv'; // the strip's buttons on phones, the panel's on the desktop
   // in page coordinates: clicking a button below the screen scrolls the page, which is not a layout change
   const boxes = () =>
     page.evaluate((sels) =>
@@ -858,27 +861,27 @@ checks.review = async ({ newPage, project, tag }) => {
   const before = await boxes();
   await noSideways('before');
   // Cancel first: the button comes back, nothing is marked, the engine runs again
-  await page.evaluate(() => document.getElementById('rv-run').click());
-  await page.waitForSelector('#rv-cancel');
+  await page.evaluate((r) => document.getElementById(`${r}-run`).click(), R);
+  await page.waitForSelector(`#${R}-cancel`);
   assert.equal(await page.evaluate(() => (document.getElementById('an-block') || {}).textContent || ''), 'The engine is paused during the game review');
-  await page.evaluate(() => document.getElementById('rv-cancel').click());
-  await page.waitForSelector('#rv-run');
+  await page.evaluate((r) => document.getElementById(`${r}-cancel`).click(), R);
+  await page.waitForSelector(`#${R}-run`);
   await page.waitForTimeout(300);
   assert.equal(await page.locator('#moves .rvsym').count(), 0, `${tag}: marks after Cancel`);
   assert.equal(await page.locator('#an-block').count(), 0, `${tag}: the engine did not come back after Cancel`);
   same(before, await boxes(), 'after Cancel');
   // the review: the layout stays while the results arrive
   const t0 = Date.now();
-  await page.evaluate(() => document.getElementById('rv-run').click());
+  await page.evaluate((r) => document.getElementById(`${r}-run`).click(), R);
   let polls = 0;
-  while (await page.locator('#rv-cancel').count()) {
+  while (await page.locator(`#${R}-cancel`).count()) {
     same(before, await boxes(), `while reviewing (${polls})`);
     polls++;
     await page.waitForTimeout(150);
     assert.ok(Date.now() - t0 < 120000, `${tag}: the review did not finish in 2 minutes`);
   }
   const ms = Date.now() - t0;
-  await page.waitForSelector('#rv-sum');
+  await page.waitForSelector(phone ? '#rs-sum' : '#rv-sum');
   same(before, await boxes(), 'after the review');
   await noSideways('after the review');
   // the symbols in the move list: exactly the known marks
@@ -892,19 +895,24 @@ checks.review = async ({ newPage, project, tag }) => {
     else assert.equal(m.sym, { 'rv-inaccuracy': '?!', 'rv-mistake': '?', 'rv-blunder': '??' }[m.kind]);
     assert.match(m.title, /Inaccuracy|Mistake|Blunder|forced King/, `${tag}: no words in the title`);
   }
-  assert.equal(await page.evaluate(() => document.getElementById('rv-sum').textContent.replace(/\s+/g, '')), '?!2?1??11?!1?0??10');
+  assert.equal(await page.evaluate((sel) => document.querySelector(sel).textContent.replace(/\s+/g, ''), phone ? '#rs-sum .rvsum' : '#rv-sum'), '?!2?1??11?!1?0??10');
   // Next mistake from the start, then Previous
   await page.evaluate(() => document.getElementById('nav-first').click());
   const at = () => page.evaluate(() => Number(document.querySelector('#moves .amv.cur') ? document.querySelector('#moves .amv.cur').dataset.node : 0));
-  await page.click('#rv-next');
+  await page.click(`#${R}-next`);
   assert.equal(await at(), 15);
-  await page.click('#rv-next');
+  await page.click(`#${R}-next`);
   assert.equal(await at(), 16);
-  await page.click('#rv-next');
-  await page.click('#rv-next');
+  await page.click(`#${R}-next`);
+  await page.click(`#${R}-next`);
   assert.equal(await at(), 20);
-  await page.click('#rv-prev');
+  await page.click(`#${R}-prev`);
   assert.equal(await at(), 19);
+  // phones: the rest is in the details sheet, opened from the counts in the strip
+  if (phone) {
+    await page.click('#rs-sum');
+    await page.waitForSelector('#reviewpanel.open #rv-mark');
+  }
   // on a marked move: the badge on its destination square, its words in the panel; on phones the symbol in the strip
   assert.equal(await page.evaluate(() => document.querySelector('#anreview .rvbadge').dataset.kind), 'inaccuracy');
   assert.match(await page.textContent('#rv-mark'), /Inaccuracy: the estimated chance fell \d+ points/);
@@ -945,7 +953,7 @@ checks.review = async ({ newPage, project, tag }) => {
   same(before, await boxes(), 'at the end');
   // touch targets on phones
   if (phone) {
-    for (const sel of ['#rv-prev', '#rv-next', '#rv-better', '#rv-line', '#rv-help']) {
+    for (const sel of ['#rv-prev', '#rv-next', '#rv-better', '#rv-line', '#rv-help', '#rv-close', '#rs-sum', '#rs-prev', '#rs-next']) {
       const b = await box(page, sel);
       assert.ok(b.w >= 44 && b.h >= 44, `${tag}: ${sel} is ${b.w}x${b.h}`);
     }

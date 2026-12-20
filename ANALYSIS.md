@@ -452,9 +452,27 @@ test checks):
   the move and the estimate. A fixed 64 px box.
 - When the review is done, a summary in the panel's head: for each side the number of inaccuracies, mistakes, blunders
   and proven marks; **Previous mistake** / **Next mistake** jump between marked moves. No accuracy percentage (not yet).
-- Place: on a desktop at the bottom of the right column (on a screen about 800 px high the page then scrolls a
-  little); between 700 and 1100 px and on phones after the engine panel. On the analysis board the phones' Moves strip
-  now has one fixed width (132 px), so a symbol (or a longer move) never moves the step buttons.
+- Place (tester feedback, December 2026: the review must be found without scrolling):
+  - **Wider than 1100 px:** a column of its own left of the board (220 to 280 px wide), on every analysis board. Its
+    rows have fixed heights: the title with **?** (the legend); Review game, or the progress and Cancel, or the
+    summary (one line per side); the graph (96 px); the mark of the move shown (two lines); Previous / Next mistake
+    with Show better move between them, and Show the line. Where this board cannot be reviewed, the panel shows the
+    button disabled with the reason ("Only Classic games can be reviewed.", "A puzzle position cannot be reviewed.").
+    The column is always there, so the board never shifts sideways when the results arrive; on the analysis board the
+    board is narrower than before by that column (at 1366 x 768 it is sized by the height anyway). The right column
+    keeps the engine, the step buttons and the move list.
+  - **1100 px and narrower (phones, phones held sideways, tablets):** the review strip, one row of fixed height (48 px)
+    directly above the step buttons (after the bottom player's row): Review game with "Marks the mistakes" and a
+    details button; while it runs the progress ("12 / 38") and Cancel; after it the counts for each side as two lines
+    of chips (a button that opens the details) and Previous / Next mistake. The details (the panel above: graph, the
+    mark of the move shown, Show better move, Show the line, the legend) open as a bottom sheet over the lower part of
+    the page, without dimming the board; ×, Esc or a tap outside closes it. On phones the analysis board's width now
+    reserves the strip's row (`--stable-h` minus 434 px instead of 380 px), so the strip and the step buttons are on
+    the first screen at 360 x 740 (the board is then 306 px instead of 344 px; at 390 x 844 it is unchanged).
+  - The result card of a finished Classic game (local, against the computer, online, replay) has **Review game** next
+    to **Analyze**: it opens the analysis board at the start of the game and starts the review. Not on a puzzle's card.
+  - On the analysis board the phones' Moves strip has one fixed width (132 px), so a symbol (or a longer move) never
+    moves the step buttons.
 
 ### Consistency check (200 self-play games)
 `node scripts/analysis-review-check.mjs --scores scores-depth5-heldout4000.jsonl.gz --games 200 <the four runs>`
@@ -506,6 +524,11 @@ Not verified: real human games (their rates are unknown) and the time on a real 
   repetition draw, positions without an estimate, the counts and Previous / Next), the review job on a short real game
   (depth 5, the lines in the moves' own notation), its independence of the slice length, and the worker messages.
 - `test/marker-contrast.test.js`: also the review colours (3:1 on every background they are drawn on).
+- Browser tests (`npm run test:e2e:review`): at 1366 x 768, 1920 x 1080, 390 x 844 and 360 x 740 the Review button
+  is completely inside the first screen without scrolling (on phones the step buttons too), the board and the step
+  buttons keep their boxes while the review runs and after it; the strip's targets are 44 px; the phones' details
+  sheet, its legend and Esc; Review game on a finished game's result card starts the review; a Marathon game and a
+  board from a puzzle show the disabled button with the reason. `SHOTS=<folder>` saves the screenshots.
 - Browser tests (`npm run test:e2e:layout`, check `review`): a stored game reviewed with the real engine on a desktop
   and a phone: Cancel, the paused engine, the exact marks and summary, the jumps, the badge, the Moves strip, Show
   better move, Show the line, the legend, a click on the graph, 44 px targets, no sideways scrolling, and nothing

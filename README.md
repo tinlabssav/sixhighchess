@@ -155,7 +155,10 @@ play the line up to it. Draw your own arrows and circles (green): right-drag and
 pencil button on a touch screen. **Review game** (Classic, not from a puzzle) goes over the whole game in the browser
 and marks inaccuracies (?!), mistakes (?), blunders (??) and proven forced Kings that were allowed or missed (a
 crown), with a graph, a summary per side, Previous / Next mistake, Show better move and Show the line; the **?**
-button explains the marks. Lines offers only as many lines as the position really has (for example one when there is a
+button explains the marks. On a wide screen the review has its own column left of the board; on a phone or a narrower
+window it is the row just above the step buttons (Review game, then the counts and Previous / Next mistake; tap the
+counts for the graph and the details). A finished Classic game's result card also has **Review game** next to
+**Analyze**: it opens the analysis board and starts the review at once. Lines offers only as many lines as the position really has (for example one when there is a
 single King in one). On a phone the engine is off until you switch it on (the strip under the board). Never
 available while a game is being played or a puzzle is unsolved; everything runs in the browser (ANALYSIS.md).
 
@@ -338,10 +341,18 @@ Everything after the board is optional (reserves default to disks minus disks on
 
 `src/i18n.js` holds the dictionaries (en, hu, de, fr, ru, es). To add a language, add it to `LANGUAGES` and `STRINGS`;
 `test/i18n.test.js` checks that every key and placeholder exists. The translations are machine-written and the rules text
-should be checked by native speakers. Settings (language, your name, board size, first move, repetition draw) live in the
+should be checked by native speakers. Settings (language, tower badge, your name, board size, first move, repetition draw) live in the
 Settings dialog and are saved in localStorage under `turrifex.settings.v1` (one JSON object; the name is its `name`
 field, added in milestone 5 without changing the key); mode, target score, board size and time control are chosen in each
 front page window, which remembers its own last values (`newGame` in the same object).
+
+**Tower badge** (Settings): the small round badge on each tower shows its number of disks (**Number**, the default) or
+the chess piece it moves like (**Chess piece**): 1 pawn, 2 rook, 3 knight, 4 bishop, 5 queen, 6 or more a King, the
+mapping of the rules and the engine (`pieceName` in `src/engine.js`; `test/tower-badge.test.js` checks it against the
+engine's moves). It applies to every board (games, puzzles, the analysis board, replays, the front page) and is saved
+as `towerBadge`. The icons are our own inline SVG silhouettes (`src/tower-badge.js`), the same size as the number; the
+badge's label (and the square's tooltip, or a long press on a touch screen) still says "Queen, 5 disks". There is no
+"Both" choice: at the badge's size on a phone (about 13 px) a number and an icon together are not legible.
 
 ## Clocks, layout and controls
 

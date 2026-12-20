@@ -59,12 +59,21 @@ test('the engine runs only on the analysis board, and a running online game cann
 });
 
 test('the game review runs only on the analysis board, for Classic, never from a puzzle', () => {
-  const allowed = body('analysisReviewAllowed');
-  for (const part of ['analysisView', '!analysisFromPuzzle()', "session.config.mode === 'basic'"]) assert.ok(allowed.includes(part), `analysisReviewAllowed checks ${part}`);
+  // analysisReviewAllowed is "no reason against it"; the reasons are in analysisReviewBlock, checked first to last
+  assert.match(body('analysisReviewAllowed'), /^\nfunction analysisReviewAllowed\(\) \{\n  return analysisReviewBlock\(\) === null;$/);
+  const block = body('analysisReviewBlock');
+  for (const part of ["if (!analysisView || !session || !session.tree) return 'none';", "if (analysisFromPuzzle()) return 'rv.na.puzzle';", "if (session.config.mode !== 'basic') return 'rv.na.classic';"])
+    assert.ok(block.includes(part), `analysisReviewBlock checks ${part}`);
+  // the result card's Review game goes through the same start (and only for a finished game that Analyze may open)
+  assert.match(body('reviewCurrent'), /if \(!canReviewCurrent\(\)\) return;\n  analyzeCurrent\(\);\n  if \(analysisView\) analysisReviewStart\(\);/);
+  assert.match(ui, /const canReviewCurrent = \(\) =>\n  canAnalyze\(\) && !puzzleView && session\.config\.mode === 'basic'/);
   assert.match(body('analysisReviewStart'), /^\nfunction analysisReviewStart\(\) \{\n  if \(!analysisReviewAllowed\(\)/);
   assert.equal([...ui.matchAll(/type: 'review',/g)].length, 1, 'the review is sent to the worker only from analysisReviewStart');
   assert.ok(body('analysisReviewStart').includes("type: 'review',"));
-  assert.match(body('renderReview'), /if \(!analysisReviewAllowed\(\)\) \{\n    panel\.hidden = true;/);
+  assert.match(body('renderReview'), /if \(!analysisView \|\| !session \|\| !session\.tree\) \{\n    analysisReviewSheet = false;\n    panel\.hidden = true;/);
+  // where the board cannot be reviewed, the panel and the strip show the reason and a disabled button, never a review
+  assert.match(body('renderReview'), /const r = block \? null : analysisReview;/);
+  assert.match(body('renderReviewStrip'), /const r = block \? null : analysisReview;/);
   // the marks are never exported: the export takes the record as loaded on the analysis board
   assert.ok(!/analysisReview/.test(body('currentRecord')), 'the export does not read the review');
 });

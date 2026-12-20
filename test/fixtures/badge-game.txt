@@ -1,0 +1,47 @@
+Turrifex game record
+Format: 1
+Mode: Classic
+Win points: 6
+Board: 5x5
+First move: Red
+Repetition draw: yes
+Time control: none
+Red: -
+White: -
+Result: White wins
+Reason: king
+Date: 2026-12-20
+
+1. +a1 +e5
+2. +c4 +a4
+3. +d4 +b4
+4. c4-d4 1d4-b4
+5. +e3 1b4-d4
+6. +d5 d4-d5
+7. 2d5-b4 +e4
+8. 2b4-d5 +b3
+9. 1d5-e3 +c3
+10. e4-e3 b3-c3
+11. +c4 +b3
+12. +d1 d5-e5
+13. +d5 +a5
+14. b4-a4 +e2
+15. +c1 +b2
+16. e3-c4 b3-c3
+17. 2c4-d5 c4-a4
+18. c3-d1 +c5
+19. +d3 +e3
+20. e2-e3 +a3
+21. 1d5-e3 d5-c5
+22. 2c5-d3 1d3-c1
+23. d3-a3 +c2
+24. a3-c2 1c1-c2
+25. c1-d1 4d1-a1
+26. 2a1-d1 +a2
+27. 2c2-d1 a5-a4
+28. +e2 a2-a1
+29. +c1 c1-c2
+30. b2-c2 +d2
+31. +e4 1a1-e5
+32. +d3 3a4-e4
+33. e3-d1#
