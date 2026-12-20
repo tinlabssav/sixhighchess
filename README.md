@@ -40,6 +40,7 @@ src/puzzle-session.js    PuzzleSession: one puzzle on the board, with the LocalS
 src/analysis-tree.js     analysis board: the variation tree, position keys and the fair-play guard (pure; ANALYSIS.md)
 src/analysis-session.js  AnalysisSession: the analysis board's game, with the LocalSession interface
 src/analysis-engine.js   analysis board: multi-line search, proof search, estimate curve, result cache (pure; ANALYSIS.md)
+src/result-view.js       how a game's end is shown: RESULT_DELAY_MS, the pause before the result card (pure)
 scripts/analysis-calibrate.mjs  fits the estimate curve on the stored self-play games (npm run analysis:calibrate)
 scripts/analysis-perf.cjs       measures how responsive the page stays while the engine analyses
 puzzles/classic.json     the shipped puzzles (npm run puzzles:build); puzzles/blocklist.json: ids to leave out
@@ -269,6 +270,10 @@ To try it on your phone:
   Firefox and WebKit: the home button centred on the title, the name window with the keyboard opening and closing,
   the board not changing size when the address bar shows or hides, the puzzle result bar, the puzzle side and move
   colours, the engine panel not moving the board or the step buttons. `ENGINES=firefox`, `PROJECTS=phone` or `ONLY=home,sheet` run a part.
+- Tester feedback checks (December 2026): `node build.mjs` and `npm run test:e2e:feedback` (serves `dist/` itself; the
+  same `ENGINES`, `PROJECTS` and `ONLY` options). The pause before the result (against the computer, with a stand-in
+  computer and Playwright's fake clock). With `npm run dev:e2e` running, `ONLINE=http://localhost:8787 npm run
+  test:e2e:feedback` adds the online checks.
 
 ## Using the engine
 

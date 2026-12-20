@@ -47,6 +47,17 @@ This replaces the single New game window that the milestone sections below still
 - Puzzles: `PuzzleSession.hint()` has two steps (goal, then tower); `goalShown` decides whether the status line and
   panel show the goal or only whose turn it is. `recordPuzzleHints` keeps the most steps per puzzle in the progress.
 
+## Tester feedback, December 2026 (second batch)
+- The pause before the result: `src/result-view.js` (pure) holds `RESULT_DELAY_MS` (2500 ms, the one place it is set)
+  and `resultDelayWanted({kind, sawLive, result})`. `src/ui.js` ("The pause before the result"): `resultHoldSync()` runs
+  on every render; `resultLive` is the session last drawn without a result, so a finished game that is opened or
+  reloaded never waits. When a move ends a game against an opponent (online, as player or spectator, or against the
+  computer: results `king`, `points`, `repetition`), `resultHold` keeps the result card and the result in the status line
+  back for `RESULT_DELAY_MS`; the status line says "Last move: ..." and the board keeps the last-move ring. A
+  capture-phase click or keydown (Enter, Esc) listener ends it at once (`resultHoldEnd`); a tap on the board then does
+  nothing else. Local games, replays, imports, the analysis board, puzzles, resignation, time-out, abandonment and abort
+  show the result at once. Browser test: `scripts/e2e-feedback.cjs`.
+
 ## Hosting (milestone 1: hello world on Cloudflare)
 - `wrangler.jsonc`: one Worker, `turrifex`. Everything in `dist/` is served as static files (`/` is the game,
   `/echo.html` the echo test page; Cloudflare shortens it to `/echo`). Only `/ws/*` runs the Worker script.

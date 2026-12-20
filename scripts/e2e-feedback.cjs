@@ -1,0 +1,263 @@
+// Browser checks for the tester feedback batch of December 2026 (pull request "Tester feedback: result delay, You won /
+// You lost, puzzle retries, Ko note, Back to puzzles, analysis from move 0, marker contrast"). Not part of `npm test`.
+//   once:  npm install --no-save playwright && npx playwright install chromium firefox webkit
+//   then:  node build.mjs && npm run test:e2e:feedback
+//          ENGINES=chromium        only some engines (a missing engine is skipped unless ENGINES_REQUIRED=1)
+//          PROJECTS=phone          only the phone (or desktop) project      ONLY=resultBot,koNote   only some checks
+//          ONLINE=http://localhost:8787   also the online checks, against `npm run dev:e2e` running in another terminal
+// The page is served from dist/ by this script. Games against the computer use a stand-in Web Worker that plays a
+// fixed list of moves, and Playwright's fake clock (page.clock), so the result delay is checked without waiting.
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const playwright = require('playwright');
+
+const DIST = path.join(__dirname, '..', 'dist');
+const ENGINES = (process.env.ENGINES || 'chromium,firefox,webkit').split(',');
+const PROJECTS = [
+  { name: 'desktop', viewport: { width: 1280, height: 800 }, touch: false },
+  { name: 'phone', viewport: { width: 393, height: 851 }, touch: true },
+].filter((p) => !process.env.PROJECTS || process.env.PROJECTS.split(',').includes(p.name));
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
+const ONLINE = process.env.ONLINE || '';
+const RESULT_DELAY_MS = 2500; // src/result-view.js
+
+// Short Classic games (5x5, Red first) found by a random search with the engine:
+const RED_KING = '+b1 +a1 +b2 b1-b2 +c4 +b3 b2-b3 2b3-a1 a1-b3 3b3-c4 c4-b3 +b1 b3-b1#'.split(' '); // Red's 7th move builds a red King
+const WHITE_KING = '+e1 +a1 +b1 +b5 +d3 a1-b1 b1-e1 +b3 e1-d3 +a2 d3-b5 b5-b3#'.split(' '); // White's 6th move builds a white King
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain' };
+function serve() {
+  const server = http.createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    const file = path.join(DIST, p);
+    if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      res.writeHead(404);
+      return res.end();
+    }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+const SETTINGS = () => {
+  if (!/^https?:$/.test(location.protocol)) return;
+  if (!localStorage.getItem('turrifex.settings.v1')) {
+    localStorage.setItem('turrifex.settings.v1', JSON.stringify({ settingsVersion: 2, nameSeen: true, name: 'Tester', language: 'en' }));
+  }
+};
+
+// The computer's moves come from window.__botLine (notation by ply), answered at once.
+const FAKE_BOT = () => {
+  window.__botLine = [];
+  window.Worker = class {
+    constructor() {
+      this.onmessage = null;
+    }
+    postMessage(msg) {
+      if (!msg || msg.type !== 'think') return;
+      const move = window.__botLine[msg.state.plies];
+      setTimeout(() => this.onmessage && this.onmessage({ data: { type: 'move', id: msg.id, move } }), 0);
+    }
+    terminate() {}
+  };
+};
+
+/** Clicks (desktop) or taps (phone). */
+const presser = (page, project) => (sel, opts = {}) => (project.touch ? page.tap(sel, { force: true, ...opts }) : page.click(sel, { force: true, ...opts }));
+
+/** Plays a move as a person does: the tower (beside its disks, so the whole tower), the number of disks, the target. */
+async function playMove(page, project, notation) {
+  const press = presser(page, project);
+  const pl = /^\+([a-h][1-8])$/.exec(notation);
+  if (pl) return press(`.cell[data-sq="${pl[1]}"] rect.sq`);
+  const mm = /^(\d+)?([a-h][1-8])-([a-h][1-8])#?$/.exec(notation);
+  await press(`.cell[data-sq="${mm[2]}"] rect.sq`, { position: { x: 12, y: 8 } });
+  if (mm[1]) await page.keyboard.press(mm[1]);
+  await press(`.cell[data-sq="${mm[3]}"] rect.sq`, { position: { x: 12, y: 8 } });
+}
+
+const cardShown = (page) => page.evaluate(() => Boolean(document.querySelector('#banner:not([hidden]) .bcard')));
+const statusText = (page) => page.textContent('#status');
+
+/** Opens a game against the computer (Beginner, the person plays `color`) with the computer's moves from `line`. */
+async function computerGame(page, project, base, line, color = 'r') {
+  const press = presser(page, project);
+  await page.goto(`${base}/`);
+  await page.evaluate(
+    ([c]) => {
+      const s = JSON.parse(localStorage.getItem('turrifex.settings.v1'));
+      s.newGame = { ...(s.newGame || {}), computer: { level: 'beginner', color: c, time: 'unlimited' } };
+      localStorage.setItem('turrifex.settings.v1', JSON.stringify(s));
+    },
+    [color],
+  );
+  await page.reload();
+  await page.evaluate((l) => (window.__botLine = l), line);
+  await press('[data-home="computer"]');
+  await press('#btn-start');
+  await page.waitForSelector('.app:not(.home)');
+}
+
+/** Plays `line` up to (not including) ply `upto` in a game against the computer: the person's moves by hand. */
+async function playAgainstComputer(page, project, line, upto, me = 'r') {
+  for (let i = 0; i < upto; i++) {
+    const mine = (i % 2 === 0) === (me === 'r');
+    if (mine) await playMove(page, project, line[i]);
+    // the computer answers after BOT_MIN_DELAY_MS (fake clock)
+    await page.clock.runFor(mine ? 50 : 600);
+    await page.waitForFunction((n) => document.querySelectorAll('#moves .mv').length >= n, i + 1, { timeout: 5000 });
+  }
+}
+
+const checks = {};
+
+// 1. The pause before the result. Against the computer, with the fake clock: no card right after the move that builds a
+// King (either side's), the last move is highlighted and the status says "Last move"; the card after RESULT_DELAY_MS;
+// a click or tap on the board, Enter or Esc shows it at once; a resignation and a local game show it at once.
+checks.resultBot = async ({ page, project, tag, base }) => {
+  const press = presser(page, project);
+  await page.clock.install();
+  // the person (Red) builds the King
+  await computerGame(page, project, base, RED_KING);
+  await playAgainstComputer(page, project, RED_KING, RED_KING.length);
+  assert.ok(!(await cardShown(page)), `${tag}: the result card came at once`);
+  assert.match(await statusText(page), /Last move: b3-b1/, `${tag}: status during the pause`);
+  assert.equal(await page.$$eval('.lastring', (r) => r.length), 2, `${tag}: last move not highlighted`);
+  await page.clock.runFor(RESULT_DELAY_MS - 200);
+  assert.ok(!(await cardShown(page)), `${tag}: the card before ${RESULT_DELAY_MS} ms`);
+  await page.clock.runFor(300);
+  assert.ok(await cardShown(page), `${tag}: no card after ${RESULT_DELAY_MS} ms`);
+  // the computer (White) builds the King; skipped by a click or tap on the board
+  await computerGame(page, project, base, WHITE_KING);
+  await playAgainstComputer(page, project, WHITE_KING, WHITE_KING.length);
+  assert.ok(!(await cardShown(page)), `${tag}: the card came at once after the computer's King`);
+  await press('.cell[data-sq="c3"] rect.sq');
+  assert.ok(await cardShown(page), `${tag}: a ${project.touch ? 'tap' : 'click'} did not skip the pause`);
+  // Enter and Esc skip it too
+  for (const key of ['Enter', 'Escape']) {
+    await computerGame(page, project, base, RED_KING);
+    await playAgainstComputer(page, project, RED_KING, RED_KING.length);
+    assert.ok(!(await cardShown(page)), `${tag}: card at once (${key})`);
+    await page.keyboard.press(key);
+    assert.ok(await cardShown(page), `${tag}: ${key} did not skip the pause`);
+  }
+  // resignation: at once
+  await computerGame(page, project, base, RED_KING);
+  await playAgainstComputer(page, project, RED_KING, 4);
+  await press('#btn-resign');
+  await press('[data-resign="r"]');
+  assert.ok(await cardShown(page), `${tag}: resignation did not show the result at once`);
+  // a local game on one screen: at once
+  await page.goto(`${base}/`);
+  await press('[data-home="local"]');
+  if (await page.isVisible('#btn-start')) await press('#btn-start');
+  for (const m of RED_KING) await playMove(page, project, m);
+  assert.ok(await cardShown(page), `${tag}: a local game waited`);
+  return 'no card for 2.5 s after a King (yours or the computer\'s), then the card; click/tap, Enter, Esc skip; resignation and local games at once';
+};
+
+const ONLINE_CHECKS = new Set(['resultOnline']);
+
+// 1 (online). Two players, a real local server, real time: after the King neither player gets the card at once, both
+// get it after the pause; a reload of the finished game shows it at once.
+checks.resultOnline = async ({ newPage, project, tag }) => {
+  const A = await newPage({ base: ONLINE });
+  const B = await newPage({ base: ONLINE });
+  const pa = presser(A, project);
+  await A.goto(`${ONLINE}/`);
+  await pa('[data-home="classic"]');
+  await A.check('input[name="color"][value="r"]', { force: true });
+  await pa('#btn-start');
+  await A.waitForURL(/\/g\/[a-z2-9]{12}$/);
+  const url = A.url();
+  await B.goto(url);
+  await A.waitForSelector('#banner', { state: 'hidden' });
+  for (let i = 0; i < RED_KING.length; i++) {
+    const P = i % 2 === 0 ? A : B;
+    await playMove(P, project, RED_KING[i]);
+    for (const X of [A, B]) await X.waitForFunction((n) => document.querySelectorAll('#moves .mv').length >= n, i + 1);
+  }
+  const t0 = Date.now();
+  await A.waitForTimeout(800);
+  for (const [who, X] of [['winner', A], ['loser', B]]) assert.ok(!(await cardShown(X)), `${tag}: the ${who} got the card at once`);
+  await B.waitForSelector('#banner:not([hidden]) .bcard', { timeout: 6000 });
+  await A.waitForSelector('#banner:not([hidden]) .bcard', { timeout: 6000 });
+  const waited = Date.now() - t0;
+  assert.ok(waited >= RESULT_DELAY_MS - 900, `${tag}: the card after ${waited} ms`);
+  await A.reload();
+  await A.waitForSelector('#banner:not([hidden]) .bcard', { timeout: 1500 });
+  return `online: no card for both players right after the King, the card ${waited} ms later; a reload shows it at once`;
+};
+
+let BASE = '';
+
+async function main() {
+  const server = await serve();
+  BASE = `http://127.0.0.1:${server.address().port}`;
+  const failures = [];
+  const results = [];
+  for (const engine of ENGINES) {
+    let browser;
+    try {
+      browser = await playwright[engine].launch();
+    } catch (e) {
+      if (process.env.ENGINES_REQUIRED) throw e;
+      console.log(`SKIPPED - ${engine} is not installed (npx playwright install ${engine})`);
+      continue;
+    }
+    for (const project of PROJECTS) {
+      for (const [name, fn] of Object.entries(checks)) {
+        if (ONLY && !ONLY.includes(name)) continue;
+        const tag = `${engine}/${project.name}/${name}`;
+        if (ONLINE_CHECKS.has(name) && !ONLINE) {
+          console.log(`SKIPPED - ${tag}: set ONLINE=http://localhost:8787 with npm run dev:e2e running`);
+          continue;
+        }
+        const ctxOptions = {
+          viewport: project.viewport,
+          hasTouch: project.touch,
+          reducedMotion: 'reduce',
+          ...(project.touch && engine !== 'firefox' ? { isMobile: true, deviceScaleFactor: 2 } : {}),
+        };
+        const errors = [];
+        const contexts = [];
+        const newPage = async ({ init = null } = {}) => {
+          const c = await browser.newContext(ctxOptions);
+          contexts.push(c);
+          await c.addInitScript(SETTINGS);
+          if (init) await c.addInitScript(init);
+          const p = await c.newPage();
+          p.on('pageerror', (e) => errors.push(e.message));
+          return p;
+        };
+        try {
+          const page = await newPage({ init: FAKE_BOT });
+          const what = await fn({ page, newPage, engine, project, tag, base: BASE });
+          assert.deepEqual(errors, [], `${tag}: page errors: ${errors.join(' | ')}`);
+          console.log(`ok - ${tag}: ${what}`);
+          results.push(tag);
+        } catch (e) {
+          console.log(`not ok - ${tag}: ${e.message}`);
+          failures.push(`${tag}: ${e.message}`);
+        }
+        for (const c of contexts) await c.close();
+      }
+    }
+    await browser.close();
+  }
+  server.close();
+  console.log(`\n${results.length} passed, ${failures.length} failed`);
+  if (failures.length) process.exit(1);
+}
+
+module.exports = { checks, playMove, presser };
+if (require.main === module) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}

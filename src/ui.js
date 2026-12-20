@@ -22,6 +22,7 @@ import { LobbyConnection, lobbyToken } from './lobby-client.js';
 import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
+import { RESULT_DELAY_MS, resultDelayWanted } from './result-view.js';
 import { watchViewport } from './viewport.js';
 import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard } from './puzzle-social.js';
 import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
@@ -74,6 +75,8 @@ let homeView = false; // the front page is shown: the board in its starting posi
 let openTicket = 0; // grows whenever another game is opened, so a late answer from the server is ignored
 let movesSheet = false; // phones: the Moves sheet (the whole move list and every action) is open
 let lastPointer = 'mouse'; // the kind of pointer of the last press on the board: 'touch' taps ignore the disk tapped
+let resultLive = null; // the session last drawn without a result (a game whose end is seen happening, see resultHoldSync)
+let resultHold = null; // the pause before the result card: { session, plies, timer, done } (src/result-view.js)
 
 const byId = (id) => document.getElementById(id);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -2771,6 +2774,7 @@ function render() {
     renderNotReady();
     return;
   }
+  resultHoldSync();
   computeDerived();
   renderBoard();
   if (homeView) {
@@ -3192,6 +3196,61 @@ function updateClocks() {
   }
 }
 
+// ------------------------------------------------------------------------------------------------
+// The pause before the result (src/result-view.js, RESULT_DELAY_MS): when a move ends a game against an opponent
+// (online, as a player or a spectator, or against the computer), the final position stays on screen with the last move
+// highlighted and the result card comes RESULT_DELAY_MS later. Local games, replays, imports, the analysis board,
+// puzzles, a finished game that is opened or reloaded, and endings without a move (resignation, time, abandonment,
+// abort) show the result at once. The board is locked anyway (the game is over) and the clocks are stopped by the
+// session. A click, tap, Enter or Esc ends the pause (bindEvents).
+// ------------------------------------------------------------------------------------------------
+
+/** The kind of game on screen, for resultDelayWanted. */
+function resultViewKind() {
+  if (homeView || puzzleView || analysisView || replayView) return 'other';
+  if (online) return 'online';
+  return vsBot() ? 'computer' : 'local';
+}
+
+/** Called on every render: starts the pause when the game on screen has just been ended by a move. */
+function resultHoldSync() {
+  const s = session;
+  const fin = s && (s.finalState || s.state);
+  if (!fin) return;
+  if (!fin.result) {
+    resultLive = s; // seen while still being played
+    if (resultHold && resultHold.session === s) resultHoldClear(); // a take-back
+    return;
+  }
+  if (resultHold && resultHold.session === s && resultHold.plies === fin.plies) return;
+  const wanted = resultDelayWanted({ kind: resultViewKind(), sawLive: resultLive === s, result: fin.result });
+  if (resultLive === s) resultLive = null; // decided once per ending
+  resultHoldClear();
+  if (!wanted) return;
+  const hold = { session: s, plies: fin.plies, timer: 0, done: false };
+  hold.timer = setTimeout(() => {
+    if (resultHold === hold) resultHoldEnd();
+  }, RESULT_DELAY_MS);
+  resultHold = hold;
+}
+
+function resultHoldClear() {
+  if (resultHold) clearTimeout(resultHold.timer);
+  resultHold = null;
+}
+
+/** True while the result waits (the final position is shown without the result). */
+const resultHolding = () => Boolean(resultHold && !resultHold.done && resultHold.session === session && session.finalState && session.finalState.result);
+
+/** Ends the pause (timer, or a click, tap, Enter or Esc) and shows the result. False if there was none. */
+function resultHoldEnd() {
+  if (!resultHolding()) return false;
+  clearTimeout(resultHold.timer);
+  resultHold.done = true;
+  render();
+  return true;
+}
+
 function resultText(st) {
   const r = st.result;
   if (r.reason === 'repetition') return { title: t('res.draw'), sub: t('res.drawSub') };
@@ -3210,7 +3269,10 @@ function renderStatus() {
   if (puzzleView) return renderPuzzleStatus();
   const st = session.state;
   let html;
-  if (st.result) {
+  if (st.result && resultHolding() && st.last) {
+    // the pause before the result: the move that ended the game, by whom
+    html = `<span class="chip ${st.last.player}"></span><strong>${t('status.lastMove', { m: escapeAttr(showNotation(st.last.notation)) })}</strong>`;
+  } else if (st.result) {
     const r = resultText(st);
     html = `<span class="chip ${st.result.winner || 'none'}"></span><strong>${r.title}</strong><span class="evt">${r.sub}</span>`;
   } else if (analysisView && session.noMoves) {
@@ -3500,7 +3562,7 @@ function renderBanner() {
       `</div></div>`;
     return;
   }
-  if (!st.result || dismissedBannerPly === st.plies) {
+  if (!st.result || dismissedBannerPly === st.plies || resultHolding()) {
     el.hidden = true;
     return;
   }
@@ -3871,6 +3933,31 @@ function bindEvents() {
       if (!puzzleIntroPlaying() || ['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return;
       puzzleIntroEnd();
       if (e.altKey || e.ctrlKey || e.metaKey) return; // a browser shortcut (Alt+Left is Back) still works
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    true,
+  );
+  // the pause before the result card: a click or tap anywhere, Enter or Esc shows the result at once. A tap on the board
+  // only does that (the game is over anyway); a button still does what it does.
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!resultHolding()) return;
+      const onBoard = Boolean(e.target.closest && e.target.closest('#board'));
+      resultHoldEnd();
+      if (onBoard) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    },
+    true,
+  );
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (!resultHolding() || (e.key !== 'Enter' && e.key !== 'Escape') || anyOverlayOpen()) return;
+      resultHoldEnd();
       e.stopPropagation();
       e.preventDefault();
     },
