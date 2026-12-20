@@ -451,7 +451,7 @@ All 120,000 games were played by this bot, with these default weights, against i
   baseline, as here, are the guard.
 
 ## Decision
-**No default weight changes.** Rule: change only for a candidate that is clearly better beyond the error bars at the
+(Rounds 1-6; round 7 above came to the same decision.) **No default weight changes.** Rule: change only for a candidate that is clearly better beyond the error bars at the
 confirmation depths. Near 66 is clearly better at depth 4 and at the real Medium budget, but level at depth 3, depth 5
 and Hard\*; the fitted set is clearly worse at Medium and level elsewhere. `CLASSIC_WEIGHTS` therefore stays equal to
 the old shared set (`shared-2026-12`); Classic and Marathon are separate sets from now on, so a later Classic change
@@ -471,6 +471,12 @@ will not touch Marathon.
   and seed (the bot is deterministic), as long as the engine and bot code of the stored commit is used.
 
 ## What I propose next
+After round 7: do not generate more Classic self-play of the same kind for the weights (it is settled at 10,000 games).
+The fit has shown twice now that predicting results and steering a search are different tasks, so the next weight
+step is point 2 below (depth independence), then a match-based search (for example SPSA-style tuning against the
+defaults) rather than a larger fit. New data is only worth it for a different question: puzzles, or games against
+other opponents than the bot itself.
+
 1. **Medium only, if wanted:** near 66 makes Medium clearly stronger (+108 Elo at its real settings). Medium always
    searches at most 4 plies, exactly where near 66 helps. But a stronger Medium is a level-design question (how
    beatable should Medium be?), and part of the gain is "less randomness" (point 3). Your call; it would need a weight
