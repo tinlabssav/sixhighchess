@@ -207,7 +207,7 @@ async function solvePuzzle(page, project, query = '') {
   };
   await pick('c5', 1);
   await sq('d3');
-  await page.waitForFunction(() => document.querySelectorAll('#moves .mv').length === 2);
+  await page.waitForFunction(() => document.querySelectorAll('#moves .mv:not(.pzlast)').length === 2);
   await page.waitForTimeout(400);
   const h = await page.$$eval('.cell[data-sq="c5"] .disk', (x) => x.length);
   await pick('c5', h);
@@ -443,6 +443,8 @@ async function openLoadedGame(page, text = GAME_TEXT) {
   await page.fill('#loadText', text);
   await page.evaluate(() => document.getElementById('btn-load').click());
   await page.waitForSelector('.app.analysis');
+  // a loaded game opens at its start (December 2026); these checks look at its last position
+  await page.evaluate(() => document.getElementById('nav-last').click());
   await page.evaluate(() => {
     const n = document.getElementById('notice');
     if (n) n.textContent = ''; // "Game loaded." floats over the bottom of a phone's screen
@@ -778,7 +780,7 @@ checks.draw = async ({ newPage, project, tag }) => {
   assert.equal(d.engine, 1, `${tag}: the engine's arrow is not shown with the drawings`);
   assert.equal(d.moves, before, `${tag}: drawing made a move`);
   assert.ok(!d.selecting, `${tag}: drawing selected a tower`);
-  const colours = await page.evaluate(() => [getComputedStyle(document.querySelector('#andraw .uarrow')).stroke, getComputedStyle(document.querySelector('#anarrows .anarrow line, #anarrows .anarrow path')).stroke]);
+  const colours = await page.evaluate(() => [getComputedStyle(document.querySelector('#andraw .uarrow')).stroke, getComputedStyle(document.querySelector('#anarrows .anarrow line:not(.ahalo), #anarrows .anarrow path:not(.ahalo)')).stroke]);
   assert.notEqual(colours[0], colours[1], `${tag}: same colour as the engine's arrows`);
   // the same circle again removes it
   if (project.name === 'desktop') await page.mouse.click(e5.x, e5.y, { button: 'right' });
@@ -815,6 +817,140 @@ checks.draw = async ({ newPage, project, tag }) => {
     await page.click('#btn-anpen');
   }
   return 'own arrows and circles (green), toggled, per position, with the engine arrows, Clear drawings, no moves while drawing';
+};
+
+// 9. Game review (ANALYSIS.md, "Game review"), with the real engine in the worker: a stored self-play game
+// (test/fixtures/review-game.txt) is reviewed; the symbols in the move list (and the phones' Moves strip), the summary,
+// the badge, Previous / Next mistake, Show better move, Show the line, Cancel; and the board, the step buttons and
+// the panels do not move while the results arrive. The review is deterministic, so the marks are known.
+const REVIEW_GAME = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'review-game.txt'), 'utf8');
+// the marked moves of that game (ply: kind), as the review gives them on every device
+const REVIEW_MARKS = { 15: 'inaccuracy', 16: 'inaccuracy', 19: 'inaccuracy', 20: 'blunder', 25: 'mistake', 27: 'blunder', 33: 'allowed' };
+checks.review = async ({ newPage, project, tag }) => {
+  const page = await newPage({
+    init: () => {
+      if (!/^https?:$/.test(location.protocol)) return;
+      const s = JSON.parse(localStorage.getItem('turrifex.settings.v1') || '{}');
+      s.analysis = { engine: true, lines: 1, arrows: true };
+      localStorage.setItem('turrifex.settings.v1', JSON.stringify(s));
+    },
+  });
+  await openLoadedGame(page, REVIEW_GAME);
+  await page.evaluate(() => document.getElementById('nav-prev').click()); // the last position is over: no engine there
+  const phone = project.name === 'phone';
+  const watch = phone ? ['.boardwrap', '#nav-prev', '#nav-next', '#moves-toggle', '#enginepanel', '#reviewpanel'] : ['.boardwrap', '#nav-first', '#nav-prev', '#nav-next', '#nav-last', '#enginepanel', '#moves', '#reviewpanel'];
+  // in page coordinates: clicking a button below the screen scrolls the page, which is not a layout change
+  const boxes = () =>
+    page.evaluate((sels) =>
+      sels.map((sel) => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        return { x: r.x + window.scrollX, y: r.y + window.scrollY, w: r.width, h: r.height };
+      }), watch);
+  const same = (a, b, label) => {
+    watch.forEach((sel, i) => {
+      for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(a[i][k] - b[i][k]) < 0.5, `${tag} ${label}: ${sel} ${k} ${a[i][k]} -> ${b[i][k]}`);
+    });
+  };
+  const noSideways = async (label) => {
+    const o = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(o <= 0, `${tag} ${label}: ${o} px of sideways scrolling`);
+  };
+  const before = await boxes();
+  await noSideways('before');
+  // Cancel first: the button comes back, nothing is marked, the engine runs again
+  await page.evaluate(() => document.getElementById('rv-run').click());
+  await page.waitForSelector('#rv-cancel');
+  assert.equal(await page.evaluate(() => (document.getElementById('an-block') || {}).textContent || ''), 'The engine is paused during the game review');
+  await page.evaluate(() => document.getElementById('rv-cancel').click());
+  await page.waitForSelector('#rv-run');
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#moves .rvsym').count(), 0, `${tag}: marks after Cancel`);
+  assert.equal(await page.locator('#an-block').count(), 0, `${tag}: the engine did not come back after Cancel`);
+  same(before, await boxes(), 'after Cancel');
+  // the review: the layout stays while the results arrive
+  const t0 = Date.now();
+  await page.evaluate(() => document.getElementById('rv-run').click());
+  let polls = 0;
+  while (await page.locator('#rv-cancel').count()) {
+    same(before, await boxes(), `while reviewing (${polls})`);
+    polls++;
+    await page.waitForTimeout(150);
+    assert.ok(Date.now() - t0 < 120000, `${tag}: the review did not finish in 2 minutes`);
+  }
+  const ms = Date.now() - t0;
+  await page.waitForSelector('#rv-sum');
+  same(before, await boxes(), 'after the review');
+  await noSideways('after the review');
+  // the symbols in the move list: exactly the known marks
+  const marked = await page.evaluate(() =>
+    [...document.querySelectorAll('#moves .amv.rvmarked')].map((b) => ({ node: Number(b.dataset.node), kind: [...b.querySelector('.rvsym').classList].find((c) => c.startsWith('rv-')), sym: b.querySelector('.rvsym').textContent, title: b.title })),
+  );
+  const want = Object.entries(REVIEW_MARKS).map(([ply, kind]) => ({ node: Number(ply), kind: kind === 'allowed' ? 'rv-king' : `rv-${kind}` }));
+  assert.deepEqual(marked.map(({ node, kind }) => ({ node, kind })), want, `${tag}: marked moves`);
+  for (const m of marked) {
+    if (m.kind === 'rv-king') assert.equal(m.sym, '', `${tag}: the crown is an icon`);
+    else assert.equal(m.sym, { 'rv-inaccuracy': '?!', 'rv-mistake': '?', 'rv-blunder': '??' }[m.kind]);
+    assert.match(m.title, /Inaccuracy|Mistake|Blunder|forced King/, `${tag}: no words in the title`);
+  }
+  assert.equal(await page.evaluate(() => document.getElementById('rv-sum').textContent.replace(/\s+/g, '')), '?!2?1??11?!1?0??10');
+  // Next mistake from the start, then Previous
+  await page.evaluate(() => document.getElementById('nav-first').click());
+  const at = () => page.evaluate(() => Number(document.querySelector('#moves .amv.cur') ? document.querySelector('#moves .amv.cur').dataset.node : 0));
+  await page.click('#rv-next');
+  assert.equal(await at(), 15);
+  await page.click('#rv-next');
+  assert.equal(await at(), 16);
+  await page.click('#rv-next');
+  await page.click('#rv-next');
+  assert.equal(await at(), 20);
+  await page.click('#rv-prev');
+  assert.equal(await at(), 19);
+  // on a marked move: the badge on its destination square, its words in the panel; on phones the symbol in the strip
+  assert.equal(await page.evaluate(() => document.querySelector('#anreview .rvbadge').dataset.kind), 'inaccuracy');
+  assert.match(await page.textContent('#rv-mark'), /Inaccuracy: the estimated chance fell \d+ points/);
+  if (phone) assert.equal(await page.evaluate(() => document.querySelector('#mcur .rvsym').textContent), '?!');
+  same(before, await boxes(), 'on a marked move');
+  // Show better move: one move back, the engine's preferred move as the only arrow
+  await page.click('#rv-better');
+  assert.equal(await at(), 18);
+  const arrows = await page.evaluate(() => [...document.querySelectorAll('#anarrows g.anarrow:not(.gone)')].map((g) => g.dataset.move));
+  assert.equal(arrows.length, 1, `${tag}: arrows ${arrows}`);
+  assert.match(await page.textContent('#rv-mark'), new RegExp(`The engine prefers ${arrows[0].replace(/[+]/g, '\\+')}`));
+  // the proven mark: the crown, Show the line adds a variation
+  await page.click('#rv-next');
+  await page.click('#rv-next');
+  await page.click('#rv-next');
+  assert.equal(await at(), 25);
+  await page.click('#rv-next');
+  assert.equal(await at(), 27);
+  await page.click('#rv-next');
+  assert.equal(await at(), 33);
+  assert.equal(await page.evaluate(() => document.querySelector('#anreview .rvbadge').dataset.kind), 'allowed');
+  assert.match(await page.textContent('#rv-mark'), /Allowed a forced King in \d moves?/);
+  assert.equal(await page.locator('#rv-next').isDisabled(), true, `${tag}: no mark after the last`);
+  const vars = () => page.locator('#moves .amv.var').count();
+  const v0 = await vars();
+  await page.click('#rv-line');
+  await page.waitForTimeout(100);
+  assert.ok((await vars()) > v0 || (await at()) === 34, `${tag}: Show the line added nothing`);
+  // the legend
+  await page.click('#rv-help');
+  assert.match(await page.textContent('#rv-legend'), /Inaccuracy.*15 to 24 points.*Mistake.*25 to 34.*Blunder.*35 points or more.*Allowed a forced King.*Missed a forced King.*up to 3 moves/s);
+  await page.click('#rv-legclose');
+  assert.equal(await page.locator('#rv-legend').count(), 0);
+  // a click on the graph goes to that move
+  const g = await box(page, '#rv-graph');
+  await page.mouse.click(g.x + g.w * 0.5, g.y + g.h / 2);
+  assert.equal(await at(), 19, `${tag}: graph click`);
+  same(before, await boxes(), 'at the end');
+  // touch targets on phones
+  if (phone) {
+    for (const sel of ['#rv-prev', '#rv-next', '#rv-better', '#rv-line', '#rv-help']) {
+      const b = await box(page, sel);
+      assert.ok(b.w >= 44 && b.h >= 44, `${tag}: ${sel} is ${b.w}x${b.h}`);
+    }
+  }
+  return `reviewed in ${ms} ms, ${polls} checks while it ran; marks, summary, jumps, badge, better move, line, legend, graph`;
 };
 
 let BASE = '';

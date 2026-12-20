@@ -1,6 +1,7 @@
 import { chooseMove, createTable } from './bot.js';
 import { puzzleRefutation } from './puzzles.js';
 import { AnalysisJob } from './analysis-engine.js';
+import { AnalysisReviewJob } from './analysis-review.js';
 
 /**
  * The computer opponent's Web Worker (milestone 8): it runs the search off the page's main thread, so the page never
@@ -22,6 +23,13 @@ import { AnalysisJob } from './analysis-engine.js';
  *               {type: 'analysisPause'} | {type: 'analysisResume'}  (the page's tab was hidden / shown again)
  * Message out:  {type: 'analysis', id, data}  (AnalysisJob.snapshot(): at each new depth, a proof, the end, and
  *               about every 0.4 s for the speed), never after a stop.
+ *
+ * The game review (ANALYSIS.md, "Game review") runs here too, one position after the other, in the same slices; it
+ * replaces any analysis (the page does not start one while the review runs) and shares the analysis table:
+ * Messages in:  {type: 'review', id, states, proofNodes, ttMax, positionMs}  |  {type: 'reviewStop'}
+ *               (analysisPause / analysisResume pause it as well)
+ * Messages out: {type: 'reviewPosition', id, i, total, pos}  (src/analysis-review.js analysisReviewPosition, in order)
+ *               {type: 'reviewDone', id, ms}  (ms: searching time in all)  |  {type: 'reviewError', id, message}
  */
 let table = createTable();
 
@@ -29,9 +37,11 @@ const ANALYSIS_SLICE_MS = 50;
 const ANALYSIS_REPORT_MS = 400;
 let analysisTable = null; // the search's table, kept while the analysis board is open (positions repeat when stepping)
 let analysisJob = null; // {id, job, paused, timer, lastReport}
+let reviewJob = null; // {id, job, paused, timer, post}
 
 function analysisStart(msg, post) {
   analysisStop(false);
+  reviewStop();
   if (!analysisTable || msg.freshTable) analysisTable = new Map();
   const job = new AnalysisJob(msg.state, {
     lines: msg.lines,
@@ -81,17 +91,66 @@ function analysisStop(free) {
   if (free) analysisTable = null;
 }
 
+function reviewStart(msg, post) {
+  analysisStop(false);
+  reviewStop();
+  analysisTable = new Map(); // a fresh table: the same game always gives the same marks (it is kept afterwards)
+  const job = new AnalysisReviewJob(msg.states, { proofNodes: msg.proofNodes, ttMax: msg.ttMax, positionMs: msg.positionMs, table: analysisTable });
+  reviewJob = { id: msg.id, job, paused: false, timer: 0, post };
+  reviewSchedule();
+}
+
+function reviewSchedule() {
+  const r = reviewJob;
+  if (!r || r.paused || r.timer) return;
+  r.timer = setTimeout(() => reviewSlice(r), 0);
+}
+
+function reviewSlice(r) {
+  r.timer = 0;
+  if (reviewJob !== r || r.paused) return;
+  let done;
+  try {
+    done = r.job.run(() => performance.now(), ANALYSIS_SLICE_MS);
+  } catch (e) {
+    r.post({ type: 'reviewError', id: r.id, message: String((e && e.message) || e) });
+    reviewJob = null;
+    return;
+  }
+  for (const d of done) r.post({ type: 'reviewPosition', id: r.id, i: d.i, total: r.job.total, pos: d.pos });
+  if (r.job.done) {
+    r.post({ type: 'reviewDone', id: r.id, ms: Math.round(r.job.elapsed) });
+    reviewJob = null;
+    return;
+  }
+  reviewSchedule();
+}
+
+function reviewStop() {
+  if (reviewJob && reviewJob.timer) clearTimeout(reviewJob.timer);
+  reviewJob = null;
+}
+
 /** Messages of the analysis board; true if `msg` was one of them. Answers go through `post`. */
 export function handleAnalysis(msg, post) {
   if (!msg) return false;
   if (msg.type === 'analyse') analysisStart(msg, post);
-  else if (msg.type === 'analysisStop') analysisStop(Boolean(msg.free));
+  else if (msg.type === 'analysisStop') {
+    analysisStop(Boolean(msg.free));
+    if (msg.free) reviewStop();
+  } else if (msg.type === 'review') reviewStart(msg, post);
+  else if (msg.type === 'reviewStop') reviewStop();
   else if (msg.type === 'analysisPause') {
     if (analysisJob) analysisJob.paused = true;
+    if (reviewJob) reviewJob.paused = true;
   } else if (msg.type === 'analysisResume') {
     if (analysisJob) {
       analysisJob.paused = false;
       analysisSchedule();
+    }
+    if (reviewJob) {
+      reviewJob.paused = false;
+      reviewSchedule();
     }
   } else return false;
   return true;

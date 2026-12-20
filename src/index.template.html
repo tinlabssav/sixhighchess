@@ -48,6 +48,8 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
         <div id="anarrows" class="anarrows" aria-hidden="true"></div>
         <!-- the person's own arrows and circles (green), over the engine's -->
         <div id="andraw" class="anarrows andraw" aria-hidden="true"></div>
+        <!-- the game review's badge on the destination square of a marked move -->
+        <div id="anreview" class="anarrows anreview" aria-hidden="true"></div>
         <div id="evalbar" class="evalbar" hidden><div class="evfill"></div></div>
         <div id="banner" class="banner" hidden></div>
       </div>
@@ -86,6 +88,8 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
         <div id="mactions" class="mactions"></div>
       </div>
       <div id="side-bottom" class="pside"></div>
+      <!-- analysis board: the game review (ANALYSIS.md, "Game review"); a fixed height, so nothing moves when it fills -->
+      <section id="reviewpanel" class="panel reviewpanel" data-i18n-aria="rv.aria" hidden></section>
     </aside>
   </main>
   <div id="sheetback" class="sheetback" hidden></div>

@@ -22,7 +22,7 @@ no chat at launch; server is authoritative for rules and clocks.
 | 14 | Puzzle results: who else solved a puzzle (shown after finishing), a puzzle leaderboard (This week, All time) | Players see each other's solves and points | Built; confirm on the live site |
 | 15 | Analysis board, stage 1: variation tree, Analyze on finished games, replays and puzzles, Load game opens there (ANALYSIS.md) | A finished game can be explored with variations | Done |
 | 16 | Analysis board, stage 2: engine analysis for Classic (up to three lines, estimate bar, proved forced Kings, arrows) | The engine explains a position, in the browser | Done |
-| 17 | Analysis board, stage 3: game review that marks "allowed a forced King" and "missed a forced win" in a finished game | Players see their decisive mistakes | Next |
+| 17 | Analysis board, stage 3: game review: inaccuracies, mistakes, blunders and proven "allowed" / "missed a forced King" marks in a finished or loaded game (ANALYSIS.md) | Players see their decisive mistakes | Built; confirm on real phones |
 
 Notes on milestone 1:
 - Deployed on the `turrifex` Worker (workers.dev address); the game is at `/` and the WebSocket echo test at `/echo`.
@@ -216,8 +216,7 @@ Notes on milestones 15 and 16 (analysis board, ANALYSIS.md):
   1.5 million (touch); the estimate curve has no constant term (no first-move advantage) so it stays antisymmetric;
   export on the board saves the game as loaded, even after "Make main line"; "Play on from here" is offered on the
   board for every source; after a puzzle, Hint gives way to "Analyze this position".
-- Stage 3 (next): a review pass over a finished game with the same proof search, marking moves that allowed a forced
-  King or missed one.
+- Stage 3: built (December 2026), see "Notes on milestone 17" below.
 
 
 Classic recalibration and estimate refit (December 2026, CALIBRATION.md "Round 7", ANALYSIS.md "Calibration"):
@@ -228,3 +227,14 @@ Classic recalibration and estimate refit (December 2026, CALIBRATION.md "Round 7
   all phases): the page's percentages are less confident than before.
 - Suggested for the game review (stage 3, to confirm): Blunder 35, Mistake 25, Inaccuracy 15 percentage points, and
   proved forced Kings as their own mark (ANALYSIS.md, "Game review thresholds").
+
+Notes on milestone 17 (game review, ANALYSIS.md "Game review"):
+- Decided (task): Classic only, finished and loaded games only (not from a puzzle, never during a live game); everything
+  in the browser's worker, nothing stored on a server, marks not exported; depth 5 (the curve's depth), thresholds
+  Inaccuracy 15, Mistake 25, Blunder 35 percentage points in one constants file; proven "Allowed a forced King" and
+  "Missed a forced King" override the percentage labels; no labels after a proven loss for that player; the best move
+  and moves among the top lines that the search scores close to it are never labelled; no accuracy percentage yet.
+- Chosen here: the solver's limit is 3 moves (as in the threshold study; 4 moves would cost about 0.35 s more per
+  position) with 300,000 positions per position; the review is deterministic (a fresh table, the same caps on every
+  device, positions searched in one piece), so a game shows the same marks on a phone and a desktop.
+- Open: the rates on human games; the time on real phones; whether the endgame needs higher thresholds.

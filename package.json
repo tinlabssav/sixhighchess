@@ -13,6 +13,7 @@
     "test:e2e": "node scripts/e2e-online.cjs",
     "test:e2e:mobile": "node scripts/e2e-mobile.cjs",
     "test:e2e:layout": "node scripts/e2e-layout.cjs",
+    "test:e2e:feedback": "node scripts/e2e-feedback.cjs",
     "bot:ladder": "node scripts/bot-ladder.mjs",
     "bot:check": "node scripts/bot-check.mjs",
     "check:launch": "node scripts/check-launch.mjs",

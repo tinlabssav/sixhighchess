@@ -18,7 +18,7 @@ function body(name) {
 test('the analysis board opens only from Load game, Analyze and "Analyze this position"', () => {
   const calls = [...ui.matchAll(/openAnalysis\(/g)].length;
   assert.equal(calls, 4, 'the definition and three callers');
-  assert.match(body('loadGameText'), /openAnalysis\(res\.record, \{ source: 'imported' \}\)/);
+  assert.match(body('loadGameText'), /openAnalysis\(res\.record, \{ source: 'imported', at: 0 \}\)/);
   assert.match(body('analyzeCurrent'), /^\nfunction analyzeCurrent\(\) \{\n  if \(!canAnalyze\(\)\) return;/);
   assert.match(body('analyzeCurrent'), /analyzePuzzle\(\)/);
   assert.equal([...ui.matchAll(/analyzePuzzle\(\)/g)].length, 2, 'analyzePuzzle is called only from analyzeCurrent (after its guard)');
@@ -56,4 +56,15 @@ test('the engine runs only on the analysis board, and a running online game cann
   // the analysis board opened from a puzzle never exports (the puzzle's game is not shared this way)
   assert.match(ui, /const analysisFromPuzzle = \(\) => Boolean\(analysisView && analysisView\.source === 'puzzle'\);/);
   assert.match(body('renderEngine'), /if \(!analysisView\) \{\n    panel\.hidden = true;/);
+});
+
+test('the game review runs only on the analysis board, for Classic, never from a puzzle', () => {
+  const allowed = body('analysisReviewAllowed');
+  for (const part of ['analysisView', '!analysisFromPuzzle()', "session.config.mode === 'basic'"]) assert.ok(allowed.includes(part), `analysisReviewAllowed checks ${part}`);
+  assert.match(body('analysisReviewStart'), /^\nfunction analysisReviewStart\(\) \{\n  if \(!analysisReviewAllowed\(\)/);
+  assert.equal([...ui.matchAll(/type: 'review',/g)].length, 1, 'the review is sent to the worker only from analysisReviewStart');
+  assert.ok(body('analysisReviewStart').includes("type: 'review',"));
+  assert.match(body('renderReview'), /if \(!analysisReviewAllowed\(\)\) \{\n    panel\.hidden = true;/);
+  // the marks are never exported: the export takes the record as loaded on the analysis board
+  assert.ok(!/analysisReview/.test(body('currentRecord')), 'the export does not read the review');
 });
