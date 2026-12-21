@@ -4,7 +4,8 @@
 //   npm run puzzles:build -- --mined <dir>,<dir> --per-band 1000 --threads 4
 //
 // --mined: output folders of scripts/puzzles-mine-shards.mjs (a checkout of the data branch data/puzzles-mine-2).
-// --rate-only: stop after rating (fills the rating cache), --per-pattern N (default 3), --per-game N (default 2).
+// --rate-only: stop after rating (fills the rating cache), --per-pattern N (default 3), --per-game N (default 2),
+// --no-fill: a band short of one type is not filled up with the other.
 //
 // Steps:
 //  1. Every puzzle already in puzzles/classic.json is kept as it is (id, moves, line, type, N or M, band, level), so
@@ -349,7 +350,7 @@ const jobPuzzle = (c) => ({ id: c.id, type: c.type, side: c.side, n: c.n, m: c.m
  * data allows. Within a type the variety classes are taken in turn (each class: after a mistake first, then by id).
  * Respects the per-pattern and per-game limits and skips ids in `rejected`.
  */
-export function chooseBand(kept, pool, target, { perPattern, perGame, patternCount, gameCount, rejected }) {
+export function chooseBand(kept, pool, target, { perPattern, perGame, patternCount, gameCount, rejected, fill = true }) {
   const chosen = [];
   const want = { win: Math.ceil(target / 2), defend: Math.floor(target / 2) };
   const have = { win: 0, defend: 0 };
@@ -393,8 +394,8 @@ export function chooseBand(kept, pool, target, { perPattern, perGame, patternCou
       total++;
     }
   }
-  // one type short: fill up with the other
-  for (const type of ['win', 'defend']) {
+  // one type short: fill up with the other (unless --no-fill)
+  for (const type of fill ? ['win', 'defend'] : []) {
     while (total < target) {
       const c = take(type);
       if (!c) break;
@@ -414,6 +415,7 @@ if (isMainThread && isMain(import.meta.url)) {
   const perBand = Number(arg('per-band', 1000));
   const perGame = Number(arg('per-game', 2));
   const perPattern = Number(arg('per-pattern', 3));
+  const fill = !argv.includes('--no-fill');
   const threads = Number(arg('threads', Math.max(1, Math.min(8, os.cpus().length))));
   const mined = String(arg('mined', '')).split(',').filter(Boolean).map((d) => path.resolve(d));
   const log = (s) => process.stderr.write(s);
@@ -425,6 +427,7 @@ if (isMainThread && isMain(import.meta.url)) {
   const ratings = readJson(RATINGS_FILE, {});
   const reference = readJson(REFERENCE_FILE, {});
   const defendRules = readJson(DEFEND_CACHE_FILE, {});
+  let sinceSave = 0;
   const saveCaches = () => {
     fs.writeFileSync(RATINGS_FILE, JSON.stringify(ratings));
     fs.writeFileSync(REFERENCE_FILE, JSON.stringify(reference));
@@ -474,9 +477,21 @@ if (isMainThread && isMain(import.meta.url)) {
   // 2-3. candidates
   const { all, funnel } = await readCandidates(mined);
   report.mining = funnel;
-  const { candidates, drop, byType } = filterCandidates(all, { kept, blocklist, perGame });
+  let { candidates, drop, byType } = filterCandidates(all, { kept, blocklist, perGame });
   log(`${all.length} candidates read; dropped ${JSON.stringify(drop)}; ${candidates.length} left\n`);
   report.candidates = { read: all.length, dropped: drop, left: candidates.length, byType };
+  // the Defend rules B and C on every Defend candidate first (cached): only those that pass are rated and chosen
+  log(`Defend rules on ${defendJobs(candidates).length} Defend candidates (others cached)\n`);
+  await runJobs(defendJobs(candidates), threads, (job, value) => {
+    storeDefend(job, value);
+    if (++sinceSave % 200 === 0) saveCaches();
+  }, log, 'defend rules (candidates)');
+  saveCaches();
+  const defendFailed = { B: 0, C: 0, unresolved: 0 };
+  for (const c of candidates) if (defendOf(c)) defendFailed[defendOf(c).rule]++;
+  report.candidates.defendRules = { checked: candidates.filter((c) => c.type === 'defend').length, failed: defendFailed };
+  log(`Defend candidates failing the rules: ${JSON.stringify(defendFailed)}\n`);
+  candidates = candidates.filter((c) => !defendOf(c));
   for (const c of candidates) c._pattern = puzzlePattern(c);
   for (const p of kept) {
     p._pattern = puzzlePattern(p);
@@ -486,7 +501,6 @@ if (isMainThread && isMain(import.meta.url)) {
   // 4. difficulty (cached)
   const rateJobs = candidates.filter((c) => !ratings[c.id] || ratings[c.id].v !== RATE_VERSION).map((c) => ({ kind: 'rate', p: jobPuzzle(c) }));
   log(`rating ${rateJobs.length} candidates (${candidates.length - rateJobs.length} cached)\n`);
-  let sinceSave = 0;
   await runJobs(rateJobs, threads, ({ id }, level) => {
     ratings[id] = { v: RATE_VERSION, level };
     if (++sinceSave % 500 === 0) saveCaches();
@@ -520,7 +534,7 @@ if (isMainThread && isMain(import.meta.url)) {
     chosen = [];
     for (const band of PUZZLE_BANDS) {
       const k = kept.filter((p) => p.band === band);
-      chosen.push(...k, ...chooseBand(k, candidates.filter((c) => c.band === band), perBand, { perPattern, perGame, patternCount, gameCount, rejected }));
+      chosen.push(...k, ...chooseBand(k, candidates.filter((c) => c.band === band), perBand, { perPattern, perGame, patternCount, gameCount, rejected, fill }));
     }
     const todo = chosen.filter((c) => !c.shipped && refOf(c.id) === undefined).map((c) => ({ kind: 'ref', p: jobPuzzle(c) }));
     log(`choice round ${round}: ${chosen.length} puzzles; reference check of ${todo.length} new ones\n`);
