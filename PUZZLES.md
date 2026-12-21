@@ -420,6 +420,59 @@ points later). Settings: "Show my name in puzzle lists", "Delete my puzzle resul
 PROTOCOL.md. Addresses: `#puzzles` opens the screen, `#puzzle/<id>` one puzzle (works with static hosting and the
 offline file).
 
+## Daily puzzle (milestone 18)
+One puzzle per UTC day, the same for everybody: the front-page card "Daily puzzle" (number, state, streak, countdown),
+the "Daily puzzle" button on the Puzzles screen, `/daily` on the site and `#daily` in the offline file. Daily #1 is
+2026-12-21 (`DAILY_LAUNCH_DAY` in src/daily.js). The puzzle opens on the normal puzzle screen with a "Daily #N" label,
+unlimited attempts (no Skip), the usual hints and result rules (the goal stays hidden until the first hint).
+
+**Schedule** (`puzzles/daily.json`, `npm run daily:schedule`, scripts/daily-schedule.mjs). `{v, seed, days: {date: id}}`,
+made from the current verified set without blocklisted puzzles, deterministic (seed `turrifex-daily-1`):
+- difficulty by weekday: Monday and Tuesday Easy, Wednesday to Friday Medium, Saturday and Sunday Hard;
+- at most two Defend puzzles in a Monday-to-Sunday week;
+- no puzzle again before every puzzle of its band has been used once;
+- never two puzzles from the same source game within 30 days.
+Running the script only appends days after the last entry (and never for today or earlier): published days never
+change. It fills up to 365 days ahead (`--days`, `--today` for tests). `npm run check:launch` warns when fewer than 60
+days are left, and when a scheduled puzzle has left the set. If a date is missing, or its puzzle is not in the set any
+more, the day falls back to a pick by a hash of the date within the weekday's band (`dailyFallbackId`), so the feature
+never breaks.
+
+**The day.** `GET /api/daily` gives `{day, number, id, now, secondsLeft}`. The page takes the server's time once and
+then counts on the browser's monotonic clock, so a phone with a wrong clock, a wrong time zone or a clock that jumps
+still gets the right puzzle and countdown. The offline file uses the device clock (UTC) and the schedule embedded at
+build time (the last 730 days of the file); a puzzle that is not in the offline set falls back as above.
+
+**Solving time.** From the moment the puzzle can be played (after the opening animation, or right away with reduced
+motion) to the winning move, on the monotonic clock, paused while the tab is hidden, while the puzzle is not on screen
+(another screen, the analysis board) and after the end; time spent on Try again on the same day adds up. Only the
+first finish of the day counts. "First try": no wrong move, no second hint and no Show solution before the solve.
+Solved after Show solution counts as not solved.
+
+**Streak** (browser only, `turrifex.daily.v1`): consecutive UTC days with the daily solved. Today unsolved does not
+break it until the day ends; a missed day resets it. The day comes from the server's clock (above), so changing the
+phone's clock or time zone neither breaks nor fakes it. Records older than 400 days are dropped; a streak running
+through them is kept as one number. Longest streak is kept too.
+
+**Stats and fastest solvers** (on the site, after finishing): solvers of the day, first-try solvers, the 10 fastest
+first-try solvers who show their name (names.js rules, Report next to each), and your place. The server replays the
+moves with the shared solver and refuses wrong solutions, a second result from the same browser that day, and solves
+faster than 3 s plus 1.5 s per further move of the player (`DAILY_RESULT_MIN_MS` in src/daily-results.js), measured
+by the page and by the server (open to result, with 5 s of tolerance; the time shown is at most the server's own
+measurement plus 5 s).
+Results are accepted for the day itself and 30 minutes after it. Server side: ARCHITECTURE.md, PROTOCOL.md.
+
+**Share result.** After the solve, "Share result" opens the phone's share menu (Web Share API) or copies to the
+clipboard on computers: "Turrifex Daily #123: solved on the first try in 0:42, streak 7" and the `/daily` link. No
+moves, no goal.
+
+**Link previews.** The page has Open Graph and Twitter card tags; the Worker fills them in for `/` and `/daily`
+(absolute addresses, the visitor's language, "Turrifex Daily puzzle #N"), worker/preview.js. The picture
+`static/og/turrifex-1200x630.png` is made by `npm run og:image` (the page's board and the Turrifex title font) and
+committed. Game pages `/g/<id>` have no preview tags and stay noindex.
+
+Browser check: `node build.mjs && npm run test:e2e:daily` (card states, solve, share text, stats, phone sizes).
+
 ### Review mode (`?review`)
 Add `?review` to the address (for example `https://<site>/?review#puzzles`). The panel then shows the puzzle's id, the
 solution, its kind, band, level and source game, a "Mark as bad" button (marks are kept in the browser, under

@@ -18,11 +18,12 @@ no chat at launch; server is authoritative for rules and clocks.
 | 10 | Mobile layout | Comfortable on a phone | Built; confirm on a real phone |
 | 11 | Launch prep, part 2: domain, legal review, spend alerts, name and font rights, profanity list | Safe to announce | |
 | 12 | Puzzles (Classic): miner, proof solver, Puzzles screen, review mode (PUZZLES.md) | Players can solve proved puzzles, also offline | Built; confirm on the live site |
-| 13 | Later: tournaments, Marathon puzzles, a daily puzzle | | |
+| 13 | Later: tournaments, Marathon puzzles | | |
 | 14 | Puzzle results: who else solved a puzzle (shown after finishing), a puzzle leaderboard (This week, All time) | Players see each other's solves and points | Built; confirm on the live site |
 | 15 | Analysis board, stage 1: variation tree, Analyze on finished games, replays and puzzles, Load game opens there (ANALYSIS.md) | A finished game can be explored with variations | Done |
 | 16 | Analysis board, stage 2: engine analysis for Classic (up to three lines, estimate bar, proved forced Kings, arrows) | The engine explains a position, in the browser | Done |
 | 17 | Analysis board, stage 3: game review: inaccuracies, mistakes, blunders and proven "allowed" / "missed a forced King" marks in a finished or loaded game (ANALYSIS.md) | Players see their decisive mistakes | Built; confirm on real phones |
+| 18 | Daily puzzle: one puzzle per UTC day for everybody, streak, daily stats with the 10 fastest first-try solvers, Share result, link previews for `/` and `/daily` (PUZZLES.md) | Players come back every day and share their result | Built; confirm on the live site and in real Discord, WhatsApp and Facebook posts |
 
 Notes on milestone 1:
 - Deployed on the `turrifex` Worker (workers.dev address); the game is at `/` and the WebSocket echo test at `/echo`.
@@ -243,3 +244,18 @@ Notes on milestone 17 (game review, ANALYSIS.md "Game review"):
   position) with 300,000 positions per position; the review is deterministic (a fresh table, the same caps on every
   device, positions searched in one piece), so a game shows the same marks on a phone and a desktop.
 - Open: the rates on human games; the time on real phones; whether the endgame needs higher thresholds.
+
+Notes on milestone 18 (daily puzzle, PUZZLES.md "Daily puzzle"):
+- Decided (task): one puzzle per UTC day; schedule in `puzzles/daily.json`, append-only, Easy Monday and Tuesday,
+  Medium Wednesday to Friday, Hard Saturday and Sunday, at most two Defend puzzles a week, no repeats until the band is
+  used up, no source game twice within 30 days; `/api/daily` gives the day so a wrong phone clock does not matter;
+  streak in the browser (`turrifex.daily.v1`); stats and the 10 fastest first-try solvers on the server, kept 400 days;
+  Share result without moves; link previews with one static picture (no per-puzzle pictures).
+- Chosen here: Daily #1 is 2026-12-21; a new small Durable Object per day (DailyDO) instead of the per-puzzle one, so a
+  day has its own counts, its own 400-day lifetime and no 200-solver cap; minimum solve time 3 s plus 1.5 s per further
+  move, checked against the page's time and the server's own open-to-result time; results accepted until 30 minutes
+  after the day; the solving time runs only while the puzzle is visible and playable; "first try" is the browser's
+  claim (the server cannot see wrong moves made before the solve); on phones Share opens the share menu, on computers
+  it copies; the preview language follows the crawler's Accept-Language (most send none: English).
+- Open: real link previews in Discord, WhatsApp, Facebook and others can only be checked with real posts on the live
+  site; how the share menu looks on real phones; whether 3 s is the right minimum for easy puzzles.

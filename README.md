@@ -37,6 +37,11 @@ src/bot-session.js       BotSession: a local game against the computer (take-bac
 src/solver.js            puzzles: exhaustive proof search (forced King in N, only move), shared by miner and page (PUZZLES.md)
 src/puzzles.js           puzzles: format, ids, symmetry, move check, order and progress (pure)
 src/puzzle-session.js    PuzzleSession: one puzzle on the board, with the LocalSession interface
+src/daily.js             daily puzzle: UTC days, fallback pick, server-synced clock, stopwatch, streak, share text (pure)
+src/daily-results.js     daily puzzle results on the server: request checks, minimum solve time, limits (pure)
+puzzles/daily.json       the daily schedule, date -> puzzle id (npm run daily:schedule; append-only)
+scripts/daily-schedule.mjs  makes and extends puzzles/daily.json (weekday bands, Defend cap, no repeats, 30-day source gap)
+scripts/og-image.mjs     the link-preview picture static/og/turrifex-1200x630.png (npm run og:image; committed)
 src/analysis-tree.js     analysis board: the variation tree, position keys and the fair-play guard (pure; ANALYSIS.md)
 src/analysis-session.js  AnalysisSession: the analysis board's game, with the LocalSession interface
 src/analysis-engine.js   analysis board: multi-line search, proof search, estimate curve, result cache (pure; ANALYSIS.md)
@@ -56,6 +61,9 @@ scripts/bot-match-lib.mjs shared by the two above: virtual clock, random opening
 src/retention.js         how long the server keeps games and other data (one place, for the privacy policy)
 worker/game-record-route.js  GET /api/games/<id>: the replay of a finished game
 worker/game-host.js      what the game's Durable Object does (storage, alarms, sockets), testable without Cloudflare
+worker/daily-routes.js   /api/daily and /api/daily/*: the day, open, result, stats, delete, visibility, report
+worker/daily-host.js     what a day's Durable Object (DailyDO) does: results, counts, the fastest, retention alarm
+worker/preview.js        link previews: Open Graph and Twitter tags for / and /daily, written by the Worker
 worker/create-limiter.js counts game creations per client without storing addresses
 worker/lobby-host.js     what the lobby's Durable Object does (storage, alarm, sockets), testable without Cloudflare
 worker/create-flow.js    the steps of creating a game (limits, the lobby listing), testable without Cloudflare
@@ -98,7 +106,7 @@ npm run deploy      # build and publish to Cloudflare (logs you in the first tim
 ```
 
 ### The front page
-Opening the site shows the board in its starting position (decoration only) and five boxes: **Play Classic**,
+Opening the site shows the board in its starting position (decoration only) and six boxes: **Daily puzzle**, **Play Classic**,
 **Play Marathon** (both online), **Puzzles**, **Play against Computer** and **Play Local Game**. Each game box opens a
 small window with only its own choices; time control is a row of presets (Unlimited, 1+0, 3+2, 5+3, 10+0, 15+10) and
 **Custom**, which shows the base and increment controls. Each window remembers its last values. The header has
@@ -118,6 +126,16 @@ for 1 second with the last move marked, and then the result appears; a click, a 
 A resignation, a lost time or an abort shows the result at once, as do games on one screen, replays and loaded games.
 The result says **You won** or **You lost** (a draw: Draw), with its reason (a King, on time, resignation), a gold cup
 or a muted red arrow, and the same words in the page title; spectators and games on one screen still read "Red wins".
+
+### Daily puzzle
+The first box on the front page, **Daily puzzle**, shows today's number (Daily #1 was 21 December 2026), whether you
+solved it (on the first try, and in what time), your streak of days in a row and the time until the next one (at
+midnight UTC, the same puzzle for everybody). It opens the puzzle with a "Daily" label and unlimited attempts. After the
+solve: **Share result** (a line like "Turrifex Daily #12: solved on the first try in 0:42, streak 7" and the link,
+no moves) and, on the site, how many solved it and the fastest first-try solvers. The address `/daily` opens it
+directly (`#daily` in the offline file), and pasting the site link into a chat shows a preview card.
+`npm run daily:schedule` extends the schedule; `npm run check:launch` warns when fewer than 60 days are left
+(PUZZLES.md "Daily puzzle").
 
 ### Puzzles
 Press **Puzzles** on the front page. Each puzzle is a position from a real (computer) game: either build a King in a given

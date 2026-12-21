@@ -66,8 +66,8 @@ export class ReportsHost {
   }
 
   /**
-   * Milestone 14: a report about a name in a puzzle list (kind 'puzzle', with the puzzle id) or on the leaderboard
-   * (kind 'leaderboard'). `entry` is the entry's public id, `name` the name as it was shown, `reporter` the reporter's
+   * Milestone 14: a report about a name in a puzzle list (kind 'puzzle', with the puzzle id), on the leaderboard
+   * (kind 'leaderboard') or in a daily puzzle's list (kind 'daily', with the day as puzzleId). `entry` is the entry's public id, `name` the name as it was shown, `reporter` the reporter's
    * puzzle token hash (only used, salted again, for "once per entry"). Same limits as game reports.
    */
   async addNameReport({ kind, puzzleId, entry, name, reporter, addr }, now) {

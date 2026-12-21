@@ -118,3 +118,28 @@ export function puzzleSocialRenderBoard(container, board, opts) {
   else container.appendChild(table);
   if (board.me && !board.me.shown) container.appendChild(puzzleSocialEl('p', 'small muted', t('lb.hiddenNote')));
 }
+
+/**
+ * The daily puzzle's box (after finishing it, on the site): how many solved the day's puzzle and how many on the first
+ * try, the fastest first-try solvers who show their name (name as text, time, Report), and the browser's own place.
+ * `timeText(ms)` writes a time. opts: { report(entry) -> Promise<boolean>, reported(entry) -> boolean, timeText(ms) }
+ */
+export function puzzleSocialRenderDaily(container, stats, opts) {
+  container.replaceChildren();
+  if (!stats) return;
+  container.appendChild(puzzleSocialEl('p', 'pzstathead', t('dls.solvers', { n: stats.solvers }) + ' · ' + t('dls.firstTry', { n: stats.firstTry })));
+  if (stats.top && stats.top.length) {
+    container.appendChild(puzzleSocialEl('p', 'small muted', t('dls.fastest')));
+    const list = puzzleSocialEl('ol', 'dltop small');
+    for (const r of stats.top) {
+      const li = puzzleSocialEl('li', r.me ? 'me' : '');
+      li.appendChild(puzzleSocialEl('bdi', 'pname', r.name));
+      li.appendChild(puzzleSocialEl('span', 'dltime', opts.timeText(r.ms)));
+      if (r.me) li.appendChild(puzzleSocialEl('span', 'muted', ' (' + t('dls.you') + ')'));
+      else li.appendChild(puzzleSocialReportButton(() => opts.report(r.entry), opts.reported(r.entry)));
+      list.appendChild(li);
+    }
+    container.appendChild(list);
+  }
+  if (stats.me && stats.me.rank) container.appendChild(puzzleSocialEl('p', 'small', t('dls.rank', { rank: stats.me.rank })));
+}

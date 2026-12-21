@@ -64,11 +64,12 @@ while (the page says how long). This also applies if you mistype it yourself; ju
 
 After finishing a puzzle, players see the names of others who solved it, and the Leaderboard window lists the top
 players. Every shown name has a small **Report** link. Such a report appears on the admin page with the reason
-**Offensive name in a puzzle list**, the reported name (as plain text), and where it was shown: **Puzzle <id>** or
-**Leaderboard**.
+**Offensive name in a puzzle list**, the reported name (as plain text), and where it was shown: **Puzzle <id>**,
+**Leaderboard**, or **Daily puzzle <date>** (the list of the fastest solvers of that day's daily puzzle).
 
 - **Remove entry** takes that name off the list at once: for a puzzle, that player's result on that puzzle is deleted;
-  for the leaderboard, the player's entry and points are deleted (the puzzles that earned them do not earn them again).
+  for the leaderboard, the player's entry and points are deleted (the puzzles that earned them do not earn them again);
+  for a daily puzzle, that player's result of that day is deleted (and no longer counted among the day's solvers).
   All reports about the same entry are marked removed and handled.
 - Removing is not a ban: without accounts, the same person can appear again with a new solve under the same name. If
   that becomes a problem, the pending profanity word list (src/names.js, `BLOCKED_WORDS`) is the place to block a

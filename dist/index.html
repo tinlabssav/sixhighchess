@@ -5,6 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Turrifex</title>
 <meta name="description" content="Turrifex is a two-player strategy game based on Six MaKING by József Dorsonczky: stack red and white disks into towers that move like chess pieces, and be first to build a six-disk King. Play on one screen, against the computer, or online.">
+<!--preview-->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Turrifex">
+<meta property="og:title" content="Turrifex">
+<meta property="og:description" content="Stack disks into towers that move like chess pieces, and be the first to build a six-disk King. Play online, against the computer, or solve puzzles. Based on Six MaKING by József Dorsonczky.">
+<meta property="og:url" content="/">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="/og/turrifex-1200x630.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Turrifex board with towers of red and white disks">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Turrifex">
+<meta name="twitter:description" content="Stack disks into towers that move like chess pieces, and be the first to build a six-disk King. Play online, against the computer, or solve puzzles. Based on Six MaKING by József Dorsonczky.">
+<meta name="twitter:image" content="/og/turrifex-1200x630.png">
+<meta name="twitter:image:alt" content="The Turrifex board with towers of red and white disks">
+<!--/preview-->
 <script>
 // The IBM Plex fonts are our own files (/fonts/); the offline copy of this page uses system fonts instead.
 if (location.protocol === 'https:' || location.protocol === 'http:') {
@@ -770,6 +788,24 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .homebox small { color: var(--muted); font-size: 13.5px; }
 .homebox:hover { border-color: var(--muted); border-left-color: var(--accent); background: var(--panel-2); }
 .homebox:hover small { color: var(--ink); }
+/* the daily puzzle card (PUZZLES.md, "Daily puzzle"): first and accented; its lines keep their height whatever they
+   say (state, streak and countdown change), so nothing below it moves */
+.dailybox { border-left-color: var(--accent); min-height: 96px; }
+.dailybox .dlhead { display: flex; align-items: baseline; gap: 10px; }
+.dailybox .dlnum { font: 600 22px/1 var(--title); font-synthesis: none; letter-spacing: 0.04em; color: var(--accent); }
+.dailybox .dlstate { color: var(--ink); font-weight: 600; min-height: 1.3em; }
+.dailybox .dlmeta { display: flex; flex-wrap: wrap; gap: 2px 14px; min-height: 1.3em; }
+.dailybox .dlnext { font-variant-numeric: tabular-nums; }
+.dailybox.done .dlstate::before { content: '\2713\00a0'; color: var(--good); }
+/* the puzzle screen: the daily label, and the entry to the daily puzzle from the normal puzzles */
+.pzdaily { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0; }
+.pzdaily .dltag { font: 600 20px/1 var(--title); font-synthesis: none; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+.pzdailyrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 6px; }
+.pzdailyrow button, .pzdaily button { min-height: 36px; }
+.dlstats { margin-top: 8px; }
+.dlstats ol { margin: 4px 0 0; padding-left: 1.6em; }
+.dlstats li { font-variant-numeric: tabular-nums; }
+.dlstats .dltime { margin-left: 8px; color: var(--muted); }
 
 /* Compact windows: an X to close; the game windows lay their rows out as label | control */
 .xbtn { flex: none; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); font-size: 15px; line-height: 1; cursor: pointer; }
@@ -1041,6 +1077,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .homepanel { gap: 8px; }
   .homebox { min-height: 72px; padding: 12px 16px; }
   .homebox b { font-size: 25px; }
+  .dailybox { min-height: 92px; }
+  .pzdailyrow button, .pzdaily button { min-height: 44px; }
   .foot { gap: 4px 10px; padding-top: 10px; }
 
   /* lobby: Play now as a two-column grid */
@@ -1092,6 +1130,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .stage > * , .boardcol > *, .rightcol > * { grid-column: 2; }
   .boardwrap { grid-column: 1; grid-row: 1 / span 9; align-self: start; width: max(200px, calc(100vh - 66px)); width: max(200px, calc(var(--stable-h, 100svh) - 66px)); }
   .app.home .homepanel { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
+  .app.home .dailybox { grid-column: 1 / -1; }
   .app.home .stage { grid-template-columns: minmax(0, 1fr); }
   .stepbar { justify-content: flex-start; }
   .app.puzzle .pzbands, .app.puzzle .pzprog { grid-column: 2; }
@@ -1156,6 +1195,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 
     <aside class="rightcol">
       <nav id="home" class="homepanel" data-i18n-aria="home.label">
+        <!-- the daily puzzle (PUZZLES.md, "Daily puzzle"): number, state, streak and the countdown, filled in by ui.js -->
+        <button type="button" class="homebox dailybox" data-home="daily" id="dailybox"><span class="dlhead"><b data-i18n="dl.title">Daily puzzle</b><span class="dlnum" id="dl-num"></span></span><small class="dlstate" id="dl-state"></small><small class="dlmeta"><span id="dl-streak" class="dlstreak"></span><span id="dl-next" class="dlnext"></span></small></button>
         <button type="button" class="homebox" data-home="classic"><b data-i18n="home.classic">Play Classic</b><small data-i18n="home.classic.sub"></small></button>
         <button type="button" class="homebox" data-home="marathon"><b data-i18n="home.marathon">Play Marathon</b><small data-i18n="home.marathon.sub"></small></button>
         <button type="button" class="homebox" data-home="puzzles"><b data-i18n="btn.puzzles">Puzzles</b><small data-i18n="home.puzzles.sub"></small></button>
@@ -1443,6 +1484,7 @@ const BOT_WORKER_SOURCE = typeof document !== 'undefined' && document.currentScr
 const PUZZLES_EMBEDDED = {"v":1,"puzzles":[{"id":"102fa9061a","type":"win","side":"r","n":1,"line":["c5-c2#"],"band":"easy","rank":0,"moves":"+d1 +b1 +c5 +c2 +b2 b1-b2 1b2-c2 +a3 b2-c2 1c2-a3 +c3 a3-c3 c3-d1 c2-c5 +e1 +d2 +c2 2d1-c2 c2-e1 d2-d1 +e2 +b3 e2-e1 1e1-d1 1c5-b3 1d1-b3 b3-c5 +e2 +c2 +a1"},{"id":"2ff5aa6f27","type":"defend","side":"r","m":6,"line":["a5-c5"],"band":"medium","rank":0,"moves":"+a1 +d2 +c4 +b3 +d3 +c1 +a5 +d4 +d5 d4-d3 +d4 d2-d3 c4-d4 +a3 +c5 d3-c5 1d4-d5 d5-d4 3c5-a3 2d4-b3 1b3-a5 a3-c1 2c1-c5 2c1-b3"},{"id":"044b66532e","type":"win","side":"w","n":4,"line":["1b2-c3","c3-a4","2a4-a5","1a4-b2","+b3","1b2-b3","b3-b2#"],"band":"hard","rank":0,"moves":"+a5 +a3 +e1 +c2 +b5 +a2 +b3 +c3 +a4 +b2 b3-c3 c2-c3 1c3-b5 b5-b2 +b1 a3-a2 1b2-a4 a2-b2 b1-b2"},{"id":"a5dc7b0ee1","type":"win","side":"w","n":1,"line":["e3-a3#"],"band":"easy","rank":1,"moves":"+b4 +b2 +a5 +c4 +a4 +b3 b4-c4 +c5 a5-a4 c5-c4 1a4-c4 +c3 +c2 c3-c2 b2-c2 +e3 3c4-b3 1b3-a4 +a5 +d2 b3-a5 3a5-d2 a4-c4 1c4-e3 1d2-a5 c2-e3 d2-c4 +a3 +a1"},{"id":"0d86572856","type":"defend","side":"w","m":6,"line":["3b4-d2"],"band":"medium","rank":1,"moves":"+d2 +e4 +c2 +c4 d2-c2 +d3 +e3 +b4 +b2 d3-e3 +d3 +c3 +e2 e3-d3 +e3 +d4 e3-d3 d4-d3 1d3-c4 1d3-c2 b2-c2 d3-b4 c3-c4 +d2 1c2-e4"},{"id":"21b111f412","type":"win","side":"w","n":4,"line":["3d3-d4","1d4-e3","b1-c1","1c1-e3","e3-d5","1d5-d4","d3-d4#"],"band":"hard","rank":1,"moves":"+e5 +d5 +c3 +b1 +c2 +c1 +d3 +d2 e5-d5 +c5 d5-d3 d2-d3 c2-c3 1c3-c5 c3-d3 1d3-b1 b1-c1 1c5-c1 +c3 +d5 +e3 c5-d5 +d4 +b1 c3-d3"},{"id":"5f6b2a7dcd","type":"win","side":"r","n":1,"line":["c5-c1#"],"band":"easy","rank":2,"moves":"+c5 +e4 +e5 +d2 +d5 +e2 +c4 +d3 +d4 +e3 e5-e4 c4-c5 d2-d3 e4-d4 d4-e2 1d3-d5 e3-d3 1e2-d3 d5-c5 1d3-c5 +c1 +a1"},{"id":"d63b50ae83","type":"defend","side":"w","m":6,"line":["c3-b1"],"band":"medium","rank":2,"moves":"+d2 +e2 +e4 +b3 +b2 b3-b2 +e5 +c4 +d5 +b3 b2-b3 +b2 +a3 +b1 +d3 +c3 d5-e5 b3-d2 1d2-c3 e2-d2 1d2-c3 1d2-b1 d3-c3 1c3-e5 e4-e5"},{"id":"d4e898d6ea","type":"win","side":"r","n":4,"line":["3a4-a2","+a3","a4-a3","1b5-a3","2a3-c5","+a1","a3-a2#"],"band":"hard","rank":2,"moves":"+a5 +c5 +b4 +b5 +a3 +a2 +a4 b5-a5 a3-a2 +b5 a5-a4 +a5 b4-a4 1a4-b5 +b4 b4-b5 1a2-a4 a5-a4"},{"id":"8c61b15504","type":"win","side":"r","n":1,"line":["e2-b2#"],"band":"easy","rank":3,"moves":"+a4 +b4 +e2 +d2 +b2 +b3 +c2 +b1 b2-b3 d2-c2 b3-b4 c2-e2 +a2 +b2 a2-b2 b1-b2 +d2 +d4 +d3 +c1 d2-e2 1e2-d3 1e2-c1 +a1 d3-d4 b2-a4 d4-e2 1c1-a1 +a2 a2-a1 +b2 +b1"},{"id":"0f846737ee","type":"defend","side":"r","m":6,"line":["2b1-c3"],"band":"medium","rank":3,"moves":"+d3 +d4 +d2 +b1 +d1 +e3 +b3 e3-d3 +c5 +c1 +e2 +a3 c1-d1 d1-b1 1b1-a3 +a1 b3-a3 +a4 +c3 +b4 +a5 +b2 a5-a4 1a4-b4 b4-b2 d3-d2 e2-d2 a4-a3 2a3-c5 a1-b1"},{"id":"2f77d5f9c1","type":"win","side":"w","n":4,"line":["1c2-e4","1c2-b3","1b3-b1","2c2-e1","2e1-b4","1d5-b4","b4-e1#"],"band":"hard","rank":3,"moves":"+d4 +c4 +e1 +b2 +b4 +a3 +d5 +e4 +a2 d4-d5 +d2 +a4 +d4 a4-b4 +a4 c4-b4 a4-b4 1b4-a3 +a1 b2-a2 a2-a1 +a2 a2-a1 +a2 2a1-d4 1b4-d5 +e5 e4-e5 +d1 +c5 +a4 +b1 b4-b1 2b1-a3 2a3-c5 +b5 1a1-b1 1b1-b5 b5-b1 2c5-a4 a3-a4 2a4-d1 +c2 +b4 1e5-e1 a2-a1 +e4 a1-a4 1a4-c2 +b3 +c3 2d4-c2 c3-c2 1c2-e4 d2-c2"},{"id":"89f9688e58","type":"win","side":"w","n":1,"line":["e2-a2#"],"band":"easy","rank":4,"moves":"+e2 +d3 +a2 +a4 +a1 +a3 +b1 +c3 +b2 +b3 +b4 a4-b4 b2-b3 a3-b3 1b3-a1 b3-b1 b1-c3 1c3-b4 +c4 +b3 c4-c3 b3-c3 3c3-d3 d3-e2 a2-a1 +a2 +b1"},{"id":"80b2d8acb2","type":"defend","side":"w","m":6,"line":["2c3-e3"],"band":"medium","rank":4,"moves":"+e5 +c3 +d2 +b2 +e1 +b4 +a2 +a5 +e3 +b5 +c1 b4-b5 +a4 1b5-e5 +d1 +b1 +a3 a5-a4 +e4 1a4-a3 +a5 b1-c1 1c1-d1 d1-d2 a2-a3 +d1 e1-d1 1d1-c1 1e5-e4 b5-a5 2d2-e4 +d5 +d4 d5-d4 d4-a4 1a5-e5 e5-a5 +d5 d2-d1 2a4-c3 c1-c3"},{"id":"542444a66c","type":"win","side":"r","n":4,"line":["1e4-b1","+c2","1e4-c2","2e4-c3","c3-a2","1a2-b1","c2-c5#"],"band":"hard","rank":4,"moves":"+c5 +d1 +a2 +c4 +a4 +d4 +e1 +b1 d1-e1 +e4 +a5 d4-c4 +d3 +c3 d3-c3 c4-a4 a4-c5 +c4 1c3-c4 c4-c3 2c3-e4 e1-e4"},{"id":"c6498d0bf6","type":"win","side":"r","n":1,"line":["d4-a1#"],"band":"easy","rank":5,"moves":"+d5 +b3 +c3 +a5 +d3 +c4 +d4 +a4 d4-d5 c4-c3 d3-c3 b3-c3 +c2 +b3 +d4 a4-a5 1c3-d4 2c3-d5 d5-b3 1b3-c2 c3-b3 1b3-c2 c2-d4 +a3 +a1 +b1"},{"id":"2cf5c0a3be","type":"defend","side":"w","m":6,"line":["3d4-d1"],"band":"medium","rank":5,"moves":"+e5 +d5 e5-d5 +d4 d5-d4 +d3 +d1 +e4 +b4 d3-d4 +c4 +b2 1d4-b2 1b2-b4 +c1 +d3 +d5 e4-d4 1d4-b2 d3-d4 b2-b4 +c5 c4-b4 2b4-c5 d5-d4"},{"id":"0abc19bc3d","type":"win","side":"w","n":4,"line":["a3-c4","3c4-b4","b4-a5","+b1","+a4","1a5-a4","a4-a5#"],"band":"hard","rank":5,"moves":"+a5 +c4 +a4 +b4 +b3 +a3 a4-a3 1a3-b3 b3-a3 +b3 +b2 b3-a3 +a2 3a3-b2 2b2-a3 2a3-c4 +c3 +b3 c3-b3 b3-b2 1c4-a3 1a3-a2 a2-a3"},{"id":"1d28d80e61","type":"win","side":"w","n":1,"line":["e2-a2#"],"band":"easy","rank":6,"moves":"+b3 +d3 +e5 +e2 +d5 +d2 +d4 +e4 +a1 d5-d4 d2-e2 e4-d4 1e2-e5 e5-e2 1e2-d4 d3-d4 2d4-a1 d4-e2 1a1-b3 +c1 +b4 a1-c1 2c1-b3 +a2 +a1"},{"id":"fe1095bed3","type":"defend","side":"w","m":6,"line":["3d5-a2"],"band":"medium","rank":6,"moves":"+b1 +e1 +a3 +e4 +b5 +a4 +c3 +e3 +b4 +e2 +a1 +d3 e3-d3 +d2 +b3 +d5 +c4 d3-c3 +e3 e4-e3 2c3-a4 e3-c3 1c3-d5 c4-b4 +d3 +a2 +e3 d2-d3 a3-a4 1a4-b5 d3-d5 1b4-b5 e2-e3 c3-b3 2b3-a1 1e3-b3 b3-b1"},{"id":"17106ed094","type":"win","side":"w","n":4,"line":["c2-d2","1d2-e4","1e4-e5","2d4-b3","d4-d5","+d4","d5-e5#"],"band":"hard","rank":6,"moves":"+a4 +c1 +e5 +b1 +e4 +a5 +c5 +b4 +d5 +c3 +a1 a5-a4 +c2 c3-c2 +a5 +e1 +e3 +b2 1c2-c5 a4-a1 d5-c5 +b3 1a1-c2 1c5-e4 c5-e5 +d5 +a3 +c3 1e4-e5 +c4 1c2-b2 +d2 b2-b1 +c5 c4-c3 +d4 e3-e4 1e5-d4 1e4-e5 1e5-d4 c1-b1 1b1-c2 1a1-b1"},{"id":"a0824ecdac","type":"win","side":"r","n":1,"line":["b3-b1#"],"band":"easy","rank":7,"moves":"+e4 +b3 +c4 +e5 +d4 +d5 +c3 +b4 +d3 c3-c4 e4-d4 b4-c4 1d4-c4 1c4-d3 d3-b3 +c3 +b4 c4-e5 d4-d5 1e5-c3 +e4 1c3-b3 d5-e5 2e5-c3 b4-b3 c3-e4 +b1 +a1"},{"id":"325166e3d7","type":"defend","side":"w","m":6,"line":["c4-c5"],"band":"medium","rank":7,"moves":"+a2 +b3 +e4 +e1 +a4 +c1 +b4 +a3 +b2 b3-b2 +b5 +c4 b2-a2 +d2 b4-a4 2a2-c1 +e5 +c3 1a4-c4 c1-a2 c4-c3 2c3-b5 a4-a3 1b5-a3 +c5 b5-c5 e4-e5 +c4 1e5-c5"},{"id":"36e43e1a81","type":"win","side":"w","n":4,"line":["1c5-a3","+b4","1d3-b3","2c5-b4","2b3-c5","1b4-d3","c5-b4#"],"band":"hard","rank":7,"moves":"+b3 +e5 +d3 +e1 +b1 +a2 +b5 +d4 +e3 d4-d3 +a3 a2-a3 +d5 +a4 +d4 1d3-d4 1d4-d5 +c5 b5-c5 1c5-d5 d5-e3 +d2 d4-d3 1d3-b3 +e4 d2-d3 e3-c5"},{"id":"f5c601d57a","type":"win","side":"w","n":1,"line":["b5-d5#"],"band":"easy","rank":8,"moves":"+a2 +e3 +b5 +a4 +e1 +d3 +e2 +a3 +b4 +a5 a2-a3 a5-b5 b4-b5 +a5 +c3 a5-b5 e2-e3 a4-a3 2b5-d3 a3-b5 d3-e1 +e2 e2-e3 +d5 +a1"},{"id":"40dc93d3e5","type":"defend","side":"r","m":6,"line":["3a2-d2"],"band":"medium","rank":8,"moves":"+a3 +a4 +c5 +d4 +d2 a4-a3 +a2 a3-a2 +b2 +a3 +a1 +b3 b2-b3 +c3 +b1 c3-b3 a1-a2 b3-c5 +b5 1a2-b1 1c5-a3 +c4 b1-b5 c4-c5 3c5-d4 d4-c5 1c5-b5 a3-a2"},{"id":"38e5d6f15e","type":"win","side":"w","n":4,"line":["+b2","2a1-b2","1a2-b3","1b3-b2","b3-b2","1b2-a2","b4-b2#"],"band":"hard","rank":8,"moves":"+b4 +b1 +d5 +d1 +d3 +c2 +c3 +c1 c3-c2 +c3 c2-c3 c3-b1 +b2 +a1 +b3 d1-c1 b1-d3 2d3-b3 +a2 +a3 2d3-c1 b3-a1 +a4 +d2 +d4 +d1 a4-a3 d1-d2 1d2-d3 +c2 1c1-b2 b2-a2 2c1-d3 2d3-c2 2c2-d4 d4-c2 d3-d2 +b3 1a2-b4 a3-a2 +c3"},{"id":"c544ebdc73","type":"win","side":"r","n":1,"line":["a4-a2#"],"band":"easy","rank":9,"moves":"+e2 +a1 +b4 +c3 +c5 +c2 +a3 c2-c3 +d3 +a4 +d5 +b1 +c4 d3-c3 c4-c5 1c5-c3 1c3-a1 a1-a3 a3-b1 c3-a4 b4-a4 +c1 +a2 +a1"},{"id":"9012d294b3","type":"defend","side":"w","m":6,"line":["b3-c2"],"band":"medium","rank":9,"moves":"+e2 +b2 +a5 +e5 +b4 +d2 +c2 +d3 +c5 +d1 +c4 +b3 c2-b2 d3-d2 b2-d2 +c1 b4-c4 1d2-c1 e2-d2 1d2-c1 c4-c5 +c2 d2-b3"},{"id":"48dd96e1f9","type":"win","side":"w","n":4,"line":["a3-a1","1a1-b1","+c2","+b2","2b1-c2","2a1-b2","b1-c1#"],"band":"hard","rank":9,"moves":"+e3 +e2 +d1 +a2 e3-e2 +a1 +d3 e2-a2 +a3 +b3 +a4 +b2 +c1 +e1 a2-c1 e1-d1 1d1-d3 d3-b3 a3-b3 b2-b3 1b3-a4 1b3-a4 b3-a1 +b1 +a3 +b3 +b2 b3-a3 1a1-b2 1b2-b1 b2-b1"},{"id":"47d0c50ff6","type":"win","side":"r","n":1,"line":["b3-d3#"],"band":"easy","rank":10,"moves":"+a3 +d1 +e2 +c5 +b3 +b4 +b2 +e1 +d2 +c2 b2-c2 +c4 +c1 b4-c4 c1-d1 c4-c2 d1-e1 3c2-b3 a3-b3 1b3-c2 c2-d2 1d2-b3 +d3 +a1"},{"id":"32bdafc5c1","type":"defend","side":"r","m":6,"line":["b1-a1"],"band":"medium","rank":10,"moves":"+a3 +a2 +e3 +b3 +b4 +b2 a3-a2 +a1 a2-a1 b3-b2 +c3 +a2 a2-b2 +a2 +b1 +c5 +b3 +a4 +c2 a2-a1"},{"id":"3d9ee1829d","type":"win","side":"w","n":4,"line":["1c2-d4","1e3-d4","c5-b5","2d4-b3","a3-b3","+a1","b3-c2#"],"band":"hard","rank":10,"moves":"+d4 +b3 +c5 +d3 +e5 +e3 +d5 +e4 +c4 +c2 e3-e4 1e4-d4 d4-d5 +b5 e5-d5 1d5-c4 c4-e4 +e5 c5-b5 +d4 +c5 +a3 1e4-c5 d3-d4 1e4-e5 e5-e4 +d3 +e3 d3-d4 d5-e3 2d4-c2"},{"id":"54918eb2c6","type":"win","side":"w","n":1,"line":["a5-a1#"],"band":"easy","rank":11,"moves":"+b4 +e1 +b1 +b5 +e2 b5-b4 +a1 e1-e2 +d5 +d4 +a5 +d3 +c2 +b2 1b4-d4 e2-c2 1d4-d5 b2-b1 a1-b1 d5-d4 1c2-d4 d3-d4 3d4-b4 b4-a5 +c1 +c3 c3-c2 +a1 +d1"},{"id":"4f399231f4","type":"defend","side":"w","m":6,"line":["2b4-d5"],"band":"medium","rank":11,"moves":"+c5 +a5 +b4 +b5 +c4 +d4 +b3 d4-c4 +c3 c4-c5 +d5 +c4 b3-c3 c4-c3 1c3-b5 +b3 1c5-b3 c5-c3 b3-b4"},{"id":"38679c2f81","type":"win","side":"r","n":4,"line":["3c1-b1","1b1-a2","a1-b1","1b1-a2","c1-b1","1b1-b4","b4-b1#"],"band":"hard","rank":11,"moves":"+a2 +b2 +a1 +b1 +e2 a1-a2 +d2 +c1 1a2-b2 b2-d2 +a1 +c2 +e3 +b4 +c4 c2-d2 e3-e2 d2-c1"},{"id":"f38aa5c6e3","type":"win","side":"r","n":1,"line":["d3-b3#"],"band":"easy","rank":12,"moves":"+a3 +d5 +e1 +a5 +a4 a5-a4 a3-a4 +b4 +a5 +a3 +b3 +c4 b3-a3 1a3-a4 +b5 +b3 b5-b4 b3-b4 +b5 +e5 1b4-d5 b5-b4 1b4-d5 1b4-c4 +c5 +d3 +c3 +d4 1c4-b4 b4-c4 2d5-c3 1c3-d5 c4-e5 c5-d5 1d5-c3 2c3-d5 +b3 d4-d5 3d5-d3 d5-a5 c3-d3 +a1"},{"id":"9783d24057","type":"defend","side":"r","m":6,"line":["c3-c2"],"band":"medium","rank":12,"moves":"+c2 +d2 +b5 +a1 +b2 +b1 +c1 d2-c2 c1-c2 +c1 c1-b1 +d2 +c3 d2-c2 b1-b2 +d1"},{"id":"3f7f96b0c7","type":"win","side":"w","n":4,"line":["2b3-c2","2c2-e3","1e3-c2","1d1-c2","e3-e1","1c2-e1","e1-c3#"],"band":"hard","rank":12,"moves":"+d2 +a1 +c3 +a4 +b4 +b3 +c1 +e1 +b1 +a3 b4-b3 +e4 +d5 1b3-b1 +c2 +c4 c1-b1 +d1 +b2 1b1-a3 d2-d1 +b5 1b1-d1 a1-b1 c3-b3 b2-b3 +e3 +c3 1d1-c3 b1-d1 a3-b3"},{"id":"5765586541","type":"win","side":"r","n":1,"line":["d5-a2#"],"band":"easy","rank":13,"moves":"+c1 +a1 +c4 +d4 +d1 +d5 +d2 d4-c4 +c2 +e4 c4-c2 c2-a1 +a2 +e5 1a1-e5 +a3 a2-a3 +a2 +c2 +a4 a3-a2 2a2-c1 d2-c2 a2-a1 e5-d5 1c2-c1 +e1 +e3 e1-d1 3c1-e3 d1-d5 e4-e3 2e3-c1 e3-c2 +a2 +b1"},{"id":"2cb7d8b3e9","type":"defend","side":"r","m":6,"line":["b5-b4"],"band":"medium","rank":13,"moves":"+c2 +d2 +c3 c2-c3 +b5 +b1 +a2 +c4 +e3 +e5 +b3 +a1 b3-c3 +b2 +c1 c4-c3 2c3-b2 +c5 1c3-c5 +c2 c1-c2 +d3 d3-e3 c5-e5 +d4 +b4 +d1 c2-d2 d2-b1 2b1-a2 a2-b4 e3-e5 2e5-d4 1b4-c3 b1-a1 +e4"},{"id":"1d1ab2f155","type":"win","side":"w","n":4,"line":["3b4-d4","1b4-b1","c3-d3","1b1-d3","1d3-b4","+c4","d3-d4#"],"band":"hard","rank":13,"moves":"+c4 +b1 +e4 +b4 +d4 +b3 b3-b4 +b2 c4-b4 +b5 +d5 +b3 +c4 b5-b4 +d3 b2-b3 b3-b1 +c3 c4-b4"},{"id":"f07c7bf915","type":"win","side":"w","n":1,"line":["a1-c3#"],"band":"easy","rank":14,"moves":"+d5 +a5 +d1 +a1 +c1 +b1 +b2 +d2 c1-b1 a1-b1 +b3 +c2 +a1 b1-d2 +a4 +c3 b2-c2 1c2-c3 c3-b3 2b3-a5 a5-b3 1b3-a4 b3-a1 +a2 1a4-a2 a2-a4 +e1 +c1 1d2-e1 +c3 +a2 c1-d1 1d1-e1 e1-c2 2c2-d1 1d1-c3 +b1"},{"id":"c6f6e6870f","type":"defend","side":"r","m":6,"line":["1b1-c2"],"band":"medium","rank":14,"moves":"+b3 +d4 +a4 +d2 +b2 +d3 +b4 +a3 +e5 +c2 a4-a3 1a3-b3 +c3 b3-c3 +b1 d4-d3 b2-c2 +c1 c3-b1 c1-b1"},{"id":"1114727e52","type":"win","side":"w","n":4,"line":["e2-c1","+a1","c2-c3","1c3-c4","2c4-a2","a1-a2","c4-c3#"],"band":"hard","rank":14,"moves":"+a2 +b4 +e1 +c1 +d2 +c5 +d3 +c4 +c3 +b5 +e2 +c2 +d1 c1-d1 e1-d1 +c1 d1-c3 b4-c4 3c3-d2 c5-c4 3d2-c3 1c3-d2 d3-c3 1d2-e2 d2-e2"},{"id":"c4e643e9f2","type":"win","side":"r","n":1,"line":["a5-a3#"],"band":"easy","rank":15,"moves":"+b5 +b1 +d2 +d3 +a1 b1-a1 +b1 a1-b1 d2-d3 +c2 +b4 +a1 b4-b5 +a5 +d2 b5-a5 +b2 c2-b2 1b1-d2 a1-b1 d2-b2 +a1 +b3 a1-b1 1d3-b3 1a5-b3 b3-a5 +c1 +a3 +a1"},{"id":"0d44ef63de","type":"defend","side":"w","m":6,"line":["d3-d4"],"band":"medium","rank":15,"moves":"+d3 +b3 +e1 +e3 +e2 +c3 e3-e2 +e4 1e2-e4 c3-d3 +c2 +a5 d3-b3 +b4 1e4-b4 +d5 +c5 2b3-c5 +d3 d5-c5 1b4-b3 b3-d3 1d3-e1 +d4 e2-e1 c5-d4 2d4-e4"},{"id":"28f9022439","type":"win","side":"r","n":4,"line":["b2-c2","c2-a1","2a3-c1","+a2","c1-a2","+b1","a3-a2#"],"band":"hard","rank":15,"moves":"+b5 +d2 +a1 +c1 +b4 +c2 +c3 +d1 +a4 +a5 +b3 +b2 +a3 a5-b5 b4-b5 1b5-c3 a4-a3 +a4 b3-c3 a4-a3 +a4 c3-d1 1a3-b5 2b5-a3 a4-a3 1a3-b2"},{"id":"7799547545","type":"win","side":"r","n":1,"line":["a1-b1#"],"band":"easy","rank":16,"moves":"+e5 +b3 +e4 +e3 +b5 e5-e4 +d2 +e2 +c2 +c5 b5-c5 +c3 +b1 1c5-c3 +c1 1c3-c5 +a2 +b5 1e4-e3 +c4 +d5 c3-b3 b3-b5 1e3-e2 +a1 +b4 a2-a1 +a5 c1-c2 1c5-c4 d2-c2 2c2-a1 e2-c2 1c2-e3 e4-e3 1e3-d5 1c4-c2 1c2-e3 b1-a1 a5-b5 +d1 +b1"},{"id":"1e739fee83","type":"defend","side":"w","m":6,"line":["c5-c4"],"band":"medium","rank":16,"moves":"+e4 +c5 +d1 +c3 +d4 +c2 +d2 +d3 +e3 +c4 +e2 c2-d2 d1-d2 d3-d2 e3-e2 d2-c3 1c3-d4 1c3-d4 +b3 +d3 d4-b3 2c3-e2 +a2 d3-c3 3b3-a2 c3-c4 +d3 1a2-b3 2e2-d3"},{"id":"1d8377dc88","type":"win","side":"w","n":4,"line":["a3-b3","2b3-c1","c2-c3","2c3-d1","c3-b3","+a1","a4-b3#"],"band":"hard","rank":16,"moves":"+c3 +e5 +b3 +a3 +d1 +a4 +c1 c3-b3 +b1 a3-b3 +c3 +b2 +c4 +a3 c4-c3 +c2 b1-c1 c2-c1 1b3-c1 +c2 2c1-b2 b2-a4 1b3-a3"},{"id":"0b36af71f7","type":"defend","side":"w","m":2,"line":["1b4-d3"],"band":"easy","rank":17,"moves":"+d4 +a2 +d2 +d5 +c2 +a3 +b2 d5-d4 +d3 a2-b2 +c4 +b4 c4-d4 +c4 d2-d3 1d4-c2 c2-b2 d4-c4 1c4-a3 a3-d3 c4-b4"},{"id":"2da0dfd2e0","type":"defend","side":"w","m":6,"line":["c3-c5"],"band":"medium","rank":17,"moves":"+b1 +d4 +c4 +a3 +c5 +b4 +b2 +e5 +a1 d4-c4 +e1 a1-b1 +d2 +d3 +c3 d3-c3 +b3 a3-b3 b3-b4 +a2 1b4-a2 c4-b4 1b4-c5 1a2-b2 b1-b2"},{"id":"3edb8b2b2e","type":"win","side":"r","n":4,"line":["3e5-e1","+e3","d2-c2","2c2-e3","e5-e3","+e2","e3-e2#"],"band":"hard","rank":17,"moves":"+b4 +d5 +b2 +c4 +d2 c4-b4 b4-b2 +c2 +b5 +e1 +d4 c2-b2 d4-d5 d5-b5 +c2 +e5 c2-d2 +c2 1d2-c2 b2-e5"},{"id":"09f8f50e2a","type":"defend","side":"r","m":2,"line":["1b2-c3"],"band":"easy","rank":18,"moves":"+b1 +b5 +e3 +a2 +d5 +d3 +e4 +d1 +c2 +e5 +e2 d5-e5 +b4 +b2 e5-e4 +e1 e2-e1 +c1 e3-e4 2e4-d3 e1-e4 d3-b4 c2-b2 b1-b2 +c3 d1-c1 +d2 a2-b2 1b2-c1 b5-b4 1b4-c3 1c3-c1 1c1-d2 1d2-b2"},{"id":"d7ff15ccb8","type":"defend","side":"r","m":6,"line":["1c3-b4"],"band":"medium","rank":18,"moves":"+b5 +b3 +c4 +b1 +c5 +b2 +a4 +a1 +a5 +a2 +b4 +a3 +c3 +c1 +c2 +d1 c2-b2 b3-b2 b2-c4 c4-a2 3a2-a1 a3-a2 1a2-b4 a1-c3"},{"id":"1255896158","type":"win","side":"r","n":4,"line":["1b2-a1","+e4","1a4-a1","2b2-a4","b2-b1","+b2","e1-b1#"],"band":"hard","rank":18,"moves":"+a5 +b1 +d2 +d4 +e2 +e3 +a1 +c5 +c2 +e5 a1-b1 +c1 +a1 +e4 +a3 1b1-a1 +b2 e4-e5 +a4 +e1 e3-e2 +d1 1a1-b1 d1-d2 1e2-e5 d2-d4 c2-b2 +c4 e2-e1 2e5-c4 a3-a4 +b3 2c4-e5 +d5 c1-b1 d5-d4 2d4-c5 c4-c5 1c5-d4 2c5-b3 1b3-a1 b3-b2"},{"id":"25d95676b9","type":"defend","side":"r","m":2,"line":["a2-a1"],"band":"easy","rank":19,"moves":"+a1 +e2 +b3 +b1 +c5 b1-a1 +b4 b4-b3 +a2 +b1 +b2 +e1 a2-a1 b3-b2 +a2 b1-a1"},{"id":"de25005586","type":"defend","side":"r","m":6,"line":["1e1-e2"],"band":"medium","rank":19,"moves":"+d5 +e1 +b2 +b4 +b5 +c5 c5-b5 b5-d5 +d3 +a4 +c2 +e5 +d4 d4-d5 +d4 +c1 +c5 a4-b4 +e4 1b4-d4 d3-d4 1d5-e4 c1-c2 e5-d5 1e4-e1 +e2 c5-d5 1d5-d4 e4-d4 2d4-b2 d4-c2 1c2-b2"},{"id":"021baf811c","type":"win","side":"r","n":4,"line":["1a5-b4","1b4-b3","b3-d4","1d2-e2","d2-e2","+d2","e2-d2#"],"band":"hard","rank":19,"moves":"+d4 +b4 +a5 +c2 +d3 +c3 +d2 +b2 d3-d2 +d1 +a2 +b5 +c4 +e3 c3-c4 d1-d2 c4-d4 +c4 1d4-b5 b5-a5 c4-b4 +c3 +e2 1b4-d4 1d4-c2 +a1 1c2-b2 e2-e3 c2-b2 +c2 1d4-d2 1d2-e3 a2-b2 +b3 1e3-c2 1b2-a1 1a1-a5 +b5 1d2-b3 +e2 e3-e2 b5-a5"},{"id":"5b30185384","type":"defend","side":"r","m":2,"line":["d1-d2"],"band":"easy","rank":20,"moves":"+b2 +d4 +d3 +a3 +d2 +a4 +e1 +c2 +b1 a4-a3 +e4 b2-c2 d3-d4 1d4-e4 1e4-e1 +e2 +d1 1c2-d2 +e3 +b5 1d2-e2 1e2-e3 e4-e3 1a3-e3 +e5 c2-d2 1e3-d2 d1-e1 +d1 e2-d2"},{"id":"41093e1992","type":"defend","side":"r","m":6,"line":["3e3-d2"],"band":"medium","rank":20,"moves":"+d1 +d3 +e3 +a3 +e2 +e1 +d2 e1-e2 +d4 +c4 +c1 d3-e3 e3-e2 +e3 3e2-c4 +c3 e2-e3 +b4 +d3 c3-d3 1c4-d3 d3-c1 1c1-a3 1c4-e3 d4-c4 1c4-e3 +c3 1c4-c3 1c3-a3 c4-c3"},{"id":"09324e71b3","type":"win","side":"r","n":4,"line":["1e1-c3","1c3-c4","d3-c3","2c3-b5","b5-c3","2c3-d4","e1-c3#"],"band":"hard","rank":20,"moves":"+d5 +b5 +b3 +c4 +c2 +d4 +b1 +e1 d4-c4 +b4 +e2 +a4 e2-e1 +d1 +d2 +c5 +a2 +d3 +a3 d1-e1 1e1-d3 d3-d2 c2-d2 1d2-e1 +d4 b4-b5 1b5-c5 1d2-c4 +e2 +d3 +c3 1c4-d2 c3-d3 2d2-c4 3c4-b3 2b3-c4 1b3-b1 e2-e1 +d1 a3-a2 1a2-d2 d2-d1 d5-c5 +e2 +c3 e2-e1"},{"id":"1aaba21422","type":"defend","side":"r","m":2,"line":["b1-c1"],"band":"easy","rank":21,"moves":"+a4 +d3 +a2 +a1 +d5 +e4 +e1 +c5 +b1 +c4 +c1 c5-c4 +d1 c4-a4 a2-a1 +b4 +c3 +b2 +c5 +a3 2a4-b2 1a1-b1 1b1-b2 1b2-a1 a4-a3 1a1-a3 b1-b2 2b2-a1 +b1 +a2 b1-c1 1c1-d1 +c4 1d1-e1 d1-c1 d3-c3 a2-b2 1e1-c1 c4-c3 1c3-d5 +b1 1c3-c1"},{"id":"970b5ba362","type":"defend","side":"r","m":6,"line":["d2-a2"],"band":"medium","rank":21,"moves":"+e2 +a2 +b4 +a4 +e1 +d3 +d2 a4-b4 +b5 +a5 b5-b4 +b5 b4-d3 2d3-b5 +a1 a5-b5 1b5-d3 +a5 d2-d3 1d3-e2 d3-e1 e2-a2 +d1 a5-b5 +c1 +e2 +d2 d1-d2"},{"id":"63b114d8a8","type":"win","side":"w","n":4,"line":["2d4-c5","3b4-a3","a3-b4","2b4-b2","d4-b4","2b4-e4","e4-c5#"],"band":"hard","rank":21,"moves":"+d2 +c4 +b3 +b2 +b1 +e1 +e3 b1-b2 +b5 b2-b3 +a4 +b2 +a5 +b4 b3-a5 +e5 +e2 +d4 a4-b4 b4-b5 +a4 e2-e3 +e2 +c2 e2-e3 +e4 2e3-c2 2c2-e1 +e2 1a5-d2 e1-c2 2c2-a4 1a5-c4 +b4 1a5-a4 1a4-c2 1c4-d4 +c5 2c2-d4 2d4-e5 a5-a4 2a4-c2 a4-b4 1c2-e3 +a3 c4-b4 d2-d4"},{"id":"0a112fdb74","type":"defend","side":"r","m":2,"line":["2d4-e2"],"band":"easy","rank":22,"moves":"+d5 +c2 +d3 +e2 +d4 +d2 +e4 d4-d3 +e5 +c3 +c4 c3-d3 d3-e5 +b2 e4-e5 1e5-b2 1b2-c2 1c2-c4 +c3 c2-c3 d5-e5 1e5-c3 +d4 c4-d4"},{"id":"c96e3ffbfa","type":"defend","side":"r","m":6,"line":["c5-c4"],"band":"medium","rank":22,"moves":"+a4 +d3 +b1 +d2 +a3 +e3 e3-d3 a4-a3 +c5 +d1 1d3-d2 +b4 +b2 b2-b1 +a1 1d2-d1 d2-d3 +e1 1d3-d1 +a2 a1-a2 +d4 +c2 +a1 +e4 +a4 +b2 2d1-b2 1b1-b2 a3-a2 b2-a1 1a1-d4 1d4-b4 a4-b4 1b4-d3 1d3-d4 1d4-e4 d3-d4 1d4-e4 +a3 2a1-d4 1a2-b1 1b4-d4 +b2 3d4-b2 2b2-a3 +d5 1a3-c2 b1-b2 2b2-d4 +b1 +b3 b1-b2 1b2-d1 1a2-b4 1a3-a2 b4-d4 1d4-d1 1d4-c5 +c4 1c2-b2 b2-c4 3c4-b3 2b3-c4 +d2 1c5-c4"},{"id":"00a16eda88","type":"win","side":"r","n":4,"line":["a3-a1","+d1","2e2-d1","+b3","c1-c5","1a4-b3","c5-a4#"],"band":"hard","rank":22,"moves":"+b4 +c5 +e4 +a4 +a1 +e5 +c3 +d3 +a3 a4-b4 1b4-e4 +d5 e4-b4 +e2 +a5 d5-c5 1c5-a5 +c1 +e3 1a5-a3 e3-d3 +c4 +b3 +a2 a2-a3 c4-b4 2b4-c3 c3-e2 d3-b3 1b3-c1 1b3-b4 +a2 +a4 a2-a3 b3-a3 3a3-a4"},{"id":"756f89b84d","type":"defend","side":"r","m":2,"line":["d1-e1"],"band":"easy","rank":23,"moves":"+e3 +a1 +b2 +e2 e3-e2 +a2 +c5 +e1 +d2 1e2-d2 a2-a1 e2-d2 +d1 a1-d1 +a3 1d1-b2 +a1 d1-e1 +d1 +e2 +e3 e2-e1"},{"id":"28ac741de0","type":"defend","side":"w","m":6,"line":["d4-c4"],"band":"medium","rank":23,"moves":"+d5 +c3 +e3 +c5 +e5 +d3 +d4 +a1 d4-d3 +b1 d5-c5 +c1 +c4 +c2 c3-c4 e3-d3 c5-c4 d3-c1 +b3 a1-b1 1b1-b3 b3-b1 +d1 +d4 +b2"},{"id":"09a5c28243","type":"win","side":"r","n":4,"line":["e2-e3","2e3-e1","e1-c2","2c2-b3","b3-a1","+b1","a1-b1#"],"band":"hard","rank":23,"moves":"+b3 +b2 +c5 +e5 +c4 +e1 +e2 +c2 +e3 +a3 b2-c2 a3-b3 +a1 +d1 +d5 c4-c5 c5-c2 3c2-d1 d5-e5 2d1-c2 1d1-a1 2c2-e3 1b3-e3 +e4 1e5-e4 e5-e4"},{"id":"052255a466","type":"defend","side":"w","m":2,"line":["1c1-b2"],"band":"easy","rank":24,"moves":"+c3 +c1 +d4 +d3 d4-d3 1d3-c3 c3-c1 +d1 +c2 +b2 c2-c1 +c2 2c1-b2 d1-c1 +b1 +d4 b1-b2 2b2-d4 +b1 +c3 +d5 c2-c3 d5-d4 1c3-c1 b1-c1"},{"id":"6cccfe0988","type":"defend","side":"w","m":6,"line":["d2-d1"],"band":"medium","rank":24,"moves":"+d1 +e4 +a1 +e5 +c1 +d5 +a2 +b1 +b2 b1-c1 +c2 c1-c2 b2-c2 1c2-d1 +c3 +c4 +b2 c4-c3 b2-a2 +c1 1c2-a1 c2-a2 3a2-d5 3d5-e4 1d1-d5 d5-d1 +b1 e5-e4 1e4-b1 b1-a1 c3-c1 +b2 +b1 2e4-b1 a2-a1 1a1-b2 1b2-b1 1b1-e4 +d2"},{"id":"0847f837fa","type":"win","side":"r","n":4,"line":["1b3-a2","2b3-d1","1e5-c4","1e4-d5","e5-e4","1e4-c4","e4-d5#"],"band":"hard","rank":24,"moves":"+d5 +d1 +a2 +b4 +e4 +b3 +c4 +c3 +c5 +d4 e4-d4 d4-c4 +e5 e5-d5 +e5 b4-c4 1c4-b3 +e2 1d5-e5 +b4 c5-c4 1c4-b3 c4-e5 2e5-e2 e2-c3 1c3-b4 +c5 +e4 c3-e4 1b4-b3 +c4 b4-b3"},{"id":"3edbb6ddd0","type":"defend","side":"w","m":2,"line":["1c3-a4"],"band":"easy","rank":25,"moves":"+d4 +b5 +b3 +a3 +b4 +a4 b3-a3 +a5 +c4 +a2 b4-a4 1a3-a4 a5-b5 +a5 d4-c4 b5-a5 +c3 a2-a3 c4-c3"},{"id":"a44f375e0d","type":"defend","side":"r","m":6,"line":["e3-d3"],"band":"medium","rank":25,"moves":"+a4 +a2 +c5 +e4 +d3 +a1 +d5 +b2 +b5 +c4 c5-c4 +d4 +a3 d4-c4 1c4-b2 +d4 a2-b2 d4-c4 1b2-a4 a4-a3 1a3-c4 b2-b5 2c4-d3 2b5-a3 +e3 +b2"},{"id":"9eace776c9","type":"win","side":"w","n":4,"line":["2d3-c4","+b3","c3-b3","1b3-d3","c5-c4","1c4-b3","a2-b3#"],"band":"hard","rank":25,"moves":"+d1 +c5 +b1 +a2 +b2 b2-a2 +d4 +c4 +d3 +c3 +d5 +b2 +a4 c3-d3 c4-c5 +e3 +e4 e3-e4 +c4 +a1 d4-d3 1d3-b2 b1-a1 1a1-a2 d5-c5 e4-c4 2c5-d3 2c4-b2 +c3 b2-a1 1a1-a2"},{"id":"3a3c7e20af","type":"defend","side":"w","m":2,"line":["1c4-d3"],"band":"easy","rank":26,"moves":"+d4 +e1 +b4 +c1 +c4 +d1 +d2 d1-d2 +d3 +c2 c2-d2 +d1 d4-d3 d2-c4 1d3-d1 c1-d1 +d4 d4-d3 b4-c4"},{"id":"7dcbdad151","type":"defend","side":"w","m":6,"line":["a4-a3"],"band":"medium","rank":26,"moves":"+d5 +a2 +d2 +a4 +d1 +b3 +c1 +a3 +c3 +c2 d2-c2 1c2-c3 d1-c1 c2-c3 b3-c3 +c2 1c1-c2 c2-c1 2c1-a2 a2-c1 +c2 2c1-a3 +c4 1c1-c2 2a3-c2"},{"id":"0da493d0e5","type":"win","side":"r","n":4,"line":["a5-b5","1b5-c4","b3-d2","1c4-d2","+d4","+a1","d2-d4#"],"band":"hard","rank":26,"moves":"+b2 +c2 +e2 +d1 +b5 +c4 +d2 d1-d2 b2-c2 +c3 c2-d2 1d2-c3 e2-d2 1d2-c3 +a5 +b3 c3-b5 3b5-c4 2d2-b3 2c4-b5"},{"id":"10f29f89fd","type":"defend","side":"w","m":2,"line":["2c4-a3"],"band":"easy","rank":27,"moves":"+d5 +d4 +e4 +c3 +c5 +d2 +c4 +d3 d3-c3 +d3 e4-d4 d2-d3 c3-c4 d5-d4 +b5 +a3 d4-b5"},{"id":"b47427f6aa","type":"defend","side":"w","m":6,"line":["1b2-c1"],"band":"medium","rank":27,"moves":"+a1 +b3 +e2 +a2 +a5 +b1 +d1 b1-a1 +b2 1a1-d1 b2-a2 +d5 +b1 d1-d5 +d3 +b2 b1-a1 b3-b2 +c4 +a3 a2-a3 +c1 a3-c4 2c4-d3 a1-a5 +d4 d3-b2"},{"id":"a8164d37c4","type":"win","side":"r","n":4,"line":["b2-a2","1a2-d2","a1-e5","1d2-c1","+b2","+a1","e5-b2#"],"band":"hard","rank":27,"moves":"+e5 +c2 +a4 +a1 +d2 +b1 +a3 +c1 +b2 b1-b2 b2-c2 +b1 +a2 a2-a3 d2-c2 1c2-a4 +d2 1a3-a4 d2-c2 3c2-b1 +d3 +d2 +b2 c2-b2 1b2-d2 3b1-d3 2d3-b1 1d2-d3 b1-d2 d3-e5 3e5-b2 3b2-a3 +b3 1d2-c1 c1-a1 +c1 +b4 +a2 b4-b3 1b3-b2 1b2-a2 1a2-a1"},{"id":"018d75f214","type":"defend","side":"r","m":2,"line":["d1-e1"],"band":"easy","rank":28,"moves":"+e3 +d1 +c1 +e1 +a5 +d3 +d2 +b3 +a1 d1-e1 +a4 +b1 c1-b1 +e2 b1-b3 e3-d3 b3-d2 1d2-e1 +d1 +b4 d1-d2 1d2-b4 +d1 e2-e1"},{"id":"0768c5d17b","type":"defend","side":"r","m":6,"line":["1a1-c3"],"band":"medium","rank":28,"moves":"+b4 +b3 +b5 +a1 +a5 +b1 +a4 +a2 +a3 +b2 b2-b3 b3-a3 a3-b5 a5-a4 1b5-a4 +a5 +c5 +b2 c5-b5 a4-b2 2b2-a1 a2-a1 b2-b1 +c3"},{"id":"4f034709e4","type":"win","side":"r","n":4,"line":["+b1","+d1","d1-c1","+d1","b1-a1","1a1-a3","a3-a1#"],"band":"hard","rank":28,"moves":"+e4 +a4 +a2 +e2 +b1 +c5 +c3 +b2 +e5 +c2 b1-b2 +e3 b2-c2 c2-e3 +a1 +a3 +b5 a3-a2 1a2-a1 +c1 a2-a1 2e3-c1 1e3-e2 1c1-e2 2e2-c1 +d2 e2-d2 1c1-d2 +c2 +b2 c2-c1 2c1-b2 +a2 1d2-e4 b2-a4 1e4-e3 c5-b5 1a4-b5 e4-e5 +b4 +b3 +e2 b3-b4 +a5 1e5-b5 1b5-e2 e2-e3 1e3-d2 +a3 a2-a1"},{"id":"56f49da095","type":"defend","side":"r","m":2,"line":["d1-c1"],"band":"easy","rank":29,"moves":"+b5 +e3 +d4 +b1 +d3 e3-d3 d4-d3 +c1 +d1 +c3 d3-c1 +d3 +c5 +a1 +d2 a1-b1 2c1-d2 b1-c1"},{"id":"3c15712138","type":"defend","side":"w","m":6,"line":["2b1-c3"],"band":"medium","rank":29,"moves":"+a2 +e4 +d1 +c5 +b4 +e3 +b3 +e2 +b5 +a5 e3-e4 +d2 d2-d1 +a1 +c3 e4-e2 +c2 e2-c3 +e2 b3-b4 1c3-a1 2c3-d1 1a1-a2 d1-e2 2e2-b5 b5-c3 2c3-a1 +a3 +d4 +b1 +b2 1b4-d4 1a2-a3 2e2-c3 2c3-b4 a3-c3 2c3-b2 2a1-c2 1b4-c2 c2-b1 2b1-a1"},{"id":"0e4da28d3a","type":"win","side":"w","n":4,"line":["c5-e4","+d3","1b2-d3","1d3-d1","b2-e2","1e2-e3","e2-d1#"],"band":"hard","rank":29,"moves":"+b5 +c2 +b3 +d2 +e1 +e2 +b4 +b2 c2-b2 +a4 +e5 +c2 +e4 e2-e1 +c5 b5-b4 c2-b2 1b2-a4 1b4-a4 a4-c5 b3-b2 1c5-b4 +e3 1c5-e4 e5-e4 1b4-e4 +d4 1e1-e3 e3-e1 +e2 +b1 +c4 +d3 d2-e2 +e3 c4-c5 1c5-d3 1d3-d4 d3-d4 2e4-b1 d4-e2 2e2-e3 +d1 1e4-e3 1e3-c5"},{"id":"071cb13434","type":"defend","side":"r","m":2,"line":["1a2-a4"],"band":"easy","rank":30,"moves":"+d4 +b5 +a4 +a5 +b4 +b3 +d3 +b2 +c3 b5-b4 b3-b4 a5-a4 1a4-b4 +b1 +c4 b1-b2 1b4-c3 +a2 d3-c3 +c2 1b2-a2 b4-c2 2c3-a2 c2-a4 2a4-c4 b2-a2"},{"id":"986b6b9e60","type":"defend","side":"r","m":6,"line":["1c3-b3"],"band":"medium","rank":30,"moves":"+a1 +b2 +d2 +c3 +a3 +a2 a1-a2 +b3 +c2 1a2-a3 c2-c3 a2-a3 +a4 +a2 b3-b2 +b3 a4-a3 1a3-b2"},{"id":"2fafe208c6","type":"win","side":"r","n":4,"line":["1c1-a2","1c1-a1","d2-c2","1c2-d3","c1-c2","1c2-b2","b2-a1#"],"band":"hard","rank":30,"moves":"+d5 +a5 +d1 +a1 +c1 +b1 +b2 +d2 +c2 d2-c2 b2-c2 +d2 +b2 +a2 d1-c1 b1-c1 +d1 d2-c2 d1-c1 +b1 +d2 +d3 2c1-b2 b1-c1"},{"id":"8fb6332be7","type":"defend","side":"w","m":2,"line":["e4-d4"],"band":"easy","rank":31,"moves":"+b3 +c5 +a5 +e5 +e1 +e4 +a3 +d5 +a4 +c4 +b5 +d4 +b4 c5-b5 a5-b5 b5-d4 d5-e5 c4-d4 1d4-e5"},{"id":"4007771a8a","type":"defend","side":"r","m":6,"line":["3b1-c2"],"band":"medium","rank":31,"moves":"+a4 +c2 +a1 +c3 +b3 +b2 +a2 +a3 a2-a3 a3-b3 +a3 +b1 a4-a3 1b3-a1 b3-c3 +b3 1c3-b1 b3-c3 1c3-b1 +a2 1a1-b1 a2-a1"},{"id":"11bd964614","type":"win","side":"w","n":4,"line":["1b4-a2","1c4-a2","c5-c4","2a2-b4","2c4-a2","1a2-c1","c4-b4#"],"band":"hard","rank":31,"moves":"+c2 +d4 +a4 +a2 +c4 d4-c4 +c3 +b3 c3-c4 +c5 +c1 +c3 c2-c3 1c3-b3 +b4 c3-c4 b3-b4"},{"id":"656533c22c","type":"defend","side":"w","m":2,"line":["e3-b3"],"band":"easy","rank":32,"moves":"+e4 +b2 +d2 +c3 +d5 +a2 +d4 d4-d5 +a3 +e3 +c4 +c2 +a4 c2-b2 +d4 +e1 d4-d5 c3-c4 1c4-a4 e3-e4 a3-a2 1b2-d2 +d4 1a4-a2 +e3 b2-a2 +b2 c4-d4 2d5-e3 +e2 +c2 e4-d4 3d4-b2 1d2-d4 c2-b2 1b2-d4 2d4-e2 1e3-d5 +b3 2e2-d4 d4-e2"},{"id":"8ba368cba7","type":"defend","side":"r","m":6,"line":["b4-a4"],"band":"medium","rank":32,"moves":"+c1 +d1 +e4 +d3 +a2 +b4 +d2 +b5 +a4 +c2 +c3 +b1 +a3 +e2 c1-b1 d2-c2 1c2-a2 +c4 c4-b4 1b4-e4 1e4-e2 +c5 +d4 1a2-c2 +e1 +b2 c2-b2 1b1-b2 3b2-a3 b4-a4 1a4-d4 2a3-c5 e1-e2 +c1 1c5-e4 d4-e4 1c5-c3 +e1 1e4-d3 c5-b5 +d4 +e3 d3-e3 1e3-d1 1c3-e3 a3-a4 +b4 b2-a2 +c2 1a2-a4"},{"id":"18e962f6aa","type":"win","side":"w","n":4,"line":["d2-e2","1e2-d3","d3-c3","2c3-b2","c3-a3","1b2-c4","a3-b2#"],"band":"hard","rank":32,"moves":"+d2 +c4 +e2 +a2 +d1 +a4 +c1 +b3 c1-d1 +a3 +c3 c4-c3 +e1 b3-c3 1c3-e2 d1-e1 d2-e2 a4-a3 +c2 +b2 +c4 +d2 c2-d2 1d2-e2 +d3"},{"id":"1a7cf72a61","type":"defend","side":"r","m":2,"line":["1e1-c1"],"band":"easy","rank":33,"moves":"+e1 +e3 +a2 +e2 +a3 +c2 e1-e2 +d3 e2-e3 d3-e3 +e2 +c3 +e1 +c1 +d1 d1-e1 e2-e3 1e3-e1 2e1-c2 c2-e1 +e2 2e1-c3 1c3-e2 2e3-c1 c3-e3 2c1-e2"},{"id":"58d2fb9bbd","type":"defend","side":"w","m":6,"line":["2c2-b3"],"band":"medium","rank":33,"moves":"+d5 +a2 +d2 +a4 +d1 +b3 +c1 +a3 +c3 +c2 d2-c2 1c2-c3 d1-c1 c2-c3 b3-c3 +c2 1c1-c2 c2-c1 2c1-a2 a2-c1 +c2 2c1-a3 +c4 1c1-c2 2a3-c2 a4-a3 +b3"},{"id":"4d4f9cca19","type":"win","side":"r","n":4,"line":["e1-d1","1a4-d1","a5-a4","+b3","1d1-b2","+b1","b2-a2#"],"band":"hard","rank":33,"moves":"+a1 +d2 +b1 b1-a1 +d4 +a2 +e5 a1-a2 +b2 +e3 +e1 +c3 +b4 +a1 a1-a2 +a3 +a5 +a1 +d1 +c4 +a4 c4-d4 1d4-d2 d2-d4 +e4 a3-a4 b4-a4 e3-e4 2a4-c3 c3-a4"},{"id":"63a2b5d753","type":"defend","side":"r","m":2,"line":["d3-c3"],"band":"easy","rank":34,"moves":"+d2 +a3 +b3 +d4 +a2 +e4 a3-b3 +e5 +a5 e4-e5 +b2 +e4 +a3 a2-b2 1b2-d2 1b3-b2 +a1 +c1 1b2-b3 d4-e4 b2-b3 1b3-a1 +b1 +b2 +d3 1a1-b1 b1-c1 +e2 +c3 e4-e5 1d2-e2 3e5-c3 1c3-e5 e5-a5 b3-b2 2c1-e2"},{"id":"df614d4e55","type":"defend","side":"w","m":6,"line":["1e4-e5"],"band":"medium","rank":34,"moves":"+b5 +e3 +d2 +e1 +e5 +a3 +c5 +d4 +d5 +e2 d2-e2 e1-e2 1e2-d4 +d3 d4-d5 +d2 e5-d5 d2-d3 1d3-a3 e3-d3 1d3-a3 1a3-b5 +e4 +e3 c5-b5 +c3 +e5 1b5-c3 +c5 d3-c3 1c3-e4"},{"id":"27a75c295c","type":"win","side":"w","n":4,"line":["b1-b2","1b2-c1","1a2-b2","2c1-e2","b2-c1","1c1-d2","d2-e2#"],"band":"hard","rank":34,"moves":"+d1 +d5 +b4 +c1 +b5 +b2 d1-c1 +a2 +e2 +b1 b2-a2 b1-c1 1c1-e2 +c2 +b2 c2-b2 b5-b4 1b4-b2 +d2 +b1 +c4"},{"id":"5ff1a33b3d","type":"defend","side":"r","m":2,"line":["a1-a2"],"band":"easy","rank":35,"moves":"+a3 +a2 +b1 +b3 a3-a2 +d3 +a4 +a3 1a2-a3 +e2 a3-a2 +a5 +b5 +e5 a4-a5 +d5 +d1 +c3 b3-c3 +a3 +b2 +b3 +a1 1a5-b5 1b5-d5 a5-b5 d5-d3 1c3-d3 1d3-b5 1d3-e5 +a5 c3-b3 a3-b3 1d3-b3 b2-b3 1b3-d1 1b3-d1 1b3-a5 b3-b1 1a5-a2"},{"id":"8d1835291e","type":"defend","side":"w","m":6,"line":["e1-e2"],"band":"medium","rank":35,"moves":"+c2 +e2 +d2 +a5 +c5 +a4 +e3 +c1 +c4 c4-c5 1c5-c2 c2-c1 d2-e2 +a2 +c4 +c2 1e2-c2 +b4 c2-e2 c1-a2 +e5 +a3 +b5 a3-a2 2a2-a4 b4-b5 e3-e2 +e1 a5-b5"},{"id":"40c1742066","type":"win","side":"r","n":4,"line":["d2-c2","1c2-c4","+b3","+a1","2c4-b3","1b3-a1","c4-b4#"],"band":"hard","rank":35,"moves":"+c2 +c3 +d1 +c5 +e1 +d2 +c1 +c4 +b4 +d3 b4-c4 c3-c4 1c4-d2 c5-c4 d2-d1 +c3 +b4 +d2 e1-d1 2d1-c2 d2-d1 +d2 c2-b4 3b4-c3 c3-b4 1b4-d2 d2-d3 d3-c1 +c2 +b1 +d2 +a4"},{"id":"00325a6224","type":"defend","side":"r","m":2,"line":["1d3-b2"],"band":"easy","rank":36,"moves":"+e3 +b2 +d2 +d1 +a2 +c2 +e2 +c1 +d3 d1-d2 c2-d2 b2-a2 e3-e2 +b1 +b2 d2-b1 2b1-d3 1b1-c1 c1-b1 a2-b2"},{"id":"14ee7f0d2b","type":"defend","side":"w","m":6,"line":["1c3-e2"],"band":"medium","rank":36,"moves":"+c2 +c4 +b5 +a3 +e2 +a4 +c3 +b3 +d3 c4-c3 +e3 +c1 +e4 b3-a3 a3-c3 c1-c2 1c2-e2 +e1 c2-c3 2c3-d3 2c3-b5 b5-c3 +a1 1d3-e1 2c3-a1 d3-c3 1c3-e1 +c2 e3-e2"},{"id":"06851424c1","type":"win","side":"r","n":4,"line":["c1-c5","+d3","+c2","c2-d2","d2-d3","1e1-d3","d3-e2#"],"band":"hard","rank":36,"moves":"+d1 +b1 +c5 +c2 +b2 b1-b2 1b2-c2 +a3 b2-c2 1c2-a3 +c3 a3-c3 c3-d1 c2-c5 +e1 +e2 d1-e2 2e2-e1 +c1 +d2 1e2-c1 +d1"},{"id":"19f87c8e69","type":"defend","side":"w","m":2,"line":["d5-d4"],"band":"easy","rank":37,"moves":"+c4 +e4 +d5 +d1 +c5 +d4 +b4 +b5 b4-b5 1b5-c5 c4-d4 +e5 d5-e5 e4-d4 +d3 +d5 +e4 d5-d4 1d4-c5 +d5 d3-d4 1d4-e5 e4-d4"},{"id":"5e8e1f91df","type":"defend","side":"r","m":6,"line":["2a4-b2"],"band":"medium","rank":37,"moves":"+e3 +b4 +d2 +b5 +e5 b5-b4 +b2 +d4 +e1 +c3 b4-d4 +a2 +d5 +a1 +e4 +c1 e5-e4 +a4 d5-d4 1d4-e3 e3-e1 +e3 a2-b2 +c2 +d3 1d4-c2 e4-d4 2d4-c3 d2-c2 2c2-a1 2e1-c2 1c2-e3 +a2 2a1-c2 2c2-a4 c3-a2"},{"id":"62bd199d58","type":"win","side":"r","n":4,"line":["c4-c5","+d5","2a1-b3","2b3-d5","e5-d5","1d5-d2","d5-b3#"],"band":"hard","rank":37,"moves":"+d1 +b1 +e1 +b5 +d4 +a1 +e4 +c1 +c2 +b2 +a4 +c4 d1-c1 +c5 +e5 +e3 d4-c4 +d2 +a2 1c4-a4 c2-c1 +a3 a2-a1 a3-a4 +a5 a4-b2 2b2-e5 b5-c5 +b3 1b2-b3 +d3 b1-a1 1e5-c4 d3-d2"},{"id":"84039a3a4e","type":"defend","side":"r","m":2,"line":["d1-c1"],"band":"easy","rank":38,"moves":"+c1 +a4 +b2 +e3 +a5 +c4 +e1 +b4 a4-b4 +c5 b4-c4 +d3 +d1 +e4 +c3 c4-e3 +e2 d3-c3 2e3-c5 e2-e3 +d5 1c3-e3 3e3-c1 c5-e4 +a3 e4-d5 2d5-a5 d5-e3 3c1-b2 +e4 2b2-a3 +b3 +a2 +c5 a2-a3 1a3-b2 2e3-c1 +b1 +a1 b3-b2 3b2-a1 a1-b2 1b2-c3 1b2-c3 +c2 b1-c1 c2-c1 1c1-e3"},{"id":"5819b9d2ef","type":"defend","side":"r","m":6,"line":["1d1-a4"],"band":"medium","rank":38,"moves":"+e5 +d5 +d1 +c5 +d3 +b1 +c1 +d4 +a4 +a2 e5-d5 +c2 d5-c5 c2-c1 +a1 +a5 1c1-b1 c5-a4 +c3 1b1-a1 +d2 d4-d3 d2-d3 +e1 3a4-d1 d3-c1 +b2 e1-d1"},{"id":"52a589854a","type":"win","side":"r","n":4,"line":["d1-e1","1e1-c3","1b1-e1","1e1-c3","e2-e1","1e1-b1","b1-e1#"],"band":"hard","rank":38,"moves":"+c1 +b4 +a1 +e1 +b1 +b2 +a2 +b3 +c2 +a3 +d2 +a4 +d1 +c4 d1-e1 +c3 c2-c1 1c1-e1 +d1 +e2 d2-e2 1e2-b2 c1-d1 1d1-b1 1b2-e2 1e2-e1 a2-b2 1b1-b2 1b2-d1 1d1-b1 1b2-e2 3e1-c3 2c3-e1 1c3-c4"},{"id":"06acf12403","type":"defend","side":"r","m":2,"line":["3b3-c2"],"band":"easy","rank":39,"moves":"+b4 +d5 +d1 +d3 +a3 +c1 +d4 +c3 +e1 +e2 +b1 +c5 +c2 +c4 d3-d4 b4-c4 c4-d4 c1-d1 e1-d1 c3-c2 +a5 2d4-c5 1d4-d5 +b4 +e1 1c2-c5 2c5-b4 1d5-d4 1c5-d5 e2-e1 d5-d4 2b4-c2 2c2-e1 +b2 2d4-c5 3e1-b4 1b4-a5 +b3 d1-b2 1d4-b4 1b4-a5 a5-b3"},{"id":"d3b8f0bc9d","type":"defend","side":"w","m":6,"line":["3b1-a2"],"band":"medium","rank":39,"moves":"+d4 +b2 +c1 +b5 +d5 +b1 +d3 +b4 +d2 b5-b4 +e5 +c5 +d1 +e3 b2-b1 +b5 +a1 1b4-b5 d5-d4 1d4-b4 1b4-b1 1b5-b4 b5-c5 d3-e3 +d5 a1-b1 +b2 1b4-b2 1b2-d2 1c5-c1 c1-c5 1d2-b2 1b2-b4 +c4 1b4-c4 1c4-c5 2c5-b4 +a1 c4-c5 1b4-d5 +a2 1d5-c5 1c5-b4"},{"id":"24f4746d8a","type":"win","side":"w","n":4,"line":["b3-a3","1a3-b4","b4-a2","1a2-a3","2a2-c4","c3-c4","a2-a3#"],"band":"hard","rank":39,"moves":"+a3 +c4 +d5 +d4 d5-d4 c4-d4 +d5 +d3 +c4 +d2 c4-d4 +b5 +e4 d2-d3 d3-a3 2a3-b5 b5-a3 +b3 +c3 +b4 +a2 +c4 +e5 c4-b4 1a3-b4 1b4-a2 +c4"},{"id":"3faa1fd551","type":"defend","side":"w","m":2,"line":["2d3-b4"],"band":"easy","rank":40,"moves":"+e4 +c5 +a4 +d5 +d1 +c4 +b4 +d4 e4-d4 c4-d4 +d2 +d3 d2-d3 +b5 a4-b4 +c4 c4-d4 3d4-c5 2c5-d4 +a4 +d2 a4-b4 2b4-d5 d5-b4 1b4-d2 2b4-d3 1d3-b5 +c2 d1-d2 1d4-c2 c5-c2"},{"id":"14d3e78895","type":"defend","side":"w","m":6,"line":["d1-c1"],"band":"medium","rank":40,"moves":"+a3 +c2 +b3 +d2 +a1 +e5 +e3 +d5 d2-c2 +c1 a3-b3 +e4 +d3 +d2 1c2-c1 +b4 +b2 1c1-a1 +c5 c2-d2 +a2 a1-a2 d3-d2 a2-c1 2c1-b2 2d2-b3 3b3-d5 e4-e5 2d5-b3 1b3-c1 d5-e5 +d4 +b5 1e5-d4 b5-b4 1b3-b2 b3-b2 1b2-b4 1b2-d4 +d1 +a2"},{"id":"026f1685b0","type":"win","side":"r","n":3,"line":["a5-b5","+c4","1a2-c4","+b3","b5-c4#"],"band":"hard","rank":40,"moves":"+d5 +c5 +b2 +b1 b2-b1 +c4 +c3 +b2 d5-c5 +d3 c3-d3 +e4 +e5 +a2 b1-b2 +b5 b2-c4 2c4-b5 +a3 c4-c5 3c5-a3 a3-c5 3c5-e5 +d5 c5-b5 2b5-d5 +a5 e4-e5 1e5-d5 d5-a2"},{"id":"09b730ec85","type":"defend","side":"w","m":2,"line":["2d5-b4"],"band":"easy","rank":41,"moves":"+e4 +c4 +e1 +e5 +c5 e5-e4 e4-c4 +a5 c5-c4 +c5 +c3 +d4 +b4 +a4 +a2 1c4-a2 b4-c4 1c4-a2 1a2-c3 c4-a5 c3-c5 +e4 +e2 +b5 1a2-a4 1c5-a4 1a5-e1 2a4-c5 +b4 b5-c5 1c5-d4 d4-e4 3c5-b4 1b4-c5 +d5 1c5-d5 +c4 a4-a5 2b4-d5 1d5-c4 1c4-e4"},{"id":"4e3828785c","type":"defend","side":"w","m":6,"line":["b3-a5"],"band":"medium","rank":41,"moves":"+b4 +e5 +e2 +c3 +d1 +c2 +d2 +d3 +e1 +e3 +a4 +e4 +a3 +d4 +b3 +c4 +a5 +b2 +b5 +d5 +a2 +c5 +c1 +b1 +a1 e5-d5 c1-b1 d4-d5 d2-d3 1d3-e3 e3-e2 b2-c2 b4-b3 c5-d5 1d5-c4 +d4 1c4-a4 e2-d4 1b1-b3 1b3-a1 a3-b3"},{"id":"43077fee08","type":"win","side":"w","n":3,"line":["3c1-c3","+c2","a3-c2","+a1","c1-c2#"],"band":"hard","rank":41,"moves":"+a4 +b4 +d1 +a2 +a3 +b3 +c3 +b2 +c1 a2-a3 a4-a3 b4-b3 b2-b3 b3-c1 d1-c1"},{"id":"5637a0035d","type":"defend","side":"r","m":2,"line":["c4-d4"],"band":"easy","rank":42,"moves":"+d4 +a5 +e3 +b4 +d2 +a4 +d3 +c4 d4-c4 +d4 c4-d4 a4-b4 d2-d3 d3-e3 +d3 +e4 +c4 +b2 1b4-b2 e4-d4 d3-d4 1d4-b2"},{"id":"8fbd81e72a","type":"defend","side":"w","m":6,"line":["2d1-e2"],"band":"medium","rank":42,"moves":"+b3 +c1 +c5 +b4 +a3 +d1 +a2 +d2 +b2 +c2 c1-c2 b4-b3 +e5 c2-b2 a3-b3 b2-d1 b3-d2 +d3 +e1 +b3 +a3 3d1-b3 2b3-d1 d3-d2 2d2-a2 b3-a3 +a4 +a5 +c2 +e2 a3-c2 1c2-a4 e1-d1"},{"id":"ec26d4cdea","type":"win","side":"r","n":3,"line":["3c2-a2","+b2","a4-b2","+a1","c2-b2#"],"band":"hard","rank":42,"moves":"+b5 +a4 +a5 +c2 +c3 +b4 b5-b4 +a2 +b3 +c1 a5-a4 1b4-a4 b3-b4 2a4-c3 c3-a4 3a4-c2 b4-a4 c1-c2"},{"id":"4a79882c02","type":"defend","side":"r","m":2,"line":["1d5-b4"],"band":"easy","rank":43,"moves":"+a1 +b2 +e3 +a3 +e1 +d1 +d5 +e2 +a4 d1-e1 e2-e3 +a2 +c3 +e5 +c1 +e4 +b4 a4-a3 a2-a1 e1-e3 +a4 a1-c1 +d2 e5-d5 2e3-d2 2d2-e4 1a3-a4 +b5 1e4-c3 e3-e4 1e4-d5 c3-c1 1c1-b2 b2-b4"},{"id":"52b06bb52b","type":"defend","side":"r","m":6,"line":["3a4-b3"],"band":"medium","rank":43,"moves":"+a3 +a2 a2-a3 +b5 +a4 a3-a4 +b4 +b3 +c4 +a5 b4-a4 b5-a5"},{"id":"f1bf5ed6d6","type":"win","side":"w","n":3,"line":["1e3-d2","d2-c4","2c4-b4","1c4-e3","e3-e1#"],"band":"hard","rank":43,"moves":"+e1 +d2 +c5 +e5 +c4 +e2 +b4 +e3 +e4 +d4 c5-c4 e5-e4 1e4-e3 d4-c4 1c4-e3 e2-e3 +d1 d1-d2 e4-e3"},{"id":"06e7569070","type":"defend","side":"r","m":2,"line":["1d1-c2"],"band":"easy","rank":44,"moves":"+c2 +b4 +a3 +e3 +c1 +a4 a3-a4 +e4 +d4 +c5 c1-c2 +d1 e4-d4 +a1 a4-a1 1a1-c2 +b1 1c2-e3 d4-d1 1a1-b1 +b2 1d1-e3 a1-b1 e3-d1"},{"id":"4779bb9fdc","type":"defend","side":"w","m":6,"line":["1c3-e5"],"band":"medium","rank":44,"moves":"+c3 +d5 +b3 +a2 +c2 c2-c3 +d1 +b4 +e5 +b2 +a1 b2-b3 c3-b3 +a4 a1-a2 1b3-d1 +c3 +c2 a2-c2 +b2 b4-a4 +a5 +d3 b3-a5 a5-c3"},{"id":"1cca4f3ef6","type":"win","side":"w","n":3,"line":["1c5-b4","b4-c2","3c2-c1","+a1","c2-c1#"],"band":"hard","rank":44,"moves":"+b1 +e2 +a5 +e5 +c2 +c5 +b3 +c1 +b5 c1-c2 +b4 +a3 +e4 b4-b3 +d3 +a1 1c2-e2 a1-b1 e2-e4 +d2 +c1 b1-b3 +b4 d2-d3 1b3-c2 +c3 b3-a5 d3-c3 e4-c5 1a5-b4 b5-c5"},{"id":"0b3d3c8fcd","type":"defend","side":"w","m":2,"line":["1c1-e2"],"band":"easy","rank":45,"moves":"+c1 +e4 +e2 +b3 +e1 +b2 +c2 +d3 c2-b2 b3-b2 +b3 +d4 b3-b2 1b2-c1 +c2 +b1 c2-b2 1b2-d4 b2-d3 e4-d4 1c1-e1 b1-c1 1e1-c1"},{"id":"9b0fa42a71","type":"defend","side":"r","m":6,"line":["1a1-a2"],"band":"medium","rank":45,"moves":"+e4 +b5 +d5 +d4 +b1 d4-e4 +e3 +b2 +e5 b1-b2 +d4 1e4-e3 +d2 +b4 +a4 +a3 +a5 e5-e4 +a2 e4-e3 +a1 b5-a5 +d1 b4-a4 +b5 b2-b5 1a4-a5 1e3-d4 +c2 d4-a4 +e4 +b1 +c3 a3-a4 1a4-c2 +b4 d2-c2 1c2-a1 2e3-c2 2c2-e4 1a4-c3 +e5 1b5-c3 1c3-a4 c3-c2 2c2-d1 d5-e5 b5-e5"},{"id":"48cbfbd82d","type":"win","side":"w","n":3,"line":["3b4-b2","+b3","a5-b3","+a1","b4-b3#"],"band":"hard","rank":45,"moves":"+b1 +b5 +b4 +a5 +b2 +b3 b2-b3 b3-b4 +b3 +c4 +c5 b5-b4 +b2 +b5 1b4-a5 b5-b4 1b4-a5 c4-b4 b3-b4"},{"id":"6c8522fa76","type":"defend","side":"r","m":2,"line":["2d3-e1"],"band":"easy","rank":46,"moves":"+d3 +e1 +d1 +e5 +c4 +c1 +b2 +a5 +d4 +d2 +a3 +e4 +a2 +d5 d1-d2 +e2 +e3 e4-d4 c4-d4 e5-d5 1d5-a5 +c2 a3-a2 e2-e3 1a2-b2 1a5-a2 b2-a2 d2-d3 2d4-c2 c1-c2"},{"id":"4b7bff680b","type":"defend","side":"w","m":6,"line":["2c3-d4"],"band":"medium","rank":46,"moves":"+e1 +b3 +e5 +c1 +a4 +b4 +c3 +a1 +a2 +c4 +c2 +b1 +d4 c3-c2 b4-b3 +d3 +a3 b1-a1 +c3 b3-c3 a4-a3 c1-c2 1c2-e1 a1-a2 1c3-a2 3a2-c4 a3-c3"},{"id":"33f3dabf1a","type":"win","side":"r","n":3,"line":["1b5-a4","1b5-a4","1a4-c5","+a1","c5-d5#"],"band":"hard","rank":46,"moves":"+e3 +a4 +d3 +a5 +e4 +b5 +d5 +c4 +e5 +d4 +b4 c4-b4 b4-d4 a5-a4 1a4-d4 +c5 e4-d4 1d4-e3 2d4-e5 d4-d5 +d4 1e5-d3 d4-d3 e5-d5 1d5-d3 d3-b5"},{"id":"a4f5acb6b5","type":"defend","side":"r","m":2,"line":["b5-c5"],"band":"easy","rank":47,"moves":"+e4 +c5 +c2 +b2 +e5 +b4 +a5 +d1 +c3 +a4 +e1 b4-a4 +d4 b2-c2 e1-d1 +c4 +a2 1a4-a5 e5-e4 c2-c3 c4-c5 c3-a4 1a4-d1 +b4 1a4-c5 +d5 a4-a5 +c1 a5-b4 2b4-d4 +b5 d5-c5"},{"id":"930c8df7f0","type":"defend","side":"r","m":6,"line":["2c3-b2"],"band":"medium","rank":47,"moves":"+b4 +b3 +a1 +b5 +d5 b3-b4 +a4 b4-a4 +a2 +a5 +b4 b5-b4 +c4 a5-a4 1b4-c4 +c2 b4-c4 +b4 2a4-c2 +c3 +b2 1c2-b4 1a4-b4 c3-c4 2b4-c2 2c2-a4 +c3 a4-c3"},{"id":"4092744f7e","type":"win","side":"r","n":3,"line":["1d2-e1","1e1-a1","d2-e1","+b1","e1-b1#"],"band":"hard","rank":47,"moves":"+d1 +a1 +b5 +c4 +d4 +a4 +d2 +e1 d2-d1 +a2 +d2 +c2 +a3 +b4 d1-a1 +b1 c4-b4 b1-a1 1a1-d4 d4-b4 a3-a4 b4-d2"},{"id":"b626375292","type":"defend","side":"r","m":2,"line":["1d3-c3"],"band":"easy","rank":48,"moves":"+a1 +a4 +d2 +b3 +b4 b3-b4 +c4 b4-c4 +e5 +e2 +e1 +b1 +c3 +d4 +c2 e2-e1 1e1-b1 c4-e5 3e5-d4 +b2 +e4 1b1-e1 +d3 1e1-e4 2d4-e5 d2-c2 1e4-e1 c2-b2 +b4 a4-b4 d4-b4 b2-d3 2d3-b1 1b4-c3 +b5 1e5-d3 1d3-e1 1b4-d3 1d3-e5 b4-e4 a1-b1 1d3-c3 1c3-e4 1b1-d3"},{"id":"321df365de","type":"defend","side":"w","m":6,"line":["3b3-c2"],"band":"medium","rank":48,"moves":"+e4 +a1 +a5 +e5 +c1 +a4 +b1 +a3 a4-a3 +b3 1a3-b3 +b5 +d5 a1-b1 +d1 1b3-b5 +d3 b5-b3 d5-e5 b1-b3 2b3-d1 a3-b3 +c2 +e3 d3-e3 +d3 e5-a5"},{"id":"23029dd59e","type":"win","side":"r","n":3,"line":["1e3-d2","e2-e3","1e3-d2","2d2-b1","e3-d4#"],"band":"hard","rank":48,"moves":"+d5 +e4 +b5 +d4 +a5 +e2 +b4 +d2 +c5 +b1 +c4 +e1 c4-d4 d5-d4 +c4 1d4-b5 a5-b5 +e3 b4-b5 1b5-c4 c5-b5 1b5-c4 c4-e3 e4-e3"},{"id":"04225842c3","type":"defend","side":"r","m":2,"line":["1a4-a3"],"band":"easy","rank":49,"moves":"+d5 +d3 +c5 +b1 +c2 +b5 +d4 d3-d4 +e3 +b4 d4-d5 +b2 1d5-e3 +e2 c2-b2 1b2-b4 +a3 +c1 +d1 b5-b4 1d5-c5 c5-c1 +a4 2b4-d5 1c1-e2 b1-b2 1e2-b2 2b2-a4 2d5-b4 +e1 +c5 2b4-d5 2a4-b2 +a1 e3-a3 b2-a4 c1-c5 2a4-d1 2c5-a4 b4-a4"},{"id":"3e708d7fda","type":"defend","side":"w","m":6,"line":["2d4-e2"],"band":"medium","rank":49,"moves":"+d4 +c4 +c5 d4-c4 +c3 +a4 1c4-c5 c4-c3 +e4 +b1 +a5 1c3-c5 +b3 1c5-b3 +b4 +a3 +e2 c5-c3 1c3-a4 +c4 c3-c4 +a1 +e5 +c5 b4-c4 1c4-e2 +c1 +d4 +d5 e5-e4 +d2 c5-d5 1c4-d2 1c4-a4 d2-d4 1e4-d4 2d4-a1 d5-d4 +b2 +e5 1d4-e5 b1-a1 1a1-b2 c4-d4 1d4-e5"},{"id":"026fc33521","type":"win","side":"w","n":3,"line":["1c2-c1","+b3","c2-b3","1b3-a3","a3-b3#"],"band":"hard","rank":49,"moves":"+a5 +d2 +b2 +d3 d2-d3 +a3 +c2 +c3 +d2 c3-c2 d2-c2 +d2 +a4 d2-c2 1c2-d3 d3-b2 1b2-a3 a3-a4 1a4-b2 +a3 +e5 +d2 +d1 +c1 2b2-c1 d2-c2 1c2-a4 1b2-c2 b2-c2"},{"id":"1df59bf811","type":"defend","side":"r","m":2,"line":["1b1-b3"],"band":"easy","rank":50,"moves":"+c3 +c1 +d3 +e4 +e3 +c2 +d5 c2-c3 1c3-d3 +a2 +b1 +e5 c3-d3 c1-b1 e3-e4 e5-d5 +e5 +b3 1d5-e5 e5-d5 +e2 +c2 +e5 1e4-e2 +a5 +c1 e5-d5 d3-c1"},{"id":"0aa057258c","type":"defend","side":"r","m":6,"line":["a4-a1"],"band":"medium","rank":50,"moves":"+d4 +a2 +b1 +b3 +e3 +b2 b1-b2 +a3 +c1 +a5 b2-a2 +a4 +d1 b3-a3 a3-e3 +b4 +e2 a4-a5 a2-b4 1b4-a5 e2-e3 +e5 +a1 +a4 +b5 1e3-c1 b5-b4 a4-b4 2b4-d4 +a4 e3-d1 1d1-a4"},{"id":"e8b5e6f782","type":"win","side":"w","n":3,"line":["3d2-d1","1d2-b2","1b4-b2","1b2-d1","d1-d2#"],"band":"hard","rank":50,"moves":"+d1 +b4 +a1 +b1 +d3 +a4 a1-b1 +a1 +d2 a1-b1 +e5 a4-b4 +b2 b1-d2 d3-d2"},{"id":"42947620b3","type":"defend","side":"r","m":2,"line":["1c5-d3"],"band":"easy","rank":51,"moves":"+b5 +d4 +d1 +e5 +c4 d4-c4 +c5 +d5 +d4 c4-d4 +c4 +c3 c4-d4 1d4-c5 1c5-d5 +c4 c4-d4 e5-d5 2d4-c5 2d5-c3 1d4-d5 +e5 1c3-d1 e5-d5 b5-c5 1c5-d4 +d3 +c4 +b5 d1-d3"},{"id":"23f51948aa","type":"defend","side":"r","m":6,"line":["3e3-b3"],"band":"medium","rank":51,"moves":"+b5 +c5 +e4 +d5 +d4 +c4 +b4 c4-d4 +c4 +e3 e4-d4 c5-d5 +b3 1d5-d4 +e2 +e5 b4-c4 2d4-e3 1c4-d4 +e4 e2-e3 e4-e3"},{"id":"79fb377e83","type":"win","side":"w","n":3,"line":["1d2-e1","1d2-e1","1b2-d3","+a1","b2-a2#"],"band":"hard","rank":51,"moves":"+e4 +c5 +e5 e5-e4 +d2 +b4 +b3 +a4 +a1 +b1 +e3 +b5 b1-a1 e3-e4 +e2 +b2 +e1 e4-c5 3c5-b4 b2-b3 2b4-d2 b3-b4 +c3 +b2 +d3 b5-c5 2b4-c3 1c5-c3 2c3-b2 a1-a4 2a4-c5 2c5-d3 1d3-c5 1b2-d3 c3-d3 2d3-e2 2d3-b2 1b4-a4 +c3 1c5-c3 1c3-d3 b4-a4 2a4-c5 +a1 +a2 2c5-a4 1a4-c5 a4-a2 1b2-c3 a1-a2 +c2 1d3-d2 c2-d2"},{"id":"283599a2d0","type":"defend","side":"r","m":2,"line":["2b3-c1"],"band":"easy","rank":52,"moves":"+b4 +c1 +b1 +a3 +e5 c1-b1 +b2 b1-b2 +c4 +a2 +e4 +b3 1b2-c4 a3-a2 b2-a2 +c2 b4-b3 1a2-b3 +a3 +b2 +c1 c2-b2 +c2 1b2-a2"},{"id":"8f02c38d26","type":"defend","side":"r","m":6,"line":["2e1-e4"],"band":"medium","rank":52,"moves":"+b2 +c2 +a3 +d1 +e4 +e5 +a2 +e1 +c3 d1-e1 c3-c2 +d2 a3-a2 +c5 1c2-c5 +a4 a2-a4 +b4 +a2 b4-a4 2a4-c2 +d1 +d4 c5-e5 1c2-e1 +a5 b2-a2 d2-d1 +c4 1a2-a4 c2-c4 1c4-a5 +b4 d1-e1"},{"id":"194c8bd26f","type":"win","side":"w","n":3,"line":["1b4-c5","1d4-b4","1b4-c5","1b4-d5","a2-d5#"],"band":"hard","rank":52,"moves":"+e3 +e5 +d2 +d3 +b3 d3-d2 +b2 +a5 +e1 +d3 1d2-d3 +a3 d3-d2 1d2-b3 +c3 +d4 c3-b3 +b4 +e2 +a2 +d5 +b1 2b3-d2 +c5 d5-d4 2d2-b4 e2-d2 +c4 b3-b4 2b4-a3 b2-a2 c5-c4 1d2-c4 1c4-e5 a2-d2 1d2-e1 1c4-b4 +a2 1a3-b1 +c5 +d5 1b4-a2 a3-a2 1b1-e1 +d1 3a2-b1 b1-a2 1a2-c4 c4-b4"},{"id":"2440e111c3","type":"defend","side":"w","m":2,"line":["1c1-b3"],"band":"easy","rank":53,"moves":"+a2 +d2 +b5 +a3 +b4 +b3 +c2 +d1 c2-d2 +e4 +c1 +c5 +e5 +a4 +e3 +d5 a4-a3 +a4 +b1 1a3-a2 a3-a2 1d2-d5 2a2-c1 1c1-a2 b4-b5 +a3 a3-a4 a4-a2 1d5-d2 d1-d2 b1-c1"},{"id":"29a33b36e2","type":"defend","side":"r","m":6,"line":["1b1-c2"],"band":"medium","rank":53,"moves":"+d4 +b5 +b2 +e1 +b1 +c1 +a2 +d1 +a1 +e2 +c2 +d2 +a3 b2-c2 c2-c1 d1-c1 a1-a2 a2-d2 2d2-b1 e2-e1 +d1 d1-d2 3c1-a3 c1-b1 +d1 +b4 +c2 d2-d1"},{"id":"37d37e113f","type":"win","side":"r","n":3,"line":["1e2-c4","+d3","d2-d3","+c2","e2-d3#"],"band":"hard","rank":53,"moves":"+b1 +c3 +c2 +a5 +e4 +e3 +b5 +b2 +e2 +d5 +d3 +d2 c2-c3 +d1 d3-d2 +b3 +e1 a5-b5 +c2 1c3-c2 c2-d2 1b5-d5 2d2-c3 1d2-d1 1c3-d5 1d5-e3 b3-c3 c3-b5 2b5-e2 d5-b5 +c4 1d1-e1 b1-b2 +b4 1b5-c4 d1-e1 c4-e4 +b3 1e3-e2 +c4 b4-c4 e3-e2"},{"id":"36a51f9a8e","type":"defend","side":"r","m":2,"line":["2b4-d2"],"band":"easy","rank":54,"moves":"+d2 +d5 +c2 +b2 +b5 +a2 +e4 +b3 +b1 +a3 +c4 +a5 +e5 +a1 b5-a5 +a4 a5-d5 +e1 +d4 +b4 +b5 1d5-b4 e5-d5 1d5-b4 d4-d5 1d5-b4 d2-c2 +d1 1c2-c4 1c4-e4 +a5 b2-a2 a5-a4 a3-a4 e4-e1 +d2 c2-d2 1b4-d2 c4-b4 2d2-b1 d1-d2 1d2-d5"},{"id":"9f048b181f","type":"defend","side":"r","m":6,"line":["2a4-e4"],"band":"medium","rank":54,"moves":"+c4 +b4 +c5 +a4 +b5 +b3 +d5 +a3 +c3 b4-a4 d5-c5 +d4 b5-c5 +e4 a3-b3 +a5 1c5-b3 d4-e4 +a3 +b5 a3-a4 a5-a4 1a4-b5 1b5-b3 1b3-c4 c4-a4"},{"id":"00f1286c57","type":"win","side":"r","n":3,"line":["1c1-d2","d1-c1","1c1-b1","+b2","c1-d2#"],"band":"hard","rank":54,"moves":"+d5 +e4 +d2 +e2 +b2 +c5 +a1 +d4 +d3 +c2 +d1 +b3 +a5 +b1 +e5 e4-e5 +c1 c2-c1 d5-d4 e2-d2 d1-d2 2d2-b1 +a3 +d1 b2-b3 1b3-a3 d4-d3 +c2 2d3-c1 c2-c1"},{"id":"40ef398868","type":"defend","side":"r","m":2,"line":["1a2-b4"],"band":"easy","rank":55,"moves":"+a4 +a1 +a5 +b3 +b2 +b4 +a2 +a3 +b5 a3-a4 a4-b4 a1-a2 b2-b3 +c4 1b4-a2 c4-b4"},{"id":"2f092c99a6","type":"defend","side":"w","m":6,"line":["+d2"],"band":"medium","rank":55,"moves":"+a3 +d1 +e3 +e1 +d5 +e5 +a1 +b1 +b2 +b5 e1-d1 b1-b2 +e1 1d1-a1 d5-e5 +b1 +d4 b1-a1 +e4 +d5 d4-d5 +e2 1b2-e2 +a5 d5-d1 2d1-b2 e1-e2 +e1 +c1 2e2-c1 2b2-d1 e2-e1 +d4 1d1-b2 1b2-b5 1b5-e5 e1-d1 +e1 e4-d4"},{"id":"bd3baedb4e","type":"win","side":"w","n":3,"line":["1d2-c1","c2-d2","1d2-c1","3d2-b4","b4-d2#"],"band":"hard","rank":55,"moves":"+d1 +e3 +e5 +b2 +a2 +b1 a2-b2 b1-b2 +b1 +d3 b1-b2 +e1 2b2-e5 +d5 +b3 +d2 2e5-d3 1d3-e1 d3-d2 +a2 e5-d5 +e2 1b2-d2 2d2-e3 b3-b2 +d4 b2-d2 1d2-e1 2e3-d5 e2-d2 1d2-e3 d4-d5 1d5-a2 +b3 +c2 +b4 b3-b4 1a2-c2 +c1 1c2-d2 d1-d2"},{"id":"591411de1f","type":"defend","side":"w","m":2,"line":["1c3-a3"],"band":"easy","rank":56,"moves":"+a1 +d3 +d1 +b4 +a2 +a5 +e2 +b5 +a3 a2-a1 +e3 +c2 e3-d3 +c4 a1-d1 b5-a5 +a1 1a5-a3 +d5 d3-d5 c4-b4 1a3-a1 +c3 1d5-c3 2d1-c3 1c3-a1 2a1-c2 1d5-d1 +d2 1d1-d2 1d2-d5 2c2-a1 1c3-d5 1a1-c2 c2-c3 2c3-d2 +c1 +d4 e2-d2 2d2-c1 +d3 1c3-a3 d5-c3 3c3-d4 d4-c3"},{"id":"bc07b25aff","type":"defend","side":"w","m":6,"line":["+c2"],"band":"medium","rank":56,"moves":"+d2 +d1 +b2 +a2 +e2 a2-b2 +a2 b2-d2 +b2 +e1 a2-b2 +c2 c2-d2"},{"id":"0c969c7843","type":"win","side":"r","n":3,"line":["2c4-d3","1c4-a4","a4-b5","3b5-d5","b5-d5#"],"band":"hard","rank":56,"moves":"+c4 +c5 +e4 +b3 +d2 +d3 c5-c4 +d5 d2-d3 +c3 +c2 +d4 1c4-d4 +e3 e4-d4 1d4-c2 1d3-d4 d3-e3 c4-d4 2d4-c3 +a4 +d3 1d4-a4 1c2-c3 +b5 +a3 +d2 +e1 +a2 e3-e1 +b2 1e1-c2 1c2-d2 3c3-d4 +c4 1a4-c4 1c4-c3 c3-c4 2c4-b2 b2-a4 +c3 b3-a3 1a4-c2 d2-c2 c3-c2 3c2-a2 1a2-c4 c2-c4"},{"id":"0b6733e36b","type":"defend","side":"r","m":2,"line":["2c4-e4"],"band":"easy","rank":57,"moves":"+c2 +b1 +e4 +a2 +a5 +b2 +c4 +a1 b2-c2 c2-a2 a1-a2 a2-c4"},{"id":"3770c84436","type":"defend","side":"w","m":6,"line":["1c2-b1"],"band":"medium","rank":57,"moves":"+c3 +b3 +c1 b3-c3 +c2 +b1 c1-b1 c3-c2 +d2 +a2 +c3 +b2 d2-c2"},{"id":"e1fb2e511a","type":"win","side":"w","n":3,"line":["1d1-e2","c1-d1","1d1-e2","1d1-c2","c2-b4#"],"band":"hard","rank":57,"moves":"+e3 +a3 +a5 +c2 +b2 +e5 +c3 +d1 +a2 +b4 +d4 +c4 +c1 a3-a2 c4-b4 c3-c2 +a3 b4-b2 1a2-a3 1c2-c1 c1-c2 2c2-e3 a2-b2 1a3-e3 1e3-d4 1b2-a3 2e3-c2 +d2 +a2 b2-d1 c2-e3 3e3-d2 3d2-a5 +a4 d4-d2 +b4 +c1 a3-a4 +c2 2a5-b4 +e1 +b5 a5-b5 +c3 +e2 c3-c2 e1-d1"},{"id":"6f96965920","type":"defend","side":"w","m":2,"line":["2b4-d3"],"band":"easy","rank":58,"moves":"+a3 +c2 +d3 +d5 +a5 +b5 +e5 +c1 +e2 +a2 +d2 a2-a3 e2-d2 +b1 a3-a5 b5-a5 1d2-d3 d3-d2 +c3 d5-e5 +c5 c2-d2 2d2-c1 b1-c1 1c1-d2 +e2 +b4 +b5 2a5-b4 e2-d2 2d2-c3 +d3 b5-a5 +e4 +b5 1c3-e4 b5-a5"},{"id":"7cea0e4562","type":"defend","side":"w","m":6,"line":["1c4-e2"],"band":"medium","rank":58,"moves":"+b3 +b2 +c1 +e2 +d4 +a3 +c4 +b1 a3-b3 +c2 +a5 +e4 +e5 b1-c1 +c3 c2-c3 +c5 +c2 d4-e4 b3-b2 c3-c2 +e1 1c2-e1 1c2-c1 b2-c4 1e4-e5 c5-c4"},{"id":"0ef1611ea6","type":"win","side":"w","n":3,"line":["b5-a4","3a4-a2","a2-b1","1b1-c2","c2-c1#"],"band":"hard","rank":58,"moves":"+e2 +b1 +d4 +a4 +d3 +d1 +d2 +a2 d3-d4 1d4-d2 +b2 +e5 +b5 +e1 b2-a2 +c5 c5-b5 1d2-e2 1e2-e5 1b5-b1 b1-d1 +a1 1e5-b5 +b1 d2-d1 1b5-e5 3d1-e2 2e2-d1 e5-e2 2e2-b5 +c3 +c1 d1-c3 2c3-e1 1a2-e2 e2-c1 +c2 a1-b1 1b1-b5 2e1-c2 2c2-d4"},{"id":"07f1a35559","type":"defend","side":"r","m":2,"line":["2a4-b5"],"band":"easy","rank":59,"moves":"+b5 +e5 +c3 +a1 +b4 +a2 +c4 +d4 +c5 +b2 +c2 b2-c2 c3-c2 1c2-b4 c2-c4 +a4 1b4-a4 b4-a4 +c3 a1-a2 c3-c4 a2-a4"},{"id":"5b81742f90","type":"defend","side":"w","m":6,"line":["1d2-b4"],"band":"medium","rank":59,"moves":"+e4 +a1 +c3 +b2 +d2 +b1 +b5 +c2 b2-b1 a1-b1 +b4 b1-d2 c3-c2"},{"id":"3e9dab1b82","type":"win","side":"r","n":3,"line":["3b2-b5","+b3","a1-a3","1a3-b5","b5-b3#"],"band":"hard","rank":59,"moves":"+a1 +b5 +b1 +a3 +a2 a1-a2 +a1 +b2 a2-b2 +c2 +a2 b1-a1 a2-b2 c2-b2"},{"id":"714593e615","type":"defend","side":"r","m":2,"line":["1c2-b4"],"band":"easy","rank":60,"moves":"+b2 +b3 +b1 +c2 +a3 +c1 a3-b3 +c3 b2-c2 c1-c2 +c1 +b4 +d2 1b3-b4 c1-c2 1c2-b1 +c4 b3-b4"},{"id":"dc3f74afc5","type":"defend","side":"r","m":6,"line":["2d1-e2"],"band":"medium","rank":60,"moves":"+a2 +c5 +e3 +c2 +a3 +e2 e2-e3 +d1 1e3-a3 +d2 +b2 +a4 +a5 +b3 a5-a4 a3-b3 +d3 c2-b2 1b3-c5 1b3-d3 1b2-d2 +c2 1d3-d2 1d2-b3 b2-a2 1a4-a2 +c3 1d2-d1 d3-c3 c2-d2 c3-b3 1b3-a4 +e2 d2-d1"},{"id":"1512f6da8f","type":"win","side":"w","n":3,"line":["1d3-b1","c3-d3","1d3-e2","1d3-c4","c4-d2#"],"band":"hard","rank":60,"moves":"+d2 +c4 +d4 +a3 +e2 +b3 +d1 d1-d2 b3-a3 c4-d4 +b1 +d3 +a5 d2-d3 +c3 1a3-c3 +a2 +d2 +e3 a3-a2 1a2-d2 +b4 +b3 +b5 b3-b4 +c4 e2-d2 +d5 +e2 1c3-d3 1d3-c4 1d4-d3 d4-d3 1d3-e2 e3-d3"},{"id":"10437010d4","type":"defend","side":"w","m":2,"line":["1b4-e1"],"band":"easy","rank":61,"moves":"+b2 +b4 +d2 +d5 +b1 +c5 +a5 +d4 +e1 +a4 +b5 a4-a5 +d1 a5-b5 1b5-d4 c5-b5 2b5-d4 +d3 d2-d3 2d4-b2 b1-b2 1d4-d3 2d3-b4 +b3 b3-b4 d1-e1 b5-b4"},{"id":"dc643aa09d","type":"defend","side":"w","m":6,"line":["1b3-a2"],"band":"medium","rank":61,"moves":"+a2 +c3 +a3 +c2 +b2 +b3 +c1 c2-c1 b2-b3 c3-b3 +b2 +b4 a3-b3 +b1 b2-a2"},{"id":"02a00ea4df","type":"win","side":"w","n":3,"line":["e2-d3","2d3-a3","a3-c4","1c4-c5","c5-c4#"],"band":"hard","rank":61,"moves":"+d2 +a3 +c3 +a1 +d3 +b1 +e2 +e5 d2-d3 +b3 b3-c3 +c5 c3-d3 3d3-e2 +b2 +c4 +b3 +a5 b3-b2 b1-b2 1b2-c4"},{"id":"0838a014e1","type":"defend","side":"r","m":2,"line":["2c1-c3"],"band":"easy","rank":62,"moves":"+c4 +b1 +c3 +e1 +c1 b1-c1 +c2 +e2 c2-c1 e2-e1 +b3 e1-c1"},{"id":"6bd5ec105f","type":"defend","side":"r","m":6,"line":["1a1-b3"],"band":"medium","rank":62,"moves":"+e1 +e5 +c4 +e2 +e3 +b1 e1-e2 +b5 +d3 +a1 +a5 +d2 +d4 d3-e3 b1-a1 d2-e2 2e2-d4 e2-e3 c4-d4 1d4-a1 2d4-b5 +e1 a5-b5 +c3 +e4 +e2 +b3 +c5 e4-e5 e2-e1 1e5-c5 c5-e5"},{"id":"1bf7f6186c","type":"win","side":"w","n":3,"line":["1c3-e1","1c3-e1","e1-d3","+c4","e3-d3#"],"band":"hard","rank":62,"moves":"+a5 +b2 +c5 +e2 +a1 +c3 +c2 +b3 +d1 b3-b2 +e3 +b3 +d2 c2-d2 1b2-b3 1d2-b2 +b5 1b3-b2 +e1 b3-b2 +d3 e2-e3 +b3 +d5 d2-d1 +c1 2b2-c1 2c1-b3 2b3-a5 c1-d1 c5-b5 d1-c3 b3-c3"},{"id":"4c0ba38698","type":"defend","side":"w","m":2,"line":["b2-b3"],"band":"easy","rank":63,"moves":"+c2 +b3 +c4 +a4 +c5 +e1 +c1 +b2 c2-b2 +d1 d1-c1 +a1 1c1-e1 +b5 +c3 b3-b2 +b3 +b1 1b2-a4 a4-c4 1b2-b1 1e1-c1 c1-e1 1b1-a1 c5-c4 +a2 c4-b5 2b5-b3 2b5-c3 2c3-a2 c3-b3"},{"id":"3b5b93040f","type":"defend","side":"w","m":2,"line":["1e2-d3"],"band":"easy","rank":69,"moves":"+c3 +c2 c2-c3 +c5 +a1 +e2 +b3 +b5 b3-c3 +b4 +d3 +d4 c3-e2 b4-b5 d4-d3"}]};
 const PUZZLES_URL = '/puzzles/classic.json?v=5cbb326f5b29';
 const PUZZLES_BAND_URLS = {"easy":"/puzzles/classic-easy.json?v=14bf15471403","medium":"/puzzles/classic-medium.json?v=54550ee0a164","hard":"/puzzles/classic-hard.json?v=a2d3d25a59cd"};
+const DAILY_SCHEDULE_DAYS = {"2026-12-21":"0d2048689f","2026-12-22":"02c6d3aec7","2026-12-23":"112f9f299d","2026-12-24":"00dbca451f","2026-12-25":"6720100962","2026-12-26":"3f2850d886","2026-12-27":"815c76fa70","2026-12-28":"c1d3d1ba4a","2026-12-29":"178d1e7457","2026-12-30":"3a1e23cdcd","2026-12-31":"d2090ad387","2027-01-01":"33a53498d8","2027-01-02":"025076d70d","2027-01-03":"0026f48667","2027-01-04":"7bdac0b8da","2027-01-05":"2ae4eff167","2027-01-06":"846163c09a","2027-01-07":"814d450074","2027-01-08":"56561c1d42","2027-01-09":"08112201e2","2027-01-10":"15288e4da4","2027-01-11":"0a318908d2","2027-01-12":"baece1272a","2027-01-13":"89e361a68a","2027-01-14":"e1a8b68a6d","2027-01-15":"129ead6f4c","2027-01-16":"1a6e2d77e8","2027-01-17":"005adefb33","2027-01-18":"081cb98a2c","2027-01-19":"37e4cf52dd","2027-01-20":"426015cd08","2027-01-21":"5e8e1f91df","2027-01-22":"1c1b1a95a2","2027-01-23":"08783f469c","2027-01-24":"0ccdeb203f","2027-01-25":"0f71bc45dd","2027-01-26":"40c40e27fe","2027-01-27":"afaa95b754","2027-01-28":"503428755f","2027-01-29":"10b6ba1de5","2027-01-30":"5ff2bb11d8","2027-01-31":"af3e5cd62b","2027-02-01":"0b948aaa1e","2027-02-02":"090c49c2c4","2027-02-03":"2dffea9809","2027-02-04":"c182ab009f","2027-02-05":"60a7135c80","2027-02-06":"161df2fad9","2027-02-07":"07c40fe3d6","2027-02-08":"248d27ab45","2027-02-09":"141a576332","2027-02-10":"3fb299305b","2027-02-11":"49771ffbda","2027-02-12":"03e1063fa0","2027-02-13":"130d80c707","2027-02-14":"4d8b3a7a99","2027-02-15":"1d87539dc4","2027-02-16":"1fd92b73c7","2027-02-17":"51c5e3c11f","2027-02-18":"0ca82058f9","2027-02-19":"07bdea889f","2027-02-20":"05c28fa454","2027-02-21":"06116957d0","2027-02-22":"1ffb2a60ff","2027-02-23":"08ef71847d","2027-02-24":"33579463a9","2027-02-25":"0640a948ba","2027-02-26":"90dc4a38e8","2027-02-27":"336d586cc7","2027-02-28":"0e58b6b89a","2027-03-01":"0a81fc7ab3","2027-03-02":"04e7fad924","2027-03-03":"04794f95c5","2027-03-04":"4d23588f9e","2027-03-05":"33c47cf0cd","2027-03-06":"4092744f7e","2027-03-07":"176fd89596","2027-03-08":"04fe56412d","2027-03-09":"25d95676b9","2027-03-10":"e22ecaef68","2027-03-11":"2d5005e680","2027-03-12":"0f0e073366","2027-03-13":"40c1742066","2027-03-14":"121acc7741","2027-03-15":"0edbcac916","2027-03-16":"02ac6bfdfc","2027-03-17":"9ecfc71c6a","2027-03-18":"0510ac8bc3","2027-03-19":"3cbd4bad01","2027-03-20":"024d76039a","2027-03-21":"15a1f4f1d3","2027-03-22":"6f58d6a540","2027-03-23":"15e8dc580b","2027-03-24":"8940bda85f","2027-03-25":"c803dc172a","2027-03-26":"23e63149bf","2027-03-27":"c1c8359950","2027-03-28":"0a8df5aba1","2027-03-29":"269f399c03","2027-03-30":"c9e2b45b01","2027-03-31":"033680f2c7","2027-04-01":"5d589b4b7a","2027-04-02":"0f13e88fac","2027-04-03":"205d197e14","2027-04-04":"019b3b4e9a","2027-04-05":"1c248c5c92","2027-04-06":"0f309c2b43","2027-04-07":"e4c6e5b2fb","2027-04-08":"1e739fee83","2027-04-09":"1173087cd5","2027-04-10":"9eace776c9","2027-04-11":"005ffe84a1","2027-04-12":"0976c3bf1f","2027-04-13":"ba29a88f1d","2027-04-14":"50763eaa86","2027-04-15":"3387e8390b","2027-04-16":"b56143d816","2027-04-17":"1255896158","2027-04-18":"089d9497eb","2027-04-19":"187801d0fa","2027-04-20":"1aaba21422","2027-04-21":"1621fe0e13","2027-04-22":"0493f05dd2","2027-04-23":"05d7f9d761","2027-04-24":"06d5b8dbc5","2027-04-25":"2a6c385864","2027-04-26":"33ea877466","2027-04-27":"3317a52389","2027-04-28":"b5b1214c14","2027-04-29":"0c774ee52a","2027-04-30":"03f64e5882","2027-05-01":"af5fb50ad7","2027-05-02":"08576040cd","2027-05-03":"16ca742370","2027-05-04":"1f1a4aa2da","2027-05-05":"a3e1a11b8c","2027-05-06":"b42250e1f3","2027-05-07":"c7be25e3f7","2027-05-08":"016f6faca3","2027-05-09":"293c326222","2027-05-10":"1926875040","2027-05-11":"0700835373","2027-05-12":"1e0bcbbd43","2027-05-13":"53879db198","2027-05-14":"250196886d","2027-05-15":"6efb4170b6","2027-05-16":"0db518e9bd","2027-05-17":"337fa11385","2027-05-18":"0c95d6a1eb","2027-05-19":"998a8796f1","2027-05-20":"ce9b8b72fc","2027-05-21":"0106af174b","2027-05-22":"0638c654b7","2027-05-23":"2c38c0cacd","2027-05-24":"7e3c661d39","2027-05-25":"0ef5498b6f","2027-05-26":"008da3f60e","2027-05-27":"3aa69a9c0b","2027-05-28":"3a6fc5c1e5","2027-05-29":"0a146052c4","2027-05-30":"ec26d4cdea","2027-05-31":"001b5ba368","2027-06-01":"0d4c2ceb46","2027-06-02":"4d91a2be74","2027-06-03":"2d111af486","2027-06-04":"5034b9630a","2027-06-05":"14c681978b","2027-06-06":"c07f4af43a","2027-06-07":"6b3947cb58","2027-06-08":"f348f77b68","2027-06-09":"636eda69cd","2027-06-10":"6cee223964","2027-06-11":"0c79070fb5","2027-06-12":"00216f79e2","2027-06-13":"4222fb9740","2027-06-14":"0241590fe8","2027-06-15":"0ee568cc61","2027-06-16":"2a0771468e","2027-06-17":"11cedf76a7","2027-06-18":"22d25c4f57","2027-06-19":"00a3cd327e","2027-06-20":"0e4da28d3a","2027-06-21":"55aa5cd99e","2027-06-22":"0aaa9ff286","2027-06-23":"15e1d7e00b","2027-06-24":"5a3fb3facb","2027-06-25":"9eee0a0575","2027-06-26":"05b90f2e6c","2027-06-27":"0bf6c53352","2027-06-28":"4a0b80983e","2027-06-29":"032e589012","2027-06-30":"a737dbf5e4","2027-07-01":"553905fe4f","2027-07-02":"677c8aef80","2027-07-03":"05114ba4f7","2027-07-04":"00b31ede9c","2027-07-05":"077684247e","2027-07-06":"793997b063","2027-07-07":"2feac78827","2027-07-08":"20460d7580","2027-07-09":"515a24e732","2027-07-10":"194c8bd26f","2027-07-11":"00e8a54a83","2027-07-12":"37dbe9566b","2027-07-13":"4abd319124","2027-07-14":"f9ea2b1be2","2027-07-15":"26a731a394","2027-07-16":"489f616c6d","2027-07-17":"2fe6da0391","2027-07-18":"38e5d6f15e","2027-07-19":"14a60d7ebd","2027-07-20":"4680bc6753","2027-07-21":"a41b1cd9a9","2027-07-22":"0cf323d8a6","2027-07-23":"18e57d6938","2027-07-24":"1607ae34ff","2027-07-25":"262c6aa51c","2027-07-26":"0099b81f93","2027-07-27":"7e9bf997c8","2027-07-28":"04224e5d3b","2027-07-29":"d63b50ae83","2027-07-30":"3e47881c59","2027-07-31":"53a584259b","2027-08-01":"026fc33521","2027-08-02":"28adeecda1","2027-08-03":"0be1fc1a05","2027-08-04":"9783d24057","2027-08-05":"0f3b805a31","2027-08-06":"b1947f51d3","2027-08-07":"9fff846f07","2027-08-08":"2fafe208c6","2027-08-09":"1eff4fe852","2027-08-10":"78b3330e02","2027-08-11":"7ee8155e64","2027-08-12":"34d0cb1973","2027-08-13":"f279291ca9","2027-08-14":"0bf4fee654","2027-08-15":"170d0ebaaf","2027-08-16":"64d4be0c22","2027-08-17":"1fe36dd960","2027-08-18":"e5ad2b58f5","2027-08-19":"9d54b6dc87","2027-08-20":"01cddff2c0","2027-08-21":"0bcc36c16f","2027-08-22":"bcddba1c2e","2027-08-23":"14a8ffb2a3","2027-08-24":"3dd952c399","2027-08-25":"06ab35ce34","2027-08-26":"668814130b","2027-08-27":"7532ada3d7","2027-08-28":"05e9e40459","2027-08-29":"09a6bfac3e","2027-08-30":"0e5b4913e2","2027-08-31":"4e8a5de3d7","2027-09-01":"85e8e1f265","2027-09-02":"c524cc98ca","2027-09-03":"06731a9360","2027-09-04":"3677925eed","2027-09-05":"04d689635e","2027-09-06":"59d72b6e11","2027-09-07":"a91e6d7325","2027-09-08":"29197f0e2e","2027-09-09":"0c73a2f3de","2027-09-10":"03ca75c652","2027-09-11":"1c08ffb05f","2027-09-12":"067a2cdad5","2027-09-13":"46e011fde2","2027-09-14":"095e61ea61","2027-09-15":"ec3d769370","2027-09-16":"380f0d2d62","2027-09-17":"3ce283a27f","2027-09-18":"36caf14711","2027-09-19":"0076fa3ff5","2027-09-20":"0a142860fc","2027-09-21":"04aa8a8cc8","2027-09-22":"4e133f7637","2027-09-23":"afd3c1878d","2027-09-24":"dfa5e70d82","2027-09-25":"0ee45a91c8","2027-09-26":"542444a66c","2027-09-27":"11a93495b9","2027-09-28":"2853e9af6e","2027-09-29":"7eda175832","2027-09-30":"09b0e12302","2027-10-01":"4510f7d35f","2027-10-02":"1407388988","2027-10-03":"006bd08982","2027-10-04":"1449fb8d1a","2027-10-05":"7fe0805090","2027-10-06":"b54473cddc","2027-10-07":"15080cae8b","2027-10-08":"315ae0e349","2027-10-09":"23029dd59e","2027-10-10":"2f77d5f9c1","2027-10-11":"0227d9caf7","2027-10-12":"4407c75f3d","2027-10-13":"97367b718e","2027-10-14":"db2e48b13c","2027-10-15":"0c6ad041f5","2027-10-16":"04386305a1","2027-10-17":"287f5b4015","2027-10-18":"7c107eee16","2027-10-19":"1e60c1c53a","2027-10-20":"936e8798da","2027-10-21":"346565f886","2027-10-22":"53ce90751b","2027-10-23":"0402042167","2027-10-24":"a8164d37c4","2027-10-25":"11e650c831","2027-10-26":"18e7ad5a3b","2027-10-27":"1b0bc46c85","2027-10-28":"09422bc18f","2027-10-29":"244c62f04b","2027-10-30":"053dff0411","2027-10-31":"009cda98dc","2027-11-01":"0a01b35fe8","2027-11-02":"84039a3a4e","2027-11-03":"6f590afefe","2027-11-04":"2efbd45325","2027-11-05":"077941b202","2027-11-06":"37f8ecb236","2027-11-07":"1932d9cca1","2027-11-08":"1cb2f161f1","2027-11-09":"10f04ae4ce","2027-11-10":"8256a5173d","2027-11-11":"5e14e9c347","2027-11-12":"10e0b04694","2027-11-13":"073eaccf46","2027-11-14":"0071a8b553","2027-11-15":"c4e643e9f2","2027-11-16":"163e6b1b57","2027-11-17":"8810158218","2027-11-18":"655eea0611","2027-11-19":"083c2e3796","2027-11-20":"03725505ab","2027-11-21":"006c2fbab1","2027-11-22":"0ef068b01e","2027-11-23":"0a40880ec6","2027-11-24":"f8efcd008f","2027-11-25":"472d304b8c","2027-11-26":"e06cc78a24","2027-11-27":"0277d5fdfb","2027-11-28":"3319607951","2027-11-29":"422ddb2771","2027-11-30":"0d39d16d45","2027-12-01":"5595cb329a","2027-12-02":"007c9c854f","2027-12-03":"27a0414bc4","2027-12-04":"4827493239","2027-12-05":"094eed0022","2027-12-06":"20a1a7bb9c","2027-12-07":"39c803c38c","2027-12-08":"d0c809ee4d","2027-12-09":"6b2c2b536d","2027-12-10":"509d9408a1","2027-12-11":"0404b9f814","2027-12-12":"0cdfb5706e","2027-12-13":"d38fe36ebc","2027-12-14":"1f2161b93c","2027-12-15":"2c12d91ce0","2027-12-16":"47f732ee2f","2027-12-17":"bce564c2cf","2027-12-18":"10118f6e76","2027-12-19":"1116e42df4","2027-12-20":"b626375292"};
 /**
  * Turrifex rules engine: the rules of Six MaKING, József Dorsonczky's game, as agreed.
  *
@@ -3115,6 +3157,40 @@ const STRINGS = {
     'admin.where.puzzle': 'Puzzle {id}',
     'admin.where.leaderboard': 'Leaderboard',
     'admin.entryGone': 'The entry no longer existed.',
+    'dl.title': 'Daily puzzle',
+    'dl.tag': 'Daily #{num}',
+    'dl.open': 'Daily puzzle #{num}',
+    'dl.allPuzzles': 'All puzzles',
+    'dl.more': 'More puzzles',
+    'dl.next': 'Next puzzle in {time}',
+    'dl.state.new': 'Not started yet',
+    'dl.state.started': 'Started, not solved yet',
+    'dl.state.solved': 'Solved in {time}',
+    'dl.state.first': 'Solved on the first try in {time}',
+    'dl.state.shown': 'Solution shown, not solved',
+    'dl.solvedTitle': 'Daily #{num} solved',
+    'dl.sub.first': 'On the first try, in {time}.',
+    'dl.sub.solved': 'Solved in {time}.',
+    'dl.sub.after': 'Solved after the solution was shown: today counts as not solved.',
+    'dl.sub.shown': 'Today’s puzzle counts as not solved. A new one comes at midnight UTC.',
+    'dl.streak': { one: 'Streak: {n} day', other: 'Streak: {n} days' },
+    'dls.solvers': { one: '{n} player solved this daily puzzle', other: '{n} players solved this daily puzzle' },
+    'dls.firstTry': { one: '{n} on the first try', other: '{n} on the first try' },
+    'dls.fastest': 'Fastest on the first try:',
+    'dls.rank': 'Your place among the first-try solvers: {rank}',
+    'dls.you': 'you',
+    'dls.notCounted': 'This solve was not counted on the server: it came faster than a person can play the moves.',
+    'admin.where.daily': 'Daily puzzle {day}',
+    'dl.share': 'Share result',
+    'dl.share.first': 'Turrifex Daily #{num}: solved on the first try in {time}, streak {n}',
+    'dl.share.solved': 'Turrifex Daily #{num}: solved in {time}, streak {n}',
+    'dl.shareCopied': 'Result copied.',
+    'dl.shareFailed': 'Could not copy the result.',
+    'og.desc': 'Stack disks into towers that move like chess pieces, and be the first to build a six-disk King. Play online, against the computer, or solve puzzles. Based on Six MaKING by József Dorsonczky.',
+    'og.dailyTitle': 'Turrifex Daily puzzle #{num}',
+    'og.dailyTitleSoon': 'Turrifex Daily puzzle',
+    'og.dailyDesc': 'One new Turrifex puzzle every day, the same for everybody. Solve it on the first try, keep your streak and compare your time. Based on Six MaKING by József Dorsonczky.',
+    'og.imageAlt': 'The Turrifex board with towers of red and white disks',
   },
 
   hu: {
@@ -3726,6 +3802,40 @@ const STRINGS = {
     'admin.where.puzzle': 'Feladvány: {id}',
     'admin.where.leaderboard': 'Ranglista',
     'admin.entryGone': 'A bejegyzés már nem létezett.',
+    'dl.title': 'Napi feladvány',
+    'dl.tag': 'Napi #{num}',
+    'dl.open': 'Napi feladvány #{num}',
+    'dl.allPuzzles': 'Összes feladvány',
+    'dl.more': 'További feladványok',
+    'dl.next': 'Következő feladvány: {time} múlva',
+    'dl.state.new': 'Még nem kezdted el',
+    'dl.state.started': 'Elkezdve, még nincs megoldva',
+    'dl.state.solved': 'Megoldva, {time} alatt',
+    'dl.state.first': 'Elsőre megoldva, {time} alatt',
+    'dl.state.shown': 'Megoldás megnézve, nincs megoldva',
+    'dl.solvedTitle': 'Napi #{num} megoldva',
+    'dl.sub.first': 'Elsőre, {time} alatt.',
+    'dl.sub.solved': 'Megoldva, {time} alatt.',
+    'dl.sub.after': 'A megoldás megnézése után oldottad meg: a mai nap nem számít megoldottnak.',
+    'dl.sub.shown': 'A mai feladvány megoldatlannak számít. Az új éjfélkor (UTC) érkezik.',
+    'dl.streak': { other: 'Sorozat: {n} nap' },
+    'dls.solvers': { other: '{n} játékos oldotta meg ezt a napi feladványt' },
+    'dls.firstTry': { other: '{n} elsőre' },
+    'dls.fastest': 'A leggyorsabbak elsőre:',
+    'dls.rank': 'A helyed az elsőre megoldók között: {rank}',
+    'dls.you': 'te',
+    'dls.notCounted': 'Ez a megoldás nem számít a szerveren: gyorsabban érkezett, mint ahogy ember megléphetné a lépéseket.',
+    'admin.where.daily': 'Napi feladvány: {day}',
+    'dl.share': 'Eredmény megosztása',
+    'dl.share.first': 'Turrifex napi feladvány #{num}: elsőre megoldva, {time} alatt, sorozat: {n}',
+    'dl.share.solved': 'Turrifex napi feladvány #{num}: megoldva, {time} alatt, sorozat: {n}',
+    'dl.shareCopied': 'Eredmény vágólapra másolva.',
+    'dl.shareFailed': 'Az eredményt nem sikerült másolni.',
+    'og.desc': 'Rakj korongokból tornyokat, amelyek sakkfigurákként lépnek, és építs elsőként hatkorongos Királyt! Játssz online, a gép ellen, vagy oldj meg feladványokat. Dorsonczky József Six MaKING játéka alapján.',
+    'og.dailyTitle': 'Turrifex napi feladvány #{num}',
+    'og.dailyTitleSoon': 'Turrifex napi feladvány',
+    'og.dailyDesc': 'Minden nap egy új Turrifex-feladvány, mindenkinek ugyanaz. Oldd meg elsőre, tartsd meg a sorozatodat, és hasonlítsd össze az idődet! Dorsonczky József Six MaKING játéka alapján.',
+    'og.imageAlt': 'A Turrifex tábla piros és fehér korongokból álló tornyokkal',
   },
 
   de: {
@@ -4337,6 +4447,40 @@ const STRINGS = {
     'admin.where.puzzle': 'Rätsel {id}',
     'admin.where.leaderboard': 'Rangliste',
     'admin.entryGone': 'Der Eintrag existierte nicht mehr.',
+    'dl.title': 'Tagesrätsel',
+    'dl.tag': 'Tagesrätsel #{num}',
+    'dl.open': 'Tagesrätsel #{num}',
+    'dl.allPuzzles': 'Alle Rätsel',
+    'dl.more': 'Weitere Rätsel',
+    'dl.next': 'Nächstes Rätsel in {time}',
+    'dl.state.new': 'Noch nicht begonnen',
+    'dl.state.started': 'Begonnen, noch nicht gelöst',
+    'dl.state.solved': 'Gelöst in {time}',
+    'dl.state.first': 'Beim ersten Versuch gelöst in {time}',
+    'dl.state.shown': 'Lösung angezeigt, nicht gelöst',
+    'dl.solvedTitle': 'Tagesrätsel #{num} gelöst',
+    'dl.sub.first': 'Beim ersten Versuch, in {time}.',
+    'dl.sub.solved': 'Gelöst in {time}.',
+    'dl.sub.after': 'Gelöst, nachdem die Lösung angezeigt wurde: heute zählt als nicht gelöst.',
+    'dl.sub.shown': 'Das heutige Rätsel zählt als nicht gelöst. Um Mitternacht (UTC) kommt ein neues.',
+    'dl.streak': { one: 'Serie: {n} Tag', other: 'Serie: {n} Tage' },
+    'dls.solvers': { one: '{n} Spieler hat dieses Tagesrätsel gelöst', other: '{n} Spieler haben dieses Tagesrätsel gelöst' },
+    'dls.firstTry': { one: '{n} beim ersten Versuch', other: '{n} beim ersten Versuch' },
+    'dls.fastest': 'Die Schnellsten beim ersten Versuch:',
+    'dls.rank': 'Dein Platz unter denen, die es beim ersten Versuch gelöst haben: {rank}',
+    'dls.you': 'du',
+    'dls.notCounted': 'Diese Lösung zählt auf dem Server nicht: Sie kam schneller, als ein Mensch die Züge spielen kann.',
+    'admin.where.daily': 'Tagesrätsel {day}',
+    'dl.share': 'Ergebnis teilen',
+    'dl.share.first': 'Turrifex Tagesrätsel #{num}: im ersten Versuch in {time} gelöst, Serie {n}',
+    'dl.share.solved': 'Turrifex Tagesrätsel #{num}: in {time} gelöst, Serie {n}',
+    'dl.shareCopied': 'Ergebnis kopiert.',
+    'dl.shareFailed': 'Das Ergebnis konnte nicht kopiert werden.',
+    'og.desc': 'Staple Scheiben zu Türmen, die wie Schachfiguren ziehen, und baue als Erster einen König aus sechs Scheiben. Spiele online, gegen den Computer oder löse Rätsel. Nach Six MaKING von József Dorsonczky.',
+    'og.dailyTitle': 'Turrifex Tagesrätsel #{num}',
+    'og.dailyTitleSoon': 'Turrifex Tagesrätsel',
+    'og.dailyDesc': 'Jeden Tag ein neues Turrifex-Rätsel, für alle dasselbe. Löse es im ersten Versuch, halte deine Serie und vergleiche deine Zeit. Nach Six MaKING von József Dorsonczky.',
+    'og.imageAlt': 'Das Turrifex-Brett mit Türmen aus roten und weißen Scheiben',
   },
 
   fr: {
@@ -4948,6 +5092,40 @@ const STRINGS = {
     'admin.where.puzzle': 'Problème {id}',
     'admin.where.leaderboard': 'Classement',
     'admin.entryGone': 'L’entrée n’existait plus.',
+    'dl.title': 'Problème du jour',
+    'dl.tag': 'Problème du jour #{num}',
+    'dl.open': 'Problème du jour #{num}',
+    'dl.allPuzzles': 'Tous les problèmes',
+    'dl.more': 'Plus de problèmes',
+    'dl.next': 'Prochain problème dans {time}',
+    'dl.state.new': 'Pas encore commencé',
+    'dl.state.started': 'Commencé, pas encore résolu',
+    'dl.state.solved': 'Résolu en {time}',
+    'dl.state.first': 'Résolu du premier coup en {time}',
+    'dl.state.shown': 'Solution affichée, non résolu',
+    'dl.solvedTitle': 'Problème du jour #{num} résolu',
+    'dl.sub.first': 'Du premier coup, en {time}.',
+    'dl.sub.solved': 'Résolu en {time}.',
+    'dl.sub.after': 'Résolu après avoir affiché la solution : aujourd’hui compte comme non résolu.',
+    'dl.sub.shown': 'Le problème du jour compte comme non résolu. Un nouveau arrive à minuit (UTC).',
+    'dl.streak': { one: 'Série : {n} jour', other: 'Série : {n} jours' },
+    'dls.solvers': { one: '{n} joueur a résolu ce problème du jour', other: '{n} joueurs ont résolu ce problème du jour' },
+    'dls.firstTry': { one: '{n} du premier coup', other: '{n} du premier coup' },
+    'dls.fastest': 'Les plus rapides du premier coup :',
+    'dls.rank': 'Votre place parmi ceux qui l’ont résolu du premier coup : {rank}',
+    'dls.you': 'vous',
+    'dls.notCounted': 'Cette solution n’est pas comptée sur le serveur : elle est arrivée plus vite qu’une personne ne peut jouer les coups.',
+    'admin.where.daily': 'Problème du jour {day}',
+    'dl.share': 'Partager le résultat',
+    'dl.share.first': 'Turrifex, problème du jour #{num} : résolu du premier coup en {time}, série {n}',
+    'dl.share.solved': 'Turrifex, problème du jour #{num} : résolu en {time}, série {n}',
+    'dl.shareCopied': 'Résultat copié.',
+    'dl.shareFailed': 'Impossible de copier le résultat.',
+    'og.desc': 'Empilez des disques en tours qui se déplacent comme des pièces d’échecs, et soyez le premier à bâtir un Roi de six disques. Jouez en ligne, contre l’ordinateur, ou résolvez des problèmes. D’après Six MaKING de József Dorsonczky.',
+    'og.dailyTitle': 'Turrifex, problème du jour #{num}',
+    'og.dailyTitleSoon': 'Turrifex, problème du jour',
+    'og.dailyDesc': 'Un nouveau problème Turrifex chaque jour, le même pour tous. Résolvez-le du premier coup, gardez votre série et comparez votre temps. D’après Six MaKING de József Dorsonczky.',
+    'og.imageAlt': 'Le plateau de Turrifex avec des tours de disques rouges et blancs',
   },
 
   ru: {
@@ -5559,6 +5737,40 @@ const STRINGS = {
     'admin.where.puzzle': 'Задача {id}',
     'admin.where.leaderboard': 'Рейтинг',
     'admin.entryGone': 'Записи уже не было.',
+    'dl.title': 'Задача дня',
+    'dl.tag': 'Задача дня #{num}',
+    'dl.open': 'Задача дня #{num}',
+    'dl.allPuzzles': 'Все задачи',
+    'dl.more': 'Ещё задачи',
+    'dl.next': 'Следующая задача через {time}',
+    'dl.state.new': 'Ещё не начата',
+    'dl.state.started': 'Начата, ещё не решена',
+    'dl.state.solved': 'Решена за {time}',
+    'dl.state.first': 'Решена с первой попытки за {time}',
+    'dl.state.shown': 'Решение показано, не решена',
+    'dl.solvedTitle': 'Задача дня #{num} решена',
+    'dl.sub.first': 'С первой попытки, за {time}.',
+    'dl.sub.solved': 'Решена за {time}.',
+    'dl.sub.after': 'Решена после показа решения: сегодняшний день не засчитан.',
+    'dl.sub.shown': 'Сегодняшняя задача считается нерешённой. Новая появится в полночь (UTC).',
+    'dl.streak': { one: 'Серия: {n} день', few: 'Серия: {n} дня', many: 'Серия: {n} дней', other: 'Серия: {n} дня' },
+    'dls.solvers': { one: '{n} игрок решил эту задачу дня', few: '{n} игрока решили эту задачу дня', many: '{n} игроков решили эту задачу дня', other: '{n} игрока решили эту задачу дня' },
+    'dls.firstTry': { one: '{n} с первой попытки', few: '{n} с первой попытки', many: '{n} с первой попытки', other: '{n} с первой попытки' },
+    'dls.fastest': 'Быстрее всех с первой попытки:',
+    'dls.rank': 'Ваше место среди решивших с первой попытки: {rank}',
+    'dls.you': 'вы',
+    'dls.notCounted': 'Это решение не засчитано на сервере: оно пришло быстрее, чем человек может сделать ходы.',
+    'admin.where.daily': 'Задача дня {day}',
+    'dl.share': 'Поделиться результатом',
+    'dl.share.first': 'Turrifex, задача дня #{num}: решена с первой попытки за {time}, серия {n}',
+    'dl.share.solved': 'Turrifex, задача дня #{num}: решена за {time}, серия {n}',
+    'dl.shareCopied': 'Результат скопирован.',
+    'dl.shareFailed': 'Не удалось скопировать результат.',
+    'og.desc': 'Складывайте диски в башни, которые ходят как шахматные фигуры, и первыми постройте Короля из шести дисков. Играйте онлайн, против компьютера или решайте задачи. По игре Six MaKING (József Dorsonczky).',
+    'og.dailyTitle': 'Turrifex, задача дня #{num}',
+    'og.dailyTitleSoon': 'Turrifex, задача дня',
+    'og.dailyDesc': 'Каждый день новая задача Turrifex, одна для всех. Решите её с первой попытки, сохраните серию и сравните своё время. По игре Six MaKING (József Dorsonczky).',
+    'og.imageAlt': 'Доска Turrifex с башнями из красных и белых дисков',
   },
 
   es: {
@@ -6170,6 +6382,40 @@ const STRINGS = {
     'admin.where.puzzle': 'Problema {id}',
     'admin.where.leaderboard': 'Clasificación',
     'admin.entryGone': 'La entrada ya no existía.',
+    'dl.title': 'Problema del día',
+    'dl.tag': 'Problema del día #{num}',
+    'dl.open': 'Problema del día #{num}',
+    'dl.allPuzzles': 'Todos los problemas',
+    'dl.more': 'Más problemas',
+    'dl.next': 'Próximo problema en {time}',
+    'dl.state.new': 'Aún sin empezar',
+    'dl.state.started': 'Empezado, aún sin resolver',
+    'dl.state.solved': 'Resuelto en {time}',
+    'dl.state.first': 'Resuelto al primer intento en {time}',
+    'dl.state.shown': 'Solución mostrada, sin resolver',
+    'dl.solvedTitle': 'Problema del día #{num} resuelto',
+    'dl.sub.first': 'Al primer intento, en {time}.',
+    'dl.sub.solved': 'Resuelto en {time}.',
+    'dl.sub.after': 'Resuelto después de mostrar la solución: hoy cuenta como no resuelto.',
+    'dl.sub.shown': 'El problema de hoy cuenta como no resuelto. Uno nuevo llega a medianoche (UTC).',
+    'dl.streak': { one: 'Racha: {n} día', other: 'Racha: {n} días' },
+    'dls.solvers': { one: '{n} jugador resolvió este problema del día', other: '{n} jugadores resolvieron este problema del día' },
+    'dls.firstTry': { one: '{n} al primer intento', other: '{n} al primer intento' },
+    'dls.fastest': 'Los más rápidos al primer intento:',
+    'dls.rank': 'Tu puesto entre quienes lo resolvieron al primer intento: {rank}',
+    'dls.you': 'tú',
+    'dls.notCounted': 'Esta solución no cuenta en el servidor: llegó más rápido de lo que una persona puede jugar las jugadas.',
+    'admin.where.daily': 'Problema del día {day}',
+    'dl.share': 'Compartir resultado',
+    'dl.share.first': 'Turrifex, problema del día #{num}: resuelto al primer intento en {time}, racha {n}',
+    'dl.share.solved': 'Turrifex, problema del día #{num}: resuelto en {time}, racha {n}',
+    'dl.shareCopied': 'Resultado copiado.',
+    'dl.shareFailed': 'No se pudo copiar el resultado.',
+    'og.desc': 'Apila discos en torres que se mueven como piezas de ajedrez y sé el primero en construir un Rey de seis discos. Juega en línea, contra el ordenador o resuelve problemas. Basado en Six MaKING de József Dorsonczky.',
+    'og.dailyTitle': 'Turrifex, problema del día #{num}',
+    'og.dailyTitleSoon': 'Turrifex, problema del día',
+    'og.dailyDesc': 'Un nuevo problema de Turrifex cada día, el mismo para todos. Resuélvelo al primer intento, mantén tu racha y compara tu tiempo. Basado en Six MaKING de József Dorsonczky.',
+    'og.imageAlt': 'El tablero de Turrifex con torres de discos rojos y blancos',
   },
 };
 
@@ -6445,10 +6691,11 @@ function newGameSettings(stored) {
   return out;
 }
 
-// The front page: its five boxes and the rule for the "Your name" window. Pure (no DOM), tested under plain Node.
+// The front page: its boxes (the daily puzzle card first) and the rule for the "Your name" window. Pure (no DOM), tested under plain Node.
 
 /** The front page boxes, in order. online: needs the server (left out in the offline single file). */
 const HOME_BOXES = [
+  { id: 'daily', online: false },
   { id: 'classic', online: true },
   { id: 'marathon', online: true },
   { id: 'puzzles', online: false },
@@ -6798,6 +7045,10 @@ const RETENTION = Object.freeze({
   puzzleOpenedMs: 24 * RETENTION_HOUR,
   /** Milestone 14: puzzle requests counted per puzzle token hash and per address hash, kept this long. */
   puzzleRequestCountMs: RETENTION_HOUR,
+  /** The daily puzzle: a day's solves (keyed token hash, name, first try, time) and its totals, deleted this long after that day. */
+  dailyResultMs: 400 * RETENTION_DAY,
+  /** The daily puzzle: the time a browser first opened the day's puzzle (to check the solving time), kept this long at most. */
+  dailyOpenedMs: 48 * RETENTION_HOUR,
 });
 
 /**
@@ -10601,6 +10852,380 @@ function puzzleProgress(raw) {
   return out;
 }
 
+/**
+ * The daily puzzle (PUZZLES.md, "Daily puzzle"): one puzzle per UTC day, the same for everybody. Pure: no DOM, no
+ * storage, no real clock; time is passed in as a number (ms since 1970, UTC). Shared by the schedule script
+ * (scripts/daily-schedule.mjs), the Worker (/api/daily) and the page. Every top-level name starts with daily / DAILY,
+ * because the page puts every source file into one scope.
+ *
+ * A day is written as its UTC date, 'YYYY-MM-DD'. The schedule (puzzles/daily.json) maps days to puzzle ids; a day
+ * that is missing from it, or whose puzzle has left the puzzle file, gets a deterministic pick by a hash of the date
+ * (dailyFallbackId), so the feature never breaks.
+ */
+
+/** Daily #1. The number of a day counts from here (changing it changes only the numbers shown, never the puzzles). */
+const DAILY_LAUNCH_DAY = '2026-12-21';
+
+/** The schedule file's version. */
+const DAILY_SCHEDULE_VERSION = 1;
+
+const DAILY_DAY_MS = 24 * 60 * 60 * 1000;
+const DAILY_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Difficulty by weekday (0 Monday ... 6 Sunday): Monday and Tuesday Easy, Wednesday to Friday Medium, the weekend Hard. */
+const DAILY_WEEKDAY_BAND = Object.freeze(['easy', 'easy', 'medium', 'medium', 'medium', 'hard', 'hard']);
+
+/** The UTC day of a time: 'YYYY-MM-DD'. The device's time zone never matters. */
+function dailyDay(ms) {
+  return new Date(Math.floor(ms / DAILY_DAY_MS) * DAILY_DAY_MS).toISOString().slice(0, 10);
+}
+
+/** True for a well-formed day string of a real date. */
+function dailyIsDay(day) {
+  const m = DAILY_DAY_RE.exec(typeof day === 'string' ? day : '');
+  if (!m) return false;
+  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return Number.isFinite(ms) && dailyDay(ms) === day;
+}
+
+/** 00:00 UTC of a day, in ms. */
+function dailyDayStart(day) {
+  const m = DAILY_DAY_RE.exec(day);
+  if (!m) throw new Error(`not a day: ${day}`);
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+/** The day `n` days after `day` (n may be negative). */
+function dailyAddDays(day, n) {
+  return dailyDay(dailyDayStart(day) + n * DAILY_DAY_MS);
+}
+
+/** Whole days from a to b (b - a). */
+function dailyDaysBetween(a, b) {
+  return Math.round((dailyDayStart(b) - dailyDayStart(a)) / DAILY_DAY_MS);
+}
+
+/** 0 Monday ... 6 Sunday. */
+function dailyWeekday(day) {
+  return (new Date(dailyDayStart(day)).getUTCDay() + 6) % 7;
+}
+
+/** The Monday of the week (Monday to Sunday, UTC) that holds `day`. */
+function dailyWeekStart(day) {
+  return dailyAddDays(day, -dailyWeekday(day));
+}
+
+/** The difficulty band of a day's puzzle. */
+function dailyBand(day) {
+  return DAILY_WEEKDAY_BAND[dailyWeekday(day)];
+}
+
+/** The daily number of a day: 1 on DAILY_LAUNCH_DAY. */
+function dailyNumber(day, launch = DAILY_LAUNCH_DAY) {
+  return dailyDaysBetween(launch, day) + 1;
+}
+
+/** A 53-bit string hash (cyrb53), for the fallback pick and the schedule's seeded choices. */
+function dailyHash(str, seed = 0) {
+  let h1 = 0xdeadbeef ^ seed;
+  let h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+
+/**
+ * The fallback for a day missing from the schedule: a puzzle of the day's band picked by a hash of the date, from
+ * `pool` ([{id, band}], any order: it is sorted by id first). Any band if that band is empty; null for an empty pool.
+ */
+function dailyFallbackId(day, pool) {
+  const all = [...pool].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (!all.length) return null;
+  const band = dailyBand(day);
+  const inBand = all.filter((p) => p.band === band);
+  const list = inBand.length ? inBand : all;
+  return list[dailyHash('daily|' + day) % list.length].id;
+}
+
+/**
+ * The puzzle id of a day: the schedule's entry if that puzzle is in `pool` ([{id, band}]), else the fallback.
+ * `schedule` is the `days` object of puzzles/daily.json ({day: id}), or null.
+ */
+function dailyPuzzleId(day, schedule, pool) {
+  const id = schedule && Object.prototype.hasOwnProperty.call(schedule, day) ? schedule[day] : null;
+  if (id && pool.some((p) => p.id === id)) return id;
+  return dailyFallbackId(day, pool);
+}
+
+/**
+ * What /api/daily answers for time `now`: the UTC day, its number, its puzzle id and how long until the next one.
+ * `pool`: the shipped puzzles as [{id, band}].
+ */
+function dailyInfo(now, schedule, pool, launch = DAILY_LAUNCH_DAY) {
+  const day = dailyDay(now);
+  const msLeft = dailyDayStart(day) + DAILY_DAY_MS - now;
+  return { day, number: dailyNumber(day, launch), id: dailyPuzzleId(day, schedule, pool), now, msLeft, secondsLeft: Math.ceil(msLeft / 1000) };
+}
+
+/**
+ * The page's idea of the current time for the daily puzzle. Until it hears from the server it uses the device clock
+ * (the offline file always does). After sync() it counts from the server's time with a monotonic clock
+ * (performance.now in the page), so a phone whose clock is wrong, or changed while the page is open, still gets the
+ * right day and countdown. Both clocks are injected: { wall: () => ms since 1970, mono: () => ms, only differences count }.
+ */
+class DailyClock {
+  constructor({ wall, mono }) {
+    this.wall = wall;
+    this.mono = mono;
+    this.base = null; // {server, mono}: the server's time at mono time `mono`
+  }
+
+  /** The server said `serverNow`; the request left at mono time `sentAt` and the answer came at `receivedAt`. */
+  sync(serverNow, sentAt, receivedAt) {
+    if (!Number.isFinite(serverNow) || !(receivedAt >= sentAt)) return false;
+    this.base = { server: serverNow + (receivedAt - sentAt) / 2, mono: receivedAt };
+    return true;
+  }
+
+  get synced() {
+    return this.base !== null;
+  }
+
+  /** The current time, ms since 1970 (UTC). */
+  now() {
+    return this.base ? this.base.server + (this.mono() - this.base.mono) : this.wall();
+  }
+
+  /** The current UTC day. */
+  today() {
+    return dailyDay(this.now());
+  }
+
+  /** Ms until the next day starts. */
+  msLeft() {
+    const now = this.now();
+    return dailyDayStart(dailyDay(now)) + DAILY_DAY_MS - now;
+  }
+}
+
+/** A countdown as h:mm:ss (or m:ss under an hour), from ms; never negative. */
+function dailyCountdownText(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/** The browser's daily puzzle record, in localStorage under this key (PUZZLES.md, "Daily puzzle"). */
+const DAILY_STORAGE_KEY = 'turrifex.daily.v1';
+/** At most this many days are kept (the most recent dates; by count, never by the clock, which may be wrong). Longer streaks are carried (dailyPrune). */
+const DAILY_KEEP_DAYS = 400;
+
+const dailyNum = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
+
+/**
+ * A clean record from whatever was stored: {v: 1, days: {day: {spentMs, solved, firstTry, ms, shown, spoiled, sent}}, best}.
+ *   spentMs  time the puzzle was on screen with the tab visible, that day, before it was finished (see DailyStopwatch)
+ *   solved   solved that day (without having shown the solution first); ms: spentMs at the solve
+ *   firstTry solved without a wrong move, without the second hint and without the solution (the first hint is allowed)
+ *   shown    the solution was shown before it was solved: the day does not count as solved
+ *   spoiled  a wrong move or the second hint was used: a later solve is not on the first try
+ *   sent     the solve was accepted by the server (online only)
+ *   best     the longest streak seen
+ *   carry    {day, n}: a streak through days no longer kept (dailyPrune)
+ */
+function dailyProgress(raw) {
+  const out = { v: 1, days: {}, best: 0, carry: null };
+  if (!raw || typeof raw !== 'object' || raw.v !== 1) return out;
+  const days = raw.days && typeof raw.days === 'object' ? raw.days : {};
+  const c = raw.carry;
+  if (c && typeof c === 'object' && dailyIsDay(c.day) && Number.isInteger(c.n) && c.n > 0) out.carry = { day: c.day, n: c.n };
+  const keys = Object.keys(days).filter(dailyIsDay).sort();
+  for (const d of keys) {
+    const r = days[d] && typeof days[d] === 'object' ? days[d] : {};
+    out.days[d] = {
+      spentMs: dailyNum(r.spentMs),
+      solved: r.solved === true,
+      firstTry: r.solved === true && r.firstTry === true,
+      ms: r.solved === true && Number.isFinite(r.ms) && r.ms >= 0 ? r.ms : null,
+      shown: r.shown === true && r.solved !== true,
+      spoiled: r.spoiled === true,
+      sent: r.sent === true,
+    };
+  }
+  out.best = Number.isInteger(raw.best) && raw.best > 0 ? raw.best : 0;
+  dailyPrune(out);
+  return out;
+}
+
+/**
+ * Keeps the most recent DAILY_KEEP_DAYS days. A streak that runs through the removed days is kept as `carry`
+ * ({day, n}: n solved days in a row ending on `day`, the last removed day), so a streak can be longer than the days kept.
+ */
+function dailyPrune(pr) {
+  const keys = Object.keys(pr.days).sort();
+  for (const k of keys.slice(0, Math.max(0, keys.length - DAILY_KEEP_DAYS))) {
+    const before = pr.carry && dailyDaysBetween(pr.carry.day, k) === 1 ? pr.carry.n : 0;
+    pr.carry = pr.days[k].solved ? { day: k, n: before + 1 } : null;
+    delete pr.days[k];
+  }
+  return pr;
+}
+
+/** The record of one day, made if missing. */
+function dailyRecord(pr, day) {
+  if (!pr.days[day]) {
+    pr.days[day] = { spentMs: 0, solved: false, firstTry: false, ms: null, shown: false, spoiled: false, sent: false };
+    dailyPrune(pr);
+  }
+  return pr.days[day];
+}
+
+/** True once the day's puzzle is solved or its solution was shown: nothing about the day changes any more. */
+const dailyFinished = (r) => Boolean(r && (r.solved || r.shown));
+
+/** Adds time spent on the day's puzzle (ignored once it is finished). */
+function dailyAddTime(pr, day, ms) {
+  const r = dailyRecord(pr, day);
+  if (!dailyFinished(r) && Number.isFinite(ms) && ms > 0) r.spentMs += ms;
+  return r;
+}
+
+/** A wrong move or the second hint: a later solve is no longer on the first try. */
+function dailySpoil(pr, day) {
+  const r = dailyRecord(pr, day);
+  if (!dailyFinished(r)) r.spoiled = true;
+  return r;
+}
+
+/** Show solution before solving: the day stays unsolved. */
+function dailyShown(pr, day) {
+  const r = dailyRecord(pr, day);
+  if (!dailyFinished(r)) r.shown = true;
+  return r;
+}
+
+/** Solved (firstTry: the session's own judgement, see PuzzleSession.firstTry). Only the first finish counts. */
+function dailySolved(pr, day, { firstTry }) {
+  const r = dailyRecord(pr, day);
+  if (dailyFinished(r)) return r;
+  r.solved = true;
+  r.firstTry = Boolean(firstTry) && !r.spoiled;
+  r.ms = r.spentMs;
+  return r;
+}
+
+/** The state shown on the card: 'new' (never opened), 'started', 'solved', 'first' (solved on the first try) or 'shown'. */
+function dailyStatus(pr, day) {
+  const r = pr.days[day];
+  if (!r) return 'new';
+  if (r.solved) return r.firstTry ? 'first' : 'solved';
+  if (r.shown) return 'shown';
+  return 'started'; // opened (the record is made when the puzzle is first shown)
+}
+
+/**
+ * Measures how long the daily puzzle is on screen with the tab visible. The page calls start() when the puzzle is
+ * shown and the player may move (after the opening animation), stop() when the tab is hidden, the screen is left or
+ * the puzzle is finished; stop() returns the time since start(). `mono` is a monotonic clock (performance.now in the
+ * page), so a change of the device clock does not count.
+ */
+class DailyStopwatch {
+  constructor(mono) {
+    this.mono = mono;
+    this.since = null;
+  }
+
+  get running() {
+    return this.since !== null;
+  }
+
+  start() {
+    if (this.since === null) this.since = this.mono();
+  }
+
+  /** Stops; the ms since start() (0 if it was not running). */
+  stop() {
+    if (this.since === null) return 0;
+    const ms = Math.max(0, this.mono() - this.since);
+    this.since = null;
+    return ms;
+  }
+
+  /** The ms since start() without stopping (0 if not running). */
+  peek() {
+    return this.since === null ? 0 : Math.max(0, this.mono() - this.since);
+  }
+}
+
+/** A solving time as m:ss (h:mm:ss from an hour), rounded down to whole seconds. */
+function dailyTimeText(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/**
+ * The spoiler-free share text of a solved daily puzzle: number, first try or not, time and streak, then the link on its
+ * own line (none in the offline file, which has no address to share). No moves, no goal, no position. `tr(key, vars)`
+ * is the page's translator; null when the day is not solved (the button is not shown then).
+ */
+function dailyShareText(tr, { number, record, streak, url }) {
+  if (!record || !record.solved) return null;
+  const text = tr(record.firstTry ? 'dl.share.first' : 'dl.share.solved', {
+    num: number,
+    time: dailyTimeText(record.ms || 0),
+    n: Math.max(1, streak | 0),
+  });
+  return url ? `${text}\n${url}` : text;
+}
+
+/**
+ * The streak on `today`: consecutive UTC days with the daily puzzle solved, ending today, or yesterday while today's
+ * puzzle is still open (the streak is not lost before today ends). A missed day resets it. Records of days after
+ * `today` (a device clock that was set ahead and back again) are ignored, and the order the days were played in does
+ * not matter, so a clock that jumps cannot raise the streak. best: the longest run among the kept days or stored.
+ * @returns {{current: number, best: number}}
+ */
+function dailyStreak(pr, today) {
+  const solved = (d) => Boolean(pr.days[d] && pr.days[d].solved);
+  let current = 0;
+  let day = solved(today) ? today : dailyAddDays(today, -1);
+  for (;;) {
+    if (solved(day)) {
+      current++;
+      day = dailyAddDays(day, -1);
+    } else {
+      if (pr.carry && pr.carry.day === day && dailyDaysBetween(day, today) > 0) current += pr.carry.n; // older days, no longer kept
+      break;
+    }
+  }
+  let best = Math.max(pr.best || 0, current);
+  let run = pr.carry && dailyDaysBetween(pr.carry.day, today) > 0 ? pr.carry.n : 0;
+  let prev = run ? pr.carry.day : null;
+  for (const d of Object.keys(pr.days).sort()) {
+    if (!solved(d) || dailyDaysBetween(d, today) < 0) continue;
+    run = prev && dailyDaysBetween(prev, d) === 1 ? run + 1 : 1;
+    prev = d;
+    best = Math.max(best, run);
+  }
+  return { current, best };
+}
+
+/** Keeps the longest streak in the record (the days themselves are kept for DAILY_KEEP_DAYS only). */
+function dailyKeepBest(pr, today) {
+  pr.best = dailyStreak(pr, today).best;
+  return pr.best;
+}
+
 
 /**
  * PuzzleSession: one puzzle on the board, with the same interface as LocalSession (see session.js), so the page draws
@@ -11797,7 +12422,8 @@ const SITE_CONFIG = Object.freeze({
  * Each text is a list of blocks: ['h', heading], ['p', paragraph], ['ul', [items]], or ['licence'] (a link to the font
  * licence, only on the served page). Placeholders are filled in by legalBlocks():
  *   {name} {address} {email} {date}     from src/site-config.js
- *   {finished} {unfinished} {aborted} {lobby} {report} {addr} {puzzle} {leaderboard} {opened}   from src/retention.js, as
+ *   {finished} {unfinished} {aborted} {lobby} {report} {addr} {puzzle} {leaderboard} {opened} {daily} {dailyOpened}
+ *   from src/retention.js, as
  *   "365 days", "1 hour", ...
  * The privacy text must describe exactly what the code does; test/legal.test.js checks that every language has the same
  * blocks and placeholders, and that the retention periods come from src/retention.js.
@@ -11825,6 +12451,7 @@ const LEGAL_TEXTS = {
         'a random seat code for each online game you join. It lets you return to your seat, and shows that you played the game when you report or delete it;',
         'a random code that lets the list of open games (“Play online”) recognise your own game;',
         'your puzzle progress (which puzzles you solved, how many tries and hints they took, the difficulty you chose), a random puzzle code that links your puzzle results on the server to this browser, and, if you use the review mode, the puzzles you marked. The marks never leave your browser.',
+        'your daily puzzle record (for each day: whether you solved the daily puzzle, on the first try or not, how long it took, and whether you showed the solution) and your longest streak.',
       ]],
       ['p', 'The page sends your name and these codes to the server only when you play online, use “Play online”, or finish a puzzle on the site (the offline file sends nothing). You can remove all of it by clearing this site’s data in your browser.'],
       ['h', 'What the server stores'],
@@ -11835,11 +12462,13 @@ const LEGAL_TEXTS = {
         'Puzzle results, when you finish a puzzle on the site: a keyed hash of your puzzle code (never the code itself), the name you had at the time, whether you solved the puzzle or showed the solution, how many hints and wrong moves you used, how long it took (from opening the puzzle; the opening time is kept at most {opened}), and the times. One result per browser and puzzle, the best one; at most 200 per puzzle (the oldest are removed, the totals stay as plain numbers). Each result is deleted {puzzle} after its last change. Puzzle requests count towards the limits below.',
         'The puzzle leaderboard: for the same hash, your latest name, whether it may be shown, your points, the puzzles you solved this week and in all, and which puzzles earned points (so that none counts twice). An entry is deleted {leaderboard} after its last change.',
         'Limits against abuse: to limit how many games, listings, reports and admin sign-in attempts come from one connection, the server keeps a scrambled code made from your internet address (a keyed hash, not the address itself) together with the times of your requests, for {addr}.',
+        'Daily puzzle results, when you open or solve the daily puzzle on the site: for the same keyed hash of your puzzle code, the time you first opened the day’s puzzle (kept at most {dailyOpened}, to check the solving time), and when you solve it, the name you had at the time, whether it was on the first try, the solving time and when it was sent. One result per browser and day; the day’s totals (solvers, first-try solvers) are plain numbers. A day’s results are deleted {daily} after that day. These requests count towards the limits above.',
       ]],
       ['h', 'What is not stored'],
       ['p', 'Turrifex does not store your internet address. The page loads nothing from other websites. Turrifex’s own error logs contain no names, codes, game contents or addresses.'],
       ['h', 'Who can see what'],
       ['p', 'Your opponent and spectators see your name and your moves during a game. Anyone who has a finished game’s link can see it as a replay: the names, the moves and the result, never the seat codes. The person who runs Turrifex can read reports and remove games. After you finish a puzzle you see how many players solved it or gave up, the share who solved it without hints, and the names of up to 10 recent solvers. The leaderboard shows the name, points and puzzles solved of the top 50. Your name appears in both only while “Show my name in puzzle lists” is on in Settings (it is on until you turn it off); when it is off you are counted without your name, and only you see your own rank. The names of players who gave up are never shown. Anyone can report a shown name, and the person who runs Turrifex can remove it.'],
+      ['p', 'After you finish the daily puzzle you see how many players solved it and how many on the first try, and the names and times of the 10 fastest first-try solvers who show their name; only you see your own place. “Show my name in puzzle lists” applies here too, and a shown name can be reported and removed in the same way.'],
       ['h', 'Hosting'],
       ['p', 'Turrifex runs on Cloudflare (Cloudflare, Inc.). As the hosting provider, Cloudflare receives every connection to the site, including your internet address, in order to deliver the page and protect the site against attacks, and processes it under its own privacy policy.'],
       ['h', 'Deleting your data'],
@@ -11848,6 +12477,7 @@ const LEGAL_TEXTS = {
         'Your puzzle results and leaderboard points: Settings, “Delete my puzzle results”. It deletes the results for the puzzles in this browser’s progress and your leaderboard entry, and starts a new puzzle code. If you have already cleared this site’s data, the browser no longer has the code and the server cannot tell which results are yours: write to {email} with the name you used and roughly when, and the entries showing that name will be removed.',
         'The data in your browser: clear this site’s data in your browser’s settings.',
         'Anything else, or if you can no longer use the button (for example, on another device): write to {email} and include the game’s link.',
+        'Your daily puzzle results: “Delete my puzzle results” deletes them too, for the days in this browser’s daily puzzle record (the last 400 days).',
       ]],
       ['h', 'Your rights'],
       ['p', 'Turrifex uses this data to provide the game you asked for and to protect it from abuse. Depending on where you live, you may have the right to see, correct or delete your personal data, to object to its use, and to complain to a data protection authority. To use these rights, write to {email}.'],
@@ -11871,6 +12501,7 @@ const LEGAL_TEXTS = {
         'minden online játszmához, amelybe beléptél, egy véletlen helykódot. Ezzel tudsz visszatérni a helyedre, és ez igazolja, hogy te játszottad a játszmát, amikor jelented vagy törlöd;',
         'egy véletlen kódot, amelyből a nyitott játszmák listája („Játék online”) felismeri a saját játszmádat;',
         'a feladványokban elért haladásodat (mely feladványokat oldottad meg, hány próbálkozással és segítséggel, melyik nehézséget választottad), egy véletlen feladványkódot, amely a szerveren tárolt feladványeredményeidet ehhez a böngészőhöz köti, és ha az ellenőrző módot használod, a megjelölt feladványokat. A jelölések sosem hagyják el a böngésződet.',
+        'a napi feladványok naplója (minden napra: megoldottad-e a napi feladványt, elsőre-e, mennyi ideig tartott, és megnézted-e a megoldást) és a leghosszabb sorozatod.',
       ]],
       ['p', 'Az oldal csak akkor küldi el a nevedet és ezeket a kódokat a szervernek, ha online játszol, a „Játék online” részt használod, vagy befejezel egy feladványt a weboldalon (az offline fájl semmit sem küld). Mindezt törölheted, ha a böngésződben törlöd ennek az oldalnak az adatait.'],
       ['h', 'Mit tárol a szerver'],
@@ -11881,11 +12512,13 @@ const LEGAL_TEXTS = {
         'Feladványeredmények, amikor a weboldalon befejezel egy feladványt: a feladványkódod kulcsos hash-e (sosem maga a kód), az akkori neved, hogy megoldottad-e a feladványt vagy megnézted a megoldást, hány segítséget és hibás lépést használtál, mennyi ideig tartott (a feladvány megnyitásától; a megnyitás idejét legfeljebb {opened} ideig őrizzük), és az időpontok. Böngészőnként és feladványonként egy eredmény, a legjobb; feladványonként legfeljebb 200 (a legrégebbiek törlődnek, az összesítés csak számként marad meg). Minden eredményt az utolsó változása után {puzzle} elteltével törlünk. A feladványokkal kapcsolatos kérések beleszámítanak az alábbi korlátokba.',
         'A feladvány-ranglista: ugyanehhez a hash-hez a legutóbbi neved, hogy megjeleníthető-e, a pontjaid, az ezen a héten és összesen megoldott feladványaid száma, és hogy mely feladványokért kaptál pontot (hogy egyik se számítson kétszer). Egy bejegyzést az utolsó változása után {leaderboard} elteltével törlünk.',
         'Visszaélések elleni korlátok: hogy korlátozni lehessen, hány játszma, listabejegyzés, jelentés és adminbelépési kísérlet érkezik egy kapcsolatról, a szerver {addr} időtartamig megőriz egy, az internetcímedből képzett kódolt azonosítót (kulcsos hash-t, nem magát a címet) a kéréseid időpontjaival együtt.',
+        'Napi feladvány eredmények, amikor a weboldalon megnyitod vagy megoldod a napi feladványt: ugyanahhoz a kulcsos hash-hez a napi feladvány első megnyitásának ideje (legfeljebb {dailyOpened} ideig őrizzük, a megoldási idő ellenőrzéséhez), és ha megoldod, az akkori neved, hogy elsőre sikerült-e, a megoldási idő és a beküldés ideje. Böngészőnként és naponként egy eredmény; a nap összesítései (megoldók, elsőre megoldók) csak számok. Egy nap eredményeit a nap után {daily} elteltével töröljük. Ezek a kérések is beleszámítanak a fenti korlátokba.',
       ]],
       ['h', 'Mit nem tárolunk'],
       ['p', 'A Turrifex nem tárolja az internetcímedet. Az oldal semmit nem tölt be más webhelyekről. A Turrifex saját hibanaplói nem tartalmaznak neveket, kódokat, játszmatartalmat vagy címeket.'],
       ['h', 'Ki mit lát'],
       ['p', 'Játszma közben az ellenfeled és a nézők látják a nevedet és a lépéseidet. Egy befejezett játszmát visszajátszásként bárki megnézhet, akinek megvan a linkje: a neveket, a lépéseket és az eredményt, a helykódokat soha. A Turrifex üzemeltetője elolvashatja a jelentéseket, és eltávolíthat játszmákat. Ha befejezel egy feladványt, látod, hány játékos oldotta meg vagy adta fel, hányad részük oldotta meg segítség nélkül, és legfeljebb 10 friss megoldó nevét. A ranglista az első 50 játékos nevét, pontjait és megoldott feladványainak számát mutatja. A neved mindkettőben csak akkor jelenik meg, ha a Beállításokban be van kapcsolva „A nevem jelenjen meg a feladványlistákban” (amíg ki nem kapcsolod, be van kapcsolva); kikapcsolva név nélkül számítasz bele, és a saját helyezésedet csak te látod. A feladók nevét sosem mutatjuk. Bárki jelenthet egy megjelenített nevet, és a Turrifex üzemeltetője eltávolíthatja.'],
+      ['p', 'Amikor befejezed a napi feladványt, látod, hányan oldották meg és hányan elsőre, valamint a 10 leggyorsabb elsőre megoldó nevét és idejét azok közül, akik megjelenítik a nevüket; a saját helyedet csak te látod. „A nevem jelenjen meg a feladványlistákban” itt is érvényes, és a megjelenített nevet ugyanúgy lehet jelenteni és eltávolítani.'],
       ['h', 'Tárhelyszolgáltató'],
       ['p', 'A Turrifex a Cloudflare (Cloudflare, Inc.) szolgáltatásán fut. Tárhelyszolgáltatóként a Cloudflare megkap minden, az oldalra irányuló kapcsolatot, az internetcímedet is, hogy kiszolgálja az oldalt és megvédje a támadásoktól, és ezeket a saját adatvédelmi szabályai szerint kezeli.'],
       ['h', 'Az adataid törlése'],
@@ -11894,6 +12527,7 @@ const LEGAL_TEXTS = {
         'A feladványeredményeid és ranglistapontjaid: Beállítások, „Feladványeredményeim törlése”. Ez törli a böngésző haladásában szereplő feladványok eredményeit és a ranglistabejegyzésedet, és új feladványkódot kezd. Ha már törölted ennek az oldalnak az adatait, a böngészőben nincs meg a kód, és a szerver nem tudja megállapítani, mely eredmények a tieid: írj a(z) {email} címre a használt neveddel és a hozzávetőleges időponttal, és az ezt a nevet mutató bejegyzéseket eltávolítjuk.',
         'A böngésződben tárolt adatok: töröld ennek az oldalnak az adatait a böngésző beállításaiban.',
         'Minden más esetben, vagy ha már nem tudod használni a gombot (például másik eszközön): írj erre a címre: {email}, és küldd el a játszma linkjét.',
+        'A napi feladvány eredményeid: a „Feladványeredményeim törlése” ezeket is törli, a böngésző napi feladvány naplójában szereplő napokra (az utolsó 400 nap).',
       ]],
       ['h', 'A jogaid'],
       ['p', 'A Turrifex ezeket az adatokat arra használja, hogy biztosítsa a kért játékot, és megvédje a visszaélésektől. Attól függően, hol élsz, jogod lehet a személyes adataidhoz hozzáférni, kijavíttatni vagy töröltetni őket, tiltakozni a kezelésük ellen, és panaszt tenni egy adatvédelmi hatóságnál. Ha élni szeretnél ezekkel a jogokkal, írj erre a címre: {email}.'],
@@ -11917,6 +12551,7 @@ const LEGAL_TEXTS = {
         'für jede Online-Partie, der du beitrittst, einen zufälligen Platzcode. Damit kommst du an deinen Platz zurück, und er zeigt, dass du die Partie gespielt hast, wenn du sie meldest oder löschst;',
         'einen zufälligen Code, an dem die Liste offener Partien („Online spielen“) deine eigene Partie erkennt;',
         'deinen Fortschritt bei den Rätseln (welche Rätsel du gelöst hast, wie viele Versuche und Hinweise du gebraucht hast, welche Schwierigkeit du gewählt hast), einen zufälligen Rätselcode, der deine Rätselergebnisse auf dem Server mit diesem Browser verbindet, und, wenn du den Prüfmodus benutzt, die Rätsel, die du markiert hast. Die Markierungen verlassen deinen Browser nie.',
+        'dein Tagesrätsel-Protokoll (für jeden Tag: ob du das Tagesrätsel gelöst hast, beim ersten Versuch oder nicht, wie lange es gedauert hat und ob du die Lösung angezeigt hast) und deine längste Serie.',
       ]],
       ['p', 'Die Seite sendet deinen Namen und diese Codes nur dann an den Server, wenn du online spielst, „Online spielen“ benutzt oder auf der Website ein Rätsel beendest (die Offline-Datei sendet nichts). Du kannst alles entfernen, indem du die Daten dieser Website in deinem Browser löschst.'],
       ['h', 'Was der Server speichert'],
@@ -11927,11 +12562,13 @@ const LEGAL_TEXTS = {
         'Rätselergebnisse, wenn du auf der Website ein Rätsel beendest: ein Hash mit geheimem Schlüssel deines Rätselcodes (nie der Code selbst), dein damaliger Name, ob du das Rätsel gelöst oder die Lösung angezeigt hast, wie viele Hinweise und falsche Züge du gebraucht hast, wie lange es gedauert hat (ab dem Öffnen des Rätsels; der Zeitpunkt des Öffnens wird höchstens {opened} gespeichert) und die Zeiten. Ein Ergebnis pro Browser und Rätsel, das beste; höchstens 200 pro Rätsel (die ältesten werden entfernt, die Summen bleiben als bloße Zahlen). Jedes Ergebnis wird {puzzle} nach seiner letzten Änderung gelöscht. Anfragen zu Rätseln zählen zu den Grenzen unten.',
         'Die Rätsel-Rangliste: zum selben Hash dein letzter Name, ob er gezeigt werden darf, deine Punkte, die diese Woche und insgesamt gelösten Rätsel und für welche Rätsel es Punkte gab (damit keines doppelt zählt). Ein Eintrag wird {leaderboard} nach seiner letzten Änderung gelöscht.',
         'Schutz vor Missbrauch: Um zu begrenzen, wie viele Partien, Listeneinträge, Meldungen und Admin-Anmeldeversuche von einer Verbindung kommen, speichert der Server {addr} lang einen aus deiner Internetadresse gebildeten verschlüsselten Code (einen Hash mit geheimem Schlüssel, nicht die Adresse selbst) zusammen mit den Zeiten deiner Anfragen.',
+        'Tagesrätsel-Ergebnisse, wenn du das Tagesrätsel auf der Website öffnest oder löst: für denselben Hash mit geheimem Schlüssel deines Rätselcodes der Zeitpunkt, an dem du das Rätsel des Tages zuerst geöffnet hast (höchstens {dailyOpened} gespeichert, um die Lösungszeit zu prüfen), und wenn du es löst, dein damaliger Name, ob es beim ersten Versuch war, die Lösungszeit und wann sie gesendet wurde. Ein Ergebnis pro Browser und Tag; die Summen des Tages (Löser, Löser beim ersten Versuch) sind bloße Zahlen. Die Ergebnisse eines Tages werden {daily} nach diesem Tag gelöscht. Diese Anfragen zählen zu den Grenzen oben.',
       ]],
       ['h', 'Was nicht gespeichert wird'],
       ['p', 'Turrifex speichert deine Internetadresse nicht. Die Seite lädt nichts von anderen Websites. Die eigenen Fehlerprotokolle von Turrifex enthalten keine Namen, Codes, Spielinhalte oder Adressen.'],
       ['h', 'Wer was sieht'],
       ['p', 'Dein Gegner und Zuschauer sehen während einer Partie deinen Namen und deine Züge. Wer den Link einer beendeten Partie hat, kann sie nachspielen: die Namen, die Züge und das Ergebnis, nie die Platzcodes. Die Person, die Turrifex betreibt, kann Meldungen lesen und Partien entfernen. Wenn du ein Rätsel beendest, siehst du, wie viele Spieler es gelöst oder aufgegeben haben, welcher Anteil es ohne Hinweis gelöst hat, und die Namen von bis zu 10 Spielern, die es zuletzt gelöst haben. Die Rangliste zeigt Name, Punkte und gelöste Rätsel der besten 50. Dein Name erscheint in beiden nur, solange „Meinen Namen in Rätsellisten zeigen“ in den Einstellungen an ist (es ist an, bis du es ausschaltest); ist es aus, wirst du ohne Namen mitgezählt, und deinen eigenen Platz siehst nur du. Die Namen von Spielern, die aufgegeben haben, werden nie gezeigt. Jeder kann einen gezeigten Namen melden, und der Betreiber von Turrifex kann ihn entfernen.'],
+      ['p', 'Wenn du das Tagesrätsel beendet hast, siehst du, wie viele Spieler es gelöst haben und wie viele beim ersten Versuch, sowie die Namen und Zeiten der 10 Schnellsten beim ersten Versuch, die ihren Namen zeigen; deinen eigenen Platz siehst nur du. „Meinen Namen in Rätsellisten zeigen“ gilt auch hier, und ein gezeigter Name kann auf dieselbe Weise gemeldet und entfernt werden.'],
       ['h', 'Hosting'],
       ['p', 'Turrifex läuft bei Cloudflare (Cloudflare, Inc.). Als Hosting-Anbieter erhält Cloudflare jede Verbindung zur Website, einschließlich deiner Internetadresse, um die Seite auszuliefern und die Website vor Angriffen zu schützen, und verarbeitet sie nach seiner eigenen Datenschutzerklärung.'],
       ['h', 'Deine Daten löschen'],
@@ -11940,6 +12577,7 @@ const LEGAL_TEXTS = {
         'Deine Rätselergebnisse und Ranglistenpunkte: Einstellungen, „Meine Rätselergebnisse löschen“. Das löscht die Ergebnisse der Rätsel im Fortschritt dieses Browsers und deinen Ranglisteneintrag und beginnt einen neuen Rätselcode. Hast du die Daten dieser Website schon gelöscht, hat der Browser den Code nicht mehr, und der Server kann nicht erkennen, welche Ergebnisse deine sind: Schreibe an {email} mit dem Namen, den du benutzt hast, und ungefähr wann, dann werden die Einträge mit diesem Namen entfernt.',
         'Die Daten in deinem Browser: Lösche die Daten dieser Website in den Einstellungen deines Browsers.',
         'Alles andere, oder wenn du die Schaltfläche nicht mehr benutzen kannst (zum Beispiel auf einem anderen Gerät): Schreib an {email} und füge den Link der Partie bei.',
+        'Deine Tagesrätsel-Ergebnisse: „Meine Rätselergebnisse löschen“ löscht auch diese, für die Tage im Tagesrätsel-Protokoll dieses Browsers (die letzten 400 Tage).',
       ]],
       ['h', 'Deine Rechte'],
       ['p', 'Turrifex nutzt diese Daten, um das gewünschte Spiel bereitzustellen und vor Missbrauch zu schützen. Je nachdem, wo du lebst, hast du möglicherweise das Recht, deine personenbezogenen Daten einzusehen, berichtigen oder löschen zu lassen, der Verarbeitung zu widersprechen und dich bei einer Datenschutzbehörde zu beschweren. Schreib dafür an {email}.'],
@@ -11963,6 +12601,7 @@ const LEGAL_TEXTS = {
         'un code de place aléatoire pour chaque partie en ligne que vous rejoignez. Il vous permet de retrouver votre place et montre que vous avez joué la partie quand vous la signalez ou la supprimez ;',
         'un code aléatoire qui permet à la liste des parties ouvertes (« Jouer en ligne ») de reconnaître votre propre partie ;',
         'votre progression dans les problèmes (ceux que vous avez résolus, le nombre d’essais et d’indices, la difficulté choisie), un code de problèmes aléatoire qui relie vos résultats sur le serveur à ce navigateur et, si vous utilisez le mode de relecture, les problèmes que vous avez marqués. Les marques ne quittent jamais votre navigateur.',
+        'votre historique des problèmes du jour (pour chaque jour : si vous avez résolu le problème du jour, du premier coup ou non, le temps passé et si vous avez affiché la solution) et votre plus longue série.',
       ]],
       ['p', 'La page n’envoie votre nom et ces codes au serveur que lorsque vous jouez en ligne, utilisez « Jouer en ligne » ou terminez un problème sur le site (le fichier hors ligne n’envoie rien). Vous pouvez tout effacer en supprimant les données de ce site dans votre navigateur.'],
       ['h', 'Ce que le serveur enregistre'],
@@ -11973,11 +12612,13 @@ const LEGAL_TEXTS = {
         'Résultats aux problèmes, quand vous terminez un problème sur le site : une empreinte avec clé secrète de votre code de problèmes (jamais le code lui-même), le nom que vous aviez alors, si vous avez résolu le problème ou affiché la solution, le nombre d’indices et de coups faux utilisés, le temps passé (depuis l’ouverture du problème ; l’heure d’ouverture est gardée au plus {opened}) et les heures. Un résultat par navigateur et par problème, le meilleur ; au plus 200 par problème (les plus anciens sont retirés, les totaux restent de simples nombres). Chaque résultat est supprimé {puzzle} après sa dernière modification. Les requêtes liées aux problèmes comptent dans les limites ci-dessous.',
         'Le classement des problèmes : pour la même empreinte, votre dernier nom, s’il peut être affiché, vos points, les problèmes résolus cette semaine et au total, et les problèmes qui ont rapporté des points (pour qu’aucun ne compte deux fois). Une entrée est supprimée {leaderboard} après sa dernière modification.',
         'Limites contre les abus : pour limiter le nombre de parties, d’annonces, de signalements et de tentatives de connexion à l’administration venant d’une même connexion, le serveur garde pendant {addr} un code brouillé calculé à partir de votre adresse internet (une empreinte avec clé secrète, pas l’adresse elle-même), avec les heures de vos requêtes.',
+        'Résultats des problèmes du jour, quand vous ouvrez ou résolvez le problème du jour sur le site : pour la même empreinte avec clé secrète de votre code de problèmes, l’heure à laquelle vous avez ouvert pour la première fois le problème du jour (gardée au plus {dailyOpened}, pour vérifier le temps de résolution), et quand vous le résolvez, le nom que vous aviez alors, si c’était du premier coup, le temps de résolution et l’heure d’envoi. Un résultat par navigateur et par jour ; les totaux du jour (joueurs qui l’ont résolu, dont du premier coup) sont de simples nombres. Les résultats d’un jour sont supprimés {daily} après ce jour. Ces requêtes comptent dans les limites ci-dessus.',
       ]],
       ['h', 'Ce qui n’est pas enregistré'],
       ['p', 'Turrifex n’enregistre pas votre adresse internet. La page ne charge rien depuis d’autres sites. Les journaux d’erreurs de Turrifex ne contiennent ni noms, ni codes, ni contenu de partie, ni adresses.'],
       ['h', 'Qui voit quoi'],
       ['p', 'Pendant une partie, votre adversaire et les spectateurs voient votre nom et vos coups. Toute personne qui a le lien d’une partie terminée peut la revoir : les noms, les coups et le résultat, jamais les codes de place. La personne qui gère Turrifex peut lire les signalements et retirer des parties. Après avoir terminé un problème, vous voyez combien de joueurs l’ont résolu ou ont abandonné, la part de ceux qui l’ont résolu sans indice, et les noms d’au plus 10 joueurs l’ayant résolu récemment. Le classement montre le nom, les points et les problèmes résolus des 50 premiers. Votre nom n’apparaît dans les deux que si « Afficher mon nom dans les listes des problèmes » est activé dans les Paramètres (activé tant que vous ne le désactivez pas) ; désactivé, vous êtes compté sans votre nom et vous seul voyez votre rang. Les noms des joueurs qui ont abandonné ne sont jamais affichés. Chacun peut signaler un nom affiché, et la personne qui gère Turrifex peut le retirer.'],
+      ['p', 'Après avoir terminé le problème du jour, vous voyez combien de joueurs l’ont résolu et combien du premier coup, ainsi que les noms et les temps des 10 plus rapides du premier coup qui affichent leur nom ; vous seul voyez votre propre place. « Afficher mon nom dans les listes des problèmes » s’applique aussi ici, et un nom affiché peut être signalé et retiré de la même façon.'],
       ['h', 'Hébergement'],
       ['p', 'Turrifex fonctionne chez Cloudflare (Cloudflare, Inc.). En tant qu’hébergeur, Cloudflare reçoit chaque connexion au site, y compris votre adresse internet, afin de livrer la page et de protéger le site contre les attaques, et la traite selon sa propre politique de confidentialité.'],
       ['h', 'Supprimer vos données'],
@@ -11986,6 +12627,7 @@ const LEGAL_TEXTS = {
         'Vos résultats aux problèmes et vos points au classement : Paramètres, « Supprimer mes résultats aux problèmes ». Cela supprime les résultats des problèmes présents dans la progression de ce navigateur et votre entrée au classement, et crée un nouveau code de problèmes. Si vous avez déjà effacé les données de ce site, le navigateur n’a plus le code et le serveur ne peut pas savoir quels résultats sont les vôtres : écrivez à {email} en indiquant le nom utilisé et la période approximative, et les entrées portant ce nom seront retirées.',
         'Les données de votre navigateur : effacez les données de ce site dans les réglages du navigateur.',
         'Pour tout le reste, ou si vous ne pouvez plus utiliser le bouton (par exemple sur un autre appareil) : écrivez à {email} en indiquant le lien de la partie.',
+        'Vos résultats aux problèmes du jour : « Supprimer mes résultats aux problèmes » les supprime aussi, pour les jours de l’historique des problèmes du jour de ce navigateur (les 400 derniers jours).',
       ]],
       ['h', 'Vos droits'],
       ['p', 'Turrifex utilise ces données pour fournir le jeu que vous avez demandé et le protéger contre les abus. Selon l’endroit où vous vivez, vous pouvez avoir le droit d’accéder à vos données personnelles, de les faire rectifier ou effacer, de vous opposer à leur utilisation et de porter plainte auprès d’une autorité de protection des données. Pour exercer ces droits, écrivez à {email}.'],
@@ -12009,6 +12651,7 @@ const LEGAL_TEXTS = {
         'случайный код места для каждой онлайн-партии, к которой вы присоединились. Он позволяет вернуться на своё место и подтверждает, что вы играли в партии, когда вы жалуетесь на неё или удаляете её;',
         'случайный код, по которому список открытых партий («Играть онлайн») узнаёт вашу собственную партию;',
         'ваш прогресс в задачах (какие задачи вы решили, сколько понадобилось попыток и подсказок, какую сложность вы выбрали), случайный код задач, который связывает ваши результаты на сервере с этим браузером, и, если вы используете режим проверки, отмеченные вами задачи. Отметки никогда не покидают ваш браузер.',
+        'ваш журнал задач дня (для каждого дня: решили ли вы задачу дня, с первой попытки или нет, сколько времени это заняло и смотрели ли вы решение) и ваша самая длинная серия.',
       ]],
       ['p', 'Страница отправляет ваше имя и эти коды на сервер только когда вы играете онлайн, пользуетесь разделом «Играть онлайн» или заканчиваете задачу на сайте (офлайн-файл ничего не отправляет). Всё это можно удалить, очистив данные этого сайта в браузере.'],
       ['h', 'Что хранит сервер'],
@@ -12019,11 +12662,13 @@ const LEGAL_TEXTS = {
         'Результаты задач, когда вы заканчиваете задачу на сайте: хеш вашего кода задач с секретным ключом (никогда не сам код), ваше имя на тот момент, решили ли вы задачу или посмотрели решение, сколько подсказок и неверных ходов вы использовали, сколько времени это заняло (с открытия задачи; время открытия хранится не дольше {opened}), и время. Один результат на браузер и задачу, лучший; не более 200 на задачу (самые старые удаляются, итоги остаются просто числами). Каждый результат удаляется через {puzzle} после последнего изменения. Запросы, связанные с задачами, учитываются в ограничениях ниже.',
         'Рейтинг по задачам: для того же хеша ваше последнее имя, можно ли его показывать, ваши очки, число задач, решённых на этой неделе и всего, и за какие задачи начислены очки (чтобы ни одна не засчитывалась дважды). Запись удаляется через {leaderboard} после последнего изменения.',
         'Защита от злоупотреблений: чтобы ограничить число партий, записей в списке, жалоб и попыток входа в администрирование с одного подключения, сервер хранит зашифрованный код, полученный из вашего интернет-адреса (хеш с секретным ключом, а не сам адрес), вместе со временем ваших запросов. Срок хранения — {addr}.',
+        'Результаты задач дня, когда вы открываете или решаете задачу дня на сайте: для того же хеша вашего кода задач с секретным ключом время, когда вы впервые открыли задачу дня (хранится не дольше {dailyOpened}, чтобы проверить время решения), а когда вы её решаете, ваше имя на тот момент, была ли это первая попытка, время решения и время отправки. Один результат на браузер и день; итоги дня (сколько решили, сколько с первой попытки) остаются просто числами. Результаты дня удаляются через {daily} после этого дня. Эти запросы учитываются в ограничениях выше.',
       ]],
       ['h', 'Что не хранится'],
       ['p', 'Turrifex не хранит ваш интернет-адрес. Страница ничего не загружает с других сайтов. Собственные журналы ошибок Turrifex не содержат имён, кодов, содержания партий или адресов.'],
       ['h', 'Кто что видит'],
       ['p', 'Во время партии соперник и зрители видят ваше имя и ваши ходы. Любой, у кого есть ссылка на законченную партию, может пересмотреть её: имена, ходы и результат, но никогда не коды мест. Человек, который ведёт Turrifex, может читать жалобы и удалять партии. Закончив задачу, вы видите, сколько игроков её решили или сдались, долю решивших без подсказок и имена до 10 недавно решивших. Рейтинг показывает имя, очки и число решённых задач первых 50 игроков. Ваше имя появляется в обоих случаях, только пока в Настройках включено «Показывать моё имя в списках задач» (включено, пока вы его не выключите); если выключено, вы учитываетесь без имени, и своё место видите только вы. Имена сдавшихся игроков никогда не показываются. Любой может пожаловаться на показанное имя, и тот, кто управляет Turrifex, может его удалить.'],
+      ['p', 'Закончив задачу дня, вы видите, сколько игроков её решили и сколько с первой попытки, а также имена и время 10 самых быстрых решивших с первой попытки, которые показывают своё имя; своё место видите только вы. «Показывать моё имя в списках задач» действует и здесь, и о показанном имени можно так же сообщить, и его можно удалить.'],
       ['h', 'Хостинг'],
       ['p', 'Turrifex работает на Cloudflare (Cloudflare, Inc.). Как хостинг-провайдер Cloudflare получает каждое подключение к сайту, включая ваш интернет-адрес, чтобы доставлять страницу и защищать сайт от атак, и обрабатывает эти данные по своей политике конфиденциальности.'],
       ['h', 'Удаление ваших данных'],
@@ -12032,6 +12677,7 @@ const LEGAL_TEXTS = {
         'Ваши результаты задач и очки рейтинга: Настройки, «Удалить мои результаты задач». Это удаляет результаты задач из прогресса этого браузера и вашу запись в рейтинге и создаёт новый код задач. Если вы уже очистили данные этого сайта, в браузере больше нет кода, и сервер не может определить, какие результаты ваши: напишите на {email}, указав имя, которое вы использовали, и примерное время, и записи с этим именем будут удалены.',
         'Данные в браузере: очистите данные этого сайта в настройках браузера.',
         'Во всех остальных случаях или если вы больше не можете воспользоваться кнопкой (например, на другом устройстве): напишите на {email} и приложите ссылку на партию.',
+        'Ваши результаты задач дня: «Удалить мои результаты задач» удаляет и их, для дней из журнала задач дня в этом браузере (последние 400 дней).',
       ]],
       ['h', 'Ваши права'],
       ['p', 'Turrifex использует эти данные, чтобы предоставить игру, которую вы выбрали, и защитить её от злоупотреблений. В зависимости от того, где вы живёте, у вас может быть право получить доступ к своим персональным данным, исправить или удалить их, возразить против их использования и подать жалобу в орган по защите данных. Чтобы воспользоваться этими правами, напишите на {email}.'],
@@ -12055,6 +12701,7 @@ const LEGAL_TEXTS = {
         'un código de asiento aleatorio por cada partida en línea en la que entras. Te permite volver a tu sitio y demuestra que jugaste la partida cuando la denuncias o la eliminas;',
         'un código aleatorio con el que la lista de partidas abiertas («Jugar en línea») reconoce tu propia partida;',
         'tu progreso en los problemas (cuáles resolviste, cuántos intentos y pistas necesitaste y la dificultad que elegiste), un código de problemas aleatorio que vincula tus resultados en el servidor con este navegador y, si usas el modo de revisión, los problemas que marcaste. Las marcas nunca salen de tu navegador.',
+        'tu registro de problemas del día (para cada día: si resolviste el problema del día, al primer intento o no, cuánto tardaste y si mostraste la solución) y tu racha más larga.',
       ]],
       ['p', 'La página envía tu nombre y estos códigos al servidor solo cuando juegas en línea, usas «Jugar en línea» o terminas un problema en el sitio (el archivo sin conexión no envía nada). Puedes borrarlo todo eliminando los datos de este sitio en tu navegador.'],
       ['h', 'Qué guarda el servidor'],
@@ -12065,11 +12712,13 @@ const LEGAL_TEXTS = {
         'Resultados de problemas, cuando terminas un problema en el sitio: un hash con clave secreta de tu código de problemas (nunca el código en sí), el nombre que tenías entonces, si resolviste el problema o mostraste la solución, cuántas pistas y jugadas erróneas usaste, cuánto tardaste (desde que abriste el problema; la hora de apertura se guarda como máximo {opened}) y las horas. Un resultado por navegador y problema, el mejor; como máximo 200 por problema (los más antiguos se eliminan, los totales quedan como simples números). Cada resultado se elimina {puzzle} después de su último cambio. Las solicitudes sobre problemas cuentan para los límites de abajo.',
         'La clasificación de problemas: para el mismo hash, tu último nombre, si puede mostrarse, tus puntos, los problemas resueltos esta semana y en total, y qué problemas dieron puntos (para que ninguno cuente dos veces). Una entrada se elimina {leaderboard} después de su último cambio.',
         'Límites contra el abuso: para limitar cuántas partidas, anuncios, denuncias e intentos de acceso a la administración llegan desde una misma conexión, el servidor guarda durante {addr} un código cifrado obtenido de tu dirección de internet (un hash con clave secreta, no la dirección en sí) junto con las horas de tus solicitudes.',
+        'Resultados de problemas del día, cuando abres o resuelves el problema del día en el sitio: para el mismo hash con clave secreta de tu código de problemas, la hora en que abriste por primera vez el problema del día (se guarda como máximo {dailyOpened}, para comprobar el tiempo de resolución), y cuando lo resuelves, el nombre que tenías entonces, si fue al primer intento, el tiempo de resolución y cuándo se envió. Un resultado por navegador y día; los totales del día (quienes lo resolvieron, y al primer intento) son simples números. Los resultados de un día se eliminan {daily} después de ese día. Estas solicitudes cuentan para los límites de arriba.',
       ]],
       ['h', 'Qué no se guarda'],
       ['p', 'Turrifex no guarda tu dirección de internet. La página no carga nada de otros sitios web. Los registros de errores propios de Turrifex no contienen nombres, códigos, contenido de partidas ni direcciones.'],
       ['h', 'Quién ve qué'],
       ['p', 'Durante una partida, tu rival y los espectadores ven tu nombre y tus jugadas. Cualquiera que tenga el enlace de una partida terminada puede verla de nuevo: los nombres, las jugadas y el resultado, nunca los códigos de asiento. La persona que gestiona Turrifex puede leer las denuncias y retirar partidas. Al terminar un problema ves cuántos jugadores lo resolvieron o se rindieron, la parte que lo resolvió sin pistas y los nombres de hasta 10 jugadores que lo resolvieron recientemente. La clasificación muestra el nombre, los puntos y los problemas resueltos de los 50 primeros. Tu nombre aparece en ambos solo mientras «Mostrar mi nombre en las listas de problemas» esté activado en Ajustes (lo está hasta que lo desactives); si está desactivado, cuentas sin tu nombre y solo tú ves tu puesto. Los nombres de quienes se rindieron nunca se muestran. Cualquiera puede denunciar un nombre mostrado, y quien gestiona Turrifex puede quitarlo.'],
+      ['p', 'Al terminar el problema del día ves cuántos jugadores lo resolvieron y cuántos al primer intento, y los nombres y tiempos de los 10 más rápidos al primer intento que muestran su nombre; solo tú ves tu propio puesto. «Mostrar mi nombre en las listas de problemas» también se aplica aquí, y un nombre mostrado puede denunciarse y eliminarse de la misma manera.'],
       ['h', 'Alojamiento'],
       ['p', 'Turrifex funciona en Cloudflare (Cloudflare, Inc.). Como proveedor de alojamiento, Cloudflare recibe cada conexión al sitio, incluida tu dirección de internet, para entregar la página y proteger el sitio contra ataques, y la trata según su propia política de privacidad.'],
       ['h', 'Eliminar tus datos'],
@@ -12078,6 +12727,7 @@ const LEGAL_TEXTS = {
         'Tus resultados de problemas y puntos de la clasificación: Ajustes, «Eliminar mis resultados de problemas». Elimina los resultados de los problemas del progreso de este navegador y tu entrada en la clasificación, y crea un nuevo código de problemas. Si ya borraste los datos de este sitio, el navegador ya no tiene el código y el servidor no puede saber qué resultados son tuyos: escribe a {email} con el nombre que usaste y más o menos cuándo, y se quitarán las entradas con ese nombre.',
         'Los datos de tu navegador: borra los datos de este sitio en los ajustes del navegador.',
         'Para todo lo demás, o si ya no puedes usar el botón (por ejemplo, en otro dispositivo): escribe a {email} e incluye el enlace de la partida.',
+        'Tus resultados de problemas del día: «Eliminar mis resultados de problemas» también los elimina, para los días del registro de problemas del día de este navegador (los últimos 400 días).',
       ]],
       ['h', 'Tus derechos'],
       ['p', 'Turrifex usa estos datos para ofrecerte el juego que pediste y protegerlo del abuso. Según dónde vivas, puedes tener derecho a acceder a tus datos personales, rectificarlos o suprimirlos, oponerte a su uso y presentar una reclamación ante una autoridad de protección de datos. Para ejercer estos derechos, escribe a {email}.'],
@@ -12340,6 +12990,8 @@ function legalValues(lang, site = SITE_CONFIG) {
     puzzle: legalDuration(RETENTION.puzzleRecordMs, lang),
     leaderboard: legalDuration(RETENTION.leaderboardEntryMs, lang),
     opened: legalDuration(RETENTION.puzzleOpenedMs, lang),
+    daily: legalDuration(RETENTION.dailyResultMs, lang),
+    dailyOpened: legalDuration(RETENTION.dailyOpenedMs, lang),
   };
 }
 
@@ -12490,9 +13142,11 @@ function adminReportItem(r) {
   head.append(when, reason);
   const gameId = String(r.gameId || '');
   if (nameReport) {
-    // milestone 14: a name in a puzzle list or on the leaderboard (the puzzle id is 10 hex digits: shown as text)
+    // milestone 14: a name in a puzzle list or on the leaderboard (the puzzle id is 10 hex digits: shown as text); the
+    // daily puzzle's lists carry the day instead
     const where = document.createElement('code');
-    where.textContent = r.kind === 'puzzle' ? t('admin.where.puzzle', { id: String(r.puzzleId) }) : t('admin.where.leaderboard');
+    where.textContent =
+      r.kind === 'puzzle' ? t('admin.where.puzzle', { id: String(r.puzzleId) }) : r.kind === 'daily' ? t('admin.where.daily', { day: String(r.puzzleId) }) : t('admin.where.leaderboard');
     head.append(where);
   } else if (GAME_PATH.test('/g/' + gameId)) {
     const link = document.createElement('a');
@@ -12582,7 +13236,7 @@ async function adminAction(action, id) {
     return;
   }
   if (action === 'remove-entry') {
-    const res = await adminFetch('/api/admin/puzzle-entries/remove', r.kind === 'puzzle' ? { kind: 'puzzle', puzzleId: r.puzzleId, entry: r.entry } : { kind: 'leaderboard', entry: r.entry });
+    const res = await adminFetch('/api/admin/puzzle-entries/remove', r.kind === 'puzzle' || r.kind === 'daily' ? { kind: r.kind, puzzleId: r.puzzleId, entry: r.entry } : { kind: 'leaderboard', entry: r.entry });
     admin.busy = false;
     if (!adminCheckAnswer(res)) return;
     for (const x of admin.reports) {
@@ -12768,6 +13422,31 @@ function puzzleSocialRenderBoard(container, board, opts) {
   if (!board.top.length && !board.me) container.appendChild(puzzleSocialEl('p', 'muted', t('lb.empty')));
   else container.appendChild(table);
   if (board.me && !board.me.shown) container.appendChild(puzzleSocialEl('p', 'small muted', t('lb.hiddenNote')));
+}
+
+/**
+ * The daily puzzle's box (after finishing it, on the site): how many solved the day's puzzle and how many on the first
+ * try, the fastest first-try solvers who show their name (name as text, time, Report), and the browser's own place.
+ * `timeText(ms)` writes a time. opts: { report(entry) -> Promise<boolean>, reported(entry) -> boolean, timeText(ms) }
+ */
+function puzzleSocialRenderDaily(container, stats, opts) {
+  container.replaceChildren();
+  if (!stats) return;
+  container.appendChild(puzzleSocialEl('p', 'pzstathead', t('dls.solvers', { n: stats.solvers }) + ' · ' + t('dls.firstTry', { n: stats.firstTry })));
+  if (stats.top && stats.top.length) {
+    container.appendChild(puzzleSocialEl('p', 'small muted', t('dls.fastest')));
+    const list = puzzleSocialEl('ol', 'dltop small');
+    for (const r of stats.top) {
+      const li = puzzleSocialEl('li', r.me ? 'me' : '');
+      li.appendChild(puzzleSocialEl('bdi', 'pname', r.name));
+      li.appendChild(puzzleSocialEl('span', 'dltime', opts.timeText(r.ms)));
+      if (r.me) li.appendChild(puzzleSocialEl('span', 'muted', ' (' + t('dls.you') + ')'));
+      else li.appendChild(puzzleSocialReportButton(() => opts.report(r.entry), opts.reported(r.entry)));
+      list.appendChild(li);
+    }
+    container.appendChild(list);
+  }
+  if (stats.me && stats.me.rank) container.appendChild(puzzleSocialEl('p', 'small', t('dls.rank', { rank: stats.me.rank })));
 }
 
 // The visible part of the screen, for windows and bottom sheets that hold a text field (tester feedback, December
@@ -13479,15 +14158,16 @@ function screenKind() {
 function entryKind(st) {
   if (st && st.s) return st.s;
   if (GAME_PATH.test(location.pathname) && onlineAvailable()) return 'game';
-  if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles') return 'puzzle';
+  if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles' || dailyAddress()) return 'puzzle';
   return 'home';
 }
 
 /** The address of the front page and of local games: this page without a game path or a #puzzle part. */
-const navBase = () => (GAME_PATH.test(location.pathname) ? '/' : location.pathname + location.search);
+const navBase = () => (GAME_PATH.test(location.pathname) || DAILY_PATH.test(location.pathname) ? '/' : location.pathname + location.search);
 
 function navUrl() {
   const k = screenKind();
+  if (k === 'puzzle' && puzzleView.daily) return onlineAvailable() ? '/daily' : `${navBase()}${DAILY_HASH}`;
   if (k === 'puzzle') return `${navBase()}#puzzle/${session.puzzle.id}`;
   if (k === 'game') return `/g/${online ? online.id : replayView.id}`;
   return navBase();
@@ -13601,8 +14281,11 @@ function onPopState() {
   } else if (kind === 'puzzle') {
     const m = PUZZLE_HASH.exec(location.hash);
     const from = analysisView && analysisView.prev && analysisView.prev.kind === 'puzzle' ? analysisView.prev : null;
-    if (from && (!m || m[1] === from.session.puzzle.id)) analysisBackToPuzzle(); // Back from "Analyze this position"
-    else if (!puzzleView || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
+    const daily = dailyAddress();
+    if (from && (daily ? from.view.daily : !m || m[1] === from.session.puzzle.id)) analysisBackToPuzzle(); // Back from "Analyze this position"
+    else if (daily) {
+      if (!puzzleView || !puzzleView.daily) openDaily();
+    } else if (!puzzleView || puzzleView.daily || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
   } else if (kind === 'local' && analysisView && analysisView.prev && analysisView.prev.kind === 'local') {
     analysisBackToGame(); // Back from the analysis board to the finished local or computer game it came from
   } else if (kind === 'local' || kind === 'analysis') {
@@ -15553,8 +16236,11 @@ function puzzlesKnown() {
   return puzzleList;
 }
 
-/** Opens the puzzle screen: puzzle `id` if given (and known), else the next one of the chosen band. */
-async function openPuzzles(id = null) {
+/**
+ * Opens the puzzle screen: puzzle `id` if given (and known), else the next one of the chosen band. daily: {day, number,
+ * id} opens it as the daily puzzle (a missing puzzle then gets the fallback pick among the known ones).
+ */
+async function openPuzzles(id = null, { daily = null } = {}) {
   const band = puzzleProgressGet().band;
   const unknownId = id && !puzzlesKnown().some((p) => p.id === id);
   if (unknownId || !puzzlesKnown().some((p) => p.band === band)) {
@@ -15572,9 +16258,14 @@ async function openPuzzles(id = null) {
   }
   let p = id ? list.find((x) => x.id === id) : null;
   let note = '';
+  if (daily && !p) {
+    const alt = dailyFallbackId(daily.day, list);
+    p = list.find((x) => x.id === alt);
+    daily = { ...daily, id: alt };
+  }
   if (id && !p) note = t('pz.notFound');
   if (!p) p = puzzlePick(puzzleProgressGet().band, null);
-  startPuzzle(p, note);
+  startPuzzle(p, note, { daily });
 }
 
 /** The next puzzle of a band after `current` (easiest first), skipping solved ones while there are unsolved ones. */
@@ -15595,8 +16286,9 @@ function puzzlePick(band, current) {
  * Opens puzzle p. intro: play the opening animation (not for Try again). The "puzzle opened" time the server keeps for
  * the leaderboard is sent when the player can move, so after the animation.
  */
-function startPuzzle(p, note = '', { intro = true } = {}) {
+function startPuzzle(p, note = '', { intro = true, daily = null } = {}) {
   const review = puzzleReviewMode();
+  dailyWatchFlush(); // the daily puzzle's time so far, if it was on screen
   leaveOnline();
   clearTimeout(puzzleView && puzzleView.timer);
   cancelRefute();
@@ -15604,12 +16296,13 @@ function startPuzzle(p, note = '', { intro = true } = {}) {
   // card: the result card's state once the puzzle is over: 'auto' (shown once, when it ends), 'closed' (View board: the
   // compact result bar under the board instead, also while stepping through the moves), 'open' (reopened from the bar)
   // line: the lasting status line in the puzzle panel: null, 'ok' (right so far) or 'bad' (after a wrong move)
-  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto', line: null };
+  // daily: {day, number, id} when this is the daily puzzle (PUZZLES.md, "Daily puzzle"), else null
+  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto', line: null, daily, dailyStats: null, dailyNote: null };
   const animate = intro && !reducedMotion() && session.startIntro(); // before subscribe: no render yet
   if (animate) puzzleView.timer = setTimeout(puzzleIntroMove, PUZZLE_INTRO_WAIT_MS);
   else puzzleResultOpened(p);
   const pr = puzzleProgressGet();
-  if (pr.band !== p.band) {
+  if (pr.band !== p.band && !daily) {
     pr.band = p.band;
     puzzleProgressSave();
   }
@@ -15653,6 +16346,7 @@ const puzzleIntroPlaying = () => Boolean(puzzleView && session instanceof Puzzle
 /** Leaves the puzzle screen (another game was opened); the address loses its #puzzle part. */
 function leavePuzzles() {
   if (!puzzleView) return;
+  dailyWatchFlush();
   clearTimeout(puzzleView.timer);
   cancelRefute();
   puzzleView = null;
@@ -15666,6 +16360,7 @@ function puzzleAfterMove(res) {
   if (!res.right) {
     pr.attempts[id] = (pr.attempts[id] || 0) + 1;
     puzzleProgressSave();
+    dailyChange(dailySpoil); // the daily puzzle: no longer on the first try
     setNotice('');
     puzzleView.line = 'bad';
     render(); // the session drew the move before this was known
@@ -15778,6 +16473,13 @@ function puzzleRetryMove() {
 
 function puzzleSolved() {
   const pr = puzzleProgressGet();
+  if (puzzleView.daily && !session.revealed) {
+    dailyChange((dp, day) => {
+      dailySolved(dp, day, { firstTry: session.firstTry });
+      dailyKeepBest(dp, dailyClock.today());
+    });
+    dailyResultSend(session, puzzleView.daily);
+  }
   if (!session.revealed) {
     pr.solved[session.puzzle.id] = true;
     recordPuzzleHints(pr, session.puzzle.id, session.hintSteps);
@@ -15791,7 +16493,7 @@ function puzzleSolved() {
 
 function puzzleNext() {
   const cur = session.puzzle;
-  startPuzzle(puzzlePick(puzzleProgressGet().band, cur));
+  startPuzzle(puzzlePick(puzzleProgressGet().band, cur)); // from the daily puzzle: the normal puzzles of the chosen band
 }
 
 async function puzzleSetBand(band) {
@@ -15815,7 +16517,11 @@ function puzzleShowSolution() {
   clearTimeout(puzzleView.timer);
   cancelRefute();
   puzzleView.line = null;
-  if (s.phase !== 'solved' && s.phase !== 'shown') puzzleResultSend(s, 'gaveUp'); // the moves before the solution is shown
+  if (s.phase !== 'solved' && s.phase !== 'shown') {
+    puzzleResultSend(s, 'gaveUp'); // the moves before the solution is shown
+    dailyChange(dailyShown); // the daily puzzle stays unsolved today
+    if (puzzleView.daily) dailyStatsLoad(puzzleView.daily.day);
+  }
   recordPuzzleHints(puzzleProgressGet(), s.puzzle.id, PUZZLE_HINT_STEPS.solution);
   puzzleProgressSave();
   const step = () => {
@@ -15837,13 +16543,14 @@ function puzzleHint() {
   if (!h) return;
   if (puzzleView.line === 'bad' && session.phase === 'play') puzzleView.line = session.rightMoves > 0 ? 'ok' : null; // back before the wrong move
   puzzleRecordHints();
+  if (session.hintLevel >= 2) dailyChange(dailySpoil); // the second hint: not on the first try
   if (h.goal) return;
   if (h.place) setNotice(t('pz.hintPlace'), true);
   else setNotice(t('pz.hintTower', { sq: h.from }), true);
 }
 
 function puzzleRetry() {
-  startPuzzle(session.puzzle, '', { intro: false }); // "Try again" after solving: no opening animation either
+  startPuzzle(session.puzzle, '', { intro: false, daily: puzzleView.daily }); // "Try again" after solving: no opening animation either
 }
 
 function puzzleResetProgress() {
@@ -15906,11 +16613,20 @@ function renderPuzzlePanel() {
   // the player's own row of disks in hand matches. The side is not a hint: the status line says whose turn it is anyway.
   const you = `<p class="pzyou ${p.side}"><span class="disc"></span><b>${t('pz.youPlay.' + p.side)}</b></p>` + puzzleLineHtml();
   top.className = `pside puzzlepanel side-${p.side} ${session.intro === 'before' ? session.state.turn : p.side}`;
+  const daily = puzzleView.daily;
+  // the daily puzzle: its label instead of the difficulty choice and the progress; else the way to it
+  const dailyRow = daily
+    ? `<div class="pzdaily"><span class="dltag">${t('dl.tag', { num: daily.number })}</span><span class="muted small" id="pz-dlstate">${escapeAttr(dailyStateText(daily.day))}</span>` +
+      `<button type="button" class="linkbtn" data-pz="all">${t('dl.allPuzzles')}</button></div>`
+    : `<div class="pzdailyrow"><button type="button" data-pz="daily">${t('dl.open', { num: dailyToday().number })}</button>` +
+      `<span class="muted small">${escapeAttr(dailyStateText(dailyToday().day))}</span></div>`;
   top.innerHTML =
-    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you +
-    `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>` +
-    `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>` +
-    (puzzleView.resetAsk
+    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you + dailyRow +
+    (daily ? '' : `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>`) +
+    (daily ? '<div class="pzprog muted small">' : `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>`) +
+    (daily
+      ? ''
+      : puzzleView.resetAsk
       ? `<span class="ask">${t('pz.resetAsk')}</span><button type="button" class="linkbtn" data-pz="reset-yes">${t('btn.resetProgress')}</button>` +
         `<button type="button" class="linkbtn quiet" data-pz="reset-no">${t('btn.cancel')}</button>`
       : `<button type="button" class="linkbtn quiet" data-pz="reset">${t('btn.resetProgress')}</button>`) +
@@ -15924,8 +16640,10 @@ function renderPuzzlePanel() {
     .join('');
   if (!puzzleView.review) {
     bottom.className = `pside pzhands side-${p.side}`;
-    bottom.innerHTML = you + hands + '<div class="pzstats" id="pzstats" aria-live="polite"></div>';
-    renderPuzzleStats();
+    // the daily puzzle: the day's solvers and fastest times instead of the puzzle's own list
+    bottom.innerHTML = you + hands + (daily ? '<div class="pzstats dlstats" id="dlstats" aria-live="polite"></div>' : '<div class="pzstats" id="pzstats" aria-live="polite"></div>');
+    if (daily) renderDailyStats();
+    else renderPuzzleStats();
     return;
   }
   const bad = Boolean(pr.bad[p.id]);
@@ -15971,6 +16689,8 @@ function renderPuzzleActions() {
   // one button for both hint steps: "Hint" (the goal), then "Second hint" (the tower to move; after a wrong move it
   // first goes back to the position before it)
   const second = s.hintLevel >= 1;
+  // the daily puzzle has unlimited attempts and no Skip (All puzzles in the panel leaves it)
+  const skip = puzzleView.daily ? '' : `<button type="button" data-pz="skip">${t('btn.skip')}</button>`;
   const hintOn = second ? s.hintLevel < 2 && (s.phase === 'play' || s.phase === 'refuted') : playing;
   // once the puzzle is over (solved, or its solution shown) the Hint button gives way to "Analyze this position"
   el.innerHTML =
@@ -15979,13 +16699,13 @@ function renderPuzzleActions() {
       : `<button type="button" data-pz="hint"${hintOn ? '' : ' disabled'}>${t(second ? 'btn.hint2' : 'btn.hint')}</button>`) +
     `<button type="button" data-pz="solution"${playing ? '' : ' disabled'}>${t('btn.solution')}</button>` +
     (s.solved || s.phase === 'shown'
-      ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>`
+      ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t(puzzleView.daily ? 'dl.more' : 'btn.next')}</button>`
       : s.phase === 'refuted'
         ? (puzzleCanRetryMove(s)
             ? `<button type="button" class="primary" data-pz="retrymove">${t('btn.retryMove')}</button><button type="button" data-pz="again">${t('btn.restartPuzzle')}</button>`
             : `<button type="button" class="primary" data-pz="again">${t('btn.retry')}</button>`) +
-          `<button type="button" data-pz="skip">${t('btn.skip')}</button>`
-        : `<button type="button" data-pz="skip">${t('btn.skip')}</button>`);
+          skip
+        : skip);
 }
 
 function renderPuzzleStatus() {
@@ -16027,17 +16747,32 @@ function renderPuzzleBanner() {
   el.hidden = !card;
   bar.hidden = !over || card;
   if (!over) return;
-  const title = s.solved ? t('pz.solved') : t('pz.shown');
-  const sub = s.solved ? t(s.firstTry ? 'pz.solvedFirst' : 'pz.solvedSub') : t('pz.shownSub');
+  const daily = puzzleView.daily;
+  let title = s.solved ? t('pz.solved') : t('pz.shown');
+  let sub = s.solved ? t(s.firstTry ? 'pz.solvedFirst' : 'pz.solvedSub') : t('pz.shownSub');
+  if (daily) {
+    // the daily puzzle: the day's record (its first finish), whatever this replay did
+    const r = dailyProgressGet().days[daily.day];
+    if (r && r.solved) {
+      title = t('dl.solvedTitle', { num: daily.number });
+      sub = t(r.firstTry ? 'dl.sub.first' : 'dl.sub.solved', { time: dailyTimeText(r.ms || 0) }) + ' ' + t('dl.streak', { n: dailyStreak(dailyProgressGet(), daily.day).current });
+    } else if (r && r.shown) {
+      title = s.solved ? t('pz.solved') : t('pz.shown');
+      sub = t(s.solved ? 'dl.sub.after' : 'dl.sub.shown');
+    }
+  }
+  const nextLabel = t(daily ? 'dl.more' : 'btn.next');
+  // the daily puzzle, solved (its record, not this replay): "Share result", a spoiler-free line
+  const share = daily && dailyShareGet() ? `<button type="button" data-pz="share">${t('dl.share')}</button>` : '';
   const tone = s.solved ? s.puzzle.side : 'draw';
   const analyze = canAnalyze() ? `<button type="button" data-pz="analyze">${t('an.puzzle')}</button>` : '';
   const board = onlineAvailable() ? `<button type="button" data-pz="leaderboard">${t('btn.leaderboard')}</button>` : '';
   if (card) {
     el.innerHTML =
       `<div class="bcard ${tone}"><h2>${title}</h2><p>${sub}</p>` +
-      `<div class="brow"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
+      `<div class="brow"><button type="button" class="primary" data-pz="next">${nextLabel}</button>` +
       `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" data-pz="view">${t('btn.view')}</button></div>` +
-      (analyze ? `<div class="brow">${analyze}</div>` : '') +
+      (analyze || share ? `<div class="brow">${share}${analyze}</div>` : '') +
       (board ? `<p class="small"><button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button></p>` : '') +
       `</div>`;
     bar.innerHTML = '';
@@ -16047,9 +16782,9 @@ function renderPuzzleBanner() {
   bar.className = `resultbar ${tone}`;
   bar.innerHTML =
     `<p class="rbtext"><span class="chip ${s.solved ? s.puzzle.side : 'none'}"></span><strong>${title}</strong>` +
-    (s.solved && s.firstTry ? `<span class="rbsub">${t('pz.solvedFirst')}</span>` : '') + `</p>` +
-    `<div class="rbbtns"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
-    `<button type="button" data-pz="retry">${t('btn.retry')}</button>${analyze}${board}` +
+    (daily ? `<span class="rbsub">${sub}</span>` : s.solved && s.firstTry ? `<span class="rbsub">${t('pz.solvedFirst')}</span>` : '') + `</p>` +
+    `<div class="rbbtns"><button type="button" class="primary" data-pz="next">${nextLabel}</button>` +
+    `<button type="button" data-pz="retry">${t('btn.retry')}</button>${share}${analyze}${board}` +
     `<button type="button" data-pz="card">${t('pz.showResult')}</button></div>`;
 }
 
@@ -16072,6 +16807,9 @@ function onPuzzleClick(b) {
   else if (what === 'bad') puzzleToggleBad();
   else if (what === 'export') puzzleExportMarks();
   else if (what === 'leaderboard') openLeaderboard();
+  else if (what === 'share') dailyShare();
+  else if (what === 'daily') openDaily();
+  else if (what === 'all') startPuzzle(puzzlePick(puzzleProgressGet().band, null));
   else if (what === 'analyze') analyzeCurrent();
   else if (what === 'view' || what === 'card') {
     puzzleView.card = what === 'view' ? 'closed' : 'open';
@@ -16080,6 +16818,285 @@ function onPuzzleClick(b) {
     const next = document.querySelector(what === 'view' ? '#resultbar [data-pz="card"]' : '#banner [data-pz="view"]');
     if (next && document.activeElement && document.activeElement.closest('#banner, #resultbar') === null) next.focus({ preventScroll: true });
   }
+}
+
+// ------------------------------------------------------------------------------------------------
+// The daily puzzle (PUZZLES.md, "Daily puzzle"): one puzzle per UTC day, the same for everybody, on the normal puzzle
+// screen with a "Daily" label. On the site the day and its puzzle come from GET /api/daily (the server's clock: a
+// phone with a wrong clock still gets the right puzzle); the offline file uses the device clock and the embedded
+// schedule (DAILY_SCHEDULE_DAYS). The record of each day (time spent, solved, first try, solution shown) stays in this
+// browser under DAILY_STORAGE_KEY (src/daily.js dailyProgress).
+// The solving time: a stopwatch on the monotonic clock (performance.now) runs while the daily puzzle is on screen and
+// the player may move (from the end of the opening animation) and the tab is visible; it stops when the tab is hidden,
+// another screen opens, or the puzzle is solved or its solution shown. The time of all visits that day adds up (a
+// reload or Try again does not start it from zero); the time shown is the total when it was first solved.
+// ------------------------------------------------------------------------------------------------
+
+const DAILY_PATH = /^\/daily\/?$/;
+const DAILY_HASH = '#daily';
+const dailyMono = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+const dailyClock = new DailyClock({ wall: () => Date.now(), mono: dailyMono });
+const dailyWatch = new DailyStopwatch(dailyMono);
+let dailyWatchDay = null; // the day the stopwatch runs for
+let dailyServer = null; // {day, number, id}: the last answer of /api/daily
+let dailySyncing = null;
+let dailyProgressState = null;
+let dailyCardDay = null; // the day the front page card shows
+
+/** The address asks for the daily puzzle: /daily on the site, #daily (also offline). */
+const dailyAddress = () => typeof location !== 'undefined' && (DAILY_PATH.test(location.pathname) || location.hash === DAILY_HASH);
+
+function dailyProgressGet() {
+  if (dailyProgressState) return dailyProgressState;
+  let raw = null;
+  try {
+    const st = browserStorage();
+    raw = st ? JSON.parse(st.getItem(DAILY_STORAGE_KEY) || 'null') : null;
+  } catch (e) {
+    raw = null;
+  }
+  dailyProgressState = dailyProgress(raw);
+  return dailyProgressState;
+}
+
+function dailyProgressSave() {
+  try {
+    const st = browserStorage();
+    if (st) st.setItem(DAILY_STORAGE_KEY, JSON.stringify(dailyProgressState));
+  } catch (e) {
+    // storage full or blocked: the record lives on in this page
+  }
+}
+
+/** Asks the server for the day and its puzzle (on the site only). Resolves to true when it answered. */
+function dailySync() {
+  if (!onlineAvailable()) return Promise.resolve(false);
+  if (dailySyncing) return dailySyncing;
+  const sent = dailyMono();
+  dailySyncing = fetch('/api/daily', { cache: 'no-store', headers: { Accept: 'application/json' } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (!d || !dailyIsDay(d.day) || typeof d.id !== 'string' || !dailyClock.sync(d.now, sent, dailyMono())) return false;
+      dailyServer = { day: d.day, number: d.number, id: d.id };
+      renderDailyCard();
+      return true;
+    })
+    .catch(() => false)
+    .finally(() => {
+      dailySyncing = null;
+    });
+  return dailySyncing;
+}
+
+/** Today's daily puzzle: {day, number, id}, from the server's answer, else from the clock and the embedded schedule. */
+function dailyToday() {
+  const day = dailyClock.today();
+  if (dailyServer && dailyServer.day === day) return dailyServer;
+  const known = puzzlesKnown();
+  const sched = typeof DAILY_SCHEDULE_DAYS !== 'undefined' && DAILY_SCHEDULE_DAYS ? DAILY_SCHEDULE_DAYS : null;
+  const scheduled = sched && Object.prototype.hasOwnProperty.call(sched, day) ? sched[day] : null;
+  // on the site every puzzle can be loaded; the offline file has only the embedded ones
+  const usable = scheduled && (onlineAvailable() || known.some((p) => p.id === scheduled));
+  return { day, number: dailyNumber(day), id: usable ? scheduled : dailyFallbackId(day, known) };
+}
+
+/** The front page card, the Puzzles screen and #daily or /daily: opens today's puzzle as the daily puzzle. */
+async function openDaily() {
+  if (onlineAvailable() && !(dailyServer && dailyServer.day === dailyClock.today())) {
+    if (homeView) setNotice(t('pz.loading'), true);
+    await Promise.race([dailySync(), new Promise((r) => setTimeout(r, 3000))]); // never wait long for the server
+  }
+  const d = dailyToday();
+  await openPuzzles(d.id, { daily: d });
+}
+
+/** The daily puzzle is on screen and its day is `day`: the stopwatch may run (input allowed, tab visible, not finished). */
+function dailyWatchWanted() {
+  const v = puzzleView;
+  if (!v || !v.daily || !(session instanceof PuzzleSession) || session.intro !== null || puzzleOver(session)) return false;
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false;
+  return !dailyFinished(dailyProgressGet().days[v.daily.day]);
+}
+
+/** The daily puzzle is shown and the player may move: the stopwatch starts. */
+function dailyViewStart() {
+  if (!dailyWatchWanted()) return;
+  dailyRecord(dailyProgressGet(), puzzleView.daily.day);
+  dailyProgressSave();
+  dailyWatchDay = puzzleView.daily.day;
+  dailyWatch.start();
+  dailyResultOpened(puzzleView.daily.day);
+  const el = byId('pz-dlstate');
+  if (el) el.textContent = dailyStateText(puzzleView.daily.day);
+}
+
+/** Stops the stopwatch and adds its time to the day it ran for. */
+function dailyWatchFlush() {
+  const ms = dailyWatch.stop();
+  if (dailyWatchDay && ms > 0) {
+    dailyAddTime(dailyProgressGet(), dailyWatchDay, ms);
+    dailyProgressSave();
+  }
+  dailyWatchDay = null;
+}
+
+/** A change to the record of the daily puzzle on screen: fn(progress, day). The stopwatch's time is added first. */
+function dailyChange(fn) {
+  if (!puzzleView || !puzzleView.daily) return;
+  dailyWatchFlush();
+  fn(dailyProgressGet(), puzzleView.daily.day);
+  dailyProgressSave();
+  if (dailyWatchWanted()) dailyViewStart();
+  renderDailyCard();
+}
+
+/** The tab was hidden or shown again: the stopwatch stops or goes on; the day is asked for again. */
+function dailyVisibility() {
+  if (document.visibilityState === 'hidden') dailyWatchFlush();
+  else {
+    if (dailyWatchWanted()) dailyViewStart();
+    if (homeView || (puzzleView && puzzleView.daily)) dailySync();
+  }
+}
+
+/** The state of a day's record in words: "Not started yet", "Solved on the first try in 0:42", ... */
+function dailyStateText(day) {
+  const pr = dailyProgressGet();
+  const st = dailyStatus(pr, day);
+  const r = pr.days[day];
+  if (st === 'first' || st === 'solved') return t('dl.state.' + st, { time: dailyTimeText(r.ms || 0) });
+  return t('dl.state.' + st);
+}
+
+const dailyOpenedSent = new Set(); // days whose "opened" this page has sent
+
+/** "Opened" for the day's puzzle (on the site): the server keeps the first time, to check the solving time. */
+function dailyResultOpened(day) {
+  if (!onlineAvailable() || dailyOpenedSent.has(day) || dailyFinished(dailyProgressGet().days[day])) return;
+  dailyOpenedSent.add(day);
+  puzzleSocialPost('/api/daily/open', { token: puzzleToken(), day });
+}
+
+/**
+ * Sends the day's solve (on the site; once: the server keeps one per browser and day) with the moves, the first-try
+ * judgement and the time of the day's record; the answer's stats are shown. A solve the server already has, or
+ * refuses, only loads the stats.
+ */
+/** The share text of the open daily puzzle, or null when its day is not solved. */
+function dailyShareGet() {
+  const daily = puzzleView && puzzleView.daily;
+  if (!daily) return null;
+  const pr = dailyProgressGet();
+  return dailyShareText(t, {
+    number: daily.number,
+    record: pr.days[daily.day],
+    streak: dailyStreak(pr, daily.day).current,
+    // the address that opens the daily puzzle (and shows the link preview); the offline file has none to share
+    url: /^https?:$/.test(location.protocol) ? `${location.origin}/daily` : '',
+  });
+}
+
+/**
+ * "Share result": on phones and tablets the system share menu (Web Share API) where the browser offers it, else (and on
+ * desktops) the clipboard. The link is part of the text, so apps that drop a separate url field still show it.
+ */
+async function dailyShare() {
+  const text = dailyShareGet();
+  if (!text) return;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try {
+      await navigator.share({ text });
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // closed the share menu
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    setNotice(t('dl.shareCopied'), true);
+  } catch (e) {
+    setNotice(t('dl.shareFailed'));
+  }
+}
+
+async function dailyResultSend(s, daily) {
+  if (!onlineAvailable()) return;
+  const pr = dailyProgressGet();
+  const r = pr.days[daily.day];
+  if (!r || !r.solved || r.sent) return dailyStatsLoad(daily.day);
+  const body = { token: puzzleToken(), day: daily.day, moves: s.play.played.slice(), firstTry: r.firstTry, ms: r.ms || 0, name: myName(), show: settings.puzzleNames };
+  const res = await puzzleSocialPost('/api/daily/result', body);
+  if (res.status === 200 || (res.data && res.data.error === 'ALREADY_SUBMITTED')) {
+    r.sent = true;
+    dailyProgressSave();
+  }
+  if (res.status === 200 && res.data && res.data.stats) dailyStatsShow(daily.day, res.data.stats);
+  else {
+    if (res.data && res.data.error === 'TOO_FAST' && puzzleView && puzzleView.daily) puzzleView.dailyNote = 'dls.notCounted';
+    dailyStatsLoad(daily.day);
+  }
+}
+
+/** Loads the day's numbers and fastest list (on the site, once the daily puzzle is finished on the board). */
+async function dailyStatsLoad(day) {
+  if (!onlineAvailable()) return;
+  const req = { day };
+  const pr = puzzleProgressGet();
+  if (pr.token) req.token = pr.token;
+  const res = await puzzleSocialPost('/api/daily/stats', req);
+  if (res.status === 200 && res.data && res.data.stats) dailyStatsShow(day, res.data.stats);
+}
+
+function dailyStatsShow(day, stats) {
+  if (!puzzleView || !puzzleView.daily || puzzleView.daily.day !== day) return;
+  puzzleView.dailyStats = stats;
+  renderDailyStats();
+}
+
+/** Fills the daily box under the board, only once the daily puzzle is finished on the board (no spoilers). */
+function renderDailyStats() {
+  const el = byId('dlstats');
+  if (!el || !puzzleView || !puzzleView.daily) return;
+  const s = session;
+  const finished = s instanceof PuzzleSession && (s.solved || s.phase === 'shown');
+  const day = puzzleView.daily.day;
+  puzzleSocialRenderDaily(el, finished ? puzzleView.dailyStats || null : null, {
+    report: (entry) => dailyReportName(day, entry),
+    reported: (entry) => puzzleReportedEntries.has(`daily:${day}:${entry}`),
+    timeText: dailyTimeText,
+  });
+  if (finished && puzzleView.dailyNote) {
+    const note = document.createElement('p');
+    note.className = 'small muted';
+    note.textContent = t(puzzleView.dailyNote);
+    el.appendChild(note);
+  }
+}
+
+/** Reports a name in a day's list. Resolves to true when it is (or already was) sent. */
+async function dailyReportName(day, entry) {
+  const res = await puzzleSocialPost('/api/daily/report', { token: puzzleToken(), day, entry });
+  const ok = res.status === 200 || (res.data && res.data.error === 'ALREADY_REPORTED');
+  if (ok) puzzleReportedEntries.add(`daily:${day}:${entry}`);
+  return ok;
+}
+
+/** The days this browser may have a daily result for on the server. */
+const dailyDaysOfProgress = () => Object.keys(dailyProgressGet().days);
+
+/** Fills the front page card: number, state, countdown. Runs every second while the front page is shown. */
+function renderDailyCard() {
+  const box = byId('dailybox');
+  if (!box || !homeView) return;
+  const d = dailyToday();
+  if (dailyCardDay && dailyCardDay !== d.day && onlineAvailable()) dailySync(); // midnight UTC passed: ask again
+  dailyCardDay = d.day;
+  const st = dailyStatus(dailyProgressGet(), d.day);
+  box.classList.toggle('done', st === 'first' || st === 'solved');
+  byId('dl-num').textContent = '#' + d.number;
+  byId('dl-state').textContent = dailyStateText(d.day);
+  byId('dl-streak').textContent = t('dl.streak', { n: dailyStreak(dailyProgressGet(), d.day).current });
+  byId('dl-next').textContent = t('dl.next', { time: dailyCountdownText(dailyClock.msLeft()) });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -16106,6 +17123,7 @@ function puzzleToken() {
 
 /** "Puzzle opened": lets the server measure the time to the result. Nothing is shown from it. */
 function puzzleResultOpened(p) {
+  dailyViewStart();
   if (!onlineAvailable()) return;
   puzzleSocialPost(`/api/puzzles/${p.id}/open`, { token: puzzleToken() });
 }
@@ -16196,6 +17214,7 @@ function setPuzzleNames(on) {
   const pr = puzzleProgressGet();
   if (!onlineAvailable() || !pr.token) return;
   puzzleSocialPost('/api/puzzles/visibility', { token: pr.token, ids: puzzleIdsOfProgress(), show: on, name: settings.name || null });
+  puzzleSocialPost('/api/daily/visibility', { token: pr.token, days: dailyDaysOfProgress(), show: on, name: settings.name || null });
 }
 
 /**
@@ -16212,13 +17231,16 @@ async function deletePuzzleResults() {
   }
   msg.textContent = '';
   const res = await puzzleSocialPost('/api/puzzles/delete', { token: pr.token, ids: puzzleIdsOfProgress() });
-  if (res.status !== 200) {
+  const daily = await puzzleSocialPost('/api/daily/delete', { token: pr.token, days: dailyDaysOfProgress() });
+  if (res.status !== 200 || daily.status !== 200) {
     msg.textContent = t('set.deleteFailed');
     return;
   }
   pr.token = null;
   pr.sent = {};
   puzzleProgressSave();
+  for (const r of Object.values(dailyProgressGet().days)) r.sent = false;
+  dailyProgressSave();
   if (puzzleView) puzzleView.stats = null;
   msg.textContent = t('set.deleted');
   if (session) render();
@@ -16282,7 +17304,8 @@ function showOnlineButtons() {
 }
 
 function onHomeBox(id) {
-  if (id === 'puzzles') openPuzzles();
+  if (id === 'daily') openDaily();
+  else if (id === 'puzzles') openPuzzles();
   else openNewGame(id);
 }
 
@@ -16355,6 +17378,7 @@ function render() {
     byId('banner').hidden = true;
     byId('resultbar').hidden = true;
     byId('notice').textContent = noticeText;
+    renderDailyCard();
     renderTitle();
     return;
   }
@@ -17619,6 +18643,7 @@ function bindEvents() {
   byId('step-up').addEventListener('click', () => selection && setCount(selection.count + 1));
   byId('step-cancel').addEventListener('click', () => setCount(0));
   document.addEventListener('visibilitychange', () => {
+    dailyVisibility();
     analysisVisibility();
     if (session) syncWakeLock();
   });
@@ -17639,6 +18664,7 @@ function bindEvents() {
       goHome();
     });
   }
+  window.addEventListener('pagehide', dailyWatchFlush); // the daily puzzle's time so far is kept
   byId('home').addEventListener('click', (e) => {
     const b = e.target.closest('[data-home]');
     if (b) onHomeBox(b.dataset.home);
@@ -17944,12 +18970,17 @@ function boot(data) {
   showOnlineButtons();
   const m = GAME_PATH.exec(location.pathname);
   // opened through a link to something (a game or its replay, a puzzle, the admin page): no "Your name" window
-  const deepLink = Boolean((m && onlineAvailable()) || (isAdminPath(location.pathname) && onlineAvailable()) || PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles');
+  const deepLink = Boolean((m && onlineAvailable()) || (isAdminPath(location.pathname) && onlineAvailable()) || PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles' || dailyAddress());
+  setInterval(() => homeView && renderDailyCard(), 1000); // the countdown on the daily puzzle card
+  dailySync(); // the server's day (on the site)
   const restoring = Boolean(data && data.config && Array.isArray(data.moves));
   if (isAdminPath(location.pathname) && onlineAvailable()) {
     startAdmin(); // milestone 9: the admin page (the Worker serves /admin only when ADMIN_TOKEN is set)
   } else if (m && onlineAvailable()) {
     openGame(m[1]);
+  } else if (dailyAddress()) {
+    startGame(plainConfig());
+    openDaily(); // /daily (the link to share) or #daily
   } else if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles') {
     startGame(plainConfig());
     const pm = PUZZLE_HASH.exec(location.hash);

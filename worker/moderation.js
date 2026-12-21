@@ -9,7 +9,8 @@
  *   POST /api/admin/games/<id>/takedown                  -> 200 {ok: true, existed}
  *   GET  /api/admin/check                                -> 200 {ok: true}   (the admin page's sign-in test)
  *   POST /api/admin/puzzle-entries/remove  {kind, puzzleId?, entry}  -> 200 {ok: true, existed}  (milestone 14: a
- *        reported name in a puzzle list (kind 'puzzle') or on the leaderboard (kind 'leaderboard') is removed)
+ *        reported name in a puzzle list (kind 'puzzle'), on the leaderboard (kind 'leaderboard') or in a daily puzzle's
+ *        list (kind 'daily', puzzleId: the day) is removed)
  * Admin routes need `Authorization: Bearer <ADMIN_TOKEN>` (server/admin-auth.js); without a configured ADMIN_TOKEN they
  * answer 404. Request bodies are JSON (a cross-site form cannot send that content type without the browser asking).
  */
@@ -17,6 +18,7 @@ import { GAME_ID_PATTERN } from '../server/create.js';
 import { parseReportRequest, parseDeleteRequest, REPORT_LIMITS } from '../server/reports.js';
 import { adminConfigured, bearerToken, tokenMatches } from '../server/admin-auth.js';
 import { PUZZLE_RESULT_ENTRY, PUZZLE_RESULT_ID } from '../src/puzzle-results.js';
+import { dailyIsDay } from '../src/daily.js';
 
 const fail = (status, error, extra = {}) => ({ status, body: { error }, ...extra });
 
@@ -95,8 +97,10 @@ export async function adminResponse({ method, path, authorization, contentType, 
     if (method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED');
     const body = jsonBody(contentType, text, 256);
     const kind = body && body.kind;
-    const puzzleId = kind === 'puzzle' ? body.puzzleId : null;
-    if ((kind !== 'puzzle' && kind !== 'leaderboard') || !PUZZLE_RESULT_ENTRY.test(String(body.entry)) || (kind === 'puzzle' && !PUZZLE_RESULT_ID.test(String(puzzleId)))) {
+    // the daily puzzle's lists (kind 'daily') name the day in puzzleId
+    const puzzleId = kind === 'puzzle' || kind === 'daily' ? body.puzzleId : null;
+    if ((kind !== 'puzzle' && kind !== 'leaderboard' && kind !== 'daily') || !PUZZLE_RESULT_ENTRY.test(String(body.entry)) ||
+      (kind === 'puzzle' && !PUZZLE_RESULT_ID.test(String(puzzleId))) || (kind === 'daily' && !dailyIsDay(puzzleId))) {
       return fail(400, 'BAD_REQUEST');
     }
     const existed = await deps.removePuzzleEntry(kind, puzzleId, body.entry);

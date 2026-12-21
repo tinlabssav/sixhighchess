@@ -610,6 +610,42 @@ bot, clock, server and protocol did not.
   lobby, an online game with Share link, going offline and back, the wake lock, the name window's 16 px input.
   Contact sheets: `docs/mobile/contact-{en,hu,de,ru}.jpg` (`scripts/mobile-shots.cjs`).
 
+## Daily puzzle (milestone 18)
+One puzzle per UTC day for everybody (PUZZLES.md "Daily puzzle"; requests in PROTOCOL.md "Daily puzzle").
+- `src/daily.js` (pure, shared by the schedule script, the Worker and the page): UTC day strings, `dailyNumber` (from
+  `DAILY_LAUNCH_DAY`), the weekday band, `dailyFallbackId` (a hash of the date when the schedule has no usable entry),
+  `dailyInfo(now, ...)` for `GET /api/daily`; `DailyClock` (takes the server's time once, then counts on the monotonic
+  clock: a wrong or jumping device clock changes nothing); `DailyStopwatch`; the browser record (`turrifex.daily.v1`,
+  `dailyProgress` and the update functions, at most 400 days, an older streak kept as `carry`); `dailyStreak`;
+  `dailyShareText`. Time is always passed in.
+- `scripts/daily-schedule.mjs` writes `puzzles/daily.json` (append-only); `scripts/check-launch.mjs` warns below 60
+  days. build.mjs embeds the last 730 days of the schedule into the offline file (`DAILY_SCHEDULE_DAYS`).
+- `src/daily-results.js` (server side, pure): request checks, `DAILY_RESULT_LIMITS`, the minimum solve time
+  (`dailyResultMinMs`: 3 s plus 1.5 s per further player move), `dailyResultDayOpen` (today, and yesterday for 30 more
+  minutes).
+- `worker/daily-host.js`: `DailyHost`, **one Durable Object per UTC day** (`DailyDO`, named by the date, migration `v7`).
+  A new class rather than the per-puzzle `PuzzleDO`, because a day needs its own counts (a puzzle can be the daily once
+  and an ordinary puzzle on other days), no 200-record cap, its own lifetime (the whole object is deleted 400 days after
+  the day) and cheap deletion. Storage: `o:<hash>` the time the browser opened the day's puzzle (deleted 48 hours after
+  the day), `r:<hash>` the result (a random public entry id, the name at the time or none, the show flag, first try,
+  the time), `counts` (solvers, first-try solvers). The result is replayed with `puzzleResultValid` (the same check as
+  milestone 14), and refused when wrong, already sent, or faster than the minimum by the page's time or by the server's
+  own open-to-result time; the time kept is at most the server's measurement plus 5 s. `stats` returns the counts, the
+  10 fastest first-try solvers who show a name, and the asker's own place.
+- `worker/daily-routes.js` (pure HTTP side): `GET /api/daily`, `POST /api/daily/{open,result,stats,delete,visibility,
+  report}`; every POST passes the same `LeaderboardDO` gate as the puzzle requests (token hash and rate limits, no
+  address stored). Name reports go to `ReportsDO` with kind `daily`; the admin removes an entry like a puzzle entry.
+- Link previews: `worker/preview.js`. The Worker now answers `/` and `/daily` itself (`run_worker_first`) and rewrites
+  the page's Open Graph and Twitter block (absolute addresses, language from Accept-Language, the daily number). Game
+  pages and `/admin` get the page without the block, exactly as before. The picture `static/og/turrifex-1200x630.png`
+  (made by `scripts/og-image.mjs`, committed) is copied to `dist/og/` and served as a static file.
+- Page: `src/ui.js` section "Daily puzzle": the front-page card, the daily mode of the puzzle screen, the stopwatch
+  (only while the puzzle is visible and playable), sending open and result, the stats box (`puzzleSocialRenderDaily`
+  in `src/puzzle-social.js`, `textContent` only), Share result. Settings "Show my name" and "Delete my puzzle results"
+  cover the daily results too.
+- Tests: `test/daily-schedule.test.js`, `test/daily.test.js`, `test/daily-streak.test.js`, `test/daily-results.test.js`,
+  `test/daily-share.test.js`, `test/preview.test.js`; browser: `npm run test:e2e:daily`.
+
 ## Retention
 Every period is in `src/retention.js` (`RETENTION`), the one place the privacy policy should quote:
 
@@ -627,10 +663,13 @@ Every period is in `src/retention.js` (`RETENTION`), the one place the privacy p
 | A leaderboard entry and the list of puzzles that earned its points (`LeaderboardDO`) | 365 days after its last update | `leaderboardEntryMs` |
 | The time a puzzle was opened (to measure the time to the result) | at most 24 hours (used up by the result) | `puzzleOpenedMs` |
 | Puzzle request counts per token hash and per address hash | 1 hour | `puzzleRequestCountMs` |
+| A daily puzzle result: keyed hash of the puzzle token, public entry id, name at the time, show flag, first try, time (`DailyDO`, one per day), and the counts of the day | 400 days after the day | `dailyResultMs` |
+| The time the daily puzzle was opened (to check the solve time) | 48 hours after the day | `dailyOpenedMs` |
 
 Not on a timer, for completeness: the lobby's per-socket data (browser token, address hash, Play now entry) lives in the
 socket's attachment and goes when the socket closes. In the browser (not on the server), settings and seat tokens
-and puzzle progress (`turrifex.puzzles.v1`, with the puzzle token since milestone 14) stay in localStorage until the person clears them; the admin token stays in sessionStorage until its tab closes.
+and puzzle progress (`turrifex.puzzles.v1`, with the puzzle token since milestone 14) and the daily record and streak
+(`turrifex.daily.v1`, at most 400 days) stay in localStorage until the person clears them; the admin token stays in sessionStorage until its tab closes.
 No addresses are stored with games, reports or puzzle results. The anonymous per-puzzle totals (how many solved, solved
 without hints, gave up) are kept when records are evicted or expire; a player's own delete takes their result out of
 them. Logs hold only our own error lines (see milestone 9), never tokens,

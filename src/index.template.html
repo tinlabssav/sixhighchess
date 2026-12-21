@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Turrifex</title>
 <meta name="description" content="Turrifex is a two-player strategy game based on Six MaKING by József Dorsonczky: stack red and white disks into towers that move like chess pieces, and be first to build a six-disk King. Play on one screen, against the computer, or online.">
+<!--__PREVIEW__-->
 <script>
 // The IBM Plex fonts are our own files (/fonts/); the offline copy of this page uses system fonts instead.
 if (location.protocol === 'https:' || location.protocol === 'http:') {
@@ -75,6 +76,8 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
 
     <aside class="rightcol">
       <nav id="home" class="homepanel" data-i18n-aria="home.label">
+        <!-- the daily puzzle (PUZZLES.md, "Daily puzzle"): number, state, streak and the countdown, filled in by ui.js -->
+        <button type="button" class="homebox dailybox" data-home="daily" id="dailybox"><span class="dlhead"><b data-i18n="dl.title">Daily puzzle</b><span class="dlnum" id="dl-num"></span></span><small class="dlstate" id="dl-state"></small><small class="dlmeta"><span id="dl-streak" class="dlstreak"></span><span id="dl-next" class="dlnext"></span></small></button>
         <button type="button" class="homebox" data-home="classic"><b data-i18n="home.classic">Play Classic</b><small data-i18n="home.classic.sub"></small></button>
         <button type="button" class="homebox" data-home="marathon"><b data-i18n="home.marathon">Play Marathon</b><small data-i18n="home.marathon.sub"></small></button>
         <button type="button" class="homebox" data-home="puzzles"><b data-i18n="btn.puzzles">Puzzles</b><small data-i18n="home.puzzles.sub"></small></button>
