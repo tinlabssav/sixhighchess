@@ -16,8 +16,8 @@ const fixture = new Map(FIXTURE.puzzles.map((p) => [p.id, p]));
 const FILE = JSON.parse(fs.readFileSync(new URL('../puzzles/classic.json', import.meta.url), 'utf8'));
 const BLOCK = JSON.parse(fs.readFileSync(new URL('../puzzles/blocklist.json', import.meta.url), 'utf8'));
 
-test('the constants: cap 65 %, the estimate at the depth the curve was fitted at, the hold search deeper than the horizon', () => {
-  assert.equal(WIN_CAP_DEFEND, 0.65);
+test('the constants: cap 60 %, the estimate at the depth the curve was fitted at, the hold search deeper than the horizon', () => {
+  assert.equal(WIN_CAP_DEFEND, 0.6);
   assert.equal(DEFEND_EVAL_DEPTH, ANALYSIS_REVIEW.depth);
   assert.ok(DEFEND_HOLD_DEPTH >= 8, 'depth 8 plies: at least the puzzles\' own horizon of 4 opponent moves, more with extensions');
 });

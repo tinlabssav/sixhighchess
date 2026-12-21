@@ -21,8 +21,8 @@ import { AnalysisSearch, analysisWinChance, analysisKingDistance } from '../src/
 import { ANALYSIS_REVIEW } from '../src/analysis-review-constants.js';
 import { MATE_NEAR } from '../src/bot.js';
 
-/** Rule C: the most the opponent's estimated winning chance may be after the saving line (0.65 = 65 %). */
-export const WIN_CAP_DEFEND = 0.65;
+/** Rule C: the most the opponent's estimated winning chance may be after the saving line (0.6 = 60 %; was 65 % until 21 December 2026). */
+export const WIN_CAP_DEFEND = 0.6;
 /** Rule C: the search depth of the estimate: the depth the win-probability curve was fitted at (ANALYSIS.md). */
 export const DEFEND_EVAL_DEPTH = ANALYSIS_REVIEW.depth;
 /** Rule B: the search depth (plies) at which the search must find no King for the opponent. */
