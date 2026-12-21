@@ -16,7 +16,7 @@ const DIST = path.join(__dirname, '..', 'dist');
 const ENGINES = (process.env.ENGINES || 'chromium').split(',');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.png': 'image/png' };
 const readPuzzles = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'puzzles', f), 'utf8')).puzzles;
-const WARMUPS = readPuzzles('warmup.json'); // the first 3 puzzles of every run (src/warmup.js WARMUP_COUNT)
+const WARMUPS = readPuzzles('beginner.json'); // the Beginner band: the first 3 puzzles of every run (src/warmup.js WARMUP_COUNT)
 const PUZZLES = Object.fromEntries(readPuzzles('classic.json').concat(WARMUPS).map((p) => [p.id, p]));
 
 function serve() {
@@ -185,7 +185,7 @@ async function run(engine, base) {
     // the first is solved in one step: the source tower (on desktop: its top disk, which takes the whole tower in a
     // warm-up), then the target, no disk count to choose
     const w1 = await current();
-    assert.equal(PUZZLES[w1] && PUZZLES[w1].warmup, true, `${tag}: the first puzzle is not a warm-up`);
+    assert.equal(PUZZLES[w1] && PUZZLES[w1].band, 'beginner', `${tag}: the first puzzle is not a warm-up`);
     {
       const [, , from, to] = /^(\d?)([a-f]\d)-([a-f]\d)$/.exec(PUZZLES[w1].line[0].replace('#', ''));
       if (project.touch) await sq(from);
@@ -196,7 +196,7 @@ async function run(engine, base) {
       await sq(to);
       await page.waitForFunction((old) => document.querySelector('#board').dataset.rushPuzzle !== old, w1);
     }
-    assert.equal(PUZZLES[await current()].warmup, true, `${tag}: the second puzzle is not a warm-up`);
+    assert.equal(PUZZLES[await current()].band, 'beginner', `${tag}: the second puzzle is not a warm-up`);
     await solve();
     assert.match(await page.textContent('#rushbar .rbscore'), /2/, `${tag}: score after two solves`);
     assert.deepEqual(await frame(page), f0, `${tag}: something moved between puzzles`);
