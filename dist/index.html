@@ -1190,6 +1190,14 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 .pzrushrow { margin-top: 2px; }
 .rushhomebest { color: var(--good); font-weight: 600; }
 .rushhomebest:empty { display: none; }
+/* Puzzle Rush end screen: one box per puzzle of the run, each a link to its puzzle page (44 px targets) */
+.rushcard .rushboxes { margin: 0 0 12px; }
+.rushcard .rushboxes p { margin: 0 0 6px; }
+.rushcard .rbgrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-height: 148px; overflow-y: auto; padding: 2px; }
+.rushcard .rushbox { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 44px; height: 44px; box-sizing: border-box; border-radius: 8px; border: 2px solid; text-decoration: none; font: 600 14px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.rushcard .rushbox.ok { color: var(--good); border-color: var(--good); }
+.rushcard .rushbox.bad { color: var(--bad); border-color: var(--bad); }
+.rushcard .rushbox:focus-visible { outline: 3px solid var(--mk-hint); outline-offset: 1px; }
 
 </style>
 </head>
@@ -3283,6 +3291,9 @@ const STRINGS = {
     'rush.accuracyValue': '{p}% ({n} of {total})',
     'rush.share': 'Share result',
     'rush.share.text': 'Turrifex Puzzle Rush: {n} solved in 3 minutes, {p}% accuracy',
+    'rush.yourPuzzles': 'Your puzzles (open one to look at it again)',
+    'rush.boxOk': 'Puzzle {n}: solved. Open it',
+    'rush.boxBad': 'Puzzle {n}: missed. Open it',
     'rush.allPuzzles': 'All puzzles',
     'rush.open': 'Puzzle Rush',
     'rush.openSub': '3 minutes, 3 strikes',
@@ -3963,6 +3974,9 @@ const STRINGS = {
     'rush.accuracyValue': '{p}% ({total}-ből {n})',
     'rush.share': 'Eredmény megosztása',
     'rush.share.text': 'Turrifex Feladványroham: {n} megoldás 3 perc alatt, {p}% pontosság',
+    'rush.yourPuzzles': 'A feladványaid (nyisd meg, hogy újra megnézd)',
+    'rush.boxOk': '{n}. feladvány: megoldva. Megnyitás',
+    'rush.boxBad': '{n}. feladvány: elrontva. Megnyitás',
     'rush.allPuzzles': 'Összes feladvány',
     'rush.open': 'Feladványroham',
     'rush.openSub': '3 perc, 3 hiba',
@@ -4643,6 +4657,9 @@ const STRINGS = {
     'rush.accuracyValue': '{p} % ({n} von {total})',
     'rush.share': 'Ergebnis teilen',
     'rush.share.text': 'Turrifex Rätsel-Sprint: {n} gelöst in 3 Minuten, {p} % Genauigkeit',
+    'rush.yourPuzzles': 'Deine Aufgaben (öffne eine, um sie noch einmal anzusehen)',
+    'rush.boxOk': 'Aufgabe {n}: gelöst. Öffnen',
+    'rush.boxBad': 'Aufgabe {n}: verpasst. Öffnen',
     'rush.allPuzzles': 'Alle Rätsel',
     'rush.open': 'Rätsel-Sprint',
     'rush.openSub': '3 Minuten, 3 Fehler',
@@ -5323,6 +5340,9 @@ const STRINGS = {
     'rush.accuracyValue': '{p} % ({n} sur {total})',
     'rush.share': 'Partager le résultat',
     'rush.share.text': 'Turrifex, Course aux problèmes : {n} résolus en 3 minutes, {p} % de précision',
+    'rush.yourPuzzles': 'Vos problèmes (ouvrez-en un pour le revoir)',
+    'rush.boxOk': 'Problème {n} : résolu. L’ouvrir',
+    'rush.boxBad': 'Problème {n} : manqué. L’ouvrir',
     'rush.allPuzzles': 'Tous les problèmes',
     'rush.open': 'Course aux problèmes',
     'rush.openSub': '3 minutes, 3 erreurs',
@@ -6003,6 +6023,9 @@ const STRINGS = {
     'rush.accuracyValue': '{p}% ({n} из {total})',
     'rush.share': 'Поделиться результатом',
     'rush.share.text': 'Turrifex, «Штурм задач»: решено {n} за 3 минуты, точность {p}%',
+    'rush.yourPuzzles': 'Ваши задачи (откройте, чтобы посмотреть снова)',
+    'rush.boxOk': 'Задача {n}: решена. Открыть',
+    'rush.boxBad': 'Задача {n}: ошибка. Открыть',
     'rush.allPuzzles': 'Все задачи',
     'rush.open': 'Штурм задач',
     'rush.openSub': '3 минуты, 3 ошибки',
@@ -6683,6 +6706,9 @@ const STRINGS = {
     'rush.accuracyValue': '{p} % ({n} de {total})',
     'rush.share': 'Compartir resultado',
     'rush.share.text': 'Turrifex, Contrarreloj de problemas: {n} resueltos en 3 minutos, {p} % de precisión',
+    'rush.yourPuzzles': 'Tus problemas (abre uno para verlo otra vez)',
+    'rush.boxOk': 'Problema {n}: resuelto. Abrirlo',
+    'rush.boxBad': 'Problema {n}: fallado. Abrirlo',
     'rush.allPuzzles': 'Todos los problemas',
     'rush.open': 'Contrarreloj de problemas',
     'rush.openSub': '3 minutos, 3 fallos',
@@ -10692,6 +10718,13 @@ const WARMUP_RULES = Object.freeze({ maxTowers: 10, maxDistance: 1 });
 const WARMUP_COUNT = 3;
 
 /**
+ * Do the warm-ups count in a Puzzle Rush run's score? true: a solved warm-up scores 1 like any other puzzle. false: it
+ * scores nothing and is left out of the accuracy too (the end screen, the personal best and the share text all use the
+ * run's score and accuracy, src/rush.js RushRun.result). Either way a wrong warm-up is a strike. Change it here only.
+ */
+const WARMUP_COUNTS_IN_RUSH_SCORE = true;
+
+/**
  * The file format version of puzzles/beginner.json. 2: every puzzle has band "beginner", a rank (the order of the band,
  * most obvious first) and `anyWin: true` (version 1 was puzzles/warmup.json, with `warmup: true` and no band).
  */
@@ -12271,6 +12304,8 @@ const RUSH_RULES = Object.freeze({
   hardFrom: 14,
   /** Warm-ups (PUZZLES.md, "Beginner puzzles"): the first WARMUP_COUNT puzzles of a run come from the Beginner band. */
   warmups: WARMUP_COUNT,
+  /** Whether a solved warm-up scores (src/warmup.js WARMUP_COUNTS_IN_RUSH_SCORE): the score and the accuracy follow it. */
+  warmupsScore: WARMUP_COUNTS_IN_RUSH_SCORE,
 });
 
 /**
@@ -12355,7 +12390,8 @@ class RushRun {
     this.seed = seed >>> 0;
     this.order = rushOrder({ ...pool, warmup: rushWarmupPool(warmup) }, this.seed);
     this.taken = { easy: 0, medium: 0, hard: 0, warmup: 0 }; // how many of each band's order have been handed out
-    this.warmupRight = 0; // warm-ups answered correctly: they count in the score, not in the ramp
+    this.warmupRight = 0; // warm-ups answered correctly: never in the ramp; in the score only if rules.warmupsScore
+    this.rampRight = 0; // the other puzzles answered correctly: they move the ramp
     this.phase = 'idle';
     this.startedAt = null; // when the countdown started
     this.score = 0;
@@ -12428,10 +12464,12 @@ class RushRun {
     this.tick(now);
     if (this.phase !== 'play' || !this.puzzle) return { ok: false, over: this.phase === 'over' };
     const ms = this.elapsed(now);
+    const warm = this.puzzle.band === 'warmup';
     this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms });
-    if (right) this.score++;
-    else this.strikes++;
-    if (right && this.puzzle.band === 'warmup') this.warmupRight++;
+    if (!right) this.strikes++; // a wrong warm-up is a strike too
+    else if (warm) this.warmupRight++;
+    else this.rampRight++;
+    this.score = this.rampRight + (this.rules.warmupsScore === false ? 0 : this.warmupRight);
     this.puzzle = null;
     if (this.strikes >= this.rules.strikes) {
       this._end('strikes', ms);
@@ -12448,9 +12486,15 @@ class RushRun {
     return this.current();
   }
 
-  /** Correct answers out of all answers, 0..1 (1 before the first answer). */
+  /** The answers that count in the score and the accuracy (without the warm-ups when rules.warmupsScore is false). */
+  get scored() {
+    return this.rules.warmupsScore === false ? this.answers.filter((a) => a.band !== 'warmup') : this.answers;
+  }
+
+  /** Correct answers out of the answers that count, 0..1 (1 before the first one). */
   get accuracy() {
-    return this.answers.length ? this.score / this.answers.length : 1;
+    const n = this.scored.length;
+    return n ? this.score / n : 1;
   }
 
   /** The result of an ended run, for the end screen, the personal best and the share text. */
@@ -12458,8 +12502,10 @@ class RushRun {
     return {
       score: this.score,
       strikes: this.strikes,
-      answered: this.answers.length,
+      answered: this.scored.length,
       accuracy: this.accuracy,
+      // every puzzle of the run in order, warm-ups included (the end screen's boxes link to each one's puzzle page)
+      puzzles: this.answers.map((a) => ({ id: a.id, band: a.band, right: a.right })),
       reason: this.endReason,
       ms: this.endedAt === null ? 0 : this.endedAt,
     };
@@ -12474,7 +12520,7 @@ class RushRun {
       this.shownAt = Math.max(0, Math.min(this.rules.durationMs, now - this.clockStart));
       return;
     }
-    const want = rushBandFor(this.score - this.warmupRight, this.rules);
+    const want = rushBandFor(this.rampRight, this.rules);
     for (const band of RUSH_FALLBACK[want]) {
       const list = this.order[band];
       if (this.taken[band] < list.length) {
@@ -18499,11 +18545,34 @@ function renderRushBanner() {
     `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd></dl>` +
     `<div class="brow"><button type="button" class="primary" data-rush="again">${t('rush.again')}</button>` +
     `<button type="button" data-rush="share">${t('rush.share')}</button></div>` +
+    rushBoxesHtml(r.puzzles || []) +
     `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
 }
 
-function onRushClick(b) {
+/**
+ * The results panel of the end screen: one box per puzzle of the run, in order (warm-ups included), solved or missed,
+ * each a link to that puzzle's normal page (#puzzle/<id>), so it can be opened, studied and shared.
+ */
+function rushBoxesHtml(list) {
+  if (!list.length) return '';
+  const boxes = list
+    .map((p, i) => {
+      const label = t(p.right ? 'rush.boxOk' : 'rush.boxBad', { n: i + 1 });
+      return `<a class="rushbox ${p.right ? 'ok' : 'bad'}" href="#puzzle/${escapeAttr(p.id)}" data-rush="puzzle" data-id="${escapeAttr(p.id)}" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">` +
+        `<span class="rbn">${i + 1}</span><span class="rbm" aria-hidden="true">${p.right ? '\u2713' : '\u2717'}</span></a>`;
+    })
+    .join('');
+  return `<div class="rushboxes"><p class="small muted">${t('rush.yourPuzzles')}</p><div class="rbgrid">${boxes}</div></div>`;
+}
+
+function onRushClick(b, e) {
   const what = b.dataset.rush;
+  if (what === 'puzzle') {
+    if (e && (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) return; // a new tab or window: the link as it is
+    if (e) e.preventDefault();
+    if (/^[0-9a-f]{10}$/.test(b.dataset.id || '')) openPuzzles(b.dataset.id); // the normal puzzle page (leaves the rush)
+    return;
+  }
   if (what === 'again' || what === 'open') openRush();
   else if (what === 'share') shareResultText(rushShareGet());
   else if (what === 'puzzles') openPuzzles();
@@ -20074,7 +20143,7 @@ function bindEvents() {
     const b = e.target.closest('[data-pz]');
     if (b && !b.disabled) onPuzzleClick(b);
     const r = e.target.closest('[data-rush]');
-    if (r && !r.disabled) onRushClick(r);
+    if (r && !r.disabled) onRushClick(r, e);
   });
   document.addEventListener('change', (e) => {
     if (e.target && e.target.name === 'pzband' && puzzleView) puzzleSetBand(e.target.value);

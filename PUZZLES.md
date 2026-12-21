@@ -521,7 +521,9 @@ are wins in 3 and 4), so in those bands a rush is all Defend puzzles. Hard is th
 
 **End screen**: why it ended ("Time's up", "Three strikes", "No more puzzles"), the score, "New personal best!" or the
 personal best, the accuracy (correct answers of all answered puzzles, rounded down: "66% (2 of 3)"), **Play again**,
-**Share result** and **All puzzles**. Share result uses the phone's share menu (Web Share API) or the clipboard:
+**Share result** and **All puzzles**. Under the numbers, **Your puzzles**: one box per puzzle of the run, in order
+(warm-ups included), with its number and ✓ or ✗; each box is a link to that puzzle's normal page (`#puzzle/<id>`), so it
+can be studied, tried again and shared (44 px boxes; the row scrolls after about three rows). Share result uses the phone's share menu (Web Share API) or the clipboard:
 "Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy" and the link `/#rush`; no puzzle, no move.
 
 **Personal best**: in the browser only, `turrifex.rush.v1` = `{v: 1, best: {score, accuracy, day} | null, runs}`
@@ -594,7 +596,10 @@ puzzle list, the difficulty bands, the daily schedule or the puzzle statistics (
 
 **In Puzzle Rush.** The first `WARMUP_COUNT` = **3** puzzles of every run are warm-ups (one constant in
 `src/warmup.js`; set it to 2 for two). They count in the score like any other puzzle, and a wrong move is a strike as
-usual. Their order is shuffled with the run's seed by a generator of their own, so the same seed gives the same
+usual (`WARMUP_COUNTS_IN_RUSH_SCORE` = `true` in `src/warmup.js`; set to `false`, a solved warm-up scores nothing and
+warm-ups are left out of the accuracy, on the top bar, the end screen, the personal best and the share text alike, since
+all of them read the run's own result; a wrong warm-up is still a strike; there is no server check of a run yet, so
+nothing else reads it; test/rush.test.js runs both values). Their order is shuffled with the run's seed by a generator of their own, so the same seed gives the same
 warm-ups and the band orders are the same as without them; no warm-up comes twice in a run. After them the ramp starts
 from Easy exactly as before: it counts only correct answers after the warm-ups (5 Easy, then Medium, Hard from the
 15th). With fewer warm-ups in the pool than `WARMUP_COUNT` the run uses what there is. On the board a warm-up needs one

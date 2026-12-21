@@ -24,6 +24,13 @@ export const WARMUP_RULES = Object.freeze({ maxTowers: 10, maxDistance: 1 });
 export const WARMUP_COUNT = 3;
 
 /**
+ * Do the warm-ups count in a Puzzle Rush run's score? true: a solved warm-up scores 1 like any other puzzle. false: it
+ * scores nothing and is left out of the accuracy too (the end screen, the personal best and the share text all use the
+ * run's score and accuracy, src/rush.js RushRun.result). Either way a wrong warm-up is a strike. Change it here only.
+ */
+export const WARMUP_COUNTS_IN_RUSH_SCORE = true;
+
+/**
  * The file format version of puzzles/beginner.json. 2: every puzzle has band "beginner", a rank (the order of the band,
  * most obvious first) and `anyWin: true` (version 1 was puzzles/warmup.json, with `warmup: true` and no band).
  */

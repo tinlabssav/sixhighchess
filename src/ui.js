@@ -3932,11 +3932,34 @@ function renderRushBanner() {
     `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd></dl>` +
     `<div class="brow"><button type="button" class="primary" data-rush="again">${t('rush.again')}</button>` +
     `<button type="button" data-rush="share">${t('rush.share')}</button></div>` +
+    rushBoxesHtml(r.puzzles || []) +
     `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
 }
 
-function onRushClick(b) {
+/**
+ * The results panel of the end screen: one box per puzzle of the run, in order (warm-ups included), solved or missed,
+ * each a link to that puzzle's normal page (#puzzle/<id>), so it can be opened, studied and shared.
+ */
+function rushBoxesHtml(list) {
+  if (!list.length) return '';
+  const boxes = list
+    .map((p, i) => {
+      const label = t(p.right ? 'rush.boxOk' : 'rush.boxBad', { n: i + 1 });
+      return `<a class="rushbox ${p.right ? 'ok' : 'bad'}" href="#puzzle/${escapeAttr(p.id)}" data-rush="puzzle" data-id="${escapeAttr(p.id)}" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">` +
+        `<span class="rbn">${i + 1}</span><span class="rbm" aria-hidden="true">${p.right ? '\u2713' : '\u2717'}</span></a>`;
+    })
+    .join('');
+  return `<div class="rushboxes"><p class="small muted">${t('rush.yourPuzzles')}</p><div class="rbgrid">${boxes}</div></div>`;
+}
+
+function onRushClick(b, e) {
   const what = b.dataset.rush;
+  if (what === 'puzzle') {
+    if (e && (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) return; // a new tab or window: the link as it is
+    if (e) e.preventDefault();
+    if (/^[0-9a-f]{10}$/.test(b.dataset.id || '')) openPuzzles(b.dataset.id); // the normal puzzle page (leaves the rush)
+    return;
+  }
   if (what === 'again' || what === 'open') openRush();
   else if (what === 'share') shareResultText(rushShareGet());
   else if (what === 'puzzles') openPuzzles();
@@ -5507,7 +5530,7 @@ function bindEvents() {
     const b = e.target.closest('[data-pz]');
     if (b && !b.disabled) onPuzzleClick(b);
     const r = e.target.closest('[data-rush]');
-    if (r && !r.disabled) onRushClick(r);
+    if (r && !r.disabled) onRushClick(r, e);
   });
   document.addEventListener('change', (e) => {
     if (e.target && e.target.name === 'pzband' && puzzleView) puzzleSetBand(e.target.value);
