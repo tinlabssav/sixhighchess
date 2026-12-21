@@ -1,5 +1,5 @@
 {
- "built": "2026-12-20",
+ "built": "2026-12-21",
  "options": {
   "perBand": 1000,
   "perGame": 2,
@@ -10,8 +10,9 @@
   ]
  },
  "kept": {
-  "checked": 300,
-  "failedReference": []
+  "checked": 1886,
+  "failedReference": [],
+  "failedDefendRules": []
  },
  "mining": {
   "mine2": {
@@ -119,56 +120,72 @@
   "read": 78195,
   "dropped": {
    "sameId": 93,
-   "blocked": 0,
-   "shipped": 300,
+   "blocked": 1114,
+   "shipped": 1886,
    "trivial": 3039,
    "lastStep": 2561,
    "stuck": 0,
-   "sameLine": 19796,
-   "perGame": 1103,
-   "duplicate": 561
+   "sameLine": 19000,
+   "perGame": 1071,
+   "duplicate": 554
   },
-  "left": 50742,
+  "left": 48877,
   "byType": {
    "win": {
     "read": 68375,
     "trivial": 3039,
-    "shipped": 150,
+    "shipped": 1500,
     "lastStep": 2561,
     "sameId": 65,
-    "sameLine": 18993,
-    "perGame": 321,
+    "sameLine": 18259,
+    "perGame": 353,
     "duplicate": 520,
-    "left": 42726
+    "left": 42078
    },
    "defend": {
     "read": 9820,
-    "shipped": 150,
+    "blocked": 1114,
+    "shipped": 386,
     "sameId": 28,
-    "perGame": 782,
-    "sameLine": 803,
-    "duplicate": 41,
-    "left": 8016
+    "perGame": 718,
+    "sameLine": 741,
+    "duplicate": 34,
+    "left": 6799
+   }
+  },
+  "defendRules": {
+   "checked": 6799,
+   "failed": {
+    "B": 1794,
+    "C": 2494,
+    "unresolved": 6
    }
   }
  },
  "pool": {
   "easy": {
-   "win": 19939,
-   "defend": 5030
+   "win": 20054,
+   "defend": 1941
   },
   "medium": {
-   "win": 5096,
-   "defend": 1940
+   "win": 4685,
+   "defend": 444
   },
   "hard": {
-   "win": 17691,
-   "defend": 1046
+   "win": 17339,
+   "defend": 120
   }
  },
+ "defendRulesRejected": [],
  "referenceRejected": [
   {
-   "id": "502c531e07",
+   "id": "1f3bcf7c6e",
+   "type": "defend",
+   "band": "easy",
+   "why": "reference: a position with no legal move was reached"
+  },
+  {
+   "id": "3149fa58c8",
    "type": "defend",
    "band": "easy",
    "why": "reference: a position with no legal move was reached"
@@ -180,7 +197,7 @@
    "why": "reference: a position with no legal move was reached"
   },
   {
-   "id": "1f3bcf7c6e",
+   "id": "502c531e07",
    "type": "defend",
    "band": "easy",
    "why": "reference: a position with no legal move was reached"
@@ -192,19 +209,7 @@
    "why": "reference: a position with no legal move was reached"
   },
   {
-   "id": "20c2e1ee5e",
-   "type": "win",
-   "band": "hard",
-   "why": "reference: a position with no legal move was reached"
-  },
-  {
    "id": "6c653e5af0",
-   "type": "defend",
-   "band": "hard",
-   "why": "reference: a position with no legal move was reached"
-  },
-  {
-   "id": "a54cb97aca",
    "type": "defend",
    "band": "hard",
    "why": "reference: a position with no legal move was reached"
@@ -212,63 +217,63 @@
  ],
  "accepted": {
   "easy win": {
-   "kept": 50,
-   "new": 450,
-   "pool": 19939
+   "kept": 500,
+   "new": 0,
+   "pool": 20054
   },
   "easy defend": {
-   "kept": 50,
-   "new": 450,
-   "pool": 5030
+   "kept": 185,
+   "new": 315,
+   "pool": 1941
   },
   "medium win": {
-   "kept": 50,
-   "new": 450,
-   "pool": 5096
+   "kept": 500,
+   "new": 0,
+   "pool": 4685
   },
   "medium defend": {
-   "kept": 50,
-   "new": 450,
-   "pool": 1940
+   "kept": 128,
+   "new": 372,
+   "pool": 444
   },
   "hard win": {
-   "kept": 50,
-   "new": 450,
-   "pool": 17691
+   "kept": 500,
+   "new": 0,
+   "pool": 17339
   },
   "hard defend": {
-   "kept": 50,
-   "new": 450,
-   "pool": 1046
+   "kept": 73,
+   "new": 107,
+   "pool": 120
   }
  },
  "shipped": {
-  "count": 3000,
-  "kept": 300,
-  "bytes": 1256909,
-  "gzipBytes": 248530,
+  "count": 2680,
+  "kept": 1886,
+  "bytes": 1138816,
+  "gzipBytes": 227015,
   "byBandKind": {
    "easy win1": 17,
-   "easy defend2": 157,
-   "easy defend4": 135,
+   "easy defend2": 170,
+   "easy defend4": 154,
    "easy win2": 255,
-   "easy defend6": 107,
+   "easy defend6": 106,
    "easy win3": 228,
-   "easy defend8": 101,
-   "medium defend6": 175,
+   "easy defend8": 70,
+   "medium defend6": 319,
    "medium win4": 187,
    "medium win3": 313,
-   "medium defend4": 205,
-   "medium defend8": 120,
+   "medium defend4": 115,
+   "medium defend8": 66,
    "hard win4": 235,
    "hard win3": 265,
-   "hard defend8": 263,
-   "hard defend6": 237
+   "hard defend8": 154,
+   "hard defend6": 26
   },
-  "patterns": 2248,
+  "patterns": 2093,
   "sides": {
-   "r": 1566,
-   "w": 1434
+   "r": 1399,
+   "w": 1281
   }
  }
 }
