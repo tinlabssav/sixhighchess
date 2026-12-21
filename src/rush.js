@@ -1,4 +1,4 @@
-import { WARMUP_COUNT } from './warmup.js';
+import { WARMUP_COUNT, WARMUP_BAND } from './warmup.js';
 
 /**
  * Puzzle Rush (PUZZLES.md, "Puzzle Rush"): solve as many quick puzzles as possible in a fixed time, with a few strikes.
@@ -66,7 +66,7 @@ export const RUSH_RULES = Object.freeze({
   /** The ramp: the first `mediumFrom` puzzles answered correctly are Easy, then Medium, and Hard from the `hardFrom`-th correct answer on. */
   mediumFrom: 5,
   hardFrom: 14,
-  /** Warm-ups (PUZZLES.md, "Warm-up puzzles"): the first WARMUP_COUNT puzzles of a run come from the warm-up pool. */
+  /** Warm-ups (PUZZLES.md, "Beginner puzzles"): the first WARMUP_COUNT puzzles of a run come from the Beginner band. */
   warmups: WARMUP_COUNT,
 });
 
@@ -122,14 +122,14 @@ export function rushOrder(pool, seed) {
 }
 
 /**
- * The warm-up pool of a run (puzzles/warmup.json): the puzzles flagged `warmup`, King in one, ordered by id and without
- * duplicates, so the page and a server get the same pool from the same file.
+ * The warm-up pool of a run: the Beginner band (puzzles/beginner.json: band "beginner", `anyWin`, King in one), ordered
+ * by id and without duplicates, so the page and a server get the same pool from the same file.
  */
 export function rushWarmupPool(puzzles) {
   const seen = new Set();
   const out = [];
   for (const p of puzzles || []) {
-    if (!p || p.warmup !== true || p.type !== 'win' || p.n !== 1 || typeof p.id !== 'string' || !Array.isArray(p.line) || seen.has(p.id)) continue;
+    if (!p || p.band !== WARMUP_BAND || p.anyWin !== true || p.type !== 'win' || p.n !== 1 || typeof p.id !== 'string' || !Array.isArray(p.line) || seen.has(p.id)) continue;
     seen.add(p.id);
     out.push(p);
   }

@@ -248,11 +248,11 @@ test('six-language parity of every Puzzle Rush text (and none left in English by
   }
 });
 
-// ---- warm-ups (PUZZLES.md, "Warm-up puzzles"): the first WARMUP_COUNT puzzles of every run ----
+// ---- warm-ups (PUZZLES.md, "Beginner puzzles"): the first WARMUP_COUNT puzzles of every run come from the Beginner band ----
 
-/** A made-up warm-up pool: n King-in-one puzzles flagged `warmup`, ids w000... */
+/** A made-up warm-up pool: n Beginner King-in-one puzzles (band "beginner", flagged `anyWin`), ids w000... */
 function fakeWarmups(n = 30) {
-  return Array.from({ length: n }, (_, i) => ({ id: `w${String(i).padStart(3, '0')}`, type: 'win', n: 1, warmup: true, side: 'r', line: ['a1-b1#'] }));
+  return Array.from({ length: n }, (_, i) => ({ id: `w${String(i).padStart(3, '0')}`, type: 'win', n: 1, band: 'beginner', rank: i, anyWin: true, side: 'r', line: ['a1-b1#'] }));
 }
 
 /** A started run with warm-ups, its clock at 0. */
@@ -333,7 +333,7 @@ test('warm-ups: a small or missing pool is handled; only flagged King-in-one puz
   assert.deepEqual(one, ['warmup', 'easy', 'easy', 'easy']);
   const none = playRun(warmStarted(5, []), Array(3).fill(true)).map((p) => p.band);
   assert.deepEqual(none, ['easy', 'easy', 'easy']);
-  const unflagged = fakeWarmups(5).map((p) => ({ ...p, warmup: false }));
+  const unflagged = fakeWarmups(5).map((p) => ({ ...p, anyWin: false }));
   assert.deepEqual(playRun(warmStarted(5, unflagged), [true]).map((p) => p.band), ['easy']);
   // WARMUP_COUNT is easy to change: with 2 there are two warm-ups
   const run = new RushRun({ pool: fakePool(), warmup: fakeWarmups(), seed: 5, rules: { ...RUSH_RULES, warmups: 2 } });
@@ -344,7 +344,7 @@ test('warm-ups: a small or missing pool is handled; only flagged King-in-one puz
 
 test('warm-ups: the shipped pool runs end to end (the real files, 50 seeds, no repeats)', () => {
   const read = (f) => JSON.parse(fs.readFileSync(new URL(`../puzzles/${f}`, import.meta.url), 'utf8'));
-  const warm = read('warmup.json').puzzles;
+  const warm = read('beginner.json').puzzles;
   const pool = rushPool(read('classic.json').puzzles);
   const warmIds = new Set(warm.map((p) => p.id));
   for (let seed = 0; seed < 50; seed++) {

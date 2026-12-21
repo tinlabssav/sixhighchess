@@ -1,5 +1,6 @@
 import { newGame, applyMove, parseMove, formatMove, legalMoves, squareIndex, squareName } from './engine.js';
 import { Solver, SolverError, solverKingSign, solverNotation } from './solver.js';
+import { warmupIsWin, WARMUP_BAND } from './warmup.js';
 
 /**
  * Puzzles (Classic): the shared, pure part. Used by the miner, the build and verify scripts and the Puzzles screen.
@@ -16,7 +17,20 @@ import { Solver, SolverError, solverKingSign, solverNotation } from './solver.js
 
 /** Version of the puzzle file format (puzzles/classic.json "v"). */
 export const PUZZLE_FILE_VERSION = 1;
+/** The bands of the mined, proved set (puzzles/classic.json). */
 export const PUZZLE_BANDS = Object.freeze(['easy', 'medium', 'hard']);
+/** The band of the Beginner puzzles (puzzles/beginner.json, src/warmup.js): King in one, any King counts, no points. */
+export const PUZZLE_BEGINNER = WARMUP_BAND;
+/** The bands of the Puzzles screen's menu, in their order: Beginner first, then the proved set's. */
+export const PUZZLE_MENU_BANDS = Object.freeze([PUZZLE_BEGINNER, ...PUZZLE_BANDS]);
+
+/**
+ * Does puzzle p accept any winning move? (The flag `anyWin` in the data, PUZZLES.md "Stored form": the Beginner band.)
+ * Then every move that builds the player's King at once is right, and the stored line is only one example.
+ */
+export function puzzleAnyWin(p) {
+  return Boolean(p && p.anyWin === true && p.type === 'win' && p.n === 1);
+}
 /**
  * The page's progress in the browser (localStorage, one key; PUZZLES.md, Privacy Policy): {solved: {id: true},
  * attempts: {id: wrong moves}, hints: {id: hint steps}, band, bad: {id: true} (review mode marks)}. Nothing is sent
@@ -234,6 +248,8 @@ export class PuzzlePlay {
     let why = 'wrong';
     if (p.type === 'defend') {
       ok = notation === p.line[0];
+    } else if (puzzleAnyWin(p)) {
+      ok = warmupIsWin(this.state, mv); // any King-making move (no search needed)
     } else {
       const left = p.n - this.step;
       if (this.lineMove() === notation && this.onLine) ok = true;
@@ -451,7 +467,7 @@ export function puzzleProgress(raw) {
       if (/^[0-9a-f]{10}$/.test(k) && Number.isInteger(v) && v >= 0 && v <= PUZZLE_HINT_STEPS.solution) out.hints[k] = v;
     }
   }
-  if (PUZZLE_BANDS.includes(raw.band)) out.band = raw.band;
+  if (PUZZLE_MENU_BANDS.includes(raw.band)) out.band = raw.band;
   if (raw.bad && typeof raw.bad === 'object') {
     for (const k of Object.keys(raw.bad)) if (/^[0-9a-f]{10}$/.test(k) && raw.bad[k]) out.bad[k] = true;
   }

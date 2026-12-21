@@ -252,7 +252,8 @@ for it, and the Worker bundles it to check results; ARCHITECTURE.md).
 | `side` | `r` or `w`: the side to solve (to move) |
 | `n` / `m` | win: King in `n` moves; defend: every other move loses within `m` plies |
 | `line` | the main solution in FORMAT.md notation: the solver's moves and the defender's best replies (defend: the saving move) |
-| `band`, `rank` | `easy` / `medium` / `hard`, and the order within the band (0 = easiest) |
+| `band`, `rank` | `easy` / `medium` / `hard` (`beginner` only in `puzzles/beginner.json`), and the order within the band (0 = easiest) |
+| `anyWin` | optional, `true` only for the Beginner band (`puzzles/beginner.json`, a win in one): every move that builds the player's King is right, and `line` holds one of them; the page shows the goal at once, offers no hints, says "That move does not build a King." after a wrong move, and after Show solution "This is one winning move; there may be others." (`puzzleAnyWin` in src/puzzles.js) |
 | `level` | the lowest bot level that solved it (0 Beginner … 3 Hard, 4 none) |
 | `nodes` | positions the shared solver visits to prove it without history (fresh table): the finer order within a band |
 | `config` | `{size, firstPlayer, drawOnThreefold}` of the game |
