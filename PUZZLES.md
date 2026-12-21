@@ -433,6 +433,8 @@ made from the current verified set without blocklisted puzzles, deterministic (s
 - at most two Defend puzzles in a Monday-to-Sunday week;
 - no puzzle again before every puzzle of its band has been used once;
 - never two puzzles from the same source game within 30 days.
+- never a Beginner puzzle (`dailyEligible` in src/daily.js: Easy, Medium and Hard only; the script reads only
+  `puzzles/classic.json` anyway, and the fallback pick below skips Beginner too). The Easy days stay Easy.
 Running the script only appends days after the last entry (and never for today or earlier): published days never
 change. It fills up to 365 days ahead (`--days`, `--today` for tests). `npm run check:launch` warns when fewer than 60
 days are left, and when a scheduled puzzle has left the set. If a date is missing, or its puzzle is not in the set any
