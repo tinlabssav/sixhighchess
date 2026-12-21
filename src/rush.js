@@ -1,3 +1,5 @@
+import { WARMUP_COUNT } from './warmup.js';
+
 /**
  * Puzzle Rush (PUZZLES.md, "Puzzle Rush"): solve as many quick puzzles as possible in a fixed time, with a few strikes.
  * The shared, pure part: which puzzles a run may use, the order they come in, the clock and the strikes, the score, the
@@ -64,6 +66,8 @@ export const RUSH_RULES = Object.freeze({
   /** The ramp: the first `mediumFrom` puzzles answered correctly are Easy, then Medium, and Hard from the `hardFrom`-th correct answer on. */
   mediumFrom: 5,
   hardFrom: 14,
+  /** Warm-ups (PUZZLES.md, "Warm-up puzzles"): the first WARMUP_COUNT puzzles of a run come from the warm-up pool. */
+  warmups: WARMUP_COUNT,
 });
 
 /**
@@ -77,6 +81,7 @@ export function rushBandFor(correct, rules = RUSH_RULES) {
 }
 
 /** The fallback order of bands when one runs out in a run (so a run never stops for lack of puzzles before all are used). */
+// (never the warm-ups: they come only at the start)
 const RUSH_FALLBACK = Object.freeze({ easy: ['easy', 'medium', 'hard'], medium: ['medium', 'hard', 'easy'], hard: ['hard', 'medium', 'easy'] });
 
 /** A run's seed: a whole number 0 .. 2^32 - 1 (the page makes a random one; a server could hand one out). */
@@ -103,8 +108,8 @@ export function rushRandom(seed) {
  */
 export function rushOrder(pool, seed) {
   const out = {};
-  const bands = ['easy', 'medium', 'hard'];
-  bands.forEach((band, i) => {
+  // the warm-ups have a generator of their own (salt 4), so the bands' orders are the same with or without them
+  ['easy', 'medium', 'hard', 'warmup'].forEach((band, i) => {
     const list = (pool[band] || []).slice();
     const rand = rushRandom((seed + Math.imul(i + 1, 0x9e3779b9)) >>> 0);
     for (let k = list.length - 1; k > 0; k--) {
@@ -114,6 +119,21 @@ export function rushOrder(pool, seed) {
     out[band] = list;
   });
   return out;
+}
+
+/**
+ * The warm-up pool of a run (puzzles/warmup.json): the puzzles flagged `warmup`, King in one, ordered by id and without
+ * duplicates, so the page and a server get the same pool from the same file.
+ */
+export function rushWarmupPool(puzzles) {
+  const seen = new Set();
+  const out = [];
+  for (const p of puzzles || []) {
+    if (!p || p.warmup !== true || p.type !== 'win' || p.n !== 1 || typeof p.id !== 'string' || !Array.isArray(p.line) || seen.has(p.id)) continue;
+    seen.add(p.id);
+    out.push(p);
+  }
+  return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 /**
@@ -127,11 +147,12 @@ export function rushOrder(pool, seed) {
  * check: the same seed and answers give the same sequence).
  */
 export class RushRun {
-  constructor({ pool, seed, rules = RUSH_RULES }) {
+  constructor({ pool, warmup = [], seed, rules = RUSH_RULES }) {
     this.rules = rules;
     this.seed = seed >>> 0;
-    this.order = rushOrder(pool, this.seed);
-    this.taken = { easy: 0, medium: 0, hard: 0 }; // how many of each band's order have been handed out
+    this.order = rushOrder({ ...pool, warmup: rushWarmupPool(warmup) }, this.seed);
+    this.taken = { easy: 0, medium: 0, hard: 0, warmup: 0 }; // how many of each band's order have been handed out
+    this.warmupRight = 0; // warm-ups answered correctly: they count in the score, not in the ramp
     this.phase = 'idle';
     this.startedAt = null; // when the countdown started
     this.score = 0;
@@ -207,6 +228,7 @@ export class RushRun {
     this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms });
     if (right) this.score++;
     else this.strikes++;
+    if (right && this.puzzle.band === 'warmup') this.warmupRight++;
     this.puzzle = null;
     if (this.strikes >= this.rules.strikes) {
       this._end('strikes', ms);
@@ -241,7 +263,15 @@ export class RushRun {
   }
 
   _take(now) {
-    const want = rushBandFor(this.score, this.rules);
+    // the first `warmups` puzzles of the run: warm-ups (as many as the pool has); then the ramp from Easy, counting the
+    // correct answers after the warm-ups only, so it goes on exactly as without them
+    const warm = this.order.warmup;
+    if (this.answers.length === this.taken.warmup && this.taken.warmup < Math.min(this.rules.warmups || 0, warm.length)) {
+      this.puzzle = { ...warm[this.taken.warmup++], band: 'warmup' };
+      this.shownAt = Math.max(0, Math.min(this.rules.durationMs, now - this.clockStart));
+      return;
+    }
+    const want = rushBandFor(this.score - this.warmupRight, this.rules);
     for (const band of RUSH_FALLBACK[want]) {
       const list = this.order[band];
       if (this.taken[band] < list.length) {

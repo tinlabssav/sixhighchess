@@ -617,6 +617,11 @@ strikes, end), the browser record `turrifex.rush.v1` (`rushRecord`, `rushKeepBes
 (ui.js, "Puzzle Rush") puts each puzzle in a normal `PuzzleSession` (the shared solver checks moves) and draws the top
 bar (`#rushbar`) and the countdown cover (`#rushcover`); `rushView` is set while it is on screen (screen kind `rush`,
 address `#rush`). Nothing is sent to the server; a later stage can hand out the seed and replay the answers.
+Warm-ups (PUZZLES.md "Warm-up puzzles"): `src/warmup.js` (pure) has the "obvious King in one" rule, the judge
+(`warmupIsWin`), the mirror key and the patterns, and `WARMUP_COUNT`; `scripts/warmup-mine.mjs` builds
+`puzzles/warmup.json` from stored self-play games; build.mjs embeds it as `WARMUP_PUZZLES`. `RushRun` takes them as
+`warmup` (`rushWarmupPool`), hands out the first `WARMUP_COUNT` from their own seeded order and leaves them out of the
+ramp. In a warm-up, ui.js `rushWarmupNow()` makes a click on any disk take the whole tower.
 
 ## Daily puzzle (milestone 18)
 One puzzle per UTC day for everybody (PUZZLES.md "Daily puzzle"; requests in PROTOCOL.md "Daily puzzle").

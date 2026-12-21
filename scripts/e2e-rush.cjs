@@ -15,7 +15,9 @@ const playwright = require('playwright');
 const DIST = path.join(__dirname, '..', 'dist');
 const ENGINES = (process.env.ENGINES || 'chromium').split(',');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.png': 'image/png' };
-const PUZZLES = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'puzzles', 'classic.json'), 'utf8')).puzzles.map((p) => [p.id, p]));
+const readPuzzles = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'puzzles', f), 'utf8')).puzzles;
+const WARMUPS = readPuzzles('warmup.json'); // the first 3 puzzles of every run (src/warmup.js WARMUP_COUNT)
+const PUZZLES = Object.fromEntries(readPuzzles('classic.json').concat(WARMUPS).map((p) => [p.id, p]));
 
 function serve() {
   const server = http.createServer((req, res) => {
@@ -179,8 +181,22 @@ async function run(engine, base) {
     assert.equal(await page.$('#mactions [data-pz="hint"], #mactions [data-pz="skip"]'), null, `${tag}: hint or skip in a rush`);
     assert.equal(await page.$eval('#board', (b) => b.dataset.intro), '', `${tag}: opening animation in a rush`);
 
-    // 4. two solves: the score goes up, the board and the bar stay put
-    await solve();
+    // 4. two solves: the score goes up, the board and the bar stay put. The first puzzles are warm-ups (a King in one);
+    // the first is solved in one step: the source tower (on desktop: its top disk, which takes the whole tower in a
+    // warm-up), then the target, no disk count to choose
+    const w1 = await current();
+    assert.equal(PUZZLES[w1] && PUZZLES[w1].warmup, true, `${tag}: the first puzzle is not a warm-up`);
+    {
+      const [, , from, to] = /^(\d?)([a-f]\d)-([a-f]\d)$/.exec(PUZZLES[w1].line[0].replace('#', ''));
+      if (project.touch) await sq(from);
+      else {
+        const h = await page.$$eval(`.cell[data-sq="${from}"] .disk`, (x) => x.length);
+        await page.click(`.cell[data-sq="${from}"] .disk[data-level="${h - 1}"]`, { force: true });
+      }
+      await sq(to);
+      await page.waitForFunction((old) => document.querySelector('#board').dataset.rushPuzzle !== old, w1);
+    }
+    assert.equal(PUZZLES[await current()].warmup, true, `${tag}: the second puzzle is not a warm-up`);
     await solve();
     assert.match(await page.textContent('#rushbar .rbscore'), /2/, `${tag}: score after two solves`);
     assert.deepEqual(await frame(page), f0, `${tag}: something moved between puzzles`);
