@@ -21,7 +21,7 @@ const PROJECTS = [
 ].filter((p) => !process.env.PROJECTS || process.env.PROJECTS.split(',').includes(p.name));
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 const ONLINE = process.env.ONLINE || '';
-const RESULT_DELAY_MS = 2500; // src/result-view.js
+const RESULT_DELAY_MS = 1000; // src/result-view.js
 
 // Short Classic games (5x5, Red first) found by a random search with the engine:
 const RED_KING = '+b1 +a1 +b2 b1-b2 +c4 +b3 b2-b3 2b3-a1 a1-b3 3b3-c4 c4-b3 +b1 b3-b1#'.split(' '); // Red's 7th move builds a red King
@@ -175,7 +175,7 @@ checks.resultBot = async ({ page, project, tag, base }) => {
   assert.match(await statusText(page), /Red wins/);
   assert.equal(await page.$$eval('#banner .resicon, #banner .pov', (x) => x.length), 0, `${tag}: local game card marked as yours`);
   assert.equal(await page.title(), 'Turrifex');
-  return 'no card for 2.5 s after a King (yours or the computer\'s), then the card; click/tap, Enter, Esc skip; resignation and local games at once';
+  return 'no card for 1 s after a King (yours or the computer\'s), then the card; click/tap, Enter, Esc skip; resignation and local games at once';
 };
 
 // 1b. Resign after the end (December 2026 fix). A finished game, "View board", stepping back: the Resign button is disabled
@@ -424,12 +424,12 @@ checks.resultOnline = async ({ newPage, project, tag }) => {
     for (const X of [A, B]) await X.waitForFunction((n) => document.querySelectorAll('#moves .mv').length >= n, i + 1);
   }
   const t0 = Date.now();
-  await A.waitForTimeout(800);
+  await A.waitForTimeout(400);
   for (const [who, X] of [['winner', A], ['loser', B]]) assert.ok(!(await cardShown(X)), `${tag}: the ${who} got the card at once`);
   await B.waitForSelector('#banner:not([hidden]) .bcard', { timeout: 6000 });
   await A.waitForSelector('#banner:not([hidden]) .bcard', { timeout: 6000 });
   const waited = Date.now() - t0;
-  assert.ok(waited >= RESULT_DELAY_MS - 900, `${tag}: the card after ${waited} ms`);
+  assert.ok(waited >= RESULT_DELAY_MS - 400, `${tag}: the card after ${waited} ms`);
   await expectPov(A, tag, 'won', 'You won');
   await expectPov(B, tag, 'lost', 'You lost');
   await A.reload();

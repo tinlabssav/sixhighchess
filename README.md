@@ -114,7 +114,7 @@ control and board size (and the target score in Marathon). The computer thinks i
 Hard takes up to about 3 seconds a move. Take-back removes your last move and the computer's reply.
 
 **The end of a game** (online and against the computer): when a move builds the King, the final position stays on screen
-for 2.5 seconds with the last move marked, and then the result appears; a click, a tap, Enter or Esc shows it at once.
+for 1 second with the last move marked, and then the result appears; a click, a tap, Enter or Esc shows it at once.
 A resignation, a lost time or an abort shows the result at once, as do games on one screen, replays and loaded games.
 The result says **You won** or **You lost** (a draw: Draw), with its reason (a King, on time, resignation), a gold cup
 or a muted red arrow, and the same words in the page title; spectators and games on one screen still read "Red wins".

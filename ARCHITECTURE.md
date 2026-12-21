@@ -48,7 +48,7 @@ This replaces the single New game window that the milestone sections below still
   panel show the goal or only whose turn it is. `recordPuzzleHints` keeps the most steps per puzzle in the progress.
 
 ## Tester feedback, December 2026 (second batch)
-- The pause before the result: `src/result-view.js` (pure) holds `RESULT_DELAY_MS` (2500 ms, the one place it is set)
+- The pause before the result: `src/result-view.js` (pure) holds `RESULT_DELAY_MS` (1000 ms, the one place it is set; 2500 ms before December 2026)
   and `resultDelayWanted({kind, sawLive, result})`. `src/ui.js` ("The pause before the result"): `resultHoldSync()` runs
   on every render; `resultLive` is the session last drawn without a result, so a finished game that is opened or
   reloaded never waits. When a move ends a game against an opponent (online, as player or spectator, or against the
