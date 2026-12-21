@@ -529,7 +529,8 @@ Nothing about a rush is sent to the server (the Privacy Policy lists the key).
 
 **Entries**: the front page box **Puzzle Rush** (with "Best: N" once there is one), the **Puzzle Rush** button on the
 Puzzles screen (with "3 minutes, 3 strikes · Best: N"), and the address `#rush` (also in the offline file, which has
-only the embedded puzzles: about 190, of which far fewer are quick, so a rush there can end with "No more puzzles").
+only the embedded puzzles: 128 of its 191 are quick, Easy 65 and Medium 63, no Hard, so an offline rush stays in
+Medium after the 15th correct answer and could end with "No more puzzles").
 The site loads all three band files before the countdown.
 
 Tests: `test/rush.test.js` (the ramp, the seeded generator and order, no repeats and the same sequence from the same
