@@ -271,3 +271,11 @@ Notes on milestone 19 (Puzzle Rush, PUZZLES.md "Puzzle Rush"):
   reply and 0.25 s to the next puzzle; accuracy rounded down; the share link is `/#rush`.
 - Open: Medium and Hard rushes are all Defend puzzles (there are no quick wins in those bands); more quick Hard
   puzzles need more mining. Stage 2: the weekly and all-time top 20 with a server check.
+- Warm-ups (December 2026, PUZZLES.md "Warm-up puzzles"): every run starts with `WARMUP_COUNT` = 3 warm-ups, a
+  King in one that is easy to see, from a separate pool (`puzzles/warmup.json`, 240 positions mined from the Classic
+  self-play games of `data/selfplay-cloud-1`; 7,976 passed the rule). The existing set had only 17 Win puzzles with
+  N = 1, none obvious, so they were left as they are. Chosen here: the "obvious" rule (a whole tower one step onto a
+  tower making exactly 6, no trap, at most 10 towers), at most 10% of the pool per pattern (tower height, straight or
+  diagonal, the King's area), warm-ups count in the score and a wrong one is a strike, the ramp after them starts from
+  Easy as before, and on desktop a click on any disk takes the whole tower in a warm-up. Open: whether 3 or 2 warm-ups
+  feel right (one constant). Stage 2 (the top 20) must replay the warm-ups from the same file; it is not built.

@@ -497,7 +497,7 @@ are wins in 3 and 4), so in those bands a rush is all Defend puzzles. Hard is th
   empty, so it cannot be studied before the clock starts.
 - **Ramp** (by correct answers, not by puzzles seen): the first 5 correct answers are Easy, answers 6 to 14 Medium, and
   from the 15th on Hard (`mediumFrom` 5, `hardFrom` 14: the band of the next puzzle after that many correct answers).
-  A strike does not move the ramp.
+  A strike does not move the ramp. Before the ramp come the warm-ups ("Warm-up puzzles" below), which it does not count.
 - **Order and no repeats.** Each band's pool (ordered by id) is shuffled with the run's seed (mulberry32, Fisher-Yates,
   one generator per band) and taken from the front, so a puzzle never comes twice in a run. If a band runs out the run
   goes on with the next band (Easy → Medium → Hard, Hard → Medium → Easy); with every band used up it ends ("No more
@@ -541,7 +541,8 @@ strike shown under a second, time up while the clock is moved on as by a hidden 
 Share result, 44 px targets, phones at 320, 360, 393 px and sideways, Hungarian).
 
 **Later (separate stage)**: a weekly and an all-time top 20 with a server-started run (seed kept on the server) and a
-server-side replay of the answers with the shared solver. Not built yet.
+server-side replay of the answers with the shared solver (it must take the warm-ups from `puzzles/warmup.json` too).
+Not built yet.
 
 ## Warm-up puzzles (Puzzle Rush)
 The first puzzles of every Puzzle Rush run are warm-ups: a King in one move that is easy to see.
@@ -551,6 +552,64 @@ all of them Easy and all from the first set (the second set ships no wins in one
 "How puzzles are shipped"). They are the ones `puzzleObviousKingInOne` did *not* call obvious (a trap, a knight jump or
 a long slide), so they are poor warm-ups. Their ids stay as they are (`test/rush-pool.test.js` lists them); the
 warm-ups are a separate pool.
+
+**The "obvious" rule** (`src/warmup.js`, `WARMUP_RULES`, `warmupObvious`). A position is a warm-up when all of these hold:
+1. the side to move can build its own King at once (a tower of 6 or more with its colour on top);
+2. one of those moves takes a **whole tower** (what a tap, or a click on the square, picks up, so no disk count has to
+   be chosen) **one step** (straight or diagonal, to a neighbouring square) onto another tower, making **exactly 6**;
+3. **no trap**: no legal move of the side to move builds a King for the opponent, so a careless move cannot lose at once;
+4. a **quiet board**: at most 10 towers.
+
+Any move that builds the King is a right answer, not only the stored one (`warmupIsWin`; on the page the shared solver
+accepts every winning move of a win in one anyway). The stored answer is the obvious move of rule 2. A tower of 3 moves
+like a knight, so it never reaches a neighbouring square: there are no height-3 warm-ups.
+
+**The pool** (`puzzles/warmup.json`, built by `npm run puzzles:warmup`, `scripts/warmup-mine.mjs`; the report is
+`docs/puzzles/warmup-build.json`). Mined from the verified Classic self-play games of `data/selfplay-cloud-1`
+(30,000 games, 868,540 positions):
+
+| Step | Positions |
+|---|---|
+| No King in one | 838,574 dropped |
+| More than 10 towers | 4,716 dropped |
+| A trap | 943 dropped |
+| No whole-tower one-step move to exactly 6 | 16,325 dropped |
+| Passed the rule (one per game: the latest such position) | 7,982 |
+| After left-right mirror duplicates are removed | 7,976 |
+| **Chosen** | **240** |
+
+Variety: at most one position per source game; a position and its left-right mirror (side to move included) count as
+one; the **pattern** of a warm-up is the height of the tower that moves (1, 2, 4 or 5), straight or diagonal, and the
+area of the King's square (corner, edge or centre), and no pattern may have more than **10%** of the pool (24 of 240).
+The build takes the patterns in turn (and both colours in turn), so the 15 patterns that occur have 13 to 17 positions
+each. Red to move 123, White 117; the King on a corner 78, an edge 81, the centre 81; 4 to 10 towers on the board; 1 to
+13 winning moves per position. Ids are `puzzleId` of the position, as for normal puzzles; none of them is in
+`puzzles/classic.json`, the blocklist or the daily schedule.
+
+**Kept apart.** Every warm-up has `warmup: true` and no band. They are in their own file, so they are never in the
+puzzle list, the difficulty bands, the daily schedule or the puzzle statistics (the server knows only
+`puzzles/classic.json`, and a rush sends nothing). `build.mjs` embeds them in the page as `WARMUP_PUZZLES` (about
+62 KB), so a rush starts with them at once, also in the offline file.
+
+**In Puzzle Rush.** The first `WARMUP_COUNT` = **3** puzzles of every run are warm-ups (one constant in
+`src/warmup.js`; set it to 2 for two). They count in the score like any other puzzle, and a wrong move is a strike as
+usual. Their order is shuffled with the run's seed by a generator of their own, so the same seed gives the same
+warm-ups and the band orders are the same as without them; no warm-up comes twice in a run. After them the ramp starts
+from Easy exactly as before: it counts only correct answers after the warm-ups (5 Easy, then Medium, Hard from the
+15th). With fewer warm-ups in the pool than `WARMUP_COUNT` the run uses what there is. On the board a warm-up needs one
+move: tap or click the tower (on desktop a click on any of its disks takes the whole tower, as a tap does on a phone),
+then the target square; the short Rush pauses and animations apply.
+
+To rebuild the pool (the ids of the positions that stay chosen do not change):
+`node scripts/warmup-mine.mjs --dirs <data/selfplay-cloud-1 checkout> --target 240 --share 0.1`.
+
+Tests: `test/warmup.test.js` (every position replays and has a King-making move, the stored one among them, and passes
+the rule; the judge accepts every King-making move and rejects every other legal move, also through `PuzzlePlay` and
+`PuzzleSession`; no mirror duplicates, one per game, both colours, the 10% pattern share; not in the normal set, the
+daily schedule or the blocklist), `test/rush.test.js` (the first `WARMUP_COUNT` from the pool, then the same ramp and
+the same puzzles as without warm-ups, a warm-up strike, deterministic from the seed, no repeats, a short or empty pool,
+`WARMUP_COUNT` = 2, the real files over 50 seeds), and `npm run test:e2e:rush` (the first two puzzles are warm-ups, the
+first solved with the tower and the target only, a strike on the third).
 
 ### Review mode (`?review`)
 Add `?review` to the address (for example `https://<site>/?review#puzzles`). The panel then shows the puzzle's id, the

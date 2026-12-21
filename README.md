@@ -38,6 +38,7 @@ src/solver.js            puzzles: exhaustive proof search (forced King in N, onl
 src/puzzles.js           puzzles: format, ids, symmetry, move check, order and progress (pure)
 src/puzzle-session.js    PuzzleSession: one puzzle on the board, with the LocalSession interface
 src/rush.js              Puzzle Rush: quick-puzzle pool, seeded order, run clock and strikes, personal best, share text (pure)
+src/warmup.js            Puzzle Rush warm-ups: the "obvious King in one" rule, the judge, mirror key, patterns (pure)
 src/daily.js             daily puzzle: UTC days, fallback pick, server-synced clock, stopwatch, streak, share text (pure)
 src/daily-results.js     daily puzzle results on the server: request checks, minimum solve time, limits (pure)
 puzzles/daily.json       the daily schedule, date -> puzzle id (npm run daily:schedule; append-only)
@@ -53,6 +54,7 @@ scripts/analysis-calibrate.mjs  fits the estimate curve on the stored self-play 
 scripts/analysis-perf.cjs       measures how responsive the page stays while the engine analyses
 scripts/analysis-review-check.mjs  the game review's rates on stored self-play games, against the threshold study
 puzzles/classic.json     the shipped puzzles (npm run puzzles:build); puzzles/blocklist.json: ids to leave out
+puzzles/warmup.json      the Puzzle Rush warm-ups, kept apart from the puzzle set (npm run puzzles:warmup, scripts/warmup-mine.mjs)
 scripts/puzzles-*.mjs    puzzles:mine (stored games -> candidates), puzzles:build, puzzles:verify (re-proves every puzzle)
 scripts/bot-ladder.mjs   matches between the computer's levels (npm run bot:ladder, slow, not in CI)
 scripts/bot-check.mjs    the computer plays legal moves inside its time budget (npm run bot:check, slow)
@@ -159,7 +161,9 @@ them. Adding `?review` to the address shows the solutions and lets you mark bad 
 ### Puzzle Rush
 **Puzzle Rush** (front page, or the button on the Puzzles screen, or `#rush`): solve as many quick puzzles as you can
 in 3 minutes; the third wrong move ends the run early. After a 3-2-1 countdown the clock runs without a pause (also
-when you switch tabs). The first five correct answers are Easy puzzles, then Medium, and from the 15th Hard. A wrong
+when you switch tabs). Every run starts with three warm-ups: a King in one move that is easy to see (a whole tower
+one step onto another tower), picked from a separate pool of 240 positions; they count in the score. Then the first five
+correct answers are Easy puzzles, then Medium, and from the 15th Hard. A wrong
 move is a strike: the right move is shown for a moment, then the next puzzle comes. No hints, no skip. The bar above
 the board shows the time left, the score and the strikes. At the end: the score, your personal best (kept in this
 browser), the accuracy, **Play again** and **Share result** (a spoiler-free line such as "Turrifex Puzzle Rush: 12

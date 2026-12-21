@@ -3,10 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  RUSH_RULES, RushRun, rushBandFor, rushRandom, rushOrder, rushSeed, rushClockText,
+  RUSH_RULES, RushRun, rushBandFor, rushPool, rushRandom, rushOrder, rushSeed, rushClockText,
   rushRecord, rushKeepBest, rushPercent, rushShareText, RUSH_STORAGE_KEY,
 } from '../src/rush.js';
 import { LANGUAGES, STRINGS, t } from '../src/i18n.js';
+import { WARMUP_COUNT } from '../src/warmup.js';
+import fs from 'node:fs';
 
 const langs = LANGUAGES.map((l) => l.code);
 
@@ -243,5 +245,111 @@ test('six-language parity of every Puzzle Rush text (and none left in English by
         assert.notEqual(STRINGS[lang][k], STRINGS.en[k], `${lang}/${k} is the English text`);
       }
     }
+  }
+});
+
+// ---- warm-ups (PUZZLES.md, "Warm-up puzzles"): the first WARMUP_COUNT puzzles of every run ----
+
+/** A made-up warm-up pool: n King-in-one puzzles flagged `warmup`, ids w000... */
+function fakeWarmups(n = 30) {
+  return Array.from({ length: n }, (_, i) => ({ id: `w${String(i).padStart(3, '0')}`, type: 'win', n: 1, warmup: true, side: 'r', line: ['a1-b1#'] }));
+}
+
+/** A started run with warm-ups, its clock at 0. */
+function warmStarted(seed = 7, warmup = fakeWarmups(), pool = fakePool()) {
+  const run = new RushRun({ pool, warmup, seed });
+  run.start(-RUSH_RULES.countdownMs);
+  run.tick(0);
+  return run;
+}
+
+/** Plays a run with the given answers (true / false), returns the puzzles shown, in order. */
+function playRun(run, answers) {
+  const shown = [];
+  answers.forEach((right, k) => {
+    const p = run.current();
+    if (!p) return;
+    shown.push({ id: p.id, band: p.band });
+    run.answer(k * 1000 + 500, right);
+    run.next(k * 1000 + 600);
+  });
+  return shown;
+}
+
+test('warm-ups: WARMUP_COUNT = 3 is the one setting, and Rush uses it', () => {
+  assert.equal(WARMUP_COUNT, 3);
+  assert.equal(RUSH_RULES.warmups, WARMUP_COUNT);
+});
+
+test('warm-ups: the first WARMUP_COUNT puzzles come from the warm-up pool, then the ramp from Easy as before', () => {
+  const warm = fakeWarmups();
+  const run = warmStarted(11, warm);
+  const shown = playRun(run, Array(25).fill(true));
+  const ids = new Set(warm.map((p) => p.id));
+  assert.deepEqual(shown.slice(0, WARMUP_COUNT).map((p) => p.band), Array(WARMUP_COUNT).fill('warmup'));
+  for (const p of shown.slice(0, WARMUP_COUNT)) assert.ok(ids.has(p.id));
+  for (const p of shown.slice(WARMUP_COUNT)) assert.ok(!ids.has(p.id) && p.band !== 'warmup');
+  // after the warm-ups: 5 Easy, 9 Medium, then Hard, exactly the ramp of a run without warm-ups
+  const after = shown.slice(WARMUP_COUNT).map((p) => p.band);
+  assert.deepEqual(after, Array.from({ length: after.length }, (_, i) => rushBandFor(i)));
+  // and the very same puzzles as a run with the same seed and no warm-ups
+  const plainRun = started(11);
+  plainRun.tick(0);
+  const plain = playRun(plainRun, Array(25 - WARMUP_COUNT).fill(true)).map((p) => p.id);
+  assert.deepEqual(shown.slice(WARMUP_COUNT).map((p) => p.id), plain);
+  // they count in the score like any other puzzle
+  assert.equal(run.score, 25);
+});
+
+test('warm-ups: a wrong move is a strike, and the run goes on with the next warm-up', () => {
+  const run = warmStarted(3);
+  const shown = playRun(run, [false, true, false, true, true]);
+  assert.deepEqual(shown.map((p) => p.band), ['warmup', 'warmup', 'warmup', 'easy', 'easy']);
+  assert.equal(run.strikes, 2);
+  assert.equal(run.score, 3);
+  assert.deepEqual(run.answers.map((a) => a.band).slice(0, 3), ['warmup', 'warmup', 'warmup']);
+  // three wrong warm-ups end the run, as three wrong puzzles anywhere do
+  const r2 = warmStarted(3);
+  playRun(r2, [false, false, false]);
+  assert.equal(r2.phase, 'over');
+  assert.equal(r2.endReason, 'strikes');
+});
+
+test('warm-ups: deterministic from the seed, no repeats, another seed another order', () => {
+  const a = playRun(warmStarted(42), Array(30).fill(true)).map((p) => p.id);
+  const b = playRun(warmStarted(42, fakeWarmups().reverse()), Array(30).fill(true)).map((p) => p.id);
+  assert.deepEqual(a, b, 'the same seed, the same sequence, whatever order the file lists the warm-ups in');
+  assert.equal(new Set(a).size, a.length);
+  const warmOrders = new Set(Array.from({ length: 20 }, (_, s) => playRun(warmStarted(s), [true, true, true]).map((p) => p.id).join()));
+  assert.ok(warmOrders.size >= 15, 'seeds give different warm-ups');
+  // the warm-up generator is separate: the band orders are the same with or without warm-ups
+  const withW = rushOrder({ ...fakePool(), warmup: fakeWarmups() }, 9);
+  const without = rushOrder(fakePool(), 9);
+  for (const band of ['easy', 'medium', 'hard']) assert.deepEqual(withW[band].map((p) => p.id), without[band].map((p) => p.id));
+});
+
+test('warm-ups: a small or missing pool is handled; only flagged King-in-one puzzles count', () => {
+  const one = playRun(warmStarted(5, fakeWarmups(1)), Array(4).fill(true)).map((p) => p.band);
+  assert.deepEqual(one, ['warmup', 'easy', 'easy', 'easy']);
+  const none = playRun(warmStarted(5, []), Array(3).fill(true)).map((p) => p.band);
+  assert.deepEqual(none, ['easy', 'easy', 'easy']);
+  const unflagged = fakeWarmups(5).map((p) => ({ ...p, warmup: false }));
+  assert.deepEqual(playRun(warmStarted(5, unflagged), [true]).map((p) => p.band), ['easy']);
+  // WARMUP_COUNT is easy to change: with 2 there are two warm-ups
+  const run = new RushRun({ pool: fakePool(), warmup: fakeWarmups(), seed: 5, rules: { ...RUSH_RULES, warmups: 2 } });
+  run.start(-RUSH_RULES.countdownMs);
+  run.tick(0);
+  assert.deepEqual(playRun(run, [true, true, true]).map((p) => p.band), ['warmup', 'warmup', 'easy']);
+});
+
+test('warm-ups: the shipped pool runs end to end (the real files, 50 seeds, no repeats)', () => {
+  const read = (f) => JSON.parse(fs.readFileSync(new URL(`../puzzles/${f}`, import.meta.url), 'utf8'));
+  const warm = read('warmup.json').puzzles;
+  const pool = rushPool(read('classic.json').puzzles);
+  const warmIds = new Set(warm.map((p) => p.id));
+  for (let seed = 0; seed < 50; seed++) {
+    const shown = playRun(warmStarted(seed, warm, pool), Array(40).fill(true));
+    assert.equal(new Set(shown.map((p) => p.id)).size, shown.length);
+    shown.forEach((p, i) => assert.equal(warmIds.has(p.id), i < WARMUP_COUNT, `${seed}: ${i} ${p.id}`));
   }
 });
