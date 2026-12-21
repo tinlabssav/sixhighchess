@@ -1,26 +1,26 @@
 {
- "date": "2026-12-20",
+ "date": "2026-12-21",
  "file": {
-  "built": "2026-12-20",
-  "count": 1948,
+  "built": "2026-12-21",
+  "count": 2680,
   "byBandType": {
    "easy win": 500,
-   "easy defend": 212,
-   "medium defend": 148,
+   "easy defend": 500,
+   "medium defend": 500,
    "medium win": 500,
    "hard win": 500,
-   "hard defend": 88
+   "hard defend": 180
   }
  },
  "reference": true,
  "defendRules": true,
- "checked": 1948,
+ "checked": 2680,
  "failed": [],
  "sameUpToSymmetry": [],
- "seconds": 1241,
+ "seconds": 2379,
  "threads": 4,
  "slowest": {
-  "id": "1c1b1a95a2",
-  "ms": 58594
+  "id": "6b8d4851eb",
+  "ms": 63170
  }
 }
