@@ -252,7 +252,8 @@ for it, and the Worker bundles it to check results; ARCHITECTURE.md).
 | `side` | `r` or `w`: the side to solve (to move) |
 | `n` / `m` | win: King in `n` moves; defend: every other move loses within `m` plies |
 | `line` | the main solution in FORMAT.md notation: the solver's moves and the defender's best replies (defend: the saving move) |
-| `band`, `rank` | `easy` / `medium` / `hard`, and the order within the band (0 = easiest) |
+| `band`, `rank` | `easy` / `medium` / `hard` (`beginner` only in `puzzles/beginner.json`), and the order within the band (0 = easiest) |
+| `anyWin` | optional, `true` only for the Beginner band (`puzzles/beginner.json`, a win in one): every move that builds the player's King is right, and `line` holds one of them; the page shows the goal at once, offers no hints, says "That move does not build a King." after a wrong move, and after Show solution "This is one winning move; there may be others." (`puzzleAnyWin` in src/puzzles.js) |
 | `level` | the lowest bot level that solved it (0 Beginner … 3 Hard, 4 none) |
 | `nodes` | positions the shared solver visits to prove it without history (fresh table): the finer order within a band |
 | `config` | `{size, firstPlayer, drawOnThreefold}` of the game |
@@ -264,7 +265,8 @@ A puzzle is the move list from the start because Ko and repetition depend on his
 engine.
 
 ## Verification (`npm run puzzles:verify`)
-Re-proves every puzzle in the file and fails otherwise: the moves replay, the id is the hash, it is not blocked, ids and
+Every run first checks every Beginner puzzle (`puzzles/beginner.json`; see "Beginner puzzles", "Verification").
+Then it re-proves every puzzle in `puzzles/classic.json` and fails otherwise: the moves replay, the id is the hash, it is not blocked, ids and
 positions (up to the board symmetries) are unique, the stored moves stop exactly at the puzzle position (their number
 is the source ply), a win's line has 2N − 1 plies, and the solver gives the same answer under both kinds of history
 (the same N or M, the same main line, unique steps). Then the **reference check** (next section) must confirm it too.
@@ -402,7 +404,8 @@ checks a sample of answers independently (legal by the engine, refuting by a nai
 separate solver).
 
 Progress stays in the browser: `turrifex.puzzles.v1` in localStorage, `{solved: {id: true}, attempts: {id: wrong
-moves}, hints: {id: steps}, band, bad: {id: true}}`; hints is the most hint steps ever used on the puzzle (0 none, 1 the
+moves}, hints: {id: steps}, band, chosen, bad: {id: true}}` (`chosen`: the player picked the band; see "First visit" in
+"Beginner puzzles"); hints is the most hint steps ever used on the puzzle (0 none, 1 the
 goal, 2 the tower, 3 the solution shown; `PUZZLE_HINT_STEPS` in src/puzzles.js), and a solved puzzle without hints gets 0,
 for later features. "Reset progress" forgets solved puzzles, attempts and hints. No account, no analytics.
 Milestone 14 adds `token` (the browser's random puzzle token) and `sent` (puzzles whose result went to the server);
@@ -414,7 +417,7 @@ On the site (not in the offline file) the page tells the server when a puzzle is
 anything else. Only after finishing does the panel show "You and N others solved this puzzle", the names of up to 10
 recent solvers (each with Report), the share who solved it without a hint and how many gave up (a number, no names).
 The Leaderboard (button in the puzzle panel and on the result card) has This week (from Monday 00:00 UTC) and All time:
-Easy 1, Medium 2, Hard 3 points, once per puzzle, for a solve with at most the first hint, and only for the browser's
+Easy 1, Medium 2, Hard 3 points (Beginner 0: `LEADERBOARD_POINTS` in src/puzzle-results.js is the one table), once per puzzle, for a solve with at most the first hint, and only for the browser's
 first result on the puzzle (so a puzzle whose solution was seen, or which was solved with the second hint, never gives
 points later). Settings: "Show my name in puzzle lists", "Delete my puzzle results". Server side: ARCHITECTURE.md and
 PROTOCOL.md. Addresses: `#puzzles` opens the screen, `#puzzle/<id>` one puzzle (works with static hosting and the
@@ -432,6 +435,8 @@ made from the current verified set without blocklisted puzzles, deterministic (s
 - at most two Defend puzzles in a Monday-to-Sunday week;
 - no puzzle again before every puzzle of its band has been used once;
 - never two puzzles from the same source game within 30 days.
+- never a Beginner puzzle (`dailyEligible` in src/daily.js: Easy, Medium and Hard only; the script reads only
+  `puzzles/classic.json` anyway, and the fallback pick below skips Beginner too). The Easy days stay Easy.
 Running the script only appends days after the last entry (and never for today or earlier): published days never
 change. It fills up to 365 days ahead (`--days`, `--today` for tests). `npm run check:launch` warns when fewer than 60
 days are left, and when a scheduled puzzle has left the set. If a date is missing, or its puzzle is not in the set any
@@ -497,7 +502,7 @@ are wins in 3 and 4), so in those bands a rush is all Defend puzzles. Hard is th
   empty, so it cannot be studied before the clock starts.
 - **Ramp** (by correct answers, not by puzzles seen): the first 5 correct answers are Easy, answers 6 to 14 Medium, and
   from the 15th on Hard (`mediumFrom` 5, `hardFrom` 14: the band of the next puzzle after that many correct answers).
-  A strike does not move the ramp. Before the ramp come the warm-ups ("Warm-up puzzles" below), which it does not count.
+  A strike does not move the ramp. Before the ramp come the warm-ups ("Beginner puzzles" below), which it does not count.
 - **Order and no repeats.** Each band's pool (ordered by id) is shuffled with the run's seed (mulberry32, Fisher-Yates,
   one generator per band) and taken from the front, so a puzzle never comes twice in a run. If a band runs out the run
   goes on with the next band (Easy → Medium → Hard, Hard → Medium → Easy); with every band used up it ends ("No more
@@ -520,7 +525,9 @@ are wins in 3 and 4), so in those bands a rush is all Defend puzzles. Hard is th
 
 **End screen**: why it ended ("Time's up", "Three strikes", "No more puzzles"), the score, "New personal best!" or the
 personal best, the accuracy (correct answers of all answered puzzles, rounded down: "66% (2 of 3)"), **Play again**,
-**Share result** and **All puzzles**. Share result uses the phone's share menu (Web Share API) or the clipboard:
+**Share result** and **All puzzles**. Under the numbers, **Your puzzles**: one box per puzzle of the run, in order
+(warm-ups included), with its number and ✓ or ✗; each box is a link to that puzzle's normal page (`#puzzle/<id>`), so it
+can be studied, tried again and shared (44 px boxes; the row scrolls after about three rows). Share result uses the phone's share menu (Web Share API) or the clipboard:
 "Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy" and the link `/#rush`; no puzzle, no move.
 
 **Personal best**: in the browser only, `turrifex.rush.v1` = `{v: 1, best: {score, accuracy, day} | null, runs}`
@@ -541,17 +548,48 @@ strike shown under a second, time up while the clock is moved on as by a hidden 
 Share result, 44 px targets, phones at 320, 360, 393 px and sideways, Hungarian).
 
 **Later (separate stage)**: a weekly and an all-time top 20 with a server-started run (seed kept on the server) and a
-server-side replay of the answers with the shared solver (it must take the warm-ups from `puzzles/warmup.json` too).
+server-side replay of the answers with the shared solver (it must take the warm-ups from `puzzles/beginner.json` too, and follow `WARMUP_COUNTS_IN_RUSH_SCORE`).
 Not built yet.
 
-## Warm-up puzzles (Puzzle Rush)
-The first puzzles of every Puzzle Rush run are warm-ups: a King in one move that is easy to see.
+## Beginner puzzles
+The band **Beginner** (formerly the Puzzle Rush "warm-ups", December 2026): a King in one move that is easy to see, and
+**any** move that builds the player's King is right. It is the first band of the Puzzles screen (Beginner, Easy,
+Medium, Hard), worth **0 points**, and the first `WARMUP_COUNT` puzzles of every Puzzle Rush run come from it.
+
+**On the Puzzles screen.** Its own progress ("0 of 240 solved", with "No points" beside it), normal ids, the normal page
+and address `#puzzle/<id>` (it can be opened, shared and linked like any puzzle; the Rush end screen links to it).
+Because the data has `anyWin: true` (see "Stored form"), the page:
+- shows the goal at once ("Red to move: build a King in one move (any King counts)");
+- offers **no hints** (decided here: the first hint would only repeat the goal, which is already shown, and the second
+  would point at the tower, which on these quiet boards is the answer itself; Show solution is still there);
+- accepts every King-making move (`warmupIsWin`, no search) and after any other move says "That move does not build a
+  King." (or "That move ends the game." if it builds the opponent's King), with the opponent's answer played as usual;
+- after Show solution plays the stored winning move and says "This is one winning move; there may be others.";
+- on desktop, a click on any disk of a tower takes the whole tower (as in Rush; the obvious King is a whole tower).
+
+**Points and the server.** `LEADERBOARD_POINTS` (src/puzzle-results.js) is the one points table: Beginner 0, Easy 1,
+Medium 2, Hard 3. A Beginner solve is kept in the browser only (the existing key `turrifex.puzzles.v1`, no version bump):
+the page sends no "opened", result or visibility request for it (`puzzleResultCounts`), so it never reaches the
+leaderboard, the puzzle statistics or "who else solved it". The Worker builds its puzzle set with
+`puzzleResultServerSet`, which leaves out any Beginner (`anyWin`) puzzle, so a result sent by hand gets
+`NO_SUCH_PUZZLE` and nothing is stored; `PuzzleHost` refuses one too (test/puzzle-results.test.js). Beginner puzzles are
+never the daily puzzle (`dailyEligible`), so they never count for the daily streak.
+
+**First visit.** A player who has not chosen a band yet starts in Beginner, and in Easy once 10 Beginner puzzles are
+solved (`PUZZLE_BEGINNER_GRADUATE` in src/puzzles.js, `puzzleStartBand`); the switch happens when the Puzzles screen is
+opened (Next stays in the band on screen). Choosing a band in the menu sets `chosen` in the progress, and from then on
+the screen opens in that band. Progress saved before the Beginner band with any solved, tried or helped puzzle counts as
+chosen, so returning players keep their band.
+
+**Order within the band** (`rank`, `warmupRank` in src/warmup.js): most obvious first, by the things the "obvious" rule
+itself looks at: fewer towers on the board first (the rule's quiet board), then more King-making moves (more ways to
+find one), then a straight step before a diagonal one (for the stored move), then by id.
 
 **King in one in the existing set** (counted 21 December 2026): **17** of the 2,680 puzzles are Win puzzles with N = 1,
 all of them Easy and all from the first set (the second set ships no wins in one: they were dropped as trivial; see
 "How puzzles are shipped"). They are the ones `puzzleObviousKingInOne` did *not* call obvious (a trap, a knight jump or
-a long slide), so they are poor warm-ups. Their ids stay as they are (`test/rush-pool.test.js` lists them); the
-warm-ups are a separate pool.
+a long slide), so they are poor Beginner puzzles. They stay in Easy with their ids (`test/rush-pool.test.js` lists them);
+the Beginner band is a separate file.
 
 **The "obvious" rule** (`src/warmup.js`, `WARMUP_RULES`, `warmupObvious`). A position is a warm-up when all of these hold:
 1. the side to move can build its own King at once (a tower of 6 or more with its colour on top);
@@ -564,7 +602,7 @@ Any move that builds the King is a right answer, not only the stored one (`warmu
 accepts every winning move of a win in one anyway). The stored answer is the obvious move of rule 2. A tower of 3 moves
 like a knight, so it never reaches a neighbouring square: there are no height-3 warm-ups.
 
-**The pool** (`puzzles/warmup.json`, built by `npm run puzzles:warmup`, `scripts/warmup-mine.mjs`; the report is
+**The band's file** (`puzzles/beginner.json`, format 2, built by `npm run puzzles:warmup`, `scripts/warmup-mine.mjs`; the report is
 `docs/puzzles/warmup-build.json`). Mined from the verified Classic self-play games of `data/selfplay-cloud-1`
 (30,000 games, 868,540 positions):
 
@@ -586,24 +624,41 @@ each. Red to move 123, White 117; the King on a corner 78, an edge 81, the centr
 13 winning moves per position. Ids are `puzzleId` of the position, as for normal puzzles; none of them is in
 `puzzles/classic.json`, the blocklist or the daily schedule.
 
-**Kept apart.** Every warm-up has `warmup: true` and no band. They are in their own file, so they are never in the
-puzzle list, the difficulty bands, the daily schedule or the puzzle statistics (the server knows only
-`puzzles/classic.json`, and a rush sends nothing). `build.mjs` embeds them in the page as `WARMUP_PUZZLES` (about
-62 KB), so a rush starts with them at once, also in the offline file.
+**Kept apart.** Every Beginner puzzle has `band: "beginner"`, a `rank` and `anyWin: true` (format 1, `puzzles/warmup.json`,
+had `warmup: true` and no band; the ids are the same). They are in their own file, never in `puzzles/classic.json`, so
+they are never in the daily schedule or the server's puzzle set. `build.mjs` embeds the whole band in the page as
+`BEGINNER_PUZZLES` (about 69 KB; no band file of its own), so the band and a rush start at once, also offline.
 
-**In Puzzle Rush.** The first `WARMUP_COUNT` = **3** puzzles of every run are warm-ups (one constant in
+**In Puzzle Rush.** The first `WARMUP_COUNT` = **3** puzzles of every run are warm-ups from this band (one constant in
 `src/warmup.js`; set it to 2 for two). They count in the score like any other puzzle, and a wrong move is a strike as
-usual. Their order is shuffled with the run's seed by a generator of their own, so the same seed gives the same
+usual (`WARMUP_COUNTS_IN_RUSH_SCORE` = `true` in `src/warmup.js`; set to `false`, a solved warm-up scores nothing and
+warm-ups are left out of the accuracy, on the top bar, the end screen, the personal best and the share text alike, since
+all of them read the run's own result; a wrong warm-up is still a strike; there is no server check of a run yet, so
+nothing else reads it; test/rush.test.js runs both values). Their order is shuffled with the run's seed by a generator of their own, so the same seed gives the same
 warm-ups and the band orders are the same as without them; no warm-up comes twice in a run. After them the ramp starts
 from Easy exactly as before: it counts only correct answers after the warm-ups (5 Easy, then Medium, Hard from the
 15th). With fewer warm-ups in the pool than `WARMUP_COUNT` the run uses what there is. On the board a warm-up needs one
 move: tap or click the tower (on desktop a click on any of its disks takes the whole tower, as a tap does on a phone),
 then the target square; the short Rush pauses and animations apply.
 
-To rebuild the pool (the ids of the positions that stay chosen do not change):
-`node scripts/warmup-mine.mjs --dirs <data/selfplay-cloud-1 checkout> --target 240 --share 0.1`.
+**Re-mining.** To rebuild the band from stored games (the ids of the positions that stay chosen do not change; the
+ranks follow the order rule):
+`node scripts/warmup-mine.mjs --dirs <data/selfplay-cloud-1 checkout> --target 240 --share 0.1`
+(`git fetch origin data/selfplay-cloud-1` and `git archive FETCH_HEAD data/selfplay-cloud-1 | tar -x -C /tmp/sp` give the
+checkout). To change only the order or the format without mining: `node scripts/warmup-mine.mjs --rerank`. Then
+`npm run puzzles:verify -- --beginner-only`, `node build.mjs`, and commit.
 
-Tests: `test/warmup.test.js` (every position replays and has a King-making move, the stored one among them, and passes
+**Verification.** Every run of `npm run puzzles:verify` checks every Beginner puzzle (about 0.3 s, never sampled;
+`--beginner-only` checks only them; `verifyBeginnerPuzzle`): the moves replay legally from the start and stop at the
+source ply, the id is their hash, the side to move has at least one King-making move and the stored one is among them
+(and their number is `wins`), the flag and the fields are there (`band` beginner, `anyWin`, a win in one, a unique
+`rank`), it passes the "obvious" rule, it is not in `puzzles/classic.json` or the blocklist, and the independent
+reference solver (`scripts/puzzle-reference.mjs`, no code shared with the judge) finds exactly the same King-making
+moves as the page's judge. `npm test` runs the same check on the whole file (test/puzzle-beginner.test.js).
+
+Tests: `test/puzzle-beginner.test.js` (the menu's band order and counts, the flag, the judge on the normal page with
+another winning move than the stored one, a wrong move and Show solution, the first-visit default and its switch, the
+verification), `test/warmup.test.js` (every position replays and has a King-making move, the stored one among them, and passes
 the rule; the judge accepts every King-making move and rejects every other legal move, also through `PuzzlePlay` and
 `PuzzleSession`; no mirror duplicates, one per game, both colours, the 10% pattern share; not in the normal set, the
 daily schedule or the blocklist), `test/rush.test.js` (the first `WARMUP_COUNT` from the pool, then the same ramp and

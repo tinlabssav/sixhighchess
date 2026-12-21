@@ -1,12 +1,16 @@
-// Warm-up puzzles for Puzzle Rush (PUZZLES.md, "Warm-up puzzles"): mines easy "King in one" positions from stored
-// Classic self-play games and writes puzzles/warmup.json, a pool of its own (never part of puzzles/classic.json, the
-// bands, the daily schedule or the puzzle statistics). The rule for "obvious" is src/warmup.js (WARMUP_RULES).
-// Not part of npm test.
+// Beginner puzzles (PUZZLES.md, "Beginner puzzles"; formerly the Puzzle Rush warm-ups): mines easy "King in one"
+// positions from stored Classic self-play games and writes puzzles/beginner.json, a file of its own (never part of
+// puzzles/classic.json, the daily schedule or the puzzle statistics). The rule for "obvious" is src/warmup.js
+// (WARMUP_RULES); the order within the band is warmupRank (most obvious first). Not part of npm test.
 //
 //   git fetch origin data/selfplay-cloud-1 && mkdir -p /tmp/sp && git archive FETCH_HEAD data/selfplay-cloud-1 | tar -x -C /tmp/sp
 //   node scripts/warmup-mine.mjs --dirs /tmp/sp/data/selfplay-cloud-1 --target 240 --share 0.1
 //
 // Writes the report (funnel, counts by side, area, pattern) to docs/puzzles/warmup-build.json too.
+//
+//   node scripts/warmup-mine.mjs --rerank
+// rewrites puzzles/beginner.json in place without mining: the same positions, the format of today (band, rank, anyWin)
+// and the order by warmupRank. Ids never change.
 // Options: --dirs a,b (folders of stored games, DATA.md), --target N (positions to keep, default 240), --window W (the
 // last W positions of each game are looked at, default 30), --share S (at most this share of the pool with the same
 // pattern, default 0.1), --games G (stop after G games), --stats (report only, write nothing), --out FILE.
@@ -16,13 +20,13 @@ import path from 'node:path';
 import { isMain } from './is-main.mjs';
 import { readStore, storedStates, engineVersion, ROOT } from './game-store.mjs';
 import { parseGameText } from '../src/game-record.js';
-import { puzzleId } from '../src/puzzles.js';
-import { warmupObvious, warmupMirrorKey, warmupPattern, warmupArea, WARMUP_RULES, WARMUP_FILE_VERSION } from '../src/warmup.js';
+import { puzzleId, puzzleState } from '../src/puzzles.js';
+import { warmupObvious, warmupMirrorKey, warmupPattern, warmupArea, warmupRank, WARMUP_RULES, WARMUP_FILE_VERSION, WARMUP_BAND } from '../src/warmup.js';
 
-const DEFAULT_OUT = path.join(ROOT, 'puzzles', 'warmup.json');
+const DEFAULT_OUT = path.join(ROOT, 'puzzles', 'beginner.json');
 
 function args(argv) {
-  const o = { dirs: [], target: 240, window: 30, share: 0.1, games: Infinity, stats: false, out: DEFAULT_OUT };
+  const o = { dirs: [], target: 240, window: 30, share: 0.1, games: Infinity, stats: false, rerank: false, out: DEFAULT_OUT };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dirs') o.dirs = argv[++i].split(',').filter(Boolean);
@@ -31,6 +35,7 @@ function args(argv) {
     else if (a === '--share') o.share = Number(argv[++i]);
     else if (a === '--games') o.games = Number(argv[++i]);
     else if (a === '--stats') o.stats = true;
+    else if (a === '--rerank') o.rerank = true;
     else if (a === '--out') o.out = argv[++i];
     else throw new Error(`unknown option ${a}`);
   }
@@ -70,7 +75,8 @@ export function warmupCandidates(line, { window = 30 } = {}) {
       id: puzzleId(config, moves),
       type: 'win',
       n: 1,
-      warmup: true,
+      band: WARMUP_BAND,
+      anyWin: true,
       side: s.turn,
       line: [r.move],
       wins: r.wins.length,
@@ -129,8 +135,29 @@ export function warmupChoose(candidates, { target = 240, share = 0.1 } = {}) {
   return { chosen: chosen.sort((a, b) => (a.id < b.id ? -1 : 1)), unique: unique.length, cap };
 }
 
+/** The stored form of the band: the format of today, ordered by warmupRank (rank 0 first). */
+export function warmupFile(puzzles, { built, share }) {
+  const clean = puzzles.map(({ id, type, n, side, line, wins, pattern, config, moves, source, engine }) => ({
+    id, type, n, band: WARMUP_BAND, rank: 0, anyWin: true, side, line, wins, pattern, config, moves, source, engine,
+  }));
+  const ranked = warmupRank(clean, puzzleState);
+  return { v: WARMUP_FILE_VERSION, kind: 'beginner', built, rule: WARMUP_RULES, share, count: ranked.length, puzzles: ranked };
+}
+
+function writeFile(file, out) {
+  const text = JSON.stringify(file).replace('"puzzles":[{', '"puzzles":[\n{').replace(/\},\{"id"/g, '},\n{"id"').replace(/\]\}$/, '\n]}') + '\n';
+  fs.writeFileSync(out, text);
+  return text;
+}
+
 function main() {
   const o = args(process.argv.slice(2));
+  if (o.rerank) {
+    const old = JSON.parse(fs.readFileSync(o.out, 'utf8'));
+    const text = writeFile(warmupFile(old.puzzles, { built: old.built, share: old.share }), o.out);
+    console.log(`${o.out} rewritten (${old.puzzles.length} positions, ${(text.length / 1024).toFixed(1)} KB)`);
+    return;
+  }
   if (!o.dirs.length) throw new Error('--dirs is required (folders of stored games)');
   const files = o.dirs.flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.jsonl.gz')).sort().map((f) => path.join(d, f)));
   const total = { games: 0, positions: 0, none: 0, towers: 0, trap: 0, hidden: 0, ok: 0 };
@@ -168,9 +195,8 @@ function main() {
   if (o.stats) return;
   if (chosen.length < o.target) console.log(`only ${chosen.length} positions pass (target ${o.target})`);
   const puzzles = chosen.map(({ key, area, towers, ...p }) => ({ ...p, engine: engineVersion().slice(0, 12) }));
-  const file = { v: WARMUP_FILE_VERSION, kind: 'warmup', built: new Date().toISOString().slice(0, 10), rule: WARMUP_RULES, share: o.share, count: puzzles.length, puzzles };
-  const text = JSON.stringify(file).replace('"puzzles":[{', '"puzzles":[\n{').replace(/\},\{"id"/g, '},\n{"id"').replace(/\]\}$/, '\n]}') + '\n';
-  fs.writeFileSync(o.out, text);
+  const file = warmupFile(puzzles, { built: new Date().toISOString().slice(0, 10), share: o.share });
+  const text = writeFile(file, o.out);
   fs.writeFileSync(path.join(ROOT, 'docs', 'puzzles', 'warmup-build.json'), JSON.stringify({ ...report, seconds: undefined, dirs: o.dirs.map((d) => path.basename(d)), target: o.target, share: o.share }, null, 2) + '\n');
   console.log(`${o.out} written (${puzzles.length} positions, ${(text.length / 1024).toFixed(1)} KB)`);
 }

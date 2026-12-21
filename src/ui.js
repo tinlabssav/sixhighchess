@@ -24,6 +24,7 @@ import { LobbyConnection, lobbyToken } from './lobby-client.js';
 import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
+import { LEADERBOARD_POINTS, puzzleResultCounts } from './puzzle-results.js';
 import { RushRun, rushPool, rushSeed, rushClockText, rushRecord, rushKeepBest, rushPercent, rushShareText, RUSH_STORAGE_KEY } from './rush.js';
 import { RESULT_DELAY_MS, resultDelayWanted, resultPerspective } from './result-view.js';
 import { watchViewport } from './viewport.js';
@@ -33,7 +34,7 @@ import {
   DailyClock, DailyStopwatch, dailyProgress, dailyRecord, dailyFinished, dailyAddTime, dailySpoil, dailyShown, dailySolved, dailyStatus,
   dailyNumber, dailyFallbackId, dailyIsDay, dailyTimeText, dailyCountdownText, dailyStreak, dailyKeepBest, dailyShareText, DAILY_STORAGE_KEY,
 } from './daily.js';
-import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
+import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, puzzleStartBand, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_MENU_BANDS, PUZZLE_BEGINNER, PUZZLE_FILE_VERSION, puzzleAnyWin } from './puzzles.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -2584,7 +2585,13 @@ function puzzleProgressSave() {
 }
 
 function puzzleEmbedded() {
-  return typeof PUZZLES_EMBEDDED !== 'undefined' && PUZZLES_EMBEDDED && Array.isArray(PUZZLES_EMBEDDED.puzzles) ? PUZZLES_EMBEDDED.puzzles : [];
+  const classic = typeof PUZZLES_EMBEDDED !== 'undefined' && PUZZLES_EMBEDDED && Array.isArray(PUZZLES_EMBEDDED.puzzles) ? PUZZLES_EMBEDDED.puzzles : [];
+  return classic.concat(puzzleBeginnerEmbedded());
+}
+
+/** The Beginner band (build.mjs, puzzles/beginner.json): embedded whole, also offline; no file of its own to load. */
+function puzzleBeginnerEmbedded() {
+  return typeof BEGINNER_PUZZLES !== 'undefined' && BEGINNER_PUZZLES && Array.isArray(BEGINNER_PUZZLES.puzzles) ? BEGINNER_PUZZLES.puzzles : [];
 }
 
 const puzzleBandsLoaded = new Set(); // bands whose file (PUZZLES_BAND_URLS) was loaded
@@ -2596,6 +2603,7 @@ const puzzleBandLoading = {}; // band -> promise while its file loads
  * an older build without band files: then the whole file is loaded instead).
  */
 function puzzleLoadBand(band) {
+  if (band === PUZZLE_BEGINNER) return null; // embedded whole
   if (typeof PUZZLES_BAND_URLS === 'undefined' || !PUZZLES_BAND_URLS || !PUZZLES_BAND_URLS[band]) return puzzleLoadFull();
   if (puzzleFull || puzzleBandsLoaded.has(band) || !(location.protocol === 'https:' || location.protocol === 'http:')) return null;
   if (puzzleBandLoading[band]) return puzzleBandLoading[band];
@@ -2628,7 +2636,7 @@ function puzzleLoadFull() {
     .then((r) => (r.ok ? r.json() : null))
     .then((data) => {
       if (data && data.v === PUZZLE_FILE_VERSION && Array.isArray(data.puzzles) && data.puzzles.length) {
-        puzzleList = data.puzzles;
+        puzzleList = data.puzzles.filter((p) => p.band !== PUZZLE_BEGINNER).concat(puzzleBeginnerEmbedded());
         puzzleFull = true;
       }
     })
@@ -2649,7 +2657,7 @@ function puzzlesKnown() {
  * id} opens it as the daily puzzle (a missing puzzle then gets the fallback pick among the known ones).
  */
 async function openPuzzles(id = null, { daily = null } = {}) {
-  const band = puzzleProgressGet().band;
+  const band = puzzleOpenBand();
   const unknownId = id && !puzzlesKnown().some((p) => p.id === id);
   if (unknownId || !puzzlesKnown().some((p) => p.band === band)) {
     const wait = unknownId ? puzzleLoadAll() : puzzleLoadBand(band);
@@ -2672,8 +2680,16 @@ async function openPuzzles(id = null, { daily = null } = {}) {
     daily = { ...daily, id: alt };
   }
   if (id && !p) note = t('pz.notFound');
-  if (!p) p = puzzlePick(puzzleProgressGet().band, null);
+  if (!p) p = puzzlePick(band, null);
   startPuzzle(p, note, { daily });
+}
+
+/**
+ * The band the Puzzles screen opens in (src/puzzles.js puzzleStartBand): the player's own choice, else Beginner on a
+ * first visit and Easy after PUZZLE_BEGINNER_GRADUATE Beginner solves. Next stays in the band on screen.
+ */
+function puzzleOpenBand() {
+  return puzzleStartBand(puzzleProgressGet(), puzzleBeginnerEmbedded().map((p) => p.id));
 }
 
 /** The next puzzle of a band after `current` (easiest first), skipping solved ones while there are unsolved ones. */
@@ -2905,9 +2921,10 @@ function puzzleNext() {
 }
 
 async function puzzleSetBand(band) {
-  if (!PUZZLE_BANDS.includes(band)) return;
+  if (!PUZZLE_MENU_BANDS.includes(band)) return;
   const pr = puzzleProgressGet();
   pr.band = band;
+  pr.chosen = true; // the player's own choice: the screen opens in it from now on
   puzzleProgressSave();
   // the band's file: wait for it only if no puzzle of the band is known yet (else it loads in the background)
   const wait = puzzleLoadBand(band);
@@ -2965,7 +2982,7 @@ function puzzleResetProgress() {
   const band = puzzleProgressGet().band;
   const old = puzzleProgressGet();
   // the token and the list of results sent stay, so that "Delete my puzzle results" still finds them
-  puzzleProgressState = puzzleProgress({ band, bad: old.bad, token: old.token, sent: old.sent });
+  puzzleProgressState = puzzleProgress({ band, chosen: old.chosen, bad: old.bad, token: old.token, sent: old.sent });
   puzzleProgressSave();
   puzzleView.resetAsk = false;
   startPuzzle(puzzlePick(band, null));
@@ -2996,13 +3013,15 @@ function puzzleExportMarks() {
 }
 
 function puzzleTaskText(p) {
+  if (puzzleAnyWin(p)) return t('pz.task.any.' + p.side); // Beginner: build a King in one move, any King counts
   return p.type === 'win' ? t('pz.task.win.' + p.side, { n: p.n }) : t('pz.task.defend.' + p.side);
 }
 
 /** Until the first hint only whose turn it is ("Red to move"); then the goal. Review mode always shows the goal. */
 function puzzleHeadline(p) {
   if (session.intro === 'before') return t('status.toMove.' + session.state.turn); // the opponent's move is coming
-  return session.goalShown || puzzleView.review ? puzzleTaskText(p) : t('status.toMove.' + p.side);
+  // the Beginner band has one goal only, shown at once (it has no hints: PUZZLES.md "Beginner puzzles")
+  return session.goalShown || puzzleView.review || puzzleAnyWin(p) ? puzzleTaskText(p) : t('status.toMove.' + p.side);
 }
 
 /** The puzzle panel (top of the right column): task, difficulty, progress; review details below in review mode. */
@@ -3014,7 +3033,7 @@ function renderPuzzlePanel() {
   const list = puzzlesKnown();
   const inBand = list.filter((x) => x.band === pr.band);
   const solvedInBand = inBand.filter((x) => pr.solved[x.id]).length;
-  const bands = PUZZLE_BANDS.map(
+  const bands = PUZZLE_MENU_BANDS.map(
     (b) => `<label><input type="radio" name="pzband" value="${b}"${b === pr.band ? ' checked' : ''}><span>${t('pz.band.' + b)}</span></label>`,
   ).join('');
   // which side the player plays: the panel is tinted in that colour with a stripe, and says it in words ("You play Red");
@@ -3035,6 +3054,8 @@ function renderPuzzlePanel() {
     `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you + dailyRow +
     (daily ? '' : `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>`) +
     (daily ? '<div class="pzprog muted small">' : `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>`) +
+    // a band worth no points (Beginner) says so: it counts in the progress, never in the points
+    (!daily && !LEADERBOARD_POINTS[pr.band] ? `<span class="pznopts">${t('pz.noPoints')}</span>` : '') +
     (daily
       ? ''
       : puzzleView.resetAsk
@@ -3104,10 +3125,10 @@ function renderPuzzleActions() {
   const skip = puzzleView.daily ? '' : `<button type="button" data-pz="skip">${t('btn.skip')}</button>`;
   const hintOn = second ? s.hintLevel < 2 && (s.phase === 'play' || s.phase === 'refuted') : playing;
   // once the puzzle is over (solved, or its solution shown) the Hint button gives way to "Analyze this position"
+  // the Beginner band offers no hints: the goal is shown from the start, and the tower would be the answer itself
+  const hintBtn = puzzleAnyWin(s.puzzle) ? '' : `<button type="button" data-pz="hint"${hintOn ? '' : ' disabled'}>${t(second ? 'btn.hint2' : 'btn.hint')}</button>`;
   el.innerHTML =
-    (canAnalyze()
-      ? `<button type="button" data-pz="analyze">${t('an.puzzle')}</button>`
-      : `<button type="button" data-pz="hint"${hintOn ? '' : ' disabled'}>${t(second ? 'btn.hint2' : 'btn.hint')}</button>`) +
+    (canAnalyze() ? `<button type="button" data-pz="analyze">${t('an.puzzle')}</button>` : hintBtn) +
     `<button type="button" data-pz="solution"${playing ? '' : ' disabled'}>${t('btn.solution')}</button>` +
     (s.solved || s.phase === 'shown'
       ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t(puzzleView.daily ? 'dl.more' : 'btn.next')}</button>`
@@ -3125,15 +3146,16 @@ function renderPuzzleStatus() {
   let html;
   if (s.solved) html = `<span class="chip ${p.side}"></span><strong>${t('pz.solved')}</strong>`;
   else if (s.phase === 'shown') html = `<span class="chip ${p.side}"></span><strong>${t(s.revealMore ? 'pz.showing' : 'pz.shown')}</strong>`;
-  else if (s.phase === 'refuted') html = `<span class="chip ${p.side}"></span><strong class="pzrefuted">${t(puzzleRefutedKey(s.refutation))}</strong>`;
+  else if (s.phase === 'refuted') html = `<span class="chip ${p.side}"></span><strong class="pzrefuted">${t(puzzleRefutedKey(s.refutation, p))}</strong>`;
   else if (s.phase === 'wrong' && puzzleView.waiting) html = `<span class="spinner" aria-hidden="true"></span><strong>${t('pz.thinking')}</strong>`;
   else html = `<span class="chip ${s.intro === 'before' ? s.state.turn : p.side}"></span><strong>${puzzleHeadline(p)}</strong>`;
   byId('status').innerHTML = html;
 }
 
 /** The message after a wrong move; none of them tells the puzzle's goal. */
-function puzzleRefutedKey(r) {
+function puzzleRefutedKey(r, p = null) {
   const kind = r ? r.kind : 'none';
+  if (puzzleAnyWin(p)) return kind === 'over' ? 'pz.endsGame' : 'pz.any.wrong'; // Beginner: that move does not build a King
   if (kind === 'reply') return 'pz.refuted';
   if (kind === 'slower') return 'pz.slower';
   if (kind === 'over') return 'pz.endsGame';
@@ -3160,7 +3182,8 @@ function renderPuzzleBanner() {
   if (!over) return;
   const daily = puzzleView.daily;
   let title = s.solved ? t('pz.solved') : t('pz.shown');
-  let sub = s.solved ? t(s.firstTry ? 'pz.solvedFirst' : 'pz.solvedSub') : t('pz.shownSub');
+  // Beginner: the solution shown is one winning move of possibly several
+  let sub = s.solved ? t(s.firstTry ? 'pz.solvedFirst' : 'pz.solvedSub') : t(puzzleAnyWin(s.puzzle) ? 'pz.any.shownSub' : 'pz.shownSub');
   if (daily) {
     // the daily puzzle: the day's record (its first finish), whatever this replay did
     const r = dailyProgressGet().days[daily.day];
@@ -3193,7 +3216,7 @@ function renderPuzzleBanner() {
   bar.className = `resultbar ${tone}`;
   bar.innerHTML =
     `<p class="rbtext"><span class="chip ${s.solved ? s.puzzle.side : 'none'}"></span><strong>${title}</strong>` +
-    (daily ? `<span class="rbsub">${sub}</span>` : s.solved && s.firstTry ? `<span class="rbsub">${t('pz.solvedFirst')}</span>` : '') + `</p>` +
+    (daily ? `<span class="rbsub">${sub}</span>` : s.solved && s.firstTry ? `<span class="rbsub">${t('pz.solvedFirst')}</span>` : !s.solved && puzzleAnyWin(s.puzzle) ? `<span class="rbsub">${t('pz.any.others')}</span>` : '') + `</p>` +
     `<div class="rbbtns"><button type="button" class="primary" data-pz="next">${nextLabel}</button>` +
     `<button type="button" data-pz="retry">${t('btn.retry')}</button>${share}${analyze}${board}` +
     `<button type="button" data-pz="card">${t('pz.showResult')}</button></div>`;
@@ -3220,7 +3243,7 @@ function onPuzzleClick(b) {
   else if (what === 'leaderboard') openLeaderboard();
   else if (what === 'share') dailyShare();
   else if (what === 'daily') openDaily();
-  else if (what === 'all') startPuzzle(puzzlePick(puzzleProgressGet().band, null));
+  else if (what === 'all') startPuzzle(puzzlePick(puzzleOpenBand(), null));
   else if (what === 'analyze') analyzeCurrent();
   else if (what === 'view' || what === 'card') {
     puzzleView.card = what === 'view' ? 'closed' : 'open';
@@ -3539,7 +3562,7 @@ function puzzleToken() {
 /** "Puzzle opened": lets the server measure the time to the result. Nothing is shown from it. */
 function puzzleResultOpened(p) {
   dailyViewStart();
-  if (!onlineAvailable()) return;
+  if (!onlineAvailable() || !puzzleResultCounts(p)) return; // Beginner: nothing is sent (progress stays in the browser)
   puzzleSocialPost(`/api/puzzles/${p.id}/open`, { token: puzzleToken() });
 }
 
@@ -3549,7 +3572,7 @@ function puzzleResultOpened(p) {
  * counts as one without hints), at most 2. The answer's stats are shown in the panel.
  */
 async function puzzleResultSend(s, outcome) {
-  if (!onlineAvailable()) return;
+  if (!onlineAvailable() || !puzzleResultCounts(s.puzzle)) return; // Beginner: never sent, never on the leaderboard
   const id = s.puzzle.id;
   const pr = puzzleProgressGet();
   const hints = Math.min(2, Math.max(s.hintSteps, pr.hints[id] || 0));
@@ -3619,7 +3642,8 @@ async function loadLeaderboard(period) {
 /** The puzzle ids this browser may have results for on the server. */
 function puzzleIdsOfProgress() {
   const pr = puzzleProgressGet();
-  return [...new Set([...Object.keys(pr.sent), ...Object.keys(pr.solved), ...Object.keys(pr.attempts), ...Object.keys(pr.hints)])];
+  const beginner = new Set(puzzleBeginnerEmbedded().map((p) => p.id)); // never on the server: not sent here either
+  return [...new Set([...Object.keys(pr.sent), ...Object.keys(pr.solved), ...Object.keys(pr.attempts), ...Object.keys(pr.hints)])].filter((id) => !beginner.has(id));
 }
 
 /** Settings, "Show my name in puzzle lists": saved, and sent for the results already on the server. */
@@ -3707,12 +3731,15 @@ async function openRush() {
 
 /** The warm-up puzzles embedded in the page (build.mjs, puzzles/warmup.json): the first of every run. */
 function rushWarmupEmbedded() {
-  return typeof WARMUP_PUZZLES !== 'undefined' && WARMUP_PUZZLES && Array.isArray(WARMUP_PUZZLES.puzzles) ? WARMUP_PUZZLES.puzzles : [];
+  return puzzleBeginnerEmbedded();
 }
 
-/** True while a Rush warm-up is on the board (a click on a tower then takes the whole tower). */
-function rushWarmupNow() {
-  return Boolean(rushView && session instanceof PuzzleSession && session.puzzle && session.puzzle.warmup);
+/**
+ * True while a puzzle that accepts any King (the Beginner band, also a Rush warm-up) is on the board: a click on a
+ * tower then takes the whole tower (a whole tower one step onto a tower always makes one of its Kings).
+ */
+function puzzleWholeTowerNow() {
+  return Boolean((rushView || puzzleView) && session instanceof PuzzleSession && puzzleAnyWin(session.puzzle));
 }
 
 /** Ends Puzzle Rush (another screen was opened). */
@@ -3857,7 +3884,7 @@ function renderRushPanel() {
   top.innerHTML =
     `<div class="nameline"><span class="disc"></span><b>${counting ? t('rush.ready') : puzzleTaskText(p)}</b></div>` + you +
     `<p class="pzprog muted small"><span>${t('rush.title')}</span>` +
-    (counting || v.result ? '' : `<span>${t('rush.puzzle', { n: number, band: t('pz.band.' + (p.warmup ? 'easy' : p.band)) })}</span>`) + `</p>`;
+    (counting || v.result ? '' : `<span>${t('rush.puzzle', { n: number, band: t('pz.band.' + (p.band === 'warmup' ? PUZZLE_BEGINNER : p.band)) })}</span>`) + `</p>`;
   const hands = counting
     ? ''
     : [p.side, otherColor(p.side)]
@@ -3914,11 +3941,34 @@ function renderRushBanner() {
     `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd></dl>` +
     `<div class="brow"><button type="button" class="primary" data-rush="again">${t('rush.again')}</button>` +
     `<button type="button" data-rush="share">${t('rush.share')}</button></div>` +
+    rushBoxesHtml(r.puzzles || []) +
     `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
 }
 
-function onRushClick(b) {
+/**
+ * The results panel of the end screen: one box per puzzle of the run, in order (warm-ups included), solved or missed,
+ * each a link to that puzzle's normal page (#puzzle/<id>), so it can be opened, studied and shared.
+ */
+function rushBoxesHtml(list) {
+  if (!list.length) return '';
+  const boxes = list
+    .map((p, i) => {
+      const label = t(p.right ? 'rush.boxOk' : 'rush.boxBad', { n: i + 1 });
+      return `<a class="rushbox ${p.right ? 'ok' : 'bad'}" href="#puzzle/${escapeAttr(p.id)}" data-rush="puzzle" data-id="${escapeAttr(p.id)}" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">` +
+        `<span class="rbn">${i + 1}</span><span class="rbm" aria-hidden="true">${p.right ? '\u2713' : '\u2717'}</span></a>`;
+    })
+    .join('');
+  return `<div class="rushboxes"><p class="small muted">${t('rush.yourPuzzles')}</p><div class="rbgrid">${boxes}</div></div>`;
+}
+
+function onRushClick(b, e) {
   const what = b.dataset.rush;
+  if (what === 'puzzle') {
+    if (e && (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) return; // a new tab or window: the link as it is
+    if (e) e.preventDefault();
+    if (/^[0-9a-f]{10}$/.test(b.dataset.id || '')) openPuzzles(b.dataset.id); // the normal puzzle page (leaves the rush)
+    return;
+  }
   if (what === 'again' || what === 'open') openRush();
   else if (what === 'share') shareResultText(rushShareGet());
   else if (what === 'puzzles') openPuzzles();
@@ -5179,8 +5229,8 @@ function onBoardClick(e) {
   }
   const sq = cellEl.dataset.sq;
   // a tap on a touch screen takes the whole tower (disks are too thin to tap one); the stepper sets the number.
-  // In a Rush warm-up a click anywhere on a tower also takes it whole: the King is always made by a whole tower.
-  const diskEl = lastPointer === 'touch' || rushWarmupNow() ? null : e.target.closest('.disk');
+  // In a Beginner puzzle (also a Rush warm-up) a click anywhere on a tower takes it whole: the obvious King is made so.
+  const diskEl = lastPointer === 'touch' || puzzleWholeTowerNow() ? null : e.target.closest('.disk');
   const level = diskEl ? Number(diskEl.dataset.level) : null;
   const stack = st.cells[squareIndex(sq, st.config.size)];
   setNotice('');
@@ -5489,7 +5539,7 @@ function bindEvents() {
     const b = e.target.closest('[data-pz]');
     if (b && !b.disabled) onPuzzleClick(b);
     const r = e.target.closest('[data-rush]');
-    if (r && !r.disabled) onRushClick(r);
+    if (r && !r.disabled) onRushClick(r, e);
   });
   document.addEventListener('change', (e) => {
     if (e.target && e.target.name === 'pzband' && puzzleView) puzzleSetBand(e.target.value);
