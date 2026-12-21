@@ -9,6 +9,7 @@
 //   /api/admin/*, /admin   milestone 9: the admin page and its API (404 unless the ADMIN_TOKEN secret is set)
 //   /api/puzzles/*, /api/leaderboard   milestone 14: puzzle results (PuzzleDO, one per puzzle) and the leaderboard
 //                     (LeaderboardDO, one for now); see worker/puzzle-routes.js
+//   GET /api/daily    the daily puzzle: the server's UTC day, its number, puzzle id and time left (worker/daily-routes.js)
 // Every response the Worker makes carries the security headers (worker/headers.js); static files get the same from
 // dist/_headers. Errors are logged without tokens, names, game contents or addresses (worker/log.js).
 import { DurableObject } from 'cloudflare:workers';
@@ -31,9 +32,14 @@ import { PuzzleHost } from './puzzle-host.js';
 import { LeaderboardHost } from './leaderboard-host.js';
 import { isPuzzleRoute, puzzleRouteBodyMax, puzzleRouteResponse } from './puzzle-routes.js';
 import PUZZLE_FILE from '../puzzles/classic.json';
+import DAILY_FILE from '../puzzles/daily.json';
+import { isDailyRoute, dailyRouteResponse } from './daily-routes.js';
 
 /** Milestone 14: the shipped puzzles by id (the same file the page loads), for checking results on the server. */
 const PUZZLES_BY_ID = new Map((PUZZLE_FILE.puzzles || []).map((p) => [p.id, p]));
+/** The daily puzzle: its schedule and the pool for the fallback pick (src/daily.js). */
+const DAILY_SCHEDULE = DAILY_FILE.days || {};
+const DAILY_POOL = (PUZZLE_FILE.puzzles || []).map((p) => ({ id: p.id, band: p.band }));
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -132,6 +138,17 @@ async function puzzleApi(request, env, path) {
   return answer;
 }
 
+/** The daily puzzle (worker/daily-routes.js). */
+async function dailyApi(request, env, path) {
+  const res = await dailyRouteResponse(
+    { method: request.method, path },
+    { now: Date.now(), schedule: DAILY_SCHEDULE, pool: DAILY_POOL },
+  );
+  const answer = json(res.body, res.status);
+  if (res.retryAfterMs) answer.headers.set('Retry-After', String(Math.ceil(res.retryAfterMs / 1000)));
+  return answer;
+}
+
 /** Creates a game with GameRoom `options` under a fresh random id; the id, or null after 3 taken ids. */
 async function createWithFreshId(env, options) {
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -207,6 +224,7 @@ function routeName(path) {
   if (path.startsWith('/api/admin/')) return 'admin-api';
   if (path === '/api/leaderboard') return 'leaderboard';
   if (path.startsWith('/api/puzzles/')) return 'puzzle-api';
+  if (path === '/api/daily' || path.startsWith('/api/daily/')) return 'daily-api';
   if (path === '/admin') return 'admin-page';
   if (path.startsWith('/ws/g/')) return 'game-socket';
   if (path === '/ws/lobby') return 'lobby-socket';
@@ -225,6 +243,7 @@ async function route(request, env, url) {
     const mod = await moderation(request, env, path);
     if (mod) return mod;
     if (isPuzzleRoute(path)) return puzzleApi(request, env, path);
+    if (isDailyRoute(path)) return dailyApi(request, env, path);
     if (path === '/api/games') return createGame(request, env);
     let r = /^\/api\/games\/([^/]+)$/.exec(path);
     if (r) {

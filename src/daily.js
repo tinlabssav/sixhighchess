@@ -107,3 +107,63 @@ export function dailyPuzzleId(day, schedule, pool) {
   if (id && pool.some((p) => p.id === id)) return id;
   return dailyFallbackId(day, pool);
 }
+
+/**
+ * What /api/daily answers for time `now`: the UTC day, its number, its puzzle id and how long until the next one.
+ * `pool`: the shipped puzzles as [{id, band}].
+ */
+export function dailyInfo(now, schedule, pool, launch = DAILY_LAUNCH_DAY) {
+  const day = dailyDay(now);
+  const msLeft = dailyDayStart(day) + DAILY_DAY_MS - now;
+  return { day, number: dailyNumber(day, launch), id: dailyPuzzleId(day, schedule, pool), now, msLeft, secondsLeft: Math.ceil(msLeft / 1000) };
+}
+
+/**
+ * The page's idea of the current time for the daily puzzle. Until it hears from the server it uses the device clock
+ * (the offline file always does). After sync() it counts from the server's time with a monotonic clock
+ * (performance.now in the page), so a phone whose clock is wrong, or changed while the page is open, still gets the
+ * right day and countdown. Both clocks are injected: { wall: () => ms since 1970, mono: () => ms, only differences count }.
+ */
+export class DailyClock {
+  constructor({ wall, mono }) {
+    this.wall = wall;
+    this.mono = mono;
+    this.base = null; // {server, mono}: the server's time at mono time `mono`
+  }
+
+  /** The server said `serverNow`; the request left at mono time `sentAt` and the answer came at `receivedAt`. */
+  sync(serverNow, sentAt, receivedAt) {
+    if (!Number.isFinite(serverNow) || !(receivedAt >= sentAt)) return false;
+    this.base = { server: serverNow + (receivedAt - sentAt) / 2, mono: receivedAt };
+    return true;
+  }
+
+  get synced() {
+    return this.base !== null;
+  }
+
+  /** The current time, ms since 1970 (UTC). */
+  now() {
+    return this.base ? this.base.server + (this.mono() - this.base.mono) : this.wall();
+  }
+
+  /** The current UTC day. */
+  today() {
+    return dailyDay(this.now());
+  }
+
+  /** Ms until the next day starts. */
+  msLeft() {
+    const now = this.now();
+    return dailyDayStart(dailyDay(now)) + DAILY_DAY_MS - now;
+  }
+}
+
+/** A countdown as h:mm:ss (or m:ss under an hour), from ms; never negative. */
+export function dailyCountdownText(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}

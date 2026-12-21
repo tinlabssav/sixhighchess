@@ -66,7 +66,21 @@ if (fs.existsSync(puzzleFileUrl)) {
   console.log(`puzzles: ${chosen.length} of ${file.puzzles.length} embedded (${(embedded.length / 1024).toFixed(1)} KB)`);
 }
 
-const js = [workerPrelude, puzzlePrelude].concat(['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/storage.js', './src/new-game.js', './src/front-page.js', './src/names.js', './src/protocol.js', './src/retention.js', './src/lobby-protocol.js', './src/clock-sync.js', './src/remote-session.js', './src/game-record.js', './src/replay-session.js', './src/analysis-tree.js', './src/analysis-session.js', './src/bot.js', './src/solver.js', './src/analysis-engine.js', './src/analysis-display.js', './src/analysis-review-constants.js', './src/analysis-review.js', './src/puzzles.js', './src/puzzle-session.js', './src/bot-worker.js', './src/bot-session.js', './src/online.js', './src/lobby-client.js', './src/site-config.js', './src/legal.js', './src/admin.js', './src/puzzle-social.js', './src/viewport.js', './src/result-view.js', './src/tower-badge.js', './src/ui.js'].map((f) => stripModule(read(f)))).join('\n');
+// The daily puzzle (PUZZLES.md, "Daily puzzle"): on the site the page asks /api/daily for the day and its puzzle (the
+// server's clock); the schedule is embedded as well, for the offline file (device clock) and if that request fails.
+// Only the last two years of the file (counted back from its last day, so the build does not depend on the date).
+let dailyPrelude = 'const DAILY_SCHEDULE_DAYS = null;';
+const dailyFileUrl = new URL('./puzzles/daily.json', import.meta.url);
+if (fs.existsSync(dailyFileUrl)) {
+  const days = JSON.parse(fs.readFileSync(dailyFileUrl, 'utf8')).days || {};
+  const keys = Object.keys(days).sort();
+  const cut = keys.length ? new Date(Date.parse(keys[keys.length - 1]) - 730 * 864e5).toISOString().slice(0, 10) : '';
+  const kept = Object.fromEntries(keys.filter((d) => d >= cut).map((d) => [d, days[d]]));
+  dailyPrelude = `const DAILY_SCHEDULE_DAYS = ${JSON.stringify(kept)};`;
+  console.log(`daily: ${Object.keys(kept).length} scheduled days embedded`);
+}
+
+const js = [workerPrelude, puzzlePrelude, dailyPrelude].concat(['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/storage.js', './src/new-game.js', './src/front-page.js', './src/names.js', './src/protocol.js', './src/retention.js', './src/lobby-protocol.js', './src/clock-sync.js', './src/remote-session.js', './src/game-record.js', './src/replay-session.js', './src/analysis-tree.js', './src/analysis-session.js', './src/bot.js', './src/solver.js', './src/analysis-engine.js', './src/analysis-display.js', './src/analysis-review-constants.js', './src/analysis-review.js', './src/puzzles.js', './src/daily.js', './src/puzzle-session.js', './src/bot-worker.js', './src/bot-session.js', './src/online.js', './src/lobby-client.js', './src/site-config.js', './src/legal.js', './src/admin.js', './src/puzzle-social.js', './src/viewport.js', './src/result-view.js', './src/tower-badge.js', './src/ui.js'].map((f) => stripModule(read(f)))).join('\n');
 const script = `(function () {\n'use strict';\n${js}\n})();`;
 if (script.includes('</script>')) throw new Error('script contains </script>');
 
