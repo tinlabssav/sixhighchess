@@ -345,7 +345,7 @@ A wrong move stays on the board and the opponent's best answer is played, with "
 it does not give the goal away); see "Wrong moves" below. Hint, two steps: the first shows the goal; **Second hint** highlights the tower the solution starts from (or says
 to place a disk). "Solved at the first try" allows the first hint (the goal used to be shown from the start) but not
 the second hint or the solution. Show solution: plays it through; the puzzle then does not count as solved. Skip,
-Next, Try again. Difficulty choice (Easy, Medium, Hard); puzzles come easiest first, unsolved ones first.
+Next, Try again. Difficulty choice (Beginner, Easy, Medium, Hard; Beginner: see "Beginner puzzles"); puzzles come easiest first, unsolved ones first.
 
 **Your side** (December 2026): the puzzle panel (on the right; on phones the panel under the board with the disks in
 hand) is tinted in the colour the player plays, reddish for Red and whitish for White, with a stripe of that colour, and
@@ -658,7 +658,10 @@ moves as the page's judge. `npm test` runs the same check on the whole file (tes
 
 Tests: `test/puzzle-beginner.test.js` (the menu's band order and counts, the flag, the judge on the normal page with
 another winning move than the stored one, a wrong move and Show solution, the first-visit default and its switch, the
-verification), `test/warmup.test.js` (every position replays and has a King-making move, the stored one among them, and passes
+verification, six-language parity of the new texts), `npm run test:e2e:beginner` (`scripts/e2e-beginner.cjs`: a
+first visit in Beginner, the band selector on one row and the board not moving at 320 to 393 px and sideways in all six
+languages, a solve with another King, the wrong-move and solution texts, no request to the server for Beginner while
+an Easy solve is sent, Easy after 10 Beginner solves, a chosen band kept), `test/warmup.test.js` (every position replays and has a King-making move, the stored one among them, and passes
 the rule; the judge accepts every King-making move and rejects every other legal move, also through `PuzzlePlay` and
 `PuzzleSession`; no mirror duplicates, one per game, both colours, the 10% pattern share; not in the normal set, the
 daily schedule or the blocklist), `test/rush.test.js` (the first `WARMUP_COUNT` from the pool, then the same ramp and

@@ -38,7 +38,7 @@ src/solver.js            puzzles: exhaustive proof search (forced King in N, onl
 src/puzzles.js           puzzles: format, ids, symmetry, move check, order and progress (pure)
 src/puzzle-session.js    PuzzleSession: one puzzle on the board, with the LocalSession interface
 src/rush.js              Puzzle Rush: quick-puzzle pool, seeded order, run clock and strikes, personal best, share text (pure)
-src/warmup.js            Puzzle Rush warm-ups: the "obvious King in one" rule, the judge, mirror key, patterns (pure)
+src/warmup.js            Beginner puzzles (also the Rush warm-ups): the "obvious King in one" rule, the judge, order, patterns (pure)
 src/daily.js             daily puzzle: UTC days, fallback pick, server-synced clock, stopwatch, streak, share text (pure)
 src/daily-results.js     daily puzzle results on the server: request checks, minimum solve time, limits (pure)
 puzzles/daily.json       the daily schedule, date -> puzzle id (npm run daily:schedule; append-only)
@@ -54,7 +54,7 @@ scripts/analysis-calibrate.mjs  fits the estimate curve on the stored self-play 
 scripts/analysis-perf.cjs       measures how responsive the page stays while the engine analyses
 scripts/analysis-review-check.mjs  the game review's rates on stored self-play games, against the threshold study
 puzzles/classic.json     the shipped puzzles (npm run puzzles:build); puzzles/blocklist.json: ids to leave out
-puzzles/warmup.json      the Puzzle Rush warm-ups, kept apart from the puzzle set (npm run puzzles:warmup, scripts/warmup-mine.mjs)
+puzzles/beginner.json    the Beginner band (also the Rush warm-ups), kept apart from the proved set (npm run puzzles:warmup, scripts/warmup-mine.mjs)
 scripts/puzzles-*.mjs    puzzles:mine (stored games -> candidates), puzzles:build, puzzles:verify (re-proves every puzzle)
 scripts/bot-ladder.mjs   matches between the computer's levels (npm run bot:ladder, slow, not in CI)
 scripts/bot-check.mjs    the computer plays legal moves inside its time budget (npm run bot:check, slow)
@@ -75,6 +75,7 @@ scripts/e2e-mobile.cjs   browser test of the phone interface (npm run test:e2e:m
 scripts/mobile-shots.cjs contact sheets of the phone screens: docs/mobile/contact-<language>.jpg
 scripts/e2e-layout.cjs   layout, keyboard and clarity checks in Chromium, Firefox and WebKit (npm run test:e2e:layout)
 scripts/e2e-rush.cjs     browser test of Puzzle Rush: countdown, top bar, strikes, end screen, phones (npm run test:e2e:rush)
+scripts/e2e-beginner.cjs browser test of the Beginner band: first visit, band selector on phones, no server call (npm run test:e2e:beginner)
 server/reports.js        milestone 9: the rules for a report and for deleting a game (pure)
 server/admin-auth.js     milestone 9: the admin token check (constant-time comparison)
 worker/reports-host.js   milestone 9: what the reports Durable Object does (storage, limits, 90-day cleanup)
@@ -143,8 +144,10 @@ directly (`#daily` in the offline file), and pasting the site link into a chat s
 
 ### Puzzles
 Press **Puzzles** on the front page. Each puzzle is a position from a real (computer) game: either build a King in a given
-number of moves against every defence, or find the only move that does not lose. Pick a difficulty (Easy, Medium,
-Hard). At first only whose turn it is is shown: **Hint** reveals the goal (for example "build a King in 4 moves"),
+number of moves against every defence, or find the only move that does not lose. Pick a difficulty (Beginner, Easy,
+Medium, Hard). **Beginner** has 240 easy "build a King in one move" puzzles where any King counts: the goal is shown at
+once, there are no hints, and they are worth no points (they never go to the server). A first visit starts in Beginner and
+moves on to Easy after 10 Beginner puzzles are solved; a band you choose yourself is kept. In the other bands, at first only whose turn it is is shown: **Hint** reveals the goal (for example "build a King in 4 moves"),
 **Second hint** shows which tower to move, **Show solution** plays it through (the puzzle then does not count as
 solved), **Skip** and **Next** go on. After a wrong move the opponent's best answer is played on the board ("That move has a
 good answer", which does not give the goal away); **Try this move again** (or Enter) goes back to just before that
@@ -162,11 +165,11 @@ them. Adding `?review` to the address shows the solutions and lets you mark bad 
 **Puzzle Rush** (front page, or the button on the Puzzles screen, or `#rush`): solve as many quick puzzles as you can
 in 3 minutes; the third wrong move ends the run early. After a 3-2-1 countdown the clock runs without a pause (also
 when you switch tabs). Every run starts with three warm-ups: a King in one move that is easy to see (a whole tower
-one step onto another tower), picked from a separate pool of 240 positions; they count in the score. Then the first five
+one step onto another tower), from the Beginner band; they count in the score (one constant, `WARMUP_COUNTS_IN_RUSH_SCORE`). Then the first five
 correct answers are Easy puzzles, then Medium, and from the 15th Hard. A wrong
 move is a strike: the right move is shown for a moment, then the next puzzle comes. No hints, no skip. The bar above
 the board shows the time left, the score and the strikes. At the end: the score, your personal best (kept in this
-browser), the accuracy, **Play again** and **Share result** (a spoiler-free line such as "Turrifex Puzzle Rush: 12
+browser), the accuracy, one box per puzzle of the run (each opens that puzzle's page), **Play again** and **Share result** (a spoiler-free line such as "Turrifex Puzzle Rush: 12
 solved in 3 minutes, 86% accuracy"). Browser check: `node build.mjs && npm run test:e2e:rush` (PUZZLES.md "Puzzle Rush").
 
 ```

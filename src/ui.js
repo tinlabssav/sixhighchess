@@ -5490,7 +5490,15 @@ function bindEvents() {
     (e) => {
       if (!puzzleIntroPlaying()) return;
       const onBoard = Boolean(e.target.closest && e.target.closest('#board')); // before the board is drawn anew
+      // a band button: the skip draws the panel anew, so the radio's own change would be lost; choose the band here
+      const bandInput = e.target.closest && e.target.closest('.pzbands label') ? e.target.closest('.pzbands label').querySelector('input[name="pzband"]') : null;
       puzzleIntroEnd();
+      if (bandInput) {
+        e.stopPropagation();
+        e.preventDefault();
+        puzzleSetBand(bandInput.value);
+        return;
+      }
       if (onBoard) {
         e.stopPropagation();
         e.preventDefault();

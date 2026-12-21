@@ -306,7 +306,8 @@ checks.board = async ({ page, project, tag }) => {
 // 6. Puzzles say which side the player plays: "You play Red" / "You play White" in words, the panel (desktop: on the
 // right; phone: under the board) tinted with a stripe in that colour, the own row of disks in hand marked; no goal shown.
 checks.side = async ({ page, project, tag }) => {
-  for (const [id, side, words] of [[PUZZLE, 'r', 'You play Red'], ['070cd814ee', 'w', 'You play White']]) {
+  // a5dc7b0ee1: the earlier White puzzle 070cd814ee was blocklisted by the Defend curation
+  for (const [id, side, words] of [[PUZZLE, 'r', 'You play Red'], ['a5dc7b0ee1', 'w', 'You play White']]) {
     await page.goto('about:blank');
     await page.goto(`${BASE}/#puzzle/${id}`);
     await page.waitForSelector('.puzzlepanel');

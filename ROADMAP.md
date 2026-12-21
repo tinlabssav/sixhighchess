@@ -279,3 +279,17 @@ Notes on milestone 19 (Puzzle Rush, PUZZLES.md "Puzzle Rush"):
   diagonal, the King's area), warm-ups count in the score and a wrong one is a strike, the ramp after them starts from
   Easy as before, and on desktop a click on any disk takes the whole tower in a warm-up. Open: whether 3 or 2 warm-ups
   feel right (one constant). Stage 2 (the top 20) must replay the warm-ups from the same file; it is not built.
+
+Puzzles, Beginner band (December 2026, PUZZLES.md "Beginner puzzles"):
+- Decided (task): the 240 warm-ups become the band Beginner, first in the Puzzles menu, normal ids, page and
+  `#puzzle/<id>`, any King-making move is right (`anyWin` in the data), worth 0 points (one table,
+  `LEADERBOARD_POINTS`), never sent to the server (the server ignores a hand-sent one), never the daily puzzle, no
+  daily streak; Rush still starts with `WARMUP_COUNT` of them and `WARMUP_COUNTS_IN_RUSH_SCORE` = true; a first visit
+  starts in Beginner and in Easy after 10 Beginner solves; the 17 existing wins in one stay in Easy.
+- Chosen here: no hints in Beginner (the goal is shown at once and the tower would be the answer); order by how obvious
+  (fewer towers, more Kings to choose from, straight before diagonal); the default switches when the Puzzles screen is
+  opened, not on Next; old progress with any solved, tried or helped puzzle keeps its band; the Rush end screen got the
+  results boxes (there was no results panel before); on phones the puzzle screen's status line keeps three lines, so
+  the board does not move when the band changes or a hint shows the goal; a band button pressed during a puzzle's
+  opening animation now works (it was lost before).
+- Open: whether 10 is the right number of Beginner solves before Easy; whether Next should also move on to Easy.

@@ -123,3 +123,19 @@ test('npm run puzzles:verify checks every Beginner puzzle: all pass; a missing f
   const twice = verifyBeginnerFile({ ...file, count: file.count + 1, puzzles: file.puzzles.concat([file.puzzles[0]]) });
   assert.ok(twice.failed.some((f) => /id twice/.test(f.why)));
 });
+
+test('six languages: every new text of the Beginner band and the Rush result boxes exists, with the same placeholders', async () => {
+  const { LANGUAGES: L, STRINGS } = await import('../src/i18n.js');
+  const LANGUAGES = L.map((l) => l.code);
+  assert.deepEqual([...LANGUAGES].sort(), ['de', 'en', 'es', 'fr', 'hu', 'ru']);
+  const keys = ['pz.band.beginner', 'pz.task.any.r', 'pz.task.any.w', 'pz.any.wrong', 'pz.any.others', 'pz.any.shownSub', 'pz.noPoints', 'rush.yourPuzzles', 'rush.boxOk', 'rush.boxBad'];
+  const holes = (v) => (String(v).match(/\{\w+\}/g) || []).sort().join();
+  for (const lang of LANGUAGES) {
+    for (const k of keys) {
+      assert.equal(typeof STRINGS[lang][k], 'string', `${lang} ${k}`);
+      assert.ok(STRINGS[lang][k].length > 0, `${lang} ${k}`);
+      assert.equal(holes(STRINGS[lang][k]), holes(STRINGS.en[k]), `${lang} ${k}`);
+    }
+  }
+  assert.equal(STRINGS.hu['pz.band.beginner'], 'Kezdő');
+});

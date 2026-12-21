@@ -1151,6 +1151,9 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 @media (max-width: 699.98px) {
   /* Puzzle Rush: the status line keeps the height of two lines, so the board does not move between puzzles */
   .app.rush #status { min-height: 66px; align-items: center; flex-wrap: nowrap; } /* the longest goals take three lines (320 px, Hungarian, Spanish) */
+  /* the Puzzles screen too: the Beginner goal is shown at once and other goals appear after a Hint, so switching bands
+     or taking a hint does not move the board */
+  .app.puzzle #status { min-height: 66px; align-items: center; flex-wrap: nowrap; }
 }
 .pzrushrow { margin-top: 2px; }
 .rushhomebest { color: var(--good); font-weight: 600; }
