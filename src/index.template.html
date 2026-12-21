@@ -46,6 +46,8 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
     <section id="reviewpanel" class="panel reviewpanel" data-i18n-aria="rv.aria" hidden></section>
     <section class="boardcol">
       <div id="netbar" class="netbar" role="status" aria-live="polite" hidden></div>
+      <!-- Puzzle Rush (PUZZLES.md): time left, score and strikes; fixed widths, so nothing moves when the clock ticks -->
+      <div id="rushbar" class="rushbar" role="group" data-i18n-aria="rush.aria" hidden></div>
       <div id="status" class="status" role="status" aria-live="polite"></div>
       <div class="boardwrap">
         <div id="board"></div>
@@ -57,6 +59,8 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
         <div id="anreview" class="anarrows anreview" aria-hidden="true"></div>
         <div id="evalbar" class="evalbar" hidden><div class="evfill"></div></div>
         <div id="banner" class="banner" hidden></div>
+        <!-- Puzzle Rush: the 3-2-1 countdown covers the board (the first puzzle is not seen before the clock starts) -->
+        <div id="rushcover" class="rushcover" hidden><span id="rush-count" class="rushcount" aria-hidden="true"></span><span class="rushready" data-i18n="rush.ready">Get ready…</span></div>
       </div>
       <!-- touch screens and narrow windows: how many disks of the selected tower move (instead of the arrow keys) -->
       <div id="stepbar" class="stepbar" role="group" data-i18n-aria="step.label" hidden>

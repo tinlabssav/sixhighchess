@@ -1100,3 +1100,55 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .stepbar { justify-content: flex-start; }
   .app.puzzle .pzbands, .app.puzzle .pzprog { grid-column: 2; }
 }
+
+/* Puzzle Rush (PUZZLES.md): the top bar has fixed heights and widths and tabular digits, so nothing moves when the
+   clock ticks or the score changes; strikes are marks and numbers, not colour alone. Animations are quick. */
+.rushbar:not([hidden]) {
+  width: 100%; max-width: 760px; display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 48px;
+  padding: 0 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-sizing: border-box;
+}
+.rushbar .rnum { font: 700 22px var(--mono); font-variant-numeric: tabular-nums; }
+.rushbar .rlbl { color: var(--muted); font-size: 14px; margin-right: 6px; }
+.rushbar .rbtime { display: inline-flex; align-items: center; gap: 6px; min-width: 6.2em; }
+.rushbar .rbtime svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; flex: none; }
+.rushbar .rbtime .rnum { display: inline-block; min-width: 3.2ch; }
+.rushbar .rbtime.low .rnum { color: var(--bad); text-decoration: underline; text-underline-offset: 4px; }
+.rushbar .rbscore { display: inline-flex; align-items: baseline; }
+.rushbar .rbscore .rnum { display: inline-block; min-width: 2ch; text-align: right; }
+.rushbar .rbstrikes { display: inline-flex; align-items: center; gap: 4px; }
+.rushbar .rkx { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--muted); border-radius: 50%; font: 700 14px/1 var(--body); box-sizing: border-box; }
+.rushbar .rkx.on { border-color: var(--bad); background: var(--bad); color: #1a0d0c; }
+.rushbar .rbstrikes .rnum { font-size: 16px; min-width: 3ch; text-align: right; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.rushcover:not([hidden]) {
+  position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 6px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
+}
+.rushcount { font: 600 96px/1 var(--title); min-height: 96px; font-variant-numeric: tabular-nums; }
+.rushready { color: var(--muted); font-size: 17px; }
+.rushline { min-height: 1.5em; }
+.app.rush .cell.pulse .stack { animation-duration: 0.12s; }
+.app.rush .disk.sel { animation-duration: 0.1s; }
+.rushcard .rushscore { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px 0 14px; color: var(--ink); }
+.rushcard .rushscore .rnum { font: 700 48px/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+.rushcard dl { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 2px 14px; margin: 0 0 14px; text-align: left; }
+.rushcard dt { color: var(--muted); }
+.rushcard dd { margin: 0; font-variant-numeric: tabular-nums; }
+.rushcard .rushbest { color: var(--good); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .app.rush .cell.pulse .stack { animation: none; } }
+@media (max-width: 699.98px), (orientation: landscape) and (max-height: 499.98px) and (max-width: 1099.98px) {
+  #rushbar { order: 0; }
+  .rushbar:not([hidden]) { max-width: none; height: 44px; padding: 0 8px; gap: 6px; }
+  .rushbar .rnum { font-size: 20px; }
+  .rushbar .rlbl { font-size: 14px; margin-right: 4px; }
+  .app.rush .movespanel { display: none; }
+  .rushcount { font-size: 80px; min-height: 80px; }
+}
+@media (max-width: 379.98px) {
+  .rushbar .rbstrikes .rlbl { display: none; }
+}
+.rushline:not(.ok):not(.bad) { border-color: transparent; background: none; }
+@media (max-width: 699.98px) {
+  /* Puzzle Rush: the status line keeps the height of two lines, so the board does not move between puzzles */
+  .app.rush #status { min-height: 42px; align-items: center; }
+}

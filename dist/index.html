@@ -1136,6 +1136,54 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .app.puzzle .pzbands, .app.puzzle .pzprog { grid-column: 2; }
 }
 
+/* Puzzle Rush (PUZZLES.md): the top bar has fixed heights and widths and tabular digits, so nothing moves when the
+   clock ticks or the score changes; strikes are marks and numbers, not colour alone. Animations are quick. */
+.rushbar:not([hidden]) {
+  width: 100%; max-width: 760px; display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 48px;
+  padding: 0 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-sizing: border-box;
+}
+.rushbar .rnum { font: 700 22px var(--mono); font-variant-numeric: tabular-nums; }
+.rushbar .rlbl { color: var(--muted); font-size: 14px; margin-right: 6px; }
+.rushbar .rbtime { display: inline-flex; align-items: center; gap: 6px; min-width: 6.2em; }
+.rushbar .rbtime svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; flex: none; }
+.rushbar .rbtime .rnum { display: inline-block; min-width: 3.2ch; }
+.rushbar .rbtime.low .rnum { color: var(--bad); text-decoration: underline; text-underline-offset: 4px; }
+.rushbar .rbscore { display: inline-flex; align-items: baseline; }
+.rushbar .rbscore .rnum { display: inline-block; min-width: 2ch; text-align: right; }
+.rushbar .rbstrikes { display: inline-flex; align-items: center; gap: 4px; }
+.rushbar .rkx { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--muted); border-radius: 50%; font: 700 14px/1 var(--body); box-sizing: border-box; }
+.rushbar .rkx.on { border-color: var(--bad); background: var(--bad); color: #1a0d0c; }
+.rushbar .rbstrikes .rnum { font-size: 16px; min-width: 3ch; text-align: right; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.rushcover:not([hidden]) {
+  position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 6px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
+}
+.rushcount { font: 600 96px/1 var(--title); min-height: 96px; font-variant-numeric: tabular-nums; }
+.rushready { color: var(--muted); font-size: 17px; }
+.rushline { min-height: 1.5em; }
+.app.rush .cell.pulse .stack { animation-duration: 0.12s; }
+.app.rush .disk.sel { animation-duration: 0.1s; }
+.rushcard .rushscore { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px 0 14px; color: var(--ink); }
+.rushcard .rushscore .rnum { font: 700 48px/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+.rushcard dl { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 2px 14px; margin: 0 0 14px; text-align: left; }
+.rushcard dt { color: var(--muted); }
+.rushcard dd { margin: 0; font-variant-numeric: tabular-nums; }
+.rushcard .rushbest { color: var(--good); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .app.rush .cell.pulse .stack { animation: none; } }
+@media (max-width: 699.98px), (orientation: landscape) and (max-height: 499.98px) and (max-width: 1099.98px) {
+  #rushbar { order: 0; }
+  .rushbar:not([hidden]) { max-width: none; height: 44px; padding: 0 8px; gap: 6px; }
+  .rushbar .rnum { font-size: 20px; }
+  .rushbar .rlbl { font-size: 14px; margin-right: 4px; }
+  .app.rush .movespanel { display: none; }
+  .rushcount { font-size: 80px; min-height: 80px; }
+}
+@media (max-width: 379.98px) {
+  .rushbar .rbstrikes .rlbl { display: none; }
+}
+.rushline:not(.ok):not(.bad) { border-color: transparent; background: none; }
+
 </style>
 </head>
 <body>
@@ -1165,6 +1213,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
     <section id="reviewpanel" class="panel reviewpanel" data-i18n-aria="rv.aria" hidden></section>
     <section class="boardcol">
       <div id="netbar" class="netbar" role="status" aria-live="polite" hidden></div>
+      <!-- Puzzle Rush (PUZZLES.md): time left, score and strikes; fixed widths, so nothing moves when the clock ticks -->
+      <div id="rushbar" class="rushbar" role="group" data-i18n-aria="rush.aria" hidden></div>
       <div id="status" class="status" role="status" aria-live="polite"></div>
       <div class="boardwrap">
         <div id="board"></div>
@@ -1176,6 +1226,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
         <div id="anreview" class="anarrows anreview" aria-hidden="true"></div>
         <div id="evalbar" class="evalbar" hidden><div class="evfill"></div></div>
         <div id="banner" class="banner" hidden></div>
+        <!-- Puzzle Rush: the 3-2-1 countdown covers the board (the first puzzle is not seen before the clock starts) -->
+        <div id="rushcover" class="rushcover" hidden><span id="rush-count" class="rushcount" aria-hidden="true"></span><span class="rushready" data-i18n="rush.ready">Get ready…</span></div>
       </div>
       <!-- touch screens and narrow windows: how many disks of the selected tower move (instead of the arrow keys) -->
       <div id="stepbar" class="stepbar" role="group" data-i18n-aria="step.label" hidden>
@@ -3191,6 +3243,23 @@ const STRINGS = {
     'og.dailyTitleSoon': 'Turrifex Daily puzzle',
     'og.dailyDesc': 'One new Turrifex puzzle every day, the same for everybody. Solve it on the first try, keep your streak and compare your time. Based on Six MaKING by József Dorsonczky.',
     'og.imageAlt': 'The Turrifex board with towers of red and white disks',
+    'rush.title': 'Puzzle Rush',
+    'rush.aria': 'Puzzle Rush: time, score and strikes',
+    'rush.time': 'Time left',
+    'rush.score': 'Score',
+    'rush.strikes': 'Strikes',
+    'rush.strikesAria': 'Strikes: {n} of {max}',
+    'rush.ready': 'Get ready…',
+    'rush.ok': 'Correct',
+    'rush.step': 'Right move, keep going',
+    'rush.bad': 'Strike! The right move was {move}',
+    'rush.over.time': 'Time\'s up',
+    'rush.over.strikes': 'Three strikes',
+    'rush.over.pool': 'No more puzzles',
+    'rush.solved': { one: '{n} puzzle solved', other: '{n} puzzles solved' },
+    'rush.again': 'Play again',
+    'rush.hint': 'Solve as many puzzles as you can. A wrong move is a strike.',
+    'rush.puzzle': 'Puzzle {n} · {band}',
   },
 
   hu: {
@@ -3836,6 +3905,23 @@ const STRINGS = {
     'og.dailyTitleSoon': 'Turrifex napi feladvány',
     'og.dailyDesc': 'Minden nap egy új Turrifex-feladvány, mindenkinek ugyanaz. Oldd meg elsőre, tartsd meg a sorozatodat, és hasonlítsd össze az idődet! Dorsonczky József Six MaKING játéka alapján.',
     'og.imageAlt': 'A Turrifex tábla piros és fehér korongokból álló tornyokkal',
+    'rush.title': 'Feladványroham',
+    'rush.aria': 'Feladványroham: idő, pontszám és hibák',
+    'rush.time': 'Hátralévő idő',
+    'rush.score': 'Pont',
+    'rush.strikes': 'Hibák',
+    'rush.strikesAria': 'Hibák: {n} / {max}',
+    'rush.ready': 'Készülj…',
+    'rush.ok': 'Helyes',
+    'rush.step': 'Jó lépés, folytasd',
+    'rush.bad': 'Hiba! A helyes lépés: {move}',
+    'rush.over.time': 'Lejárt az idő',
+    'rush.over.strikes': 'Három hiba',
+    'rush.over.pool': 'Elfogytak a feladványok',
+    'rush.solved': { other: '{n} megoldott feladvány' },
+    'rush.again': 'Új roham',
+    'rush.hint': 'Oldj meg minél több feladványt! Egy rossz lépés egy hiba.',
+    'rush.puzzle': '{n}. feladvány · {band}',
   },
 
   de: {
@@ -4481,6 +4567,23 @@ const STRINGS = {
     'og.dailyTitleSoon': 'Turrifex Tagesrätsel',
     'og.dailyDesc': 'Jeden Tag ein neues Turrifex-Rätsel, für alle dasselbe. Löse es im ersten Versuch, halte deine Serie und vergleiche deine Zeit. Nach Six MaKING von József Dorsonczky.',
     'og.imageAlt': 'Das Turrifex-Brett mit Türmen aus roten und weißen Scheiben',
+    'rush.title': 'Rätsel-Sprint',
+    'rush.aria': 'Rätsel-Sprint: Zeit, Punkte und Fehler',
+    'rush.time': 'Verbleibende Zeit',
+    'rush.score': 'Punkte',
+    'rush.strikes': 'Fehler',
+    'rush.strikesAria': 'Fehler: {n} von {max}',
+    'rush.ready': 'Mach dich bereit …',
+    'rush.ok': 'Richtig',
+    'rush.step': 'Richtig, weiter',
+    'rush.bad': 'Fehler! Richtig war {move}',
+    'rush.over.time': 'Die Zeit ist um',
+    'rush.over.strikes': 'Drei Fehler',
+    'rush.over.pool': 'Keine Rätsel mehr',
+    'rush.solved': { one: '{n} Rätsel gelöst', other: '{n} Rätsel gelöst' },
+    'rush.again': 'Nochmal spielen',
+    'rush.hint': 'Löse so viele Rätsel wie möglich. Ein falscher Zug ist ein Fehler.',
+    'rush.puzzle': 'Rätsel {n} · {band}',
   },
 
   fr: {
@@ -5126,6 +5229,23 @@ const STRINGS = {
     'og.dailyTitleSoon': 'Turrifex, problème du jour',
     'og.dailyDesc': 'Un nouveau problème Turrifex chaque jour, le même pour tous. Résolvez-le du premier coup, gardez votre série et comparez votre temps. D’après Six MaKING de József Dorsonczky.',
     'og.imageAlt': 'Le plateau de Turrifex avec des tours de disques rouges et blancs',
+    'rush.title': 'Course aux problèmes',
+    'rush.aria': 'Course aux problèmes : temps, score et erreurs',
+    'rush.time': 'Temps restant',
+    'rush.score': 'Score',
+    'rush.strikes': 'Erreurs',
+    'rush.strikesAria': 'Erreurs : {n} sur {max}',
+    'rush.ready': 'Préparez-vous…',
+    'rush.ok': 'Correct',
+    'rush.step': 'Bon coup, continuez',
+    'rush.bad': 'Erreur ! Le bon coup était {move}',
+    'rush.over.time': 'Temps écoulé',
+    'rush.over.strikes': 'Trois erreurs',
+    'rush.over.pool': 'Plus de problèmes',
+    'rush.solved': { one: '{n} problème résolu', other: '{n} problèmes résolus' },
+    'rush.again': 'Rejouer',
+    'rush.hint': 'Résolvez autant de problèmes que possible. Un mauvais coup compte comme une erreur.',
+    'rush.puzzle': 'Problème {n} · {band}',
   },
 
   ru: {
@@ -5771,6 +5891,23 @@ const STRINGS = {
     'og.dailyTitleSoon': 'Turrifex, задача дня',
     'og.dailyDesc': 'Каждый день новая задача Turrifex, одна для всех. Решите её с первой попытки, сохраните серию и сравните своё время. По игре Six MaKING (József Dorsonczky).',
     'og.imageAlt': 'Доска Turrifex с башнями из красных и белых дисков',
+    'rush.title': 'Штурм задач',
+    'rush.aria': 'Штурм задач: время, очки и ошибки',
+    'rush.time': 'Осталось времени',
+    'rush.score': 'Очки',
+    'rush.strikes': 'Ошибки',
+    'rush.strikesAria': 'Ошибки: {n} из {max}',
+    'rush.ready': 'Приготовьтесь…',
+    'rush.ok': 'Верно',
+    'rush.step': 'Верно, дальше',
+    'rush.bad': 'Ошибка! Верный ход: {move}',
+    'rush.over.time': 'Время вышло',
+    'rush.over.strikes': 'Три ошибки',
+    'rush.over.pool': 'Задачи закончились',
+    'rush.solved': { one: 'Решена {n} задача', few: 'Решено {n} задачи', many: 'Решено {n} задач', other: 'Решено {n} задачи' },
+    'rush.again': 'Сыграть ещё',
+    'rush.hint': 'Решите как можно больше задач. Неверный ход — это ошибка.',
+    'rush.puzzle': 'Задача {n} · {band}',
   },
 
   es: {
@@ -6416,6 +6553,23 @@ const STRINGS = {
     'og.dailyTitleSoon': 'Turrifex, problema del día',
     'og.dailyDesc': 'Un nuevo problema de Turrifex cada día, el mismo para todos. Resuélvelo al primer intento, mantén tu racha y compara tu tiempo. Basado en Six MaKING de József Dorsonczky.',
     'og.imageAlt': 'El tablero de Turrifex con torres de discos rojos y blancos',
+    'rush.title': 'Contrarreloj de problemas',
+    'rush.aria': 'Contrarreloj de problemas: tiempo, puntos y fallos',
+    'rush.time': 'Tiempo restante',
+    'rush.score': 'Puntos',
+    'rush.strikes': 'Fallos',
+    'rush.strikesAria': 'Fallos: {n} de {max}',
+    'rush.ready': 'Prepárate…',
+    'rush.ok': 'Correcto',
+    'rush.step': 'Correcto, sigue',
+    'rush.bad': '¡Fallo! La jugada correcta era {move}',
+    'rush.over.time': 'Se acabó el tiempo',
+    'rush.over.strikes': 'Tres fallos',
+    'rush.over.pool': 'No quedan problemas',
+    'rush.solved': { one: '{n} problema resuelto', other: '{n} problemas resueltos' },
+    'rush.again': 'Jugar otra vez',
+    'rush.hint': 'Resuelve tantos problemas como puedas. Una jugada incorrecta es un fallo.',
+    'rush.puzzle': 'Problema {n} · {band}',
   },
 };
 
@@ -11589,6 +11743,277 @@ class PuzzleSession {
   }
 }
 
+/**
+ * Puzzle Rush (PUZZLES.md, "Puzzle Rush"): solve as many quick puzzles as possible in a fixed time, with a few strikes.
+ * The shared, pure part: which puzzles a run may use, the order they come in, the clock and the strikes, the score, the
+ * personal best and the share text. No DOM, no timers, no storage: the time is always passed in as a number (ms, a
+ * monotonic clock), so a server can replay a run. The page puts every source file into one scope, so every top-level
+ * name here starts with `rush` or `RUSH_`.
+ */
+
+/**
+ * Rush uses only quick puzzles: a Win with at most RUSH_MAX_WIN_N of the player's own moves, or a Defend puzzle whose
+ * solution is one move. The standard is not lowered when a band is short.
+ */
+const RUSH_MAX_WIN_N = 2;
+
+/** True when puzzle p is quick enough for a rush. */
+function rushEligible(p) {
+  if (!p || typeof p.id !== 'string' || !Array.isArray(p.line)) return false;
+  if (p.type === 'win') return Number.isInteger(p.n) && p.n >= 1 && p.n <= RUSH_MAX_WIN_N;
+  if (p.type === 'defend') return p.line.length === 1;
+  return false;
+}
+
+/**
+ * The rush pool: the eligible puzzles of each band, ordered by id (not by the band's rank), so the same puzzle file
+ * gives the same pool on the page and on a server, whatever order the puzzles were loaded in.
+ * @returns {{easy: object[], medium: object[], hard: object[]}}
+ */
+function rushPool(puzzles) {
+  const pool = { easy: [], medium: [], hard: [] };
+  const seen = new Set();
+  for (const p of puzzles || []) {
+    if (!rushEligible(p) || !pool[p.band] || seen.has(p.id)) continue;
+    seen.add(p.id);
+    pool[p.band].push(p);
+  }
+  for (const band of Object.keys(pool)) pool[band].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return pool;
+}
+
+/** How many puzzles of each band, and of each type, a pool has: {easy: {win, defend, total}, ...}. */
+function rushPoolCounts(pool) {
+  const out = {};
+  for (const [band, list] of Object.entries(pool)) {
+    const win = list.filter((p) => p.type === 'win').length;
+    out[band] = { win, defend: list.length - win, total: list.length };
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// A run: 3 minutes, 3 strikes, difficulty by the number of correct answers, no repeats
+// ---------------------------------------------------------------------------------------------
+
+/** The rules of a run. Change them here only (the docs and the tests quote them). */
+const RUSH_RULES = Object.freeze({
+  /** The run's time, from the end of the countdown. It runs on while the tab is hidden (no pause). */
+  durationMs: 180_000,
+  /** Wrong moves that end the run. */
+  strikes: 3,
+  /** The 3-2-1 countdown before the clock starts. */
+  countdownMs: 3_000,
+  /** After a wrong move: how long the right move is shown before the next puzzle (at most one second). */
+  revealMs: 900,
+  /** The ramp: the first `mediumFrom` puzzles answered correctly are Easy, then Medium, and Hard from the `hardFrom`-th correct answer on. */
+  mediumFrom: 5,
+  hardFrom: 14,
+});
+
+/**
+ * The band of the next puzzle, by the number of correct answers so far: 0-4 Easy (the first five), 5-13 Medium, from
+ * 14 on Hard (the next puzzle after 14 correct answers is the 15th to be solved, so "from the 15th Hard").
+ */
+function rushBandFor(correct, rules = RUSH_RULES) {
+  if (correct >= rules.hardFrom) return 'hard';
+  if (correct >= rules.mediumFrom) return 'medium';
+  return 'easy';
+}
+
+/** The fallback order of bands when one runs out in a run (so a run never stops for lack of puzzles before all are used). */
+const RUSH_FALLBACK = Object.freeze({ easy: ['easy', 'medium', 'hard'], medium: ['medium', 'hard', 'easy'], hard: ['hard', 'medium', 'easy'] });
+
+/** A run's seed: a whole number 0 .. 2^32 - 1 (the page makes a random one; a server could hand one out). */
+function rushSeed(rand = Math.random) {
+  return Math.floor(rand() * 4294967296) >>> 0;
+}
+
+/** A small seeded generator (mulberry32): the same seed gives the same numbers on every machine. Returns () => [0, 1). */
+function rushRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let x = a;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * The order a run takes each band's puzzles in: the band's pool (ordered by id) shuffled by the seed (Fisher-Yates,
+ * one generator per band so the bands do not depend on each other). A run walks through it from the front, so no puzzle
+ * comes twice, and the sequence depends only on the seed and on how many answers were correct when each puzzle came.
+ */
+function rushOrder(pool, seed) {
+  const out = {};
+  const bands = ['easy', 'medium', 'hard'];
+  bands.forEach((band, i) => {
+    const list = (pool[band] || []).slice();
+    const rand = rushRandom((seed + Math.imul(i + 1, 0x9e3779b9)) >>> 0);
+    for (let k = list.length - 1; k > 0; k--) {
+      const j = Math.floor(rand() * (k + 1));
+      [list[k], list[j]] = [list[j], list[k]];
+    }
+    out[band] = list;
+  });
+  return out;
+}
+
+/**
+ * One rush. Phases: 'countdown' (from start(now) for countdownMs; no move), 'play' (the clock runs), 'over'. Every
+ * method that depends on time takes `now` (ms of a monotonic clock); nothing here reads a clock or sets a timer.
+ *
+ * The page: start(now) shows 3-2-1; when tick(now) turns the phase to 'play', it shows current(); after the player's
+ * move it calls answer(now, true | false); after a correct answer, or after a wrong one once the right move has been
+ * shown (revealMs), next() gives the next puzzle. tick(now) ends the run when the time is up, whatever is happening.
+ * Results: score (correct answers), strikes, accuracy, the puzzles with their answers and times (for a later server
+ * check: the same seed and answers give the same sequence).
+ */
+class RushRun {
+  constructor({ pool, seed, rules = RUSH_RULES }) {
+    this.rules = rules;
+    this.seed = seed >>> 0;
+    this.order = rushOrder(pool, this.seed);
+    this.taken = { easy: 0, medium: 0, hard: 0 }; // how many of each band's order have been handed out
+    this.phase = 'idle';
+    this.startedAt = null; // when the countdown started
+    this.score = 0;
+    this.strikes = 0;
+    this.answers = []; // {id, band, right, ms}: one per answered puzzle, ms from the clock's start to the answer
+    this.puzzle = null; // the puzzle on screen ({..., band}); null between puzzles and at the end
+    this.shownAt = 0; // the clock time (ms since its start) the current puzzle was shown at
+    this.endReason = null; // 'time' | 'strikes' | 'pool'
+    this.endedAt = null; // ms on the run's clock when it ended (at most durationMs)
+  }
+
+  /** Starts the countdown. */
+  start(now) {
+    if (this.phase !== 'idle') return false;
+    this.phase = 'countdown';
+    this.startedAt = now;
+    this._take(this.clockStart); // the first puzzle is chosen now, so the page can draw it under the countdown's cover
+    return true;
+  }
+
+  /** The puzzle that comes when the countdown ends (null otherwise): the page prepares it, hidden. */
+  get upcoming() {
+    return this.phase === 'countdown' ? this.puzzle : null;
+  }
+
+  /** When the clock starts (the end of the countdown). */
+  get clockStart() {
+    return this.startedAt + this.rules.countdownMs;
+  }
+
+  /** The run's clock: ms since the end of the countdown (0 during it), never past durationMs. */
+  elapsed(now) {
+    if (this.startedAt === null) return 0;
+    if (this.endedAt !== null) return this.endedAt;
+    return Math.max(0, Math.min(this.rules.durationMs, now - this.clockStart));
+  }
+
+  /** Time left on the clock (ms); during the countdown the whole duration. */
+  timeLeft(now) {
+    return this.rules.durationMs - this.elapsed(now);
+  }
+
+  /** Whole seconds of the countdown still to show (3, 2, 1), or 0 once it is over. */
+  countdownLeft(now) {
+    if (this.phase !== 'countdown') return 0;
+    return Math.max(0, Math.ceil((this.clockStart - now) / 1000));
+  }
+
+  /**
+   * Moves the run on to `now`: the countdown turns into play (with the first puzzle), and the run ends when the time
+   * is up. Returns true when the phase changed.
+   */
+  tick(now) {
+    const before = this.phase;
+    if (this.phase === 'countdown' && now >= this.clockStart) this.phase = 'play';
+    if (this.phase === 'play' && now - this.clockStart >= this.rules.durationMs) this._end('time', this.rules.durationMs);
+    return this.phase !== before;
+  }
+
+  /** The puzzle to solve now, or null. */
+  current() {
+    return this.phase === 'play' ? this.puzzle : null;
+  }
+
+  /**
+   * The player answered the current puzzle: right (solved it) or wrong (a strike). A move after the time is up is not
+   * counted (the run ends by time). Returns {ok, over} (over: the run has ended with this answer).
+   */
+  answer(now, right) {
+    this.tick(now);
+    if (this.phase !== 'play' || !this.puzzle) return { ok: false, over: this.phase === 'over' };
+    const ms = this.elapsed(now);
+    this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms });
+    if (right) this.score++;
+    else this.strikes++;
+    this.puzzle = null;
+    if (this.strikes >= this.rules.strikes) {
+      this._end('strikes', ms);
+      return { ok: true, over: true };
+    }
+    return { ok: true, over: false };
+  }
+
+  /** The next puzzle after an answer (the band by the score so far). Null when the run is over. */
+  next(now) {
+    this.tick(now);
+    if (this.phase !== 'play') return null;
+    if (!this.puzzle) this._take(now);
+    return this.current();
+  }
+
+  /** Correct answers out of all answers, 0..1 (1 before the first answer). */
+  get accuracy() {
+    return this.answers.length ? this.score / this.answers.length : 1;
+  }
+
+  /** The result of an ended run, for the end screen, the personal best and the share text. */
+  result() {
+    return {
+      score: this.score,
+      strikes: this.strikes,
+      answered: this.answers.length,
+      accuracy: this.accuracy,
+      reason: this.endReason,
+      ms: this.endedAt === null ? 0 : this.endedAt,
+    };
+  }
+
+  _take(now) {
+    const want = rushBandFor(this.score, this.rules);
+    for (const band of RUSH_FALLBACK[want]) {
+      const list = this.order[band];
+      if (this.taken[band] < list.length) {
+        this.puzzle = { ...list[this.taken[band]++], band };
+        this.shownAt = Math.max(0, Math.min(this.rules.durationMs, now - this.clockStart));
+        return;
+      }
+    }
+    this.puzzle = null;
+    this._end('pool', Math.max(0, Math.min(this.rules.durationMs, now - this.clockStart)));
+  }
+
+  _end(reason, ms) {
+    if (this.phase === 'over') return;
+    this.phase = 'over';
+    this.puzzle = null;
+    this.endReason = reason;
+    this.endedAt = ms;
+  }
+}
+
+/** The time on the rush clock: "2:59" (whole seconds, rounded up, so 0:00 only when the time is really up). */
+function rushClockText(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 
 /**
  * The computer opponent's Web Worker (milestone 8): it runs the search off the page's main thread, so the page never
@@ -14119,6 +14544,7 @@ function leaveOnline() {
   openTicket++;
   homeView = false;
   leavePuzzles();
+  leaveRush();
   if (online) online.conn.stop();
   online = null;
   replayView = null;
@@ -14150,6 +14576,7 @@ function screenKind() {
   if (homeView) return 'home';
   if (analysisView) return 'analysis';
   if (puzzleView) return 'puzzle';
+  if (rushView) return 'rush';
   if (online || (replayView && replayView.id)) return 'game';
   return 'local';
 }
@@ -14159,6 +14586,7 @@ function entryKind(st) {
   if (st && st.s) return st.s;
   if (GAME_PATH.test(location.pathname) && onlineAvailable()) return 'game';
   if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles' || dailyAddress()) return 'puzzle';
+  if (location.hash === RUSH_HASH) return 'rush';
   return 'home';
 }
 
@@ -14169,6 +14597,7 @@ function navUrl() {
   const k = screenKind();
   if (k === 'puzzle' && puzzleView.daily) return onlineAvailable() ? '/daily' : `${navBase()}${DAILY_HASH}`;
   if (k === 'puzzle') return `${navBase()}#puzzle/${session.puzzle.id}`;
+  if (k === 'rush') return `${navBase()}${RUSH_HASH}`;
   if (k === 'game') return `/g/${online ? online.id : replayView.id}`;
   return navBase();
 }
@@ -14286,6 +14715,8 @@ function onPopState() {
     else if (daily) {
       if (!puzzleView || !puzzleView.daily) openDaily();
     } else if (!puzzleView || puzzleView.daily || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
+  } else if (kind === 'rush') {
+    if (!rushView) openRush(); // Forward to a rush that is gone: a new one
   } else if (kind === 'local' && analysisView && analysisView.prev && analysisView.prev.kind === 'local') {
     analysisBackToGame(); // Back from the analysis board to the finished local or computer game it came from
   } else if (kind === 'local' || kind === 'analysis') {
@@ -14479,6 +14910,7 @@ function gameInfoText(cfg, timeControl, date) {
 function analysisContext() {
   if (analysisView) return { kind: 'analysis' };
   if (homeView || !session || !session.state) return { kind: 'home' };
+  if (rushView) return { kind: 'puzzle', phase: 'play' }; // Puzzle Rush: never an Analyze button
   if (puzzleView) return { kind: 'puzzle', phase: session.revealMore ? 'play' : session.phase };
   if (replayView) return { kind: replayView.imported ? 'imported' : 'replay' };
   if (online) return { kind: 'online', over: Boolean(session.finalState && session.finalState.result) };
@@ -17247,13 +17679,253 @@ async function deletePuzzleResults() {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Puzzle Rush (PUZZLES.md, "Puzzle Rush"): 3 minutes, 3 strikes, quick puzzles only, harder as the score grows. The
+// rules, the order of the puzzles and the clock are in src/rush.js (pure, time passed in); this part draws them. The
+// puzzle on the board is a normal PuzzleSession (its move check is the shared solver's), with no hint, no skip, no
+// pause and no opening animation. The clock is the monotonic clock (performance.now), so it runs on while the tab is
+// hidden. #rush is its address (also offline).
+// ------------------------------------------------------------------------------------------------
+
+const RUSH_HASH = '#rush';
+const RUSH_REPLY_MS = 200; // the defender's reply in a win in 2 comes after this pause (a normal puzzle: PUZZLE_REPLY_MS)
+const RUSH_NEXT_MS = 250; // after a solve, the next puzzle comes after this pause (the move is seen landing)
+const RUSH_TICK_MS = 200; // how often the top bar's clock is brought up to date
+const rushNow = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+// rushView: {run (RushRun), timer, tick (interval), line: null | {kind: 'ok' | 'step' | 'bad', move?}, result} while
+// Puzzle Rush is on screen; result: the run's result once it has ended (the end screen)
+let rushView = null;
+
+/** Opens Puzzle Rush: every band is loaded first (a rush ramps through all three), then the 3-2-1 countdown starts. */
+async function openRush() {
+  const wait = puzzleLoadAll();
+  if (wait) {
+    if (homeView) setNotice(t('pz.loading'), true);
+    else byId('status').innerHTML = `<strong>${t('pz.loading')}</strong>`;
+    await wait;
+  }
+  const pool = rushPool(puzzlesKnown());
+  if (!pool.easy.length && !pool.medium.length && !pool.hard.length) {
+    setNotice(t('pz.none'));
+    return;
+  }
+  leaveOnline(); // also ends a rush still on screen
+  closeOverlays();
+  const run = new RushRun({ pool, seed: rushSeed() });
+  run.start(rushNow());
+  rushView = { run, timer: 0, tick: 0, line: null, result: null };
+  rushView.tick = setInterval(rushTick, RUSH_TICK_MS);
+  setNotice('');
+  resignOpen = false;
+  abortOpen = false;
+  if (run.phase === 'over') return rushFinish();
+  rushShow(run.upcoming); // drawn under the countdown's cover; no move until the clock starts
+  navGo();
+}
+
+/** Ends Puzzle Rush (another screen was opened). */
+function leaveRush() {
+  if (!rushView) return;
+  clearTimeout(rushView.timer);
+  clearInterval(rushView.tick);
+  rushView = null;
+}
+
+/** The player may move: the clock runs and the puzzle on the board is the run's current one. */
+const rushPlaying = () => Boolean(rushView && rushView.run.phase === 'play' && rushView.run.current() && session instanceof PuzzleSession && session.puzzle.id === rushView.run.current().id);
+
+/** Puts puzzle p on the board, at once (no opening animation, no drop-in). */
+function rushShow(p) {
+  session = new PuzzleSession(p);
+  session.subscribe(() => {
+    selection = null;
+    render();
+  });
+  selection = null;
+  pulsePly = session.state.plies;
+  dismissedBannerPly = -1;
+  render();
+  byId('board').dataset.rushPuzzle = p.id; // read by the browser test
+}
+
+/** Every RUSH_TICK_MS: the countdown, the clock, and the end when the time is up (whatever is happening). */
+function rushTick() {
+  const v = rushView;
+  if (!v) return;
+  const run = v.run;
+  const before = run.phase;
+  run.tick(rushNow());
+  if (run.phase === 'over' && before !== 'over') return rushFinish();
+  if (before !== run.phase) render(); // the countdown is over: the cover goes, the puzzle can be played
+  else rushBarTime();
+}
+
+/** After the player's move in a rush (PuzzleSession.submit's result). */
+function rushAfterMove(res) {
+  const v = rushView;
+  const s = session;
+  const now = rushNow();
+  if (!res.right) {
+    // a strike: the right move is shown for at most RUSH_RULES.revealMs, then the next puzzle (or the end screen)
+    const r = v.run.answer(now, false);
+    if (!r.ok) return rushFinish(); // the time was already up
+    s.backToPlay();
+    const right = s.revealStep();
+    v.line = { kind: 'bad', move: right };
+    render();
+    v.timer = setTimeout(rushNext, v.run.rules.revealMs);
+    return;
+  }
+  if (s.solved) {
+    const r = v.run.answer(now, true);
+    if (!r.ok) return rushFinish();
+    v.line = { kind: 'ok' };
+    render();
+    v.timer = setTimeout(rushNext, RUSH_NEXT_MS);
+    return;
+  }
+  // the first move of a win in 2 was right: the defender's best reply follows quickly, then the player moves again
+  v.line = { kind: 'step' };
+  render();
+  v.timer = setTimeout(() => {
+    if (rushView === v && session === s) s.playReply();
+  }, RUSH_REPLY_MS);
+}
+
+/** The next puzzle of the run, or the end screen. */
+function rushNext() {
+  const v = rushView;
+  if (!v) return;
+  const p = v.run.next(rushNow());
+  if (!p) return rushFinish();
+  rushShow(p);
+}
+
+/** The run has ended (time, strikes or no puzzle left): the end screen. */
+function rushFinish() {
+  const v = rushView;
+  if (!v || v.result) return;
+  clearTimeout(v.timer);
+  clearInterval(v.tick);
+  v.result = v.run.result();
+  selection = null;
+  render();
+  const first = document.querySelector('#banner [data-rush="again"]');
+  if (first) first.focus({ preventScroll: true });
+}
+
+/** The top bar: time left, score and strikes. Fixed widths (CSS), so nothing moves when the clock ticks. */
+function renderRushBar() {
+  const bar = byId('rushbar');
+  bar.hidden = !rushView;
+  byId('rushcover').hidden = !rushView || rushView.run.phase !== 'countdown';
+  if (!rushView) return;
+  const run = rushView.run;
+  const max = run.rules.strikes;
+  let icons = '';
+  for (let i = 0; i < max; i++) icons += `<span class="rkx${i < run.strikes ? ' on' : ''}" aria-hidden="true">${i < run.strikes ? '\u2717' : ''}</span>`;
+  bar.innerHTML =
+    `<span class="rbtime" title="${escapeAttr(t('rush.time'))}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>` +
+    `<span class="sr">${t('rush.time')}</span><b id="rush-time" class="rnum">${rushClockText(run.timeLeft(rushNow()))}</b></span>` +
+    `<span class="rbscore"><span class="rlbl">${t('rush.score')}</span><b class="rnum">${run.score}</b></span>` +
+    `<span class="rbstrikes" role="img" aria-label="${escapeAttr(t('rush.strikesAria', { n: run.strikes, max }))}">` +
+    `<span class="rlbl" aria-hidden="true">${t('rush.strikes')}</span>${icons}<b class="rnum" aria-hidden="true">${run.strikes}/${max}</b></span>`;
+  rushBarTime();
+}
+
+/** Only the clock and the countdown's number change on a tick (text only: no layout change). */
+function rushBarTime() {
+  if (!rushView) return;
+  const run = rushView.run;
+  const now = rushNow();
+  const left = run.timeLeft(now);
+  const el = byId('rush-time');
+  if (el) {
+    const text = rushClockText(left);
+    if (el.textContent !== text) el.textContent = text;
+    el.parentElement.classList.toggle('low', run.phase === 'play' && left <= 10_000);
+  }
+  const n = byId('rush-count');
+  const c = String(run.countdownLeft(now) || '');
+  if (n && n.textContent !== c) n.textContent = c;
+}
+
+/** The rush panel: the goal (a rush has no hints, so the goal is shown at once), the side, the last answer, the band. */
+function renderRushPanel() {
+  const top = byId('side-top');
+  const bottom = byId('side-bottom');
+  const v = rushView;
+  const p = session.puzzle;
+  const counting = v.run.phase === 'countdown';
+  const you = counting ? '' : `<p class="pzyou ${p.side}"><span class="disc"></span><b>${t('pz.youPlay.' + p.side)}</b></p>` + rushLineHtml();
+  top.className = `pside puzzlepanel rushpanel side-${p.side} ${p.side}`;
+  const number = v.run.answers.length + (v.result ? 0 : 1);
+  top.innerHTML =
+    `<div class="nameline"><span class="disc"></span><b>${counting ? t('rush.ready') : puzzleTaskText(p)}</b></div>` + you +
+    `<p class="pzprog muted small"><span>${t('rush.title')}</span>` +
+    (counting || v.result ? '' : `<span>${t('rush.puzzle', { n: number, band: t('pz.band.' + p.band) })}</span>`) + `</p>`;
+  const hands = counting
+    ? ''
+    : [p.side, otherColor(p.side)]
+        .map((c) => `<div class="pzhand ${c}${c === p.side ? ' mine' : ''}"><span class="disc"></span><b>${colourName(c)}</b>${c === p.side ? `<small class="stag you">${t('pz.you')}</small>` : ''}${reserveHtml(c)}</div>`)
+        .join('');
+  bottom.className = `pside pzhands rushhands side-${p.side}`;
+  bottom.innerHTML = you + hands;
+}
+
+/** The last answer: a mark and words, not colour alone ("✓ Correct", "✗ Strike! The right move was c5-c2"). */
+function rushLineHtml() {
+  const line = rushView.line;
+  if (!line) return '<p class="pzline rushline" aria-hidden="true"></p>'; // keeps its height
+  if (line.kind === 'bad') {
+    const move = line.move ? escapeAttr(showNotation(line.move)) : '';
+    return `<p class="pzline bad rushline"><span class="pzmark" aria-hidden="true">\u2717</span><b>${t('rush.bad', { move })}</b></p>`;
+  }
+  return `<p class="pzline ok rushline"><span class="pzmark" aria-hidden="true">\u2713</span><b>${t(line.kind === 'ok' ? 'rush.ok' : 'rush.step')}</b></p>`;
+}
+
+function renderRushStatus() {
+  const v = rushView;
+  const p = session.puzzle;
+  let html;
+  if (v.result) html = `<strong>${t('rush.over.' + v.result.reason)}</strong>`;
+  else if (v.run.phase === 'countdown') html = `<strong>${t('rush.ready')}</strong>`;
+  else if (v.line && v.line.kind === 'bad' && !rushPlaying()) html = `<span class="chip ${p.side}"></span><strong class="pzrefuted">${rushLineText()}</strong>`;
+  else html = `<span class="chip ${p.side}"></span><strong>${puzzleTaskText(p)}</strong>`;
+  byId('status').innerHTML = html;
+}
+
+const rushLineText = () => t('rush.bad', { move: rushView.line.move ? escapeAttr(showNotation(rushView.line.move)) : '' });
+
+/** The end screen, over the board. */
+function renderRushBanner() {
+  const el = byId('banner');
+  byId('resultbar').hidden = true;
+  document.querySelector('.app').classList.remove('pzover');
+  const r = rushView.result;
+  el.hidden = !r;
+  if (!r) {
+    el.innerHTML = '';
+    return;
+  }
+  el.innerHTML =
+    `<div class="bcard rushcard"><h2>${t('rush.over.' + r.reason)}</h2>` +
+    `<p class="rushscore"><b class="rnum">${r.score}</b><span>${t('rush.solved', { n: r.score })}</span></p>` +
+    `<div class="brow"><button type="button" class="primary" data-rush="again">${t('rush.again')}</button></div></div>`;
+}
+
+function onRushClick(b) {
+  const what = b.dataset.rush;
+  if (what === 'again') openRush();
+}
+
+// ------------------------------------------------------------------------------------------------
 // The front page (front-page.js): the board in its starting position as decoration and five boxes in the right column.
 // The title in the header and the key N come back here; a local game or one against the computer asks first.
 // ------------------------------------------------------------------------------------------------
 
 /** A local game or one against the computer has moves and no result: leaving it loses it. */
 const localGameInProgress = () =>
-  Boolean(session && !homeView && !online && !replayView && !puzzleView && !analysisView && session.moves.length > 0 && !session.finalState.result);
+  Boolean(session && !homeView && !online && !replayView && !puzzleView && !rushView && !analysisView && session.moves.length > 0 && !session.finalState.result);
 
 /** Shows the front page at once (an online game is just left: its seat stays this browser's). */
 function showHome() {
@@ -17306,6 +17978,7 @@ function showOnlineButtons() {
 function onHomeBox(id) {
   if (id === 'daily') openDaily();
   else if (id === 'puzzles') openPuzzles();
+  else if (id === 'rush') openRush();
   else openNewGame(id);
 }
 
@@ -17352,7 +18025,8 @@ function saveNamePopup() {
 function render() {
   const app = document.querySelector('.app');
   app.classList.toggle('home', homeView);
-  app.classList.toggle('puzzle', Boolean(puzzleView)); // phones: the puzzle screen's own order (CSS)
+  app.classList.toggle('puzzle', Boolean(puzzleView || rushView)); // phones: the puzzle screen's own order (CSS)
+  app.classList.toggle('rush', Boolean(rushView)); // Puzzle Rush: its top bar, quick animations, no control bar on phones (CSS)
   app.classList.toggle('analysis', Boolean(analysisView)); // the analysis board's move tree and engine panel (CSS)
   app.classList.toggle('selecting', Boolean(selection) && !homeView); // phones: the stepper replaces the control bar
   document.documentElement.classList.toggle('ingame', !homeView); // no pull-to-refresh on a game (CSS)
@@ -17366,6 +18040,7 @@ function render() {
   renderReview();
   renderReviewBadge();
   renderDrawings();
+  renderRushBar();
   if (!session.state) {
     renderNotReady();
     return;
@@ -17383,6 +18058,7 @@ function render() {
     return;
   }
   if (puzzleView) renderPuzzlePanel();
+  else if (rushView) renderRushPanel();
   else renderPlayers();
   renderStatus();
   renderMoves();
@@ -17424,8 +18100,8 @@ function renderMovesSheet() {
   btn.setAttribute('aria-expanded', String(open));
   const i = session && session.state ? session.index : 0;
   // a puzzle's moves are numbered as in its game; at its start the strip shows the opponent's last move
-  const base = puzzleView && session.state ? session.states[0].plies : 0;
-  const m = i > 0 ? session.moves[i - 1] : session && session.state && !homeView ? puzzleOpponentMove() : null;
+  const base = (puzzleView || rushView) && session.state ? session.states[0].plies : 0;
+  const m = i > 0 ? session.moves[i - 1] : session && session.state && !homeView && !(rushView && rushView.run.phase === 'countdown') ? puzzleOpponentMove() : null;
   const ply = base + i;
   // the move shown, with its mover's colour; against the computer the label above it says who: "You" or "Computer"
   const who = m && moverWho(m.player);
@@ -17466,6 +18142,7 @@ function setMenu(open) {
 
 let wakeLock = null; // the WakeLockSentinel, or a promise of it while it is asked for
 function wakeLockWanted() {
+  if (rushView && session && document.visibilityState === 'visible') return !rushView.result; // Puzzle Rush: the screen stays on during a run
   if (!session || !session.state || homeView || replayView || puzzleView || document.visibilityState !== 'visible') return false;
   if (session.finalState && session.finalState.result) return false;
   if (online) return session.ready && (session.localPlayer === 'r' || session.localPlayer === 'w');
@@ -17700,7 +18377,7 @@ function renderBoard() {
   const last = st.last;
   const lastSquares = new Set(last ? (last.move.type === 'place' ? [last.move.to] : [last.move.from, last.move.to]) : []);
   // a puzzle's start position has no last-move ring (it confused players); the drop-in of the opening move stays
-  const ringSquares = puzzleView && session.index === 0 ? new Set() : lastSquares;
+  const ringSquares = (puzzleView || rushView) && session.index === 0 ? new Set() : lastSquares;
   const hintSq = puzzleView && session.hintSquare && session.hintSquare.from ? session.hintSquare.from : null; // Hint: the tower to move
 
   let svg = `<svg class="board" viewBox="0 0 ${S} ${S}" role="application" aria-label="${t('aria.board')}">`;
@@ -17942,6 +18619,7 @@ function resultTextColour(st) {
 
 function renderStatus() {
   if (puzzleView) return renderPuzzleStatus();
+  if (rushView) return renderRushStatus();
   const st = session.state;
   let html;
   if (st.result && resultHolding() && st.last) {
@@ -17971,7 +18649,11 @@ function renderStatus() {
 
 function renderMoves() {
   if (analysisView) return renderAnalysisMoves();
-  if (puzzleView) return renderPuzzleMoves();
+  if (rushView && rushView.run.phase === 'countdown') {
+    byId('moves').innerHTML = ''; // nothing of the first puzzle before the clock starts
+    return;
+  }
+  if (puzzleView || rushView) return renderPuzzleMoves();
   const el = byId('moves');
   const moves = session.moves;
   const cell = (i) => {
@@ -17993,7 +18675,7 @@ function renderMoves() {
 }
 
 /** The opponent's move that led to the puzzle position (none while the opening animation shows the earlier position). */
-const puzzleOpponentMove = () => (puzzleView && session.intro !== 'before' ? session.states[0].last || null : null);
+const puzzleOpponentMove = () => ((puzzleView || rushView) && session.intro !== 'before' ? session.states[0].last || null : null);
 
 /**
  * The puzzle's move list: first the opponent's last move, labelled ("Opponent's last move"; selecting it shows the
@@ -18171,6 +18853,10 @@ function renderActions() {
 
 function renderActionsInner() {
   if (puzzleView) return renderPuzzleActions();
+  if (rushView) {
+    byId('mactions').innerHTML = ''; // Puzzle Rush: no hint, no skip, no pause
+    return;
+  }
   const el = byId('mactions');
   if (analysisView) return renderAnalysisActions(el);
   // over: the game's result, not the shown position's, so viewing an earlier move ("View board", stepping back)
@@ -18274,6 +18960,7 @@ function renderNav() {
 
 function renderBanner() {
   if (puzzleView) return renderPuzzleBanner();
+  if (rushView) return renderRushBanner();
   byId('resultbar').hidden = true;
   document.querySelector('.app').classList.remove('pzover');
   const el = byId('banner');
@@ -18352,6 +19039,7 @@ function renderTitle() {
 
 function defaultHint() {
   const st = session.state;
+  if (rushView) return rushView.result ? '' : t('rush.hint');
   if (puzzleView) {
     if (session.viewing) return t('hint.viewing');
     if (session.phase === 'reply' || session.phase === 'wrong') return t('pz.replying');
@@ -18408,8 +19096,10 @@ function setNotice(text, ok = false) {
 // ------------------------------------------------------------------------------------------------
 
 function submitMove(move) {
+  if (rushView && !rushPlaying()) return; // the countdown, the pause between puzzles, the end screen
   const res = session.submit(move);
   if (res.ok && puzzleView) puzzleAfterMove(res);
+  if (res.ok && rushView) rushAfterMove(res);
   if (!res.ok) {
     setNotice(errText(res.code));
     selection = null;
@@ -18423,7 +19113,7 @@ function onBoardClick(e) {
   if (analysisView && analysisDrawMode) return; // drawing: taps draw (analysisDrawPointer), they do not move
   const st = session.state;
   if (st.result) return;
-  if ((session.timed || online || vsBot() || puzzleView) && session.viewing) {
+  if ((session.timed || online || vsBot() || puzzleView || rushView) && session.viewing) {
     setNotice(t('err.VIEWING'));
     return;
   }
@@ -18744,6 +19434,8 @@ function bindEvents() {
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-pz]');
     if (b && !b.disabled) onPuzzleClick(b);
+    const r = e.target.closest('[data-rush]');
+    if (r && !r.disabled) onRushClick(r);
   });
   document.addEventListener('change', (e) => {
     if (e.target && e.target.name === 'pzband' && puzzleView) puzzleSetBand(e.target.value);
@@ -18970,7 +19662,7 @@ function boot(data) {
   showOnlineButtons();
   const m = GAME_PATH.exec(location.pathname);
   // opened through a link to something (a game or its replay, a puzzle, the admin page): no "Your name" window
-  const deepLink = Boolean((m && onlineAvailable()) || (isAdminPath(location.pathname) && onlineAvailable()) || PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles' || dailyAddress());
+  const deepLink = Boolean((m && onlineAvailable()) || (isAdminPath(location.pathname) && onlineAvailable()) || PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles' || dailyAddress() || location.hash === RUSH_HASH);
   setInterval(() => homeView && renderDailyCard(), 1000); // the countdown on the daily puzzle card
   dailySync(); // the server's day (on the site)
   const restoring = Boolean(data && data.config && Array.isArray(data.moves));
@@ -18985,6 +19677,9 @@ function boot(data) {
     startGame(plainConfig());
     const pm = PUZZLE_HASH.exec(location.hash);
     openPuzzles(pm ? pm[1] : null);
+  } else if (location.hash === RUSH_HASH) {
+    startGame(plainConfig());
+    openRush(); // #rush: Puzzle Rush (its countdown starts at once)
   } else if (restoring) {
     startGame(data.config, data);
   } else {
@@ -18997,7 +19692,7 @@ function boot(data) {
 const hot = typeof window !== 'undefined' && window.claude && window.claude.hot;
 if (hot && hot.snapshot) {
   hot.snapshot(() =>
-    session && !homeView && !online && !replayView && !puzzleView && !analysisView && !session.vsBot ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
+    session && !homeView && !online && !replayView && !puzzleView && !rushView && !analysisView && !session.vsBot ? { config: session.config, moves: session.moves.map((m) => m.notation), index: session.index } : {},
   );
 }
 // In the computer opponent's Web Worker (milestone 8: it runs this same script) there is no page to start.
