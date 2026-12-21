@@ -41,7 +41,7 @@ puzzle must now pass all three rules (`scripts/puzzle-defend-rules.mjs`):
   from the opponent's side, finds no King for the opponent. With its extensions the search also sees Kings 5 or more
   opponent moves away (most rejections under B are exactly that: a King in 5).
 - **C. Not lost anyway**: after the defender's last move of the line, the opponent's estimated winning chance is at
-  most **`WIN_CAP_DEFEND` = 65 %**: `analysisWinChance` (the curve of ANALYSIS.md, k = 0.0091) of
+  most **`WIN_CAP_DEFEND` = 60 %** (65 % in the first re-check, lowered by Bálint on 21 December 2026): `analysisWinChance` (the curve of ANALYSIS.md, k = 0.0091) of
   `AnalysisSearch.estimateScore` at **depth 5** (`DEFEND_EVAL_DEPTH`, the depth the curve was fitted at), from the
   opponent's side. A chance exactly at the cap passes.
 - A search that does not finish depth 8 within **`DEFEND_SEARCH_NODES` = 20 million positions** is **unresolved** and
@@ -67,10 +67,29 @@ puzzles, **568 failed B** (567 with a King for the opponent in 5 moves after the
 | Hard | 500 | 248 | 164 | 88 (M = 6: 26, 8: 62) | 73 | 109 |
 | All | 1,500 | 568 | 484 | 448 | 386 | 531 |
 
-The puzzle file now has 1,948 puzzles (1,500 wins, 448 defences). `npm run puzzles:verify -- --threads 4` then proved
-all 1,948 again (solver, reference check, and rules B and C for the defences): 21 min on 4 threads, slowest 59 s. Hard defences are thin (88); the standard was not
-lowered to fill them. A test run of the miner on 300 games (window 8) found 9 defences that pass rule A: 4 failed B, 4
-failed C, 1 was kept, about the same share as the shipped set, so many more games are needed for each new defence.
+The puzzle file then had 1,948 puzzles (1,500 wins, 448 defences). `npm run puzzles:verify -- --threads 4` then proved
+all 1,948 again (solver, reference check, and rules B and C for the defences): 21 min on 4 threads, slowest 59 s. A test
+run of the miner on 300 games (window 8) found 9 defences that pass rule A: 4 failed B, 4 failed C, 1 was kept.
+
+**Cap lowered to 60 %** (21 December 2026): 62 more defences failed C and were blocklisted the same way; 386 remained
+(Easy 185, Medium 128, Hard 73).
+
+**Refill from unused candidates** (21 December 2026): the build (`--no-fill`, so a short Defend type is not topped up
+with wins) checked rules B and C on all 6,799 Defend candidates of the mined pool (mine2 and mine2-deep) that were not
+shipped: **1,794 failed B, 2,494 failed C, 6 unresolved**, about 2,500 passed (2.1 hours on 4 threads, cached in
+`data/puzzles/defend-rules.json`). 6 chosen candidates failed the reference check (a position with no legal move) and
+were replaced. No shipped puzzle was removed or moved and no win was added.
+
+| Band | Defences kept | New | Defences now | Wins |
+|---|---|---|---|---|
+| Easy | 185 | 315 | 500 (M = 2: 170, 4: 154, 6: 106, 8: 70) | 500 |
+| Medium | 128 | 372 | 500 (M = 4: 115, 6: 319, 8: 66) | 500 |
+| Hard | 73 | 107 | 180 (M = 6: 26, 8: 154) | 500 |
+| All | 386 | 794 | 1,180 | 1,500 |
+
+The puzzle file now has **2,680 puzzles**. Hard defences are short: every Hard candidate in the pool that passes the
+rules is used, and the standard was not lowered to fill them. More need new mining (pass B on the about 106,000 games
+not yet searched, about 10 hours on 4 threads) and probably new games.
 
 Where the rules run: the miner (`mineGame`: a defence that fails is counted as `defendB`, `defendC` or
 `defendUnresolved` and not written; an accepted one records `chance`), the build (a chosen new defence that fails is
@@ -530,7 +549,7 @@ These were my choices where the task left room; each is easy to change.
    not shipped, even if the solver's proof did not need that position (7 candidates).
 13. **Solution pattern** (the rule for near-duplicates): see "How puzzles are shipped", step 5.
 14. **Defend rules** (December 2026): B is the analysis search to 8 plies, not a solver proof (a proof to M = 8 took
-   about 90 s for one held position; see "Defend puzzles: does the saving move really hold?"). Cap 65 % at depth 5.
+   about 90 s for one held position; see "Defend puzzles: does the saving move really hold?"). Cap 60 % at depth 5 (65 % at first).
    Failed puzzles are taken out of the file and listed in the blocklist (`reasons`, `defendRemoved`); their ids are
    never reused.
 9. **Show solution** and **Skip** leave the puzzle unsolved; Next goes on to the next unsolved puzzle of the band, so

@@ -188,9 +188,10 @@ Puzzles, second set (December 2026):
   the page loads one band's file at a time. Funnel and numbers: PUZZLES.md ("Mining log").
 - Next: review new puzzles with `?review`; more of pass B if more Hard defences are wanted (the thinnest pool).
 - Done (December 2026, Defend curation): a Defend puzzle's saving move must really hold (the search to 8 plies finds no
-  King for the opponent, and the opponent's estimated chance afterwards is at most 65 %). 1052 of the 1500 Defend
-  puzzles failed and were blocklisted (ids kept); 448 remain (Easy 212, Medium 148, Hard 88). PUZZLES.md.
-- Next: much more mining for defences (about 1 in 3 candidates passes the new rules), Hard first.
+  King for the opponent, and the opponent's estimated chance afterwards is at most 60 %). 1114 of the 1500 Defend
+  puzzles failed and were blocklisted (ids kept); the bands were refilled from unused mined candidates that pass:
+  Defend Easy 500, Medium 500, Hard 180 (2680 puzzles in all). PUZZLES.md.
+- Next: much more mining for Hard defences (about 1 in 3 candidates passes the new rules; Hard has 180 of 500).
 
 Open before public launch: rights to the name Six MaKING; Abolition font licence; review of the Privacy Policy and Terms
 of Use (drafts in src/legal.js) and the details in src/site-config.js.
