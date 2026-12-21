@@ -11,13 +11,16 @@
 // Then the independent reference check (scripts/puzzle-reference.mjs, no code shared with the solver) must confirm N,
 // uniqueness at every step and the whole stored line (win), or the only move and M (defend); --no-reference skips it.
 // The stored moves must stop exactly at the puzzle position (their number is the source ply), and a win's line must
-// have 2n - 1 plies. A full run (no --sample) writes its result to docs/puzzles/verify.json.
+// have 2n - 1 plies. A Defend puzzle must also pass the Defend rules B and C (scripts/puzzle-defend-rules.mjs: the
+// search to depth 8 finds no King for the opponent after the saving move, and the opponent's estimated chance there is
+// at most WIN_CAP_DEFEND); --no-defend-rules skips them. A full run (no --sample) writes docs/puzzles/verify.json.
 import { isMain } from './is-main.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { referenceCheckPuzzle } from './puzzle-reference.mjs';
+import { checkDefendRules } from './puzzle-defend-rules.mjs';
 import { ROOT } from './game-store.mjs';
 import { createRng } from '../src/bot.js';
 import { legalMoves } from '../src/engine.js';
@@ -26,7 +29,7 @@ import { puzzleId, puzzleState, puzzleSymmetryKey, puzzleCanonicalKey as puzzleC
 import { PUZZLE_FILE, BLOCKLIST_FILE } from './puzzles-build.mjs';
 
 /** Checks one puzzle; returns null if it is proved, else what failed. */
-export function verifyPuzzle(p, blocked = new Set(), { reference = true } = {}) {
+export function verifyPuzzle(p, blocked = new Set(), { reference = true, defendRules = true } = {}) {
   if (!/^[0-9a-f]{10}$/.test(p.id)) return 'bad id';
   if (blocked.has(p.id)) return 'in the blocklist';
   if (p.type !== 'win' && p.type !== 'defend') return 'bad type';
@@ -67,6 +70,10 @@ export function verifyPuzzle(p, blocked = new Set(), { reference = true } = {}) 
     const why = referenceCheckPuzzle(p, s);
     if (why) return `reference check: ${why}`;
   }
+  if (defendRules && p.type === 'defend') {
+    const { verdict } = checkDefendRules(p, s);
+    if (verdict) return `Defend rules: ${verdict.rule === 'unresolved' ? 'unresolved' : `failed rule ${verdict.rule}`} ${JSON.stringify(verdict)}`;
+  }
   return null;
 }
 
@@ -75,7 +82,7 @@ if (!isMainThread && workerData && workerData.verify) {
   parentPort.on('message', (p) => {
     if (p === 'done') process.exit(0);
     const t = Date.now();
-    const why = verifyPuzzle(p, blocked, { reference: workerData.reference });
+    const why = verifyPuzzle(p, blocked, { reference: workerData.reference, defendRules: workerData.defendRules });
     parentPort.postMessage({ id: p.id, why, ms: Date.now() - t });
   });
 }
@@ -87,6 +94,7 @@ if (isMainThread && isMain(import.meta.url)) {
     return i >= 0 ? argv[i + 1] : dflt;
   };
   const reference = !argv.includes('--no-reference');
+  const defendRules = !argv.includes('--no-defend-rules');
   const threads = Number(arg('threads', 1));
   const file = JSON.parse(fs.readFileSync(arg('file', PUZZLE_FILE), 'utf8'));
   if (file.v !== PUZZLE_FILE_VERSION) throw new Error(`unknown puzzle file version ${file.v}`);
@@ -137,7 +145,7 @@ if (isMainThread && isMain(import.meta.url)) {
     let running = 0;
     let done = 0;
     for (let t = 0; t < Math.max(1, Math.min(threads, list.length)); t++) {
-      const w = new Worker(new URL(import.meta.url), { workerData: { verify: true, blocked: [...blocked], reference } });
+      const w = new Worker(new URL(import.meta.url), { workerData: { verify: true, blocked: [...blocked], reference, defendRules } });
       running++;
       const feed = () => w.postMessage(next < list.length ? list[next++] : 'done');
       w.on('message', ({ id, why, ms }) => {
@@ -165,6 +173,7 @@ if (isMainThread && isMain(import.meta.url)) {
       date: new Date().toISOString().slice(0, 10),
       file: { built: file.built, count: file.count, byBandType: counts },
       reference,
+      defendRules,
       checked: list.length,
       failed: failures,
       sameUpToSymmetry: colourPairs,

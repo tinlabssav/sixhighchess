@@ -28,6 +28,88 @@ the puzzle task (pull request "Puzzles: miner, proof solver and a Puzzles screen
   lost anyway, the side to move must not have a King move of its own, and the saving move must not itself be a forced
   King within 4 (that would be a win puzzle).
 
+  Since December 2026 a defence must also **really hold** (rules B and C, next section).
+
+### Defend puzzles: does the saving move really hold? (December 2026)
+Some defences had exactly one move that avoided a forced King within the horizon, but the defender still lost by force
+a little later (the "only move" delayed the loss from move 4 to move 6). Finding such a move is pointless, so a Defend
+puzzle must now pass all three rules (`scripts/puzzle-defend-rules.mjs`):
+- **A. Uniqueness** (as before): every other legal move loses to a solver-proven forced King within the horizon (4
+  opponent moves), and exactly one move does not. Proved by `src/solver.js` and the reference check.
+- **B. The saving line really saves**: after each defender move of the stored line (a defence is one move), the
+  analysis search (`AnalysisSearch`, the bot's search as on the analysis board) to **`DEFEND_HOLD_DEPTH` = 8 plies**,
+  from the opponent's side, finds no King for the opponent. With its extensions the search also sees Kings 5 or more
+  opponent moves away (most rejections under B are exactly that: a King in 5).
+- **C. Not lost anyway**: after the defender's last move of the line, the opponent's estimated winning chance is at
+  most **`WIN_CAP_DEFEND` = 60 %** (65 % in the first re-check, lowered by Bálint on 21 December 2026): `analysisWinChance` (the curve of ANALYSIS.md, k = 0.0091) of
+  `AnalysisSearch.estimateScore` at **depth 5** (`DEFEND_EVAL_DEPTH`, the depth the curve was fitted at), from the
+  opponent's side. A chance exactly at the cap passes.
+- A search that does not finish depth 8 within **`DEFEND_SEARCH_NODES` = 20 million positions** is **unresolved** and
+  rejected. The budget counts positions, so every machine gets the same answer.
+
+Why B is a search and not a proof: the task first asked for a solver proof of "no forced King within M opponent
+moves", M at least 8. Measured with the shared solver: deciding a position that really holds took 1 to 3.5 million
+positions at M = 6 and over 30 million (more than a minute) at M = 7; a version with better move ordering for the
+defender (counter-threats first, the same answers) needed 42 million positions and 89 s for one position at M = 8.
+For 1,500 puzzles that is far too slow, so, as agreed, B uses the evaluation search instead. It is not a proof: a
+position can pass B and still be lost by force further away. The independent reference check is a plain minimax and
+is slower still, so it is not used for B.
+
+**Result of the first re-check** (20 December 2026, `docs/puzzles/defend-rules.json`): of the **1,500** Defend
+puzzles, **568 failed B** (567 with a King for the opponent in 5 moves after the saving move, 1 in 6), **484 failed C**
+(B passed, but the opponent's chance was above 65 %), **0 unresolved**; **448 remain**. 29 min on 4 threads; median
+1.5 s and 0.44 million positions per puzzle, slowest 59 s and 17.5 million positions (under the 20 million budget).
+
+| Band | Before | Failed B | Failed C | Remain (cap 65 %) | Remain at 60 % | Remain at 70 % |
+|---|---|---|---|---|---|---|
+| Easy | 500 | 137 | 151 | 212 (M = 2: 92, 4: 74, 6: 21, 8: 25) | 185 | 248 |
+| Medium | 500 | 183 | 169 | 148 (M = 4: 60, 6: 46, 8: 42) | 128 | 174 |
+| Hard | 500 | 248 | 164 | 88 (M = 6: 26, 8: 62) | 73 | 109 |
+| All | 1,500 | 568 | 484 | 448 | 386 | 531 |
+
+The puzzle file then had 1,948 puzzles (1,500 wins, 448 defences). `npm run puzzles:verify -- --threads 4` then proved
+all 1,948 again (solver, reference check, and rules B and C for the defences): 21 min on 4 threads, slowest 59 s. A test
+run of the miner on 300 games (window 8) found 9 defences that pass rule A: 4 failed B, 4 failed C, 1 was kept.
+
+**Cap lowered to 60 %** (21 December 2026): 62 more defences failed C and were blocklisted the same way; 386 remained
+(Easy 185, Medium 128, Hard 73).
+
+**Refill from unused candidates** (21 December 2026): the build (`--no-fill`, so a short Defend type is not topped up
+with wins) checked rules B and C on all 6,799 Defend candidates of the mined pool (mine2 and mine2-deep) that were not
+shipped: **1,794 failed B, 2,494 failed C, 6 unresolved**, about 2,500 passed (2.1 hours on 4 threads, cached in
+`data/puzzles/defend-rules.json`). 6 chosen candidates failed the reference check (a position with no legal move) and
+were replaced. No shipped puzzle was removed or moved and no win was added.
+
+| Band | Defences kept | New | Defences now | Wins |
+|---|---|---|---|---|
+| Easy | 185 | 315 | 500 (M = 2: 170, 4: 154, 6: 106, 8: 70) | 500 |
+| Medium | 128 | 372 | 500 (M = 4: 115, 6: 319, 8: 66) | 500 |
+| Hard | 73 | 107 | 180 (M = 6: 26, 8: 154) | 500 |
+| All | 386 | 794 | 1,180 | 1,500 |
+
+The puzzle file now has **2,680 puzzles**. Hard defences are short: every Hard candidate in the pool that passes the
+rules is used, and the standard was not lowered to fill them. More need new mining (pass B on the about 106,000 games
+not yet searched, about 10 hours on 4 threads) and probably new games.
+
+Where the rules run: the miner (`mineGame`: a defence that fails is counted as `defendB`, `defendC` or
+`defendUnresolved` and not written; an accepted one records `chance`), the build (a chosen new defence that fails is
+replaced; a kept one that fails is blocklisted; results cached in `data/puzzles/defend-rules.json`), and
+`npm run puzzles:verify` (every Defend puzzle; `--no-defend-rules` skips them). The numbers are curation data only: the
+page shows none of them and still does not tell the goal before a hint.
+
+To re-check every shipped Defend puzzle (about 40 minutes on 4 threads; cached afterwards):
+
+    node scripts/puzzles-defend-curate.mjs --threads 4            (report: docs/puzzles/defend-rules.json)
+    node scripts/puzzles-defend-curate.mjs --threads 4 --apply    (also blocklist the failures)
+
+The report counts failures per rule and band, the survivors at caps of 60, 65 and 70 %, and the time. `--apply` adds
+each failure to `puzzles/blocklist.json` with its reason (`reasons`), keeps the whole puzzle there (`defendRemoved`,
+so nothing is lost and a later change of the cap can bring it back), and takes it out of `puzzles/classic.json`
+(the ranks within a band close up; the order stays). The ids are never reused. Saved progress of a removed puzzle stays
+in the browser and does no harm; the server forgets its results when its puzzle object next wakes up (as for any
+puzzle that leaves the file). To change the cap or the depth: edit the constant, raise `DEFEND_RULES_VERSION` (so the
+cache is made again), run the two commands above, then `node build.mjs`.
+
 Quality rules:
 - **Unique at every step.** Along the main line (the defender always plays its best defence, below), the solver's side
   has exactly one move that wins within the moves left, at every step, the last one included. Moves that differ only
@@ -186,6 +268,7 @@ Re-proves every puzzle in the file and fails otherwise: the moves replay, the id
 positions (up to the board symmetries) are unique, the stored moves stop exactly at the puzzle position (their number
 is the source ply), a win's line has 2N − 1 plies, and the solver gives the same answer under both kinds of history
 (the same N or M, the same main line, unique steps). Then the **reference check** (next section) must confirm it too.
+A Defend puzzle must also pass the Defend rules B and C (above); `--no-defend-rules` skips them.
 `--threads T` runs on several threads; a full run writes `docs/puzzles/verify.json`. `--sample N` checks a random
 sample (seeded by the date, or `--seed`); CI runs 20 a day on 4 threads. `--no-reference` skips the reference check.
 Positions that are the same only up to the colour swap are reported, not failed (the first set may hold such pairs;
@@ -195,7 +278,10 @@ the build never adds one).
 (nothing of the game after it is stored), its side is to move, a win's line has 2N − 1 plies and ends with the
 solver's King on its last ply and not before, a defence is one move; the reference and the solver agree on a fixed
 sample of game positions; the reference confirms three fixed puzzles and rejects wrong claims (a wrong N, a changed
-line, a wrong saving move); the first set's ids are all still shipped (test/puzzle-reference.test.js).
+line, a wrong saving move); the first set's ids are all still shipped or blocked (test/puzzle-reference.test.js). The
+Defend rules (test/puzzle-defend-rules.test.js): a fixture whose only move still loses by force in 5 is rejected under
+B (the solver proves the King in 5), a held fixture at 53 % is accepted, a cap exactly at its chance passes and just
+under fails C, every removed Defend puzzle is blocklisted with a reason, and a sample of three shipped defences passes.
 
 ## Independent reference check (`scripts/puzzle-reference.mjs`)
 Why: the miner, the build, the verifier and the page all use `src/solver.js`, so a bug there would be agreed with
@@ -462,6 +548,10 @@ These were my choices where the task left room; each is easy to change.
 12. **Reference check strictness**: a puzzle whose exhaustive check meets a position with no legal move anywhere is
    not shipped, even if the solver's proof did not need that position (7 candidates).
 13. **Solution pattern** (the rule for near-duplicates): see "How puzzles are shipped", step 5.
+14. **Defend rules** (December 2026): B is the analysis search to 8 plies, not a solver proof (a proof to M = 8 took
+   about 90 s for one held position; see "Defend puzzles: does the saving move really hold?"). Cap 60 % at depth 5 (65 % at first).
+   Failed puzzles are taken out of the file and listed in the blocklist (`reasons`, `defendRemoved`); their ids are
+   never reused.
 9. **Show solution** and **Skip** leave the puzzle unsolved; Next goes on to the next unsolved puzzle of the band, so
    it comes back once the band has been gone through.
 

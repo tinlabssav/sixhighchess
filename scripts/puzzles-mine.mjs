@@ -11,7 +11,8 @@
 // The last step of a win may have several King moves here (steps[] records how many); the build decides (PUZZLES.md).
 // `nodes` of a candidate: positions the solver visited to prove it without history (a finer difficulty key).
 // The large self-play runs (data branch) are mined by scripts/puzzles-mine-shards.mjs, which uses mineGame below.
-// See PUZZLES.md ("How puzzles are mined") for what is accepted.
+// See PUZZLES.md ("How puzzles are mined") for what is accepted. A defence must also pass rules B and C
+// (scripts/puzzle-defend-rules.mjs): stats defendB, defendC and defendUnresolved count the ones that do not.
 import { isMain } from './is-main.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
@@ -22,6 +23,7 @@ import { solverAnalyzeWin, solverAnalyzeDefend, Solver, SolverError } from '../s
 import { puzzleCanonicalKey, puzzleObviousKingInOne, PUZZLE_MAX_N, PUZZLE_MAX_K } from '../src/puzzles.js';
 import { parseGameText } from '../src/game-record.js';
 import { searchMoves, legalMoves } from '../src/engine.js';
+import { checkDefendRules } from './puzzle-defend-rules.mjs';
 
 export { MINED_DIR } from './puzzles-build.mjs';
 import { MINED_DIR } from './puzzles-build.mjs';
@@ -55,7 +57,7 @@ const sameDefend = (a, b) => a && b && a.m === b.m && a.save === b.save;
  * without Ko and repetition ('free'), with the same answer.
  */
 export function mineGame(line, { window = 24, skip = 0, maxNodes = 400000, strictLast = false } = {}) {
-  const stats = { positions: 0, win: 0, defend: 0, nonUnique: 0, obvious: 0, historyDiffers: 0, budget: 0, noMoves: 0 };
+  const stats = { positions: 0, win: 0, defend: 0, nonUnique: 0, obvious: 0, historyDiffers: 0, budget: 0, noMoves: 0, defendB: 0, defendC: 0, defendUnresolved: 0 };
   const out = [];
   if (line.mode !== 'basic') return { candidates: out, stats };
   const states = storedStates(line);
@@ -96,8 +98,14 @@ export function mineGame(line, { window = 24, skip = 0, maxNodes = 400000, stric
           stats.historyDiffers++;
           continue;
         }
+        // rules B and C (scripts/puzzle-defend-rules.mjs): the saving move must really hold
+        const rules = checkDefendRules({ line: [fd.save] }, s);
+        if (rules.verdict) {
+          stats[rules.verdict.rule === 'B' ? 'defendB' : rules.verdict.rule === 'C' ? 'defendC' : 'defendUnresolved']++;
+          continue;
+        }
         // for a defence, the game's own move here shows whether the bot found it (the previous move made the threat)
-        cand = { type: 'defend', m: fd.m, line: [fd.save], legal: fd.moves, nodes: fd.nodes, mistake: record.moves[i] !== fd.save };
+        cand = { type: 'defend', m: fd.m, line: [fd.save], legal: fd.moves, nodes: fd.nodes, mistake: record.moves[i] !== fd.save, chance: Math.round(rules.chance * 1000) / 1000 };
         stats.defend++;
       }
       out.push({
