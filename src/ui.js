@@ -24,6 +24,7 @@ import { LobbyConnection, lobbyToken } from './lobby-client.js';
 import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
+import { LEADERBOARD_POINTS, puzzleResultCounts } from './puzzle-results.js';
 import { RushRun, rushPool, rushSeed, rushClockText, rushRecord, rushKeepBest, rushPercent, rushShareText, RUSH_STORAGE_KEY } from './rush.js';
 import { RESULT_DELAY_MS, resultDelayWanted, resultPerspective } from './result-view.js';
 import { watchViewport } from './viewport.js';
@@ -3044,6 +3045,8 @@ function renderPuzzlePanel() {
     `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you + dailyRow +
     (daily ? '' : `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>`) +
     (daily ? '<div class="pzprog muted small">' : `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>`) +
+    // a band worth no points (Beginner) says so: it counts in the progress, never in the points
+    (!daily && !LEADERBOARD_POINTS[pr.band] ? `<span class="pznopts">${t('pz.noPoints')}</span>` : '') +
     (daily
       ? ''
       : puzzleView.resetAsk
@@ -3550,7 +3553,7 @@ function puzzleToken() {
 /** "Puzzle opened": lets the server measure the time to the result. Nothing is shown from it. */
 function puzzleResultOpened(p) {
   dailyViewStart();
-  if (!onlineAvailable()) return;
+  if (!onlineAvailable() || !puzzleResultCounts(p)) return; // Beginner: nothing is sent (progress stays in the browser)
   puzzleSocialPost(`/api/puzzles/${p.id}/open`, { token: puzzleToken() });
 }
 
@@ -3560,7 +3563,7 @@ function puzzleResultOpened(p) {
  * counts as one without hints), at most 2. The answer's stats are shown in the panel.
  */
 async function puzzleResultSend(s, outcome) {
-  if (!onlineAvailable()) return;
+  if (!onlineAvailable() || !puzzleResultCounts(s.puzzle)) return; // Beginner: never sent, never on the leaderboard
   const id = s.puzzle.id;
   const pr = puzzleProgressGet();
   const hints = Math.min(2, Math.max(s.hintSteps, pr.hints[id] || 0));
@@ -3630,7 +3633,8 @@ async function loadLeaderboard(period) {
 /** The puzzle ids this browser may have results for on the server. */
 function puzzleIdsOfProgress() {
   const pr = puzzleProgressGet();
-  return [...new Set([...Object.keys(pr.sent), ...Object.keys(pr.solved), ...Object.keys(pr.attempts), ...Object.keys(pr.hints)])];
+  const beginner = new Set(puzzleBeginnerEmbedded().map((p) => p.id)); // never on the server: not sent here either
+  return [...new Set([...Object.keys(pr.sent), ...Object.keys(pr.solved), ...Object.keys(pr.attempts), ...Object.keys(pr.hints)])].filter((id) => !beginner.has(id));
 }
 
 /** Settings, "Show my name in puzzle lists": saved, and sent for the results already on the server. */

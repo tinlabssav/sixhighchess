@@ -415,7 +415,7 @@ On the site (not in the offline file) the page tells the server when a puzzle is
 anything else. Only after finishing does the panel show "You and N others solved this puzzle", the names of up to 10
 recent solvers (each with Report), the share who solved it without a hint and how many gave up (a number, no names).
 The Leaderboard (button in the puzzle panel and on the result card) has This week (from Monday 00:00 UTC) and All time:
-Easy 1, Medium 2, Hard 3 points, once per puzzle, for a solve with at most the first hint, and only for the browser's
+Easy 1, Medium 2, Hard 3 points (Beginner 0: `LEADERBOARD_POINTS` in src/puzzle-results.js is the one table), once per puzzle, for a solve with at most the first hint, and only for the browser's
 first result on the puzzle (so a puzzle whose solution was seen, or which was solved with the second hint, never gives
 points later). Settings: "Show my name in puzzle lists", "Delete my puzzle results". Server side: ARCHITECTURE.md and
 PROTOCOL.md. Addresses: `#puzzles` opens the screen, `#puzzle/<id>` one puzzle (works with static hosting and the

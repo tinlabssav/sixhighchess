@@ -13,13 +13,16 @@ import { adminResponse } from '../worker/moderation.js';
 import { puzzleResultValid } from '../server/puzzle-check.js';
 import {
   PUZZLE_RESULT_LIMITS, LEADERBOARD_POINTS, leaderboardWeekStart, leaderboardPoints, puzzleResultParse, puzzleResultCompare,
+  puzzleResultCounts, puzzleResultServerSet,
 } from '../src/puzzle-results.js';
 import { RETENTION } from '../src/retention.js';
 import { puzzleProgress, puzzleState } from '../src/puzzles.js';
 import { legalMoves, formatMove, applyMove, parseMove } from '../src/engine.js';
 
 const FILE = JSON.parse(fs.readFileSync(new URL('../puzzles/classic.json', import.meta.url), 'utf8'));
-const BY_ID = new Map(FILE.puzzles.map((p) => [p.id, p]));
+const BEGINNER_FILE = JSON.parse(fs.readFileSync(new URL('../puzzles/beginner.json', import.meta.url), 'utf8'));
+// the server's set, built as worker/index.js builds it
+const BY_ID = puzzleResultServerSet(FILE.puzzles);
 const pick = (band, type = 'win', minLen = 2) => FILE.puzzles.find((p) => p.band === band && p.type === type && (type === 'win' ? p.n >= minLen : true));
 const EASY = pick('easy');
 const MEDIUM = pick('medium');
@@ -228,7 +231,8 @@ test('at most 200 records per puzzle: the oldest are evicted and the counts are 
 });
 
 test('points: once per puzzle, by band, only with at most the first hint, only for the first result', async () => {
-  assert.deepEqual(LEADERBOARD_POINTS, { easy: 1, medium: 2, hard: 3 });
+  assert.deepEqual(LEADERBOARD_POINTS, { beginner: 0, easy: 1, medium: 2, hard: 3 });
+  assert.equal(leaderboardPoints('beginner', 'solved', 0), 0);
   assert.equal(leaderboardPoints('hard', 'solved', 1), 3);
   assert.equal(leaderboardPoints('hard', 'solved', 2), 0);
   assert.equal(leaderboardPoints('hard', 'gaveUp', 0), 0);
@@ -525,4 +529,46 @@ test('the Durable Object wrappers in worker/index.js offer every method the rout
     for (const m of methods) assert.match(body(cls), new RegExp(`\\n  async ${m}\\(`), `${cls}.${m}`);
   }
   assert.match(fs.readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'), /"tag": "v6", "new_sqlite_classes": \["PuzzleDO", "LeaderboardDO"\]/);
+});
+
+test('Beginner: worth 0 points, and a result sent by hand is ignored: nothing stored, no points, no stats', async () => {
+  const B = BEGINNER_FILE.puzzles[0];
+  assert.equal(B.band, 'beginner');
+  assert.equal(puzzleResultCounts(B), false);
+  assert.equal(puzzleResultCounts({ ...B, band: 'easy' }), false, 'anyWin alone is enough');
+  assert.equal(puzzleResultCounts(EASY), true);
+  // the server's set has every proved puzzle and no Beginner one, even if one were put into the file
+  assert.equal(BY_ID.size, FILE.puzzles.length);
+  const mixed = puzzleResultServerSet(FILE.puzzles.concat(BEGINNER_FILE.puzzles));
+  assert.equal(mixed.size, FILE.puzzles.length);
+  for (const p of BEGINNER_FILE.puzzles) assert.equal(mixed.has(p.id), false);
+  const w = makeWorld();
+  const opened = await w.open(B, TOK.a);
+  const solved = await w.solve(B, TOK.a, { moves: B.line });
+  const stats = await w.call(`/api/puzzles/${B.id}/stats`, { token: TOK.a });
+  for (const r of [opened, solved, stats]) {
+    assert.equal(r.status, 404);
+    assert.equal(r.body.error, 'NO_SUCH_PUZZLE');
+  }
+  assert.equal(w.storages.has(B.id), false, 'no puzzle object was even made');
+  assert.equal(w.notifyCalls, 0);
+  const board = (await w.board('all', TOK.a)).body;
+  assert.equal(board.top.length, 0);
+  assert.equal(board.me, null);
+  // a puzzle object that somehow got a Beginner puzzle stores nothing either
+  const host = new PuzzleHost({ storage: new FakeStorage(), puzzle: B, notifyLeaderboard: async () => assert.fail('no award') });
+  const hash = '0123456789abcdef0123456789abcdef';
+  assert.equal((await host.open(hash, WED)).ok, false);
+  assert.equal((await host.result({ hash, outcome: 'solved', hints: 0, attempts: 0, moves: B.line, name: 'Anna', show: true }, WED)).ok, false);
+  assert.equal(host.storage.data.size, 0);
+});
+
+test('the page never sends a Beginner result: open and result return early, the progress ids leave Beginner out', () => {
+  const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  for (const fn of ['puzzleResultOpened', 'puzzleResultSend']) {
+    const body = new RegExp(`function ${fn}[\\s\\S]*?\\n}`).exec(ui)[0];
+    assert.match(body, /if \(!onlineAvailable\(\) \|\| !puzzleResultCounts\([^)]*\)\) return;/, fn);
+  }
+  const ids = /function puzzleIdsOfProgress[\s\S]*?\n}/.exec(ui)[0];
+  assert.match(ids, /filter\(\(id\) => !beginner\.has\(id\)\)/);
 });
