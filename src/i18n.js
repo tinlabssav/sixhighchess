@@ -646,6 +646,7 @@ export const STRINGS = {
     'dl.sub.solved': 'Solved in {time}.',
     'dl.sub.after': 'Solved after the solution was shown: today counts as not solved.',
     'dl.sub.shown': 'Today’s puzzle counts as not solved. A new one comes at midnight UTC.',
+    'dl.streak': { one: 'Streak: {n} day', other: 'Streak: {n} days' },
   },
 
   hu: {
@@ -1273,6 +1274,7 @@ export const STRINGS = {
     'dl.sub.solved': 'Megoldva, {time} alatt.',
     'dl.sub.after': 'A megoldás megnézése után oldottad meg: a mai nap nem számít megoldottnak.',
     'dl.sub.shown': 'A mai feladvány megoldatlannak számít. Az új éjfélkor (UTC) érkezik.',
+    'dl.streak': { other: 'Sorozat: {n} nap' },
   },
 
   de: {
@@ -1900,6 +1902,7 @@ export const STRINGS = {
     'dl.sub.solved': 'Gelöst in {time}.',
     'dl.sub.after': 'Gelöst, nachdem die Lösung angezeigt wurde: heute zählt als nicht gelöst.',
     'dl.sub.shown': 'Das heutige Rätsel zählt als nicht gelöst. Um Mitternacht (UTC) kommt ein neues.',
+    'dl.streak': { one: 'Serie: {n} Tag', other: 'Serie: {n} Tage' },
   },
 
   fr: {
@@ -2527,6 +2530,7 @@ export const STRINGS = {
     'dl.sub.solved': 'Résolu en {time}.',
     'dl.sub.after': 'Résolu après avoir affiché la solution : aujourd’hui compte comme non résolu.',
     'dl.sub.shown': 'Le problème du jour compte comme non résolu. Un nouveau arrive à minuit (UTC).',
+    'dl.streak': { one: 'Série : {n} jour', other: 'Série : {n} jours' },
   },
 
   ru: {
@@ -3154,6 +3158,7 @@ export const STRINGS = {
     'dl.sub.solved': 'Решена за {time}.',
     'dl.sub.after': 'Решена после показа решения: сегодняшний день не засчитан.',
     'dl.sub.shown': 'Сегодняшняя задача считается нерешённой. Новая появится в полночь (UTC).',
+    'dl.streak': { one: 'Серия: {n} день', few: 'Серия: {n} дня', many: 'Серия: {n} дней', other: 'Серия: {n} дня' },
   },
 
   es: {
@@ -3781,6 +3786,7 @@ export const STRINGS = {
     'dl.sub.solved': 'Resuelto en {time}.',
     'dl.sub.after': 'Resuelto después de mostrar la solución: hoy cuenta como no resuelto.',
     'dl.sub.shown': 'El problema de hoy cuenta como no resuelto. Uno nuevo llega a medianoche (UTC).',
+    'dl.streak': { one: 'Racha: {n} día', other: 'Racha: {n} días' },
   },
 };
 

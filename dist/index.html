@@ -3155,6 +3155,7 @@ const STRINGS = {
     'dl.sub.solved': 'Solved in {time}.',
     'dl.sub.after': 'Solved after the solution was shown: today counts as not solved.',
     'dl.sub.shown': 'Today’s puzzle counts as not solved. A new one comes at midnight UTC.',
+    'dl.streak': { one: 'Streak: {n} day', other: 'Streak: {n} days' },
   },
 
   hu: {
@@ -3782,6 +3783,7 @@ const STRINGS = {
     'dl.sub.solved': 'Megoldva, {time} alatt.',
     'dl.sub.after': 'A megoldás megnézése után oldottad meg: a mai nap nem számít megoldottnak.',
     'dl.sub.shown': 'A mai feladvány megoldatlannak számít. Az új éjfélkor (UTC) érkezik.',
+    'dl.streak': { other: 'Sorozat: {n} nap' },
   },
 
   de: {
@@ -4409,6 +4411,7 @@ const STRINGS = {
     'dl.sub.solved': 'Gelöst in {time}.',
     'dl.sub.after': 'Gelöst, nachdem die Lösung angezeigt wurde: heute zählt als nicht gelöst.',
     'dl.sub.shown': 'Das heutige Rätsel zählt als nicht gelöst. Um Mitternacht (UTC) kommt ein neues.',
+    'dl.streak': { one: 'Serie: {n} Tag', other: 'Serie: {n} Tage' },
   },
 
   fr: {
@@ -5036,6 +5039,7 @@ const STRINGS = {
     'dl.sub.solved': 'Résolu en {time}.',
     'dl.sub.after': 'Résolu après avoir affiché la solution : aujourd’hui compte comme non résolu.',
     'dl.sub.shown': 'Le problème du jour compte comme non résolu. Un nouveau arrive à minuit (UTC).',
+    'dl.streak': { one: 'Série : {n} jour', other: 'Série : {n} jours' },
   },
 
   ru: {
@@ -5663,6 +5667,7 @@ const STRINGS = {
     'dl.sub.solved': 'Решена за {time}.',
     'dl.sub.after': 'Решена после показа решения: сегодняшний день не засчитан.',
     'dl.sub.shown': 'Сегодняшняя задача считается нерешённой. Новая появится в полночь (UTC).',
+    'dl.streak': { one: 'Серия: {n} день', few: 'Серия: {n} дня', many: 'Серия: {n} дней', other: 'Серия: {n} дня' },
   },
 
   es: {
@@ -6290,6 +6295,7 @@ const STRINGS = {
     'dl.sub.solved': 'Resuelto en {time}.',
     'dl.sub.after': 'Resuelto después de mostrar la solución: hoy cuenta como no resuelto.',
     'dl.sub.shown': 'El problema de hoy cuenta como no resuelto. Uno nuevo llega a medianoche (UTC).',
+    'dl.streak': { one: 'Racha: {n} día', other: 'Racha: {n} días' },
   },
 };
 
@@ -10894,7 +10900,7 @@ function dailyCountdownText(ms) {
 
 /** The browser's daily puzzle record, in localStorage under this key (PUZZLES.md, "Daily puzzle"). */
 const DAILY_STORAGE_KEY = 'turrifex.daily.v1';
-/** At most this many days are kept (the most recent dates; by count, never by the clock, which may be wrong). */
+/** At most this many days are kept (the most recent dates; by count, never by the clock, which may be wrong). Longer streaks are carried (dailyPrune). */
 const DAILY_KEEP_DAYS = 400;
 
 const dailyNum = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
@@ -10908,12 +10914,15 @@ const dailyNum = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
  *   spoiled  a wrong move or the second hint was used: a later solve is not on the first try
  *   sent     the solve was accepted by the server (online only)
  *   best     the longest streak seen
+ *   carry    {day, n}: a streak through days no longer kept (dailyPrune)
  */
 function dailyProgress(raw) {
-  const out = { v: 1, days: {}, best: 0 };
+  const out = { v: 1, days: {}, best: 0, carry: null };
   if (!raw || typeof raw !== 'object' || raw.v !== 1) return out;
   const days = raw.days && typeof raw.days === 'object' ? raw.days : {};
-  const keys = Object.keys(days).filter(dailyIsDay).sort().slice(-DAILY_KEEP_DAYS);
+  const c = raw.carry;
+  if (c && typeof c === 'object' && dailyIsDay(c.day) && Number.isInteger(c.n) && c.n > 0) out.carry = { day: c.day, n: c.n };
+  const keys = Object.keys(days).filter(dailyIsDay).sort();
   for (const d of keys) {
     const r = days[d] && typeof days[d] === 'object' ? days[d] : {};
     out.days[d] = {
@@ -10927,15 +10936,29 @@ function dailyProgress(raw) {
     };
   }
   out.best = Number.isInteger(raw.best) && raw.best > 0 ? raw.best : 0;
+  dailyPrune(out);
   return out;
+}
+
+/**
+ * Keeps the most recent DAILY_KEEP_DAYS days. A streak that runs through the removed days is kept as `carry`
+ * ({day, n}: n solved days in a row ending on `day`, the last removed day), so a streak can be longer than the days kept.
+ */
+function dailyPrune(pr) {
+  const keys = Object.keys(pr.days).sort();
+  for (const k of keys.slice(0, Math.max(0, keys.length - DAILY_KEEP_DAYS))) {
+    const before = pr.carry && dailyDaysBetween(pr.carry.day, k) === 1 ? pr.carry.n : 0;
+    pr.carry = pr.days[k].solved ? { day: k, n: before + 1 } : null;
+    delete pr.days[k];
+  }
+  return pr;
 }
 
 /** The record of one day, made if missing. */
 function dailyRecord(pr, day) {
   if (!pr.days[day]) {
     pr.days[day] = { spentMs: 0, solved: false, firstTry: false, ms: null, shown: false, spoiled: false, sent: false };
-    const keys = Object.keys(pr.days).sort();
-    for (const k of keys.slice(0, Math.max(0, keys.length - DAILY_KEEP_DAYS))) delete pr.days[k];
+    dailyPrune(pr);
   }
   return pr.days[day];
 }
@@ -11024,6 +11047,44 @@ function dailyTimeText(ms) {
   const m = Math.floor((s % 3600) / 60);
   const ss = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/**
+ * The streak on `today`: consecutive UTC days with the daily puzzle solved, ending today, or yesterday while today's
+ * puzzle is still open (the streak is not lost before today ends). A missed day resets it. Records of days after
+ * `today` (a device clock that was set ahead and back again) are ignored, and the order the days were played in does
+ * not matter, so a clock that jumps cannot raise the streak. best: the longest run among the kept days or stored.
+ * @returns {{current: number, best: number}}
+ */
+function dailyStreak(pr, today) {
+  const solved = (d) => Boolean(pr.days[d] && pr.days[d].solved);
+  let current = 0;
+  let day = solved(today) ? today : dailyAddDays(today, -1);
+  for (;;) {
+    if (solved(day)) {
+      current++;
+      day = dailyAddDays(day, -1);
+    } else {
+      if (pr.carry && pr.carry.day === day && dailyDaysBetween(day, today) > 0) current += pr.carry.n; // older days, no longer kept
+      break;
+    }
+  }
+  let best = Math.max(pr.best || 0, current);
+  let run = pr.carry && dailyDaysBetween(pr.carry.day, today) > 0 ? pr.carry.n : 0;
+  let prev = run ? pr.carry.day : null;
+  for (const d of Object.keys(pr.days).sort()) {
+    if (!solved(d) || dailyDaysBetween(d, today) < 0) continue;
+    run = prev && dailyDaysBetween(prev, d) === 1 ? run + 1 : 1;
+    prev = d;
+    best = Math.max(best, run);
+  }
+  return { current, best };
+}
+
+/** Keeps the longest streak in the record (the days themselves are kept for DAILY_KEEP_DAYS only). */
+function dailyKeepBest(pr, today) {
+  pr.best = dailyStreak(pr, today).best;
+  return pr.best;
 }
 
 
@@ -16219,7 +16280,12 @@ function puzzleRetryMove() {
 
 function puzzleSolved() {
   const pr = puzzleProgressGet();
-  if (puzzleView.daily && !session.revealed) dailyChange((dp, day) => dailySolved(dp, day, { firstTry: session.firstTry }));
+  if (puzzleView.daily && !session.revealed) {
+    dailyChange((dp, day) => {
+      dailySolved(dp, day, { firstTry: session.firstTry });
+      dailyKeepBest(dp, dailyClock.today());
+    });
+  }
   if (!session.revealed) {
     pr.solved[session.puzzle.id] = true;
     recordPuzzleHints(pr, session.puzzle.id, session.hintSteps);
@@ -16492,7 +16558,7 @@ function renderPuzzleBanner() {
     const r = dailyProgressGet().days[daily.day];
     if (r && r.solved) {
       title = t('dl.solvedTitle', { num: daily.number });
-      sub = t(r.firstTry ? 'dl.sub.first' : 'dl.sub.solved', { time: dailyTimeText(r.ms || 0) });
+      sub = t(r.firstTry ? 'dl.sub.first' : 'dl.sub.solved', { time: dailyTimeText(r.ms || 0) }) + ' ' + t('dl.streak', { n: dailyStreak(dailyProgressGet(), daily.day).current });
     } else if (r && r.shown) {
       title = s.solved ? t('pz.solved') : t('pz.shown');
       sub = t(s.solved ? 'dl.sub.after' : 'dl.sub.shown');
@@ -16712,6 +16778,7 @@ function renderDailyCard() {
   box.classList.toggle('done', st === 'first' || st === 'solved');
   byId('dl-num').textContent = '#' + d.number;
   byId('dl-state').textContent = dailyStateText(d.day);
+  byId('dl-streak').textContent = t('dl.streak', { n: dailyStreak(dailyProgressGet(), d.day).current });
   byId('dl-next').textContent = t('dl.next', { time: dailyCountdownText(dailyClock.msLeft()) });
 }
 

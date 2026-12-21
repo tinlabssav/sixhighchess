@@ -30,7 +30,7 @@ import { towerBadgeMode, towerBadgeInner, towerBadgePiece } from './tower-badge.
 import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard } from './puzzle-social.js';
 import {
   DailyClock, DailyStopwatch, dailyProgress, dailyRecord, dailyFinished, dailyAddTime, dailySpoil, dailyShown, dailySolved, dailyStatus,
-  dailyNumber, dailyFallbackId, dailyIsDay, dailyTimeText, dailyCountdownText, DAILY_STORAGE_KEY,
+  dailyNumber, dailyFallbackId, dailyIsDay, dailyTimeText, dailyCountdownText, dailyStreak, dailyKeepBest, DAILY_STORAGE_KEY,
 } from './daily.js';
 import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
 
@@ -2873,7 +2873,12 @@ function puzzleRetryMove() {
 
 function puzzleSolved() {
   const pr = puzzleProgressGet();
-  if (puzzleView.daily && !session.revealed) dailyChange((dp, day) => dailySolved(dp, day, { firstTry: session.firstTry }));
+  if (puzzleView.daily && !session.revealed) {
+    dailyChange((dp, day) => {
+      dailySolved(dp, day, { firstTry: session.firstTry });
+      dailyKeepBest(dp, dailyClock.today());
+    });
+  }
   if (!session.revealed) {
     pr.solved[session.puzzle.id] = true;
     recordPuzzleHints(pr, session.puzzle.id, session.hintSteps);
@@ -3146,7 +3151,7 @@ function renderPuzzleBanner() {
     const r = dailyProgressGet().days[daily.day];
     if (r && r.solved) {
       title = t('dl.solvedTitle', { num: daily.number });
-      sub = t(r.firstTry ? 'dl.sub.first' : 'dl.sub.solved', { time: dailyTimeText(r.ms || 0) });
+      sub = t(r.firstTry ? 'dl.sub.first' : 'dl.sub.solved', { time: dailyTimeText(r.ms || 0) }) + ' ' + t('dl.streak', { n: dailyStreak(dailyProgressGet(), daily.day).current });
     } else if (r && r.shown) {
       title = s.solved ? t('pz.solved') : t('pz.shown');
       sub = t(s.solved ? 'dl.sub.after' : 'dl.sub.shown');
@@ -3366,6 +3371,7 @@ function renderDailyCard() {
   box.classList.toggle('done', st === 'first' || st === 'solved');
   byId('dl-num').textContent = '#' + d.number;
   byId('dl-state').textContent = dailyStateText(d.day);
+  byId('dl-streak').textContent = t('dl.streak', { n: dailyStreak(dailyProgressGet(), d.day).current });
   byId('dl-next').textContent = t('dl.next', { time: dailyCountdownText(dailyClock.msLeft()) });
 }
 
