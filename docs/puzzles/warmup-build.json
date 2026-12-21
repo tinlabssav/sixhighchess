@@ -1,0 +1,74 @@
+{
+  "rule": {
+    "maxTowers": 10,
+    "maxDistance": 1
+  },
+  "games": 30000,
+  "positions": 868540,
+  "rejected": {
+    "noKingInOne": 838574,
+    "tooManyTowers": 4716,
+    "trap": 943,
+    "noShortWholeTowerMove": 16325
+  },
+  "candidates": 7982,
+  "gamesWithCandidate": 7982,
+  "afterMirrorAndPerGame": 7976,
+  "patternCap": 24,
+  "chosen": 240,
+  "bySide": {
+    "r": 123,
+    "w": 117
+  },
+  "byArea": {
+    "edge": 81,
+    "centre": 81,
+    "corner": 78
+  },
+  "byPattern": {
+    "h1-straight-edge": 17,
+    "h4-diag-edge": 16,
+    "h5-diag-centre": 16,
+    "h1-straight-corner": 17,
+    "h2-straight-centre": 16,
+    "h5-straight-corner": 13,
+    "h2-straight-corner": 16,
+    "h1-straight-centre": 17,
+    "h2-straight-edge": 16,
+    "h5-straight-edge": 16,
+    "h4-diag-corner": 16,
+    "h5-diag-edge": 16,
+    "h4-diag-centre": 16,
+    "h5-straight-centre": 16,
+    "h5-diag-corner": 16
+  },
+  "byWins": {
+    "1": 24,
+    "2": 55,
+    "3": 51,
+    "4": 9,
+    "5": 22,
+    "6": 15,
+    "7": 18,
+    "8": 15,
+    "9": 6,
+    "10": 12,
+    "11": 6,
+    "12": 6,
+    "13": 1
+  },
+  "byTowers": {
+    "4": 1,
+    "5": 14,
+    "6": 38,
+    "7": 52,
+    "8": 62,
+    "9": 39,
+    "10": 34
+  },
+  "dirs": [
+    "selfplay-cloud-1"
+  ],
+  "target": 240,
+  "share": 0.1
+}

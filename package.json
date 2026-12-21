@@ -30,7 +30,8 @@
     "puzzles:verify": "node scripts/puzzles-verify.mjs",
     "daily:schedule": "node scripts/daily-schedule.mjs",
     "og:image": "node scripts/og-image.mjs",
-    "test:e2e:rush": "node scripts/e2e-rush.cjs"
+    "test:e2e:rush": "node scripts/e2e-rush.cjs",
+    "puzzles:warmup": "node scripts/warmup-mine.mjs"
   },
   "engines": {
     "node": ">=18"
