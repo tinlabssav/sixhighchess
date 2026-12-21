@@ -33,6 +33,7 @@ import { PuzzleHost } from './puzzle-host.js';
 import { LeaderboardHost } from './leaderboard-host.js';
 import { isPuzzleRoute, puzzleRouteBodyMax, puzzleRouteResponse } from './puzzle-routes.js';
 import PUZZLE_FILE from '../puzzles/classic.json';
+import { puzzleResultServerSet } from '../src/puzzle-results.js';
 import DAILY_FILE from '../puzzles/daily.json';
 import { isDailyRoute, dailyRouteBodyMax, dailyRouteResponse } from './daily-routes.js';
 import { DailyHost } from './daily-host.js';
@@ -40,7 +41,8 @@ import { dailyIsDay, dailyDay, dailyNumber } from '../src/daily.js';
 import { previewKind, previewLanguage, previewPage } from './preview.js';
 
 /** Milestone 14: the shipped puzzles by id (the same file the page loads), for checking results on the server. */
-const PUZZLES_BY_ID = new Map((PUZZLE_FILE.puzzles || []).map((p) => [p.id, p]));
+// only puzzles whose results count (src/puzzle-results.js puzzleResultCounts): a Beginner puzzle sent by hand is unknown here
+const PUZZLES_BY_ID = puzzleResultServerSet(PUZZLE_FILE.puzzles);
 /** The daily puzzle: its schedule and the pool for the fallback pick (src/daily.js). */
 const DAILY_SCHEDULE = DAILY_FILE.days || {};
 const DAILY_POOL = (PUZZLE_FILE.puzzles || []).map((p) => ({ id: p.id, band: p.band }));
