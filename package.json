@@ -29,7 +29,8 @@
     "puzzles:build": "node scripts/puzzles-build.mjs",
     "puzzles:verify": "node scripts/puzzles-verify.mjs",
     "daily:schedule": "node scripts/daily-schedule.mjs",
-    "og:image": "node scripts/og-image.mjs"
+    "og:image": "node scripts/og-image.mjs",
+    "test:e2e:rush": "node scripts/e2e-rush.cjs"
   },
   "engines": {
     "node": ">=18"

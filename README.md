@@ -37,6 +37,7 @@ src/bot-session.js       BotSession: a local game against the computer (take-bac
 src/solver.js            puzzles: exhaustive proof search (forced King in N, only move), shared by miner and page (PUZZLES.md)
 src/puzzles.js           puzzles: format, ids, symmetry, move check, order and progress (pure)
 src/puzzle-session.js    PuzzleSession: one puzzle on the board, with the LocalSession interface
+src/rush.js              Puzzle Rush: quick-puzzle pool, seeded order, run clock and strikes, personal best, share text (pure)
 src/daily.js             daily puzzle: UTC days, fallback pick, server-synced clock, stopwatch, streak, share text (pure)
 src/daily-results.js     daily puzzle results on the server: request checks, minimum solve time, limits (pure)
 puzzles/daily.json       the daily schedule, date -> puzzle id (npm run daily:schedule; append-only)
@@ -71,6 +72,7 @@ scripts/e2e-online.cjs   browser test of online play (npm run test:e2e, with npm
 scripts/e2e-mobile.cjs   browser test of the phone interface (npm run test:e2e:mobile, with npm run dev:e2e running)
 scripts/mobile-shots.cjs contact sheets of the phone screens: docs/mobile/contact-<language>.jpg
 scripts/e2e-layout.cjs   layout, keyboard and clarity checks in Chromium, Firefox and WebKit (npm run test:e2e:layout)
+scripts/e2e-rush.cjs     browser test of Puzzle Rush: countdown, top bar, strikes, end screen, phones (npm run test:e2e:rush)
 server/reports.js        milestone 9: the rules for a report and for deleting a game (pure)
 server/admin-auth.js     milestone 9: the admin token check (constant-time comparison)
 worker/reports-host.js   milestone 9: what the reports Durable Object does (storage, limits, 90-day cleanup)
@@ -106,8 +108,8 @@ npm run deploy      # build and publish to Cloudflare (logs you in the first tim
 ```
 
 ### The front page
-Opening the site shows the board in its starting position (decoration only) and six boxes: **Daily puzzle**, **Play Classic**,
-**Play Marathon** (both online), **Puzzles**, **Play against Computer** and **Play Local Game**. Each game box opens a
+Opening the site shows the board in its starting position (decoration only) and seven boxes: **Daily puzzle**, **Play Classic**,
+**Play Marathon** (both online), **Puzzles**, **Puzzle Rush**, **Play against Computer** and **Play Local Game**. Each game box opens a
 small window with only its own choices; time control is a row of presets (Unlimited, 1+0, 3+2, 5+3, 10+0, 15+10) and
 **Custom**, which shows the base and increment controls. Each window remembers its last values. The header has
 **Lobby**, **Settings** and **Rules**; the title **Turrifex** (or the key `N`) returns to the front page, asking first if
@@ -153,6 +155,15 @@ Which puzzles you solved, and how many hint steps you used on each (0, 1, 2, or 
 used), stays in your browser; **Reset progress** forgets it.
 A puzzle has its own address (`#puzzle/<id>`). The offline file carries the easiest puzzles; the site loads all of
 them. Adding `?review` to the address shows the solutions and lets you mark bad puzzles (PUZZLES.md).
+
+### Puzzle Rush
+**Puzzle Rush** (front page, or the button on the Puzzles screen, or `#rush`): solve as many quick puzzles as you can
+in 3 minutes; the third wrong move ends the run early. After a 3-2-1 countdown the clock runs without a pause (also
+when you switch tabs). The first five correct answers are Easy puzzles, then Medium, and from the 15th Hard. A wrong
+move is a strike: the right move is shown for a moment, then the next puzzle comes. No hints, no skip. The bar above
+the board shows the time left, the score and the strikes. At the end: the score, your personal best (kept in this
+browser), the accuracy, **Play again** and **Share result** (a spoiler-free line such as "Turrifex Puzzle Rush: 12
+solved in 3 minutes, 86% accuracy"). Browser check: `node build.mjs && npm run test:e2e:rush` (PUZZLES.md "Puzzle Rush").
 
 ```
 npm run puzzles:mine -- --minutes 60   # find puzzle candidates in the stored bot games (data/selfplay/)

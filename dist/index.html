@@ -1185,7 +1185,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 .rushline:not(.ok):not(.bad) { border-color: transparent; background: none; }
 @media (max-width: 699.98px) {
   /* Puzzle Rush: the status line keeps the height of two lines, so the board does not move between puzzles */
-  .app.rush #status { min-height: 42px; align-items: center; }
+  .app.rush #status { min-height: 66px; align-items: center; flex-wrap: nowrap; } /* the longest goals take three lines (320 px, Hungarian, Spanish) */
 }
 .pzrushrow { margin-top: 2px; }
 .rushhomebest { color: var(--good); font-weight: 600; }

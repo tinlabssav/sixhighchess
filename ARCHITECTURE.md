@@ -610,6 +610,14 @@ bot, clock, server and protocol did not.
   lobby, an online game with Share link, going offline and back, the wake lock, the name window's 16 px input.
   Contact sheets: `docs/mobile/contact-{en,hu,de,ru}.jpg` (`scripts/mobile-shots.cjs`).
 
+## Puzzle Rush (milestone 19, stage 1)
+Client only (PUZZLES.md "Puzzle Rush"). `src/rush.js` (pure, time passed in): the pool (`rushPool`: quick puzzles,
+ordered by id), `RUSH_RULES`, the seeded order (`rushRandom`, `rushOrder`), `RushRun` (countdown, clock, ramp, answers,
+strikes, end), the browser record `turrifex.rush.v1` (`rushRecord`, `rushKeepBest`) and `rushShareText`. The page
+(ui.js, "Puzzle Rush") puts each puzzle in a normal `PuzzleSession` (the shared solver checks moves) and draws the top
+bar (`#rushbar`) and the countdown cover (`#rushcover`); `rushView` is set while it is on screen (screen kind `rush`,
+address `#rush`). Nothing is sent to the server; a later stage can hand out the seed and replay the answers.
+
 ## Daily puzzle (milestone 18)
 One puzzle per UTC day for everybody (PUZZLES.md "Daily puzzle"; requests in PROTOCOL.md "Daily puzzle").
 - `src/daily.js` (pure, shared by the schedule script, the Worker and the page): UTC day strings, `dailyNumber` (from

@@ -490,6 +490,58 @@ Every band has at least 150, so the standard was not lowered. Medium and Hard ha
 are wins in 3 and 4), so in those bands a rush is all Defend puzzles. Hard is the thinnest (180).
 `test/rush-pool.test.js` checks these numbers.
 
+**A run** (`RUSH_RULES`, `RushRun`):
+- **3 minutes, 3 strikes.** The clock is the monotonic clock (`performance.now`) and has no pause: it runs on while the
+  tab is hidden or another app is in front. A move after the time is up does not count.
+- **3-2-1 countdown** first (3 s). The first puzzle is already drawn, under an opaque cover, and the move list stays
+  empty, so it cannot be studied before the clock starts.
+- **Ramp** (by correct answers, not by puzzles seen): the first 5 correct answers are Easy, answers 6 to 14 Medium, and
+  from the 15th on Hard (`mediumFrom` 5, `hardFrom` 14: the band of the next puzzle after that many correct answers).
+  A strike does not move the ramp.
+- **Order and no repeats.** Each band's pool (ordered by id) is shuffled with the run's seed (mulberry32, Fisher-Yates,
+  one generator per band) and taken from the front, so a puzzle never comes twice in a run. If a band runs out the run
+  goes on with the next band (Easy → Medium → Hard, Hard → Medium → Easy); with every band used up it ends ("No more
+  puzzles"). The sequence depends only on the seed and on which answers were right, so a server could replay it.
+- **A move**: the shared solver checks it, as on the Puzzles screen. A win in 2: after a right first move the
+  defender's best reply comes after 0.2 s, then the second move. A solve scores 1 and the next puzzle comes after
+  0.25 s. A wrong move is a **strike**: the wrong move is not shown; the right move is played on the board with the
+  last-move frame and named in the status line ("Strike! The right move was c5-c2") for 0.9 s (`revealMs`), then the
+  next puzzle. The third strike shows the right move too, then the end screen.
+- **No hints, no skip, no pause, no Analyze.** No opening animation (the opponent's last move is in the move list, on
+  wide screens), the drop-in of a move lasts 0.12 s instead of 0.28 s (none with reduced motion).
+- **The goal is shown at once** ("Red to move: find the only move that does not lose"): a rush has no Hint button, and
+  a guess at what is asked would cost seconds. The Puzzles screen still hides it until the first hint.
+- **The top bar**: the time left (a clock icon and m:ss, underlined and red in the last 10 seconds), the score and the
+  strikes (one circle per strike, filled with ✗ when used, and "1/3"; for screen readers "Strikes: 1 of 3"). Fixed
+  height, tabular digits and fixed widths: the browser test checks that the bar and the board do not move while the
+  clock ticks, between puzzles or after a strike. On phones the status line keeps the height of three lines (the
+  longest goal, in Hungarian or Spanish on a 320 px screen), so the board stays put there too.
+- The screen stays on during a run (Screen Wake Lock, where the browser offers it).
+
+**End screen**: why it ended ("Time's up", "Three strikes", "No more puzzles"), the score, "New personal best!" or the
+personal best, the accuracy (correct answers of all answered puzzles, rounded down: "66% (2 of 3)"), **Play again**,
+**Share result** and **All puzzles**. Share result uses the phone's share menu (Web Share API) or the clipboard:
+"Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy" and the link `/#rush`; no puzzle, no move.
+
+**Personal best**: in the browser only, `turrifex.rush.v1` = `{v: 1, best: {score, accuracy, day} | null, runs}`
+(`rushRecord`, `rushKeepBest`): a higher score replaces it, a tie keeps the earlier one, a score of 0 is no best.
+Nothing about a rush is sent to the server (the Privacy Policy lists the key).
+
+**Entries**: the front page box **Puzzle Rush** (with "Best: N" once there is one), the **Puzzle Rush** button on the
+Puzzles screen (with "3 minutes, 3 strikes · Best: N"), and the address `#rush` (also in the offline file, which has
+only the embedded puzzles: about 190, of which far fewer are quick, so a rush there can end with "No more puzzles").
+The site loads all three band files before the countdown.
+
+Tests: `test/rush.test.js` (the ramp, the seeded generator and order, no repeats and the same sequence from the same
+seed and answers, the countdown, the clock with injected time and no pause, time up, strikes, the end-screen numbers,
+the personal best, the share text and six-language parity), `test/rush-pool.test.js`; in a browser
+`npm run test:e2e:rush` (`scripts/e2e-rush.cjs`: entries, countdown cover, the top bar and the board not moving, a
+strike shown under a second, time up while the clock is moved on as by a hidden tab, three strikes, the end screen,
+Share result, 44 px targets, phones at 320, 360, 393 px and sideways, Hungarian).
+
+**Later (separate stage)**: a weekly and an all-time top 20 with a server-started run (seed kept on the server) and a
+server-side replay of the answers with the shared solver. Not built yet.
+
 ### Review mode (`?review`)
 Add `?review` to the address (for example `https://<site>/?review#puzzles`). The panel then shows the puzzle's id, the
 solution, its kind, band, level and source game, a "Mark as bad" button (marks are kept in the browser, under
@@ -632,3 +684,5 @@ These were my choices where the task left room; each is easy to change.
    move (see "The page") and no square is highlighted.
 4. 4×4 puzzles and games with the repetition draw off: none of the stored games are like that, so none are shipped.
 5. A daily puzzle (needs nothing but the date).
+6. Puzzle Rush in Medium and Hard is all Defend puzzles (no quick wins there); Hard has 180. More quick Hard puzzles need
+   more mining.
