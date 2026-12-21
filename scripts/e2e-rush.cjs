@@ -229,6 +229,11 @@ async function run(engine, base) {
     assert.equal(stored.best.score, 2, `${tag}: best stored`);
     assert.equal(stored.runs, 1, `${tag}: runs stored`);
     if (project.touch) assert.deepEqual(await smallTargets(page, '#banner'), [], `${tag}: small targets on the end screen`);
+    // the results boxes: one per puzzle in order (two warm-ups solved, one strike), each a link to its puzzle page
+    const boxes = await page.$$eval('#banner .rushbox', (x) => x.map((a) => ({ href: a.getAttribute('href'), ok: a.classList.contains('ok'), w: a.getBoundingClientRect().width, h: a.getBoundingClientRect().height })));
+    assert.deepEqual(boxes.map((b) => b.ok), [true, true, false], `${tag}: result boxes`);
+    assert.equal(boxes[0].href, `#puzzle/${w1}`, `${tag}: the first box links to the first warm-up's page`);
+    for (const b of boxes) assert.ok(b.w >= 44 && b.h >= 44, `${tag}: a result box is smaller than 44 px`);
     await shot('end-time');
 
     // 7. Share result: the share menu on phones, the clipboard on desktops; no puzzle id or move in it
@@ -273,6 +278,22 @@ async function run(engine, base) {
     await page.goto(`${base}/`);
     await page.waitForSelector('#rush-homebest');
     assert.match(await page.textContent('#rush-homebest'), /Best: 2/, `${tag}: best on the front page`);
+
+    // 10. a result box opens the normal puzzle page of that puzzle, a warm-up too (the Beginner band); a fresh load
+    await page.goto(`${base}/?again#rush`);
+    await page.waitForSelector('#rushcover', { state: 'hidden', timeout: 6000 });
+    const first = await current();
+    for (let i = 0; i < 3; i++) {
+      const id = await current();
+      await blunder();
+      if (i < 2) await page.waitForFunction((old) => document.querySelector('#board').dataset.rushPuzzle !== old, id, { timeout: 3000 });
+    }
+    await page.waitForSelector('#banner:not([hidden]) .rushcard .rushbox', { timeout: 3000 });
+    await press('#banner .rushbox');
+    await page.waitForFunction((id) => location.hash === `#puzzle/${id}`, first, { timeout: 3000 });
+    await page.waitForSelector('#rushbar', { state: 'hidden' });
+    assert.ok(await page.isChecked('input[name="pzband"][value="beginner"]'), `${tag}: the warm-up opened in the Beginner band`);
+    await page.waitForFunction(() => /any King counts/.test(document.querySelector('#status').textContent), null, { timeout: 4000 }); // after the opening animation
 
     if (project.touch) {
       const sw = await page.evaluate(() => document.documentElement.scrollWidth);
