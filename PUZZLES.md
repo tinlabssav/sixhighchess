@@ -543,6 +543,15 @@ Share result, 44 px targets, phones at 320, 360, 393 px and sideways, Hungarian)
 **Later (separate stage)**: a weekly and an all-time top 20 with a server-started run (seed kept on the server) and a
 server-side replay of the answers with the shared solver. Not built yet.
 
+## Warm-up puzzles (Puzzle Rush)
+The first puzzles of every Puzzle Rush run are warm-ups: a King in one move that is easy to see.
+
+**King in one in the existing set** (counted 21 December 2026): **17** of the 2,680 puzzles are Win puzzles with N = 1,
+all of them Easy and all from the first set (the second set ships no wins in one: they were dropped as trivial; see
+"How puzzles are shipped"). They are the ones `puzzleObviousKingInOne` did *not* call obvious (a trap, a knight jump or
+a long slide), so they are poor warm-ups. Their ids stay as they are (`test/rush-pool.test.js` lists them); the
+warm-ups are a separate pool.
+
 ### Review mode (`?review`)
 Add `?review` to the address (for example `https://<site>/?review#puzzles`). The panel then shows the puzzle's id, the
 solution, its kind, band, level and source game, a "Mark as bad" button (marks are kept in the browser, under

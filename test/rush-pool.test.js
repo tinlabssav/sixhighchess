@@ -42,3 +42,9 @@ test('the shipped file has at least 150 rush puzzles in every band (the numbers 
     hard: { win: 0, defend: 180, total: 180 },
   });
 });
+
+test('the shipped set has 17 Win puzzles in one move (King in one), all Easy, with their ids unchanged (PUZZLES.md, "Warm-up puzzles")', () => {
+  const ones = file.puzzles.filter((p) => p.type === 'win' && p.n === 1);
+  assert.deepEqual(ones.map((p) => p.band), Array(17).fill('easy'));
+  assert.deepEqual(ones.map((p) => p.id).sort(), ['102fa9061a', '1d28d80e61', '47d0c50ff6', '54918eb2c6', '5765586541', '5f6b2a7dcd', '7799547545', '89f9688e58', '8c61b15504', 'a0824ecdac', 'a5dc7b0ee1', 'c4e643e9f2', 'c544ebdc73', 'c6498d0bf6', 'f07c7bf915', 'f38aa5c6e3', 'f5c601d57a']);
+});
