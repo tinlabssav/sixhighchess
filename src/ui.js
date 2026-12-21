@@ -30,7 +30,7 @@ import { towerBadgeMode, towerBadgeInner, towerBadgePiece } from './tower-badge.
 import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard, puzzleSocialRenderDaily } from './puzzle-social.js';
 import {
   DailyClock, DailyStopwatch, dailyProgress, dailyRecord, dailyFinished, dailyAddTime, dailySpoil, dailyShown, dailySolved, dailyStatus,
-  dailyNumber, dailyFallbackId, dailyIsDay, dailyTimeText, dailyCountdownText, dailyStreak, dailyKeepBest, DAILY_STORAGE_KEY,
+  dailyNumber, dailyFallbackId, dailyIsDay, dailyTimeText, dailyCountdownText, dailyStreak, dailyKeepBest, dailyShareText, DAILY_STORAGE_KEY,
 } from './daily.js';
 import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_FILE_VERSION } from './puzzles.js';
 
@@ -3162,6 +3162,8 @@ function renderPuzzleBanner() {
     }
   }
   const nextLabel = t(daily ? 'dl.more' : 'btn.next');
+  // the daily puzzle, solved (its record, not this replay): "Share result", a spoiler-free line
+  const share = daily && dailyShareGet() ? `<button type="button" data-pz="share">${t('dl.share')}</button>` : '';
   const tone = s.solved ? s.puzzle.side : 'draw';
   const analyze = canAnalyze() ? `<button type="button" data-pz="analyze">${t('an.puzzle')}</button>` : '';
   const board = onlineAvailable() ? `<button type="button" data-pz="leaderboard">${t('btn.leaderboard')}</button>` : '';
@@ -3170,7 +3172,7 @@ function renderPuzzleBanner() {
       `<div class="bcard ${tone}"><h2>${title}</h2><p>${sub}</p>` +
       `<div class="brow"><button type="button" class="primary" data-pz="next">${nextLabel}</button>` +
       `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" data-pz="view">${t('btn.view')}</button></div>` +
-      (analyze ? `<div class="brow">${analyze}</div>` : '') +
+      (analyze || share ? `<div class="brow">${share}${analyze}</div>` : '') +
       (board ? `<p class="small"><button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button></p>` : '') +
       `</div>`;
     bar.innerHTML = '';
@@ -3182,7 +3184,7 @@ function renderPuzzleBanner() {
     `<p class="rbtext"><span class="chip ${s.solved ? s.puzzle.side : 'none'}"></span><strong>${title}</strong>` +
     (daily ? `<span class="rbsub">${sub}</span>` : s.solved && s.firstTry ? `<span class="rbsub">${t('pz.solvedFirst')}</span>` : '') + `</p>` +
     `<div class="rbbtns"><button type="button" class="primary" data-pz="next">${nextLabel}</button>` +
-    `<button type="button" data-pz="retry">${t('btn.retry')}</button>${analyze}${board}` +
+    `<button type="button" data-pz="retry">${t('btn.retry')}</button>${share}${analyze}${board}` +
     `<button type="button" data-pz="card">${t('pz.showResult')}</button></div>`;
 }
 
@@ -3205,6 +3207,7 @@ function onPuzzleClick(b) {
   else if (what === 'bad') puzzleToggleBad();
   else if (what === 'export') puzzleExportMarks();
   else if (what === 'leaderboard') openLeaderboard();
+  else if (what === 'share') dailyShare();
   else if (what === 'daily') openDaily();
   else if (what === 'all') startPuzzle(puzzlePick(puzzleProgressGet().band, null));
   else if (what === 'analyze') analyzeCurrent();
@@ -3379,6 +3382,43 @@ function dailyResultOpened(day) {
  * judgement and the time of the day's record; the answer's stats are shown. A solve the server already has, or
  * refuses, only loads the stats.
  */
+/** The share text of the open daily puzzle, or null when its day is not solved. */
+function dailyShareGet() {
+  const daily = puzzleView && puzzleView.daily;
+  if (!daily) return null;
+  const pr = dailyProgressGet();
+  return dailyShareText(t, {
+    number: daily.number,
+    record: pr.days[daily.day],
+    streak: dailyStreak(pr, daily.day).current,
+    // the address that opens the daily puzzle (and shows the link preview); the offline file has none to share
+    url: /^https?:$/.test(location.protocol) ? `${location.origin}/daily` : '',
+  });
+}
+
+/**
+ * "Share result": on phones and tablets the system share menu (Web Share API) where the browser offers it, else (and on
+ * desktops) the clipboard. The link is part of the text, so apps that drop a separate url field still show it.
+ */
+async function dailyShare() {
+  const text = dailyShareGet();
+  if (!text) return;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try {
+      await navigator.share({ text });
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // closed the share menu
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    setNotice(t('dl.shareCopied'), true);
+  } catch (e) {
+    setNotice(t('dl.shareFailed'));
+  }
+}
+
 async function dailyResultSend(s, daily) {
   if (!onlineAvailable()) return;
   const pr = dailyProgressGet();

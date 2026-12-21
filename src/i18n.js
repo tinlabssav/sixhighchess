@@ -654,6 +654,11 @@ export const STRINGS = {
     'dls.you': 'you',
     'dls.notCounted': 'This solve was not counted on the server: it came faster than a person can play the moves.',
     'admin.where.daily': 'Daily puzzle {day}',
+    'dl.share': 'Share result',
+    'dl.share.first': 'Turrifex Daily #{num}: solved on the first try in {time}, streak {n}',
+    'dl.share.solved': 'Turrifex Daily #{num}: solved in {time}, streak {n}',
+    'dl.shareCopied': 'Result copied.',
+    'dl.shareFailed': 'Could not copy the result.',
   },
 
   hu: {
@@ -1289,6 +1294,11 @@ export const STRINGS = {
     'dls.you': 'te',
     'dls.notCounted': 'Ez a megoldás nem számít a szerveren: gyorsabban érkezett, mint ahogy ember megléphetné a lépéseket.',
     'admin.where.daily': 'Napi feladvány: {day}',
+    'dl.share': 'Eredmény megosztása',
+    'dl.share.first': 'Turrifex napi feladvány #{num}: elsőre megoldva, {time} alatt, sorozat: {n}',
+    'dl.share.solved': 'Turrifex napi feladvány #{num}: megoldva, {time} alatt, sorozat: {n}',
+    'dl.shareCopied': 'Eredmény vágólapra másolva.',
+    'dl.shareFailed': 'Az eredményt nem sikerült másolni.',
   },
 
   de: {
@@ -1924,6 +1934,11 @@ export const STRINGS = {
     'dls.you': 'du',
     'dls.notCounted': 'Diese Lösung zählt auf dem Server nicht: Sie kam schneller, als ein Mensch die Züge spielen kann.',
     'admin.where.daily': 'Tagesrätsel {day}',
+    'dl.share': 'Ergebnis teilen',
+    'dl.share.first': 'Turrifex Tagesrätsel #{num}: im ersten Versuch in {time} gelöst, Serie {n}',
+    'dl.share.solved': 'Turrifex Tagesrätsel #{num}: in {time} gelöst, Serie {n}',
+    'dl.shareCopied': 'Ergebnis kopiert.',
+    'dl.shareFailed': 'Das Ergebnis konnte nicht kopiert werden.',
   },
 
   fr: {
@@ -2559,6 +2574,11 @@ export const STRINGS = {
     'dls.you': 'vous',
     'dls.notCounted': 'Cette solution n’est pas comptée sur le serveur : elle est arrivée plus vite qu’une personne ne peut jouer les coups.',
     'admin.where.daily': 'Problème du jour {day}',
+    'dl.share': 'Partager le résultat',
+    'dl.share.first': 'Turrifex, problème du jour #{num} : résolu du premier coup en {time}, série {n}',
+    'dl.share.solved': 'Turrifex, problème du jour #{num} : résolu en {time}, série {n}',
+    'dl.shareCopied': 'Résultat copié.',
+    'dl.shareFailed': 'Impossible de copier le résultat.',
   },
 
   ru: {
@@ -3194,6 +3214,11 @@ export const STRINGS = {
     'dls.you': 'вы',
     'dls.notCounted': 'Это решение не засчитано на сервере: оно пришло быстрее, чем человек может сделать ходы.',
     'admin.where.daily': 'Задача дня {day}',
+    'dl.share': 'Поделиться результатом',
+    'dl.share.first': 'Turrifex, задача дня #{num}: решена с первой попытки за {time}, серия {n}',
+    'dl.share.solved': 'Turrifex, задача дня #{num}: решена за {time}, серия {n}',
+    'dl.shareCopied': 'Результат скопирован.',
+    'dl.shareFailed': 'Не удалось скопировать результат.',
   },
 
   es: {
@@ -3829,6 +3854,11 @@ export const STRINGS = {
     'dls.you': 'tú',
     'dls.notCounted': 'Esta solución no cuenta en el servidor: llegó más rápido de lo que una persona puede jugar las jugadas.',
     'admin.where.daily': 'Problema del día {day}',
+    'dl.share': 'Compartir resultado',
+    'dl.share.first': 'Turrifex, problema del día #{num}: resuelto al primer intento en {time}, racha {n}',
+    'dl.share.solved': 'Turrifex, problema del día #{num}: resuelto en {time}, racha {n}',
+    'dl.shareCopied': 'Resultado copiado.',
+    'dl.shareFailed': 'No se pudo copiar el resultado.',
   },
 };
 

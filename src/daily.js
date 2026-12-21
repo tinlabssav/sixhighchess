@@ -320,6 +320,21 @@ export function dailyTimeText(ms) {
 }
 
 /**
+ * The spoiler-free share text of a solved daily puzzle: number, first try or not, time and streak, then the link on its
+ * own line (none in the offline file, which has no address to share). No moves, no goal, no position. `tr(key, vars)`
+ * is the page's translator; null when the day is not solved (the button is not shown then).
+ */
+export function dailyShareText(tr, { number, record, streak, url }) {
+  if (!record || !record.solved) return null;
+  const text = tr(record.firstTry ? 'dl.share.first' : 'dl.share.solved', {
+    num: number,
+    time: dailyTimeText(record.ms || 0),
+    n: Math.max(1, streak | 0),
+  });
+  return url ? `${text}\n${url}` : text;
+}
+
+/**
  * The streak on `today`: consecutive UTC days with the daily puzzle solved, ending today, or yesterday while today's
  * puzzle is still open (the streak is not lost before today ends). A missed day resets it. Records of days after
  * `today` (a device clock that was set ahead and back again) are ignored, and the order the days were played in does

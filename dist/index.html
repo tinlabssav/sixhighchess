@@ -3163,6 +3163,11 @@ const STRINGS = {
     'dls.you': 'you',
     'dls.notCounted': 'This solve was not counted on the server: it came faster than a person can play the moves.',
     'admin.where.daily': 'Daily puzzle {day}',
+    'dl.share': 'Share result',
+    'dl.share.first': 'Turrifex Daily #{num}: solved on the first try in {time}, streak {n}',
+    'dl.share.solved': 'Turrifex Daily #{num}: solved in {time}, streak {n}',
+    'dl.shareCopied': 'Result copied.',
+    'dl.shareFailed': 'Could not copy the result.',
   },
 
   hu: {
@@ -3798,6 +3803,11 @@ const STRINGS = {
     'dls.you': 'te',
     'dls.notCounted': 'Ez a megoldás nem számít a szerveren: gyorsabban érkezett, mint ahogy ember megléphetné a lépéseket.',
     'admin.where.daily': 'Napi feladvány: {day}',
+    'dl.share': 'Eredmény megosztása',
+    'dl.share.first': 'Turrifex napi feladvány #{num}: elsőre megoldva, {time} alatt, sorozat: {n}',
+    'dl.share.solved': 'Turrifex napi feladvány #{num}: megoldva, {time} alatt, sorozat: {n}',
+    'dl.shareCopied': 'Eredmény vágólapra másolva.',
+    'dl.shareFailed': 'Az eredményt nem sikerült másolni.',
   },
 
   de: {
@@ -4433,6 +4443,11 @@ const STRINGS = {
     'dls.you': 'du',
     'dls.notCounted': 'Diese Lösung zählt auf dem Server nicht: Sie kam schneller, als ein Mensch die Züge spielen kann.',
     'admin.where.daily': 'Tagesrätsel {day}',
+    'dl.share': 'Ergebnis teilen',
+    'dl.share.first': 'Turrifex Tagesrätsel #{num}: im ersten Versuch in {time} gelöst, Serie {n}',
+    'dl.share.solved': 'Turrifex Tagesrätsel #{num}: in {time} gelöst, Serie {n}',
+    'dl.shareCopied': 'Ergebnis kopiert.',
+    'dl.shareFailed': 'Das Ergebnis konnte nicht kopiert werden.',
   },
 
   fr: {
@@ -5068,6 +5083,11 @@ const STRINGS = {
     'dls.you': 'vous',
     'dls.notCounted': 'Cette solution n’est pas comptée sur le serveur : elle est arrivée plus vite qu’une personne ne peut jouer les coups.',
     'admin.where.daily': 'Problème du jour {day}',
+    'dl.share': 'Partager le résultat',
+    'dl.share.first': 'Turrifex, problème du jour #{num} : résolu du premier coup en {time}, série {n}',
+    'dl.share.solved': 'Turrifex, problème du jour #{num} : résolu en {time}, série {n}',
+    'dl.shareCopied': 'Résultat copié.',
+    'dl.shareFailed': 'Impossible de copier le résultat.',
   },
 
   ru: {
@@ -5703,6 +5723,11 @@ const STRINGS = {
     'dls.you': 'вы',
     'dls.notCounted': 'Это решение не засчитано на сервере: оно пришло быстрее, чем человек может сделать ходы.',
     'admin.where.daily': 'Задача дня {day}',
+    'dl.share': 'Поделиться результатом',
+    'dl.share.first': 'Turrifex, задача дня #{num}: решена с первой попытки за {time}, серия {n}',
+    'dl.share.solved': 'Turrifex, задача дня #{num}: решена за {time}, серия {n}',
+    'dl.shareCopied': 'Результат скопирован.',
+    'dl.shareFailed': 'Не удалось скопировать результат.',
   },
 
   es: {
@@ -6338,6 +6363,11 @@ const STRINGS = {
     'dls.you': 'tú',
     'dls.notCounted': 'Esta solución no cuenta en el servidor: llegó más rápido de lo que una persona puede jugar las jugadas.',
     'admin.where.daily': 'Problema del día {day}',
+    'dl.share': 'Compartir resultado',
+    'dl.share.first': 'Turrifex, problema del día #{num}: resuelto al primer intento en {time}, racha {n}',
+    'dl.share.solved': 'Turrifex, problema del día #{num}: resuelto en {time}, racha {n}',
+    'dl.shareCopied': 'Resultado copiado.',
+    'dl.shareFailed': 'No se pudo copiar el resultado.',
   },
 };
 
@@ -11093,6 +11123,21 @@ function dailyTimeText(ms) {
   const m = Math.floor((s % 3600) / 60);
   const ss = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/**
+ * The spoiler-free share text of a solved daily puzzle: number, first try or not, time and streak, then the link on its
+ * own line (none in the offline file, which has no address to share). No moves, no goal, no position. `tr(key, vars)`
+ * is the page's translator; null when the day is not solved (the button is not shown then).
+ */
+function dailyShareText(tr, { number, record, streak, url }) {
+  if (!record || !record.solved) return null;
+  const text = tr(record.firstTry ? 'dl.share.first' : 'dl.share.solved', {
+    num: number,
+    time: dailyTimeText(record.ms || 0),
+    n: Math.max(1, streak | 0),
+  });
+  return url ? `${text}\n${url}` : text;
 }
 
 /**
@@ -16669,6 +16714,8 @@ function renderPuzzleBanner() {
     }
   }
   const nextLabel = t(daily ? 'dl.more' : 'btn.next');
+  // the daily puzzle, solved (its record, not this replay): "Share result", a spoiler-free line
+  const share = daily && dailyShareGet() ? `<button type="button" data-pz="share">${t('dl.share')}</button>` : '';
   const tone = s.solved ? s.puzzle.side : 'draw';
   const analyze = canAnalyze() ? `<button type="button" data-pz="analyze">${t('an.puzzle')}</button>` : '';
   const board = onlineAvailable() ? `<button type="button" data-pz="leaderboard">${t('btn.leaderboard')}</button>` : '';
@@ -16677,7 +16724,7 @@ function renderPuzzleBanner() {
       `<div class="bcard ${tone}"><h2>${title}</h2><p>${sub}</p>` +
       `<div class="brow"><button type="button" class="primary" data-pz="next">${nextLabel}</button>` +
       `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" data-pz="view">${t('btn.view')}</button></div>` +
-      (analyze ? `<div class="brow">${analyze}</div>` : '') +
+      (analyze || share ? `<div class="brow">${share}${analyze}</div>` : '') +
       (board ? `<p class="small"><button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button></p>` : '') +
       `</div>`;
     bar.innerHTML = '';
@@ -16689,7 +16736,7 @@ function renderPuzzleBanner() {
     `<p class="rbtext"><span class="chip ${s.solved ? s.puzzle.side : 'none'}"></span><strong>${title}</strong>` +
     (daily ? `<span class="rbsub">${sub}</span>` : s.solved && s.firstTry ? `<span class="rbsub">${t('pz.solvedFirst')}</span>` : '') + `</p>` +
     `<div class="rbbtns"><button type="button" class="primary" data-pz="next">${nextLabel}</button>` +
-    `<button type="button" data-pz="retry">${t('btn.retry')}</button>${analyze}${board}` +
+    `<button type="button" data-pz="retry">${t('btn.retry')}</button>${share}${analyze}${board}` +
     `<button type="button" data-pz="card">${t('pz.showResult')}</button></div>`;
 }
 
@@ -16712,6 +16759,7 @@ function onPuzzleClick(b) {
   else if (what === 'bad') puzzleToggleBad();
   else if (what === 'export') puzzleExportMarks();
   else if (what === 'leaderboard') openLeaderboard();
+  else if (what === 'share') dailyShare();
   else if (what === 'daily') openDaily();
   else if (what === 'all') startPuzzle(puzzlePick(puzzleProgressGet().band, null));
   else if (what === 'analyze') analyzeCurrent();
@@ -16886,6 +16934,43 @@ function dailyResultOpened(day) {
  * judgement and the time of the day's record; the answer's stats are shown. A solve the server already has, or
  * refuses, only loads the stats.
  */
+/** The share text of the open daily puzzle, or null when its day is not solved. */
+function dailyShareGet() {
+  const daily = puzzleView && puzzleView.daily;
+  if (!daily) return null;
+  const pr = dailyProgressGet();
+  return dailyShareText(t, {
+    number: daily.number,
+    record: pr.days[daily.day],
+    streak: dailyStreak(pr, daily.day).current,
+    // the address that opens the daily puzzle (and shows the link preview); the offline file has none to share
+    url: /^https?:$/.test(location.protocol) ? `${location.origin}/daily` : '',
+  });
+}
+
+/**
+ * "Share result": on phones and tablets the system share menu (Web Share API) where the browser offers it, else (and on
+ * desktops) the clipboard. The link is part of the text, so apps that drop a separate url field still show it.
+ */
+async function dailyShare() {
+  const text = dailyShareGet();
+  if (!text) return;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try {
+      await navigator.share({ text });
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // closed the share menu
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    setNotice(t('dl.shareCopied'), true);
+  } catch (e) {
+    setNotice(t('dl.shareFailed'));
+  }
+}
+
 async function dailyResultSend(s, daily) {
   if (!onlineAvailable()) return;
   const pr = dailyProgressGet();
