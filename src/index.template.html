@@ -75,6 +75,8 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
 
     <aside class="rightcol">
       <nav id="home" class="homepanel" data-i18n-aria="home.label">
+        <!-- the daily puzzle (PUZZLES.md, "Daily puzzle"): number, state, streak and the countdown, filled in by ui.js -->
+        <button type="button" class="homebox dailybox" data-home="daily" id="dailybox"><span class="dlhead"><b data-i18n="dl.title">Daily puzzle</b><span class="dlnum" id="dl-num"></span></span><small class="dlstate" id="dl-state"></small><small class="dlmeta"><span id="dl-streak" class="dlstreak"></span><span id="dl-next" class="dlnext"></span></small></button>
         <button type="button" class="homebox" data-home="classic"><b data-i18n="home.classic">Play Classic</b><small data-i18n="home.classic.sub"></small></button>
         <button type="button" class="homebox" data-home="marathon"><b data-i18n="home.marathon">Play Marathon</b><small data-i18n="home.marathon.sub"></small></button>
         <button type="button" class="homebox" data-home="puzzles"><b data-i18n="btn.puzzles">Puzzles</b><small data-i18n="home.puzzles.sub"></small></button>

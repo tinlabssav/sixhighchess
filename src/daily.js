@@ -167,3 +167,137 @@ export function dailyCountdownText(ms) {
   const ss = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
+
+/** The browser's daily puzzle record, in localStorage under this key (PUZZLES.md, "Daily puzzle"). */
+export const DAILY_STORAGE_KEY = 'turrifex.daily.v1';
+/** At most this many days are kept (the most recent dates; by count, never by the clock, which may be wrong). */
+export const DAILY_KEEP_DAYS = 400;
+
+const dailyNum = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
+
+/**
+ * A clean record from whatever was stored: {v: 1, days: {day: {spentMs, solved, firstTry, ms, shown, spoiled, sent}}, best}.
+ *   spentMs  time the puzzle was on screen with the tab visible, that day, before it was finished (see DailyStopwatch)
+ *   solved   solved that day (without having shown the solution first); ms: spentMs at the solve
+ *   firstTry solved without a wrong move, without the second hint and without the solution (the first hint is allowed)
+ *   shown    the solution was shown before it was solved: the day does not count as solved
+ *   spoiled  a wrong move or the second hint was used: a later solve is not on the first try
+ *   sent     the solve was accepted by the server (online only)
+ *   best     the longest streak seen
+ */
+export function dailyProgress(raw) {
+  const out = { v: 1, days: {}, best: 0 };
+  if (!raw || typeof raw !== 'object' || raw.v !== 1) return out;
+  const days = raw.days && typeof raw.days === 'object' ? raw.days : {};
+  const keys = Object.keys(days).filter(dailyIsDay).sort().slice(-DAILY_KEEP_DAYS);
+  for (const d of keys) {
+    const r = days[d] && typeof days[d] === 'object' ? days[d] : {};
+    out.days[d] = {
+      spentMs: dailyNum(r.spentMs),
+      solved: r.solved === true,
+      firstTry: r.solved === true && r.firstTry === true,
+      ms: r.solved === true && Number.isFinite(r.ms) && r.ms >= 0 ? r.ms : null,
+      shown: r.shown === true && r.solved !== true,
+      spoiled: r.spoiled === true,
+      sent: r.sent === true,
+    };
+  }
+  out.best = Number.isInteger(raw.best) && raw.best > 0 ? raw.best : 0;
+  return out;
+}
+
+/** The record of one day, made if missing. */
+export function dailyRecord(pr, day) {
+  if (!pr.days[day]) {
+    pr.days[day] = { spentMs: 0, solved: false, firstTry: false, ms: null, shown: false, spoiled: false, sent: false };
+    const keys = Object.keys(pr.days).sort();
+    for (const k of keys.slice(0, Math.max(0, keys.length - DAILY_KEEP_DAYS))) delete pr.days[k];
+  }
+  return pr.days[day];
+}
+
+/** True once the day's puzzle is solved or its solution was shown: nothing about the day changes any more. */
+export const dailyFinished = (r) => Boolean(r && (r.solved || r.shown));
+
+/** Adds time spent on the day's puzzle (ignored once it is finished). */
+export function dailyAddTime(pr, day, ms) {
+  const r = dailyRecord(pr, day);
+  if (!dailyFinished(r) && Number.isFinite(ms) && ms > 0) r.spentMs += ms;
+  return r;
+}
+
+/** A wrong move or the second hint: a later solve is no longer on the first try. */
+export function dailySpoil(pr, day) {
+  const r = dailyRecord(pr, day);
+  if (!dailyFinished(r)) r.spoiled = true;
+  return r;
+}
+
+/** Show solution before solving: the day stays unsolved. */
+export function dailyShown(pr, day) {
+  const r = dailyRecord(pr, day);
+  if (!dailyFinished(r)) r.shown = true;
+  return r;
+}
+
+/** Solved (firstTry: the session's own judgement, see PuzzleSession.firstTry). Only the first finish counts. */
+export function dailySolved(pr, day, { firstTry }) {
+  const r = dailyRecord(pr, day);
+  if (dailyFinished(r)) return r;
+  r.solved = true;
+  r.firstTry = Boolean(firstTry) && !r.spoiled;
+  r.ms = r.spentMs;
+  return r;
+}
+
+/** The state shown on the card: 'new' (never opened), 'started', 'solved', 'first' (solved on the first try) or 'shown'. */
+export function dailyStatus(pr, day) {
+  const r = pr.days[day];
+  if (!r) return 'new';
+  if (r.solved) return r.firstTry ? 'first' : 'solved';
+  if (r.shown) return 'shown';
+  return 'started'; // opened (the record is made when the puzzle is first shown)
+}
+
+/**
+ * Measures how long the daily puzzle is on screen with the tab visible. The page calls start() when the puzzle is
+ * shown and the player may move (after the opening animation), stop() when the tab is hidden, the screen is left or
+ * the puzzle is finished; stop() returns the time since start(). `mono` is a monotonic clock (performance.now in the
+ * page), so a change of the device clock does not count.
+ */
+export class DailyStopwatch {
+  constructor(mono) {
+    this.mono = mono;
+    this.since = null;
+  }
+
+  get running() {
+    return this.since !== null;
+  }
+
+  start() {
+    if (this.since === null) this.since = this.mono();
+  }
+
+  /** Stops; the ms since start() (0 if it was not running). */
+  stop() {
+    if (this.since === null) return 0;
+    const ms = Math.max(0, this.mono() - this.since);
+    this.since = null;
+    return ms;
+  }
+
+  /** The ms since start() without stopping (0 if not running). */
+  peek() {
+    return this.since === null ? 0 : Math.max(0, this.mono() - this.since);
+  }
+}
+
+/** A solving time as m:ss (h:mm:ss from an hour), rounded down to whole seconds. */
+export function dailyTimeText(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}

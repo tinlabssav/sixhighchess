@@ -770,6 +770,24 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .homebox small { color: var(--muted); font-size: 13.5px; }
 .homebox:hover { border-color: var(--muted); border-left-color: var(--accent); background: var(--panel-2); }
 .homebox:hover small { color: var(--ink); }
+/* the daily puzzle card (PUZZLES.md, "Daily puzzle"): first and accented; its lines keep their height whatever they
+   say (state, streak and countdown change), so nothing below it moves */
+.dailybox { border-left-color: var(--accent); min-height: 96px; }
+.dailybox .dlhead { display: flex; align-items: baseline; gap: 10px; }
+.dailybox .dlnum { font: 600 22px/1 var(--title); font-synthesis: none; letter-spacing: 0.04em; color: var(--accent); }
+.dailybox .dlstate { color: var(--ink); font-weight: 600; min-height: 1.3em; }
+.dailybox .dlmeta { display: flex; flex-wrap: wrap; gap: 2px 14px; min-height: 1.3em; }
+.dailybox .dlnext { font-variant-numeric: tabular-nums; }
+.dailybox.done .dlstate::before { content: '\2713\00a0'; color: var(--good); }
+/* the puzzle screen: the daily label, and the entry to the daily puzzle from the normal puzzles */
+.pzdaily { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0; }
+.pzdaily .dltag { font: 600 20px/1 var(--title); font-synthesis: none; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+.pzdailyrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 6px; }
+.pzdailyrow button, .pzdaily button { min-height: 36px; }
+.dlstats { margin-top: 8px; }
+.dlstats ol { margin: 4px 0 0; padding-left: 1.6em; }
+.dlstats li { font-variant-numeric: tabular-nums; }
+.dlstats .dltime { margin-left: 8px; color: var(--muted); }
 
 /* Compact windows: an X to close; the game windows lay their rows out as label | control */
 .xbtn { flex: none; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); font-size: 15px; line-height: 1; cursor: pointer; }
@@ -1041,6 +1059,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .homepanel { gap: 8px; }
   .homebox { min-height: 72px; padding: 12px 16px; }
   .homebox b { font-size: 25px; }
+  .dailybox { min-height: 92px; }
+  .pzdailyrow button, .pzdaily button { min-height: 44px; }
   .foot { gap: 4px 10px; padding-top: 10px; }
 
   /* lobby: Play now as a two-column grid */
@@ -1092,6 +1112,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .stage > * , .boardcol > *, .rightcol > * { grid-column: 2; }
   .boardwrap { grid-column: 1; grid-row: 1 / span 9; align-self: start; width: max(200px, calc(100vh - 66px)); width: max(200px, calc(var(--stable-h, 100svh) - 66px)); }
   .app.home .homepanel { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
+  .app.home .dailybox { grid-column: 1 / -1; }
   .app.home .stage { grid-template-columns: minmax(0, 1fr); }
   .stepbar { justify-content: flex-start; }
   .app.puzzle .pzbands, .app.puzzle .pzprog { grid-column: 2; }
@@ -1156,6 +1177,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 
     <aside class="rightcol">
       <nav id="home" class="homepanel" data-i18n-aria="home.label">
+        <!-- the daily puzzle (PUZZLES.md, "Daily puzzle"): number, state, streak and the countdown, filled in by ui.js -->
+        <button type="button" class="homebox dailybox" data-home="daily" id="dailybox"><span class="dlhead"><b data-i18n="dl.title">Daily puzzle</b><span class="dlnum" id="dl-num"></span></span><small class="dlstate" id="dl-state"></small><small class="dlmeta"><span id="dl-streak" class="dlstreak"></span><span id="dl-next" class="dlnext"></span></small></button>
         <button type="button" class="homebox" data-home="classic"><b data-i18n="home.classic">Play Classic</b><small data-i18n="home.classic.sub"></small></button>
         <button type="button" class="homebox" data-home="marathon"><b data-i18n="home.marathon">Play Marathon</b><small data-i18n="home.marathon.sub"></small></button>
         <button type="button" class="homebox" data-home="puzzles"><b data-i18n="btn.puzzles">Puzzles</b><small data-i18n="home.puzzles.sub"></small></button>
@@ -3116,6 +3139,22 @@ const STRINGS = {
     'admin.where.puzzle': 'Puzzle {id}',
     'admin.where.leaderboard': 'Leaderboard',
     'admin.entryGone': 'The entry no longer existed.',
+    'dl.title': 'Daily puzzle',
+    'dl.tag': 'Daily #{num}',
+    'dl.open': 'Daily puzzle #{num}',
+    'dl.allPuzzles': 'All puzzles',
+    'dl.more': 'More puzzles',
+    'dl.next': 'Next puzzle in {time}',
+    'dl.state.new': 'Not started yet',
+    'dl.state.started': 'Started, not solved yet',
+    'dl.state.solved': 'Solved in {time}',
+    'dl.state.first': 'Solved on the first try in {time}',
+    'dl.state.shown': 'Solution shown, not solved',
+    'dl.solvedTitle': 'Daily #{num} solved',
+    'dl.sub.first': 'On the first try, in {time}.',
+    'dl.sub.solved': 'Solved in {time}.',
+    'dl.sub.after': 'Solved after the solution was shown: today counts as not solved.',
+    'dl.sub.shown': 'Today’s puzzle counts as not solved. A new one comes at midnight UTC.',
   },
 
   hu: {
@@ -3727,6 +3766,22 @@ const STRINGS = {
     'admin.where.puzzle': 'Feladvány: {id}',
     'admin.where.leaderboard': 'Ranglista',
     'admin.entryGone': 'A bejegyzés már nem létezett.',
+    'dl.title': 'Napi feladvány',
+    'dl.tag': 'Napi #{num}',
+    'dl.open': 'Napi feladvány #{num}',
+    'dl.allPuzzles': 'Összes feladvány',
+    'dl.more': 'További feladványok',
+    'dl.next': 'Következő feladvány: {time} múlva',
+    'dl.state.new': 'Még nem kezdted el',
+    'dl.state.started': 'Elkezdve, még nincs megoldva',
+    'dl.state.solved': 'Megoldva, {time} alatt',
+    'dl.state.first': 'Elsőre megoldva, {time} alatt',
+    'dl.state.shown': 'Megoldás megnézve, nincs megoldva',
+    'dl.solvedTitle': 'Napi #{num} megoldva',
+    'dl.sub.first': 'Elsőre, {time} alatt.',
+    'dl.sub.solved': 'Megoldva, {time} alatt.',
+    'dl.sub.after': 'A megoldás megnézése után oldottad meg: a mai nap nem számít megoldottnak.',
+    'dl.sub.shown': 'A mai feladvány megoldatlannak számít. Az új éjfélkor (UTC) érkezik.',
   },
 
   de: {
@@ -4338,6 +4393,22 @@ const STRINGS = {
     'admin.where.puzzle': 'Rätsel {id}',
     'admin.where.leaderboard': 'Rangliste',
     'admin.entryGone': 'Der Eintrag existierte nicht mehr.',
+    'dl.title': 'Tagesrätsel',
+    'dl.tag': 'Tagesrätsel #{num}',
+    'dl.open': 'Tagesrätsel #{num}',
+    'dl.allPuzzles': 'Alle Rätsel',
+    'dl.more': 'Weitere Rätsel',
+    'dl.next': 'Nächstes Rätsel in {time}',
+    'dl.state.new': 'Noch nicht begonnen',
+    'dl.state.started': 'Begonnen, noch nicht gelöst',
+    'dl.state.solved': 'Gelöst in {time}',
+    'dl.state.first': 'Beim ersten Versuch gelöst in {time}',
+    'dl.state.shown': 'Lösung angezeigt, nicht gelöst',
+    'dl.solvedTitle': 'Tagesrätsel #{num} gelöst',
+    'dl.sub.first': 'Beim ersten Versuch, in {time}.',
+    'dl.sub.solved': 'Gelöst in {time}.',
+    'dl.sub.after': 'Gelöst, nachdem die Lösung angezeigt wurde: heute zählt als nicht gelöst.',
+    'dl.sub.shown': 'Das heutige Rätsel zählt als nicht gelöst. Um Mitternacht (UTC) kommt ein neues.',
   },
 
   fr: {
@@ -4949,6 +5020,22 @@ const STRINGS = {
     'admin.where.puzzle': 'Problème {id}',
     'admin.where.leaderboard': 'Classement',
     'admin.entryGone': 'L’entrée n’existait plus.',
+    'dl.title': 'Problème du jour',
+    'dl.tag': 'Problème du jour #{num}',
+    'dl.open': 'Problème du jour #{num}',
+    'dl.allPuzzles': 'Tous les problèmes',
+    'dl.more': 'Plus de problèmes',
+    'dl.next': 'Prochain problème dans {time}',
+    'dl.state.new': 'Pas encore commencé',
+    'dl.state.started': 'Commencé, pas encore résolu',
+    'dl.state.solved': 'Résolu en {time}',
+    'dl.state.first': 'Résolu du premier coup en {time}',
+    'dl.state.shown': 'Solution affichée, non résolu',
+    'dl.solvedTitle': 'Problème du jour #{num} résolu',
+    'dl.sub.first': 'Du premier coup, en {time}.',
+    'dl.sub.solved': 'Résolu en {time}.',
+    'dl.sub.after': 'Résolu après avoir affiché la solution : aujourd’hui compte comme non résolu.',
+    'dl.sub.shown': 'Le problème du jour compte comme non résolu. Un nouveau arrive à minuit (UTC).',
   },
 
   ru: {
@@ -5560,6 +5647,22 @@ const STRINGS = {
     'admin.where.puzzle': 'Задача {id}',
     'admin.where.leaderboard': 'Рейтинг',
     'admin.entryGone': 'Записи уже не было.',
+    'dl.title': 'Задача дня',
+    'dl.tag': 'Задача дня #{num}',
+    'dl.open': 'Задача дня #{num}',
+    'dl.allPuzzles': 'Все задачи',
+    'dl.more': 'Ещё задачи',
+    'dl.next': 'Следующая задача через {time}',
+    'dl.state.new': 'Ещё не начата',
+    'dl.state.started': 'Начата, ещё не решена',
+    'dl.state.solved': 'Решена за {time}',
+    'dl.state.first': 'Решена с первой попытки за {time}',
+    'dl.state.shown': 'Решение показано, не решена',
+    'dl.solvedTitle': 'Задача дня #{num} решена',
+    'dl.sub.first': 'С первой попытки, за {time}.',
+    'dl.sub.solved': 'Решена за {time}.',
+    'dl.sub.after': 'Решена после показа решения: сегодняшний день не засчитан.',
+    'dl.sub.shown': 'Сегодняшняя задача считается нерешённой. Новая появится в полночь (UTC).',
   },
 
   es: {
@@ -6171,6 +6274,22 @@ const STRINGS = {
     'admin.where.puzzle': 'Problema {id}',
     'admin.where.leaderboard': 'Clasificación',
     'admin.entryGone': 'La entrada ya no existía.',
+    'dl.title': 'Problema del día',
+    'dl.tag': 'Problema del día #{num}',
+    'dl.open': 'Problema del día #{num}',
+    'dl.allPuzzles': 'Todos los problemas',
+    'dl.more': 'Más problemas',
+    'dl.next': 'Próximo problema en {time}',
+    'dl.state.new': 'Aún sin empezar',
+    'dl.state.started': 'Empezado, aún sin resolver',
+    'dl.state.solved': 'Resuelto en {time}',
+    'dl.state.first': 'Resuelto al primer intento en {time}',
+    'dl.state.shown': 'Solución mostrada, sin resolver',
+    'dl.solvedTitle': 'Problema del día #{num} resuelto',
+    'dl.sub.first': 'Al primer intento, en {time}.',
+    'dl.sub.solved': 'Resuelto en {time}.',
+    'dl.sub.after': 'Resuelto después de mostrar la solución: hoy cuenta como no resuelto.',
+    'dl.sub.shown': 'El problema de hoy cuenta como no resuelto. Uno nuevo llega a medianoche (UTC).',
   },
 };
 
@@ -6446,10 +6565,11 @@ function newGameSettings(stored) {
   return out;
 }
 
-// The front page: its five boxes and the rule for the "Your name" window. Pure (no DOM), tested under plain Node.
+// The front page: its boxes (the daily puzzle card first) and the rule for the "Your name" window. Pure (no DOM), tested under plain Node.
 
 /** The front page boxes, in order. online: needs the server (left out in the offline single file). */
 const HOME_BOXES = [
+  { id: 'daily', online: false },
   { id: 'classic', online: true },
   { id: 'marathon', online: true },
   { id: 'puzzles', online: false },
@@ -10772,6 +10892,140 @@ function dailyCountdownText(ms) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
+/** The browser's daily puzzle record, in localStorage under this key (PUZZLES.md, "Daily puzzle"). */
+const DAILY_STORAGE_KEY = 'turrifex.daily.v1';
+/** At most this many days are kept (the most recent dates; by count, never by the clock, which may be wrong). */
+const DAILY_KEEP_DAYS = 400;
+
+const dailyNum = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
+
+/**
+ * A clean record from whatever was stored: {v: 1, days: {day: {spentMs, solved, firstTry, ms, shown, spoiled, sent}}, best}.
+ *   spentMs  time the puzzle was on screen with the tab visible, that day, before it was finished (see DailyStopwatch)
+ *   solved   solved that day (without having shown the solution first); ms: spentMs at the solve
+ *   firstTry solved without a wrong move, without the second hint and without the solution (the first hint is allowed)
+ *   shown    the solution was shown before it was solved: the day does not count as solved
+ *   spoiled  a wrong move or the second hint was used: a later solve is not on the first try
+ *   sent     the solve was accepted by the server (online only)
+ *   best     the longest streak seen
+ */
+function dailyProgress(raw) {
+  const out = { v: 1, days: {}, best: 0 };
+  if (!raw || typeof raw !== 'object' || raw.v !== 1) return out;
+  const days = raw.days && typeof raw.days === 'object' ? raw.days : {};
+  const keys = Object.keys(days).filter(dailyIsDay).sort().slice(-DAILY_KEEP_DAYS);
+  for (const d of keys) {
+    const r = days[d] && typeof days[d] === 'object' ? days[d] : {};
+    out.days[d] = {
+      spentMs: dailyNum(r.spentMs),
+      solved: r.solved === true,
+      firstTry: r.solved === true && r.firstTry === true,
+      ms: r.solved === true && Number.isFinite(r.ms) && r.ms >= 0 ? r.ms : null,
+      shown: r.shown === true && r.solved !== true,
+      spoiled: r.spoiled === true,
+      sent: r.sent === true,
+    };
+  }
+  out.best = Number.isInteger(raw.best) && raw.best > 0 ? raw.best : 0;
+  return out;
+}
+
+/** The record of one day, made if missing. */
+function dailyRecord(pr, day) {
+  if (!pr.days[day]) {
+    pr.days[day] = { spentMs: 0, solved: false, firstTry: false, ms: null, shown: false, spoiled: false, sent: false };
+    const keys = Object.keys(pr.days).sort();
+    for (const k of keys.slice(0, Math.max(0, keys.length - DAILY_KEEP_DAYS))) delete pr.days[k];
+  }
+  return pr.days[day];
+}
+
+/** True once the day's puzzle is solved or its solution was shown: nothing about the day changes any more. */
+const dailyFinished = (r) => Boolean(r && (r.solved || r.shown));
+
+/** Adds time spent on the day's puzzle (ignored once it is finished). */
+function dailyAddTime(pr, day, ms) {
+  const r = dailyRecord(pr, day);
+  if (!dailyFinished(r) && Number.isFinite(ms) && ms > 0) r.spentMs += ms;
+  return r;
+}
+
+/** A wrong move or the second hint: a later solve is no longer on the first try. */
+function dailySpoil(pr, day) {
+  const r = dailyRecord(pr, day);
+  if (!dailyFinished(r)) r.spoiled = true;
+  return r;
+}
+
+/** Show solution before solving: the day stays unsolved. */
+function dailyShown(pr, day) {
+  const r = dailyRecord(pr, day);
+  if (!dailyFinished(r)) r.shown = true;
+  return r;
+}
+
+/** Solved (firstTry: the session's own judgement, see PuzzleSession.firstTry). Only the first finish counts. */
+function dailySolved(pr, day, { firstTry }) {
+  const r = dailyRecord(pr, day);
+  if (dailyFinished(r)) return r;
+  r.solved = true;
+  r.firstTry = Boolean(firstTry) && !r.spoiled;
+  r.ms = r.spentMs;
+  return r;
+}
+
+/** The state shown on the card: 'new' (never opened), 'started', 'solved', 'first' (solved on the first try) or 'shown'. */
+function dailyStatus(pr, day) {
+  const r = pr.days[day];
+  if (!r) return 'new';
+  if (r.solved) return r.firstTry ? 'first' : 'solved';
+  if (r.shown) return 'shown';
+  return 'started'; // opened (the record is made when the puzzle is first shown)
+}
+
+/**
+ * Measures how long the daily puzzle is on screen with the tab visible. The page calls start() when the puzzle is
+ * shown and the player may move (after the opening animation), stop() when the tab is hidden, the screen is left or
+ * the puzzle is finished; stop() returns the time since start(). `mono` is a monotonic clock (performance.now in the
+ * page), so a change of the device clock does not count.
+ */
+class DailyStopwatch {
+  constructor(mono) {
+    this.mono = mono;
+    this.since = null;
+  }
+
+  get running() {
+    return this.since !== null;
+  }
+
+  start() {
+    if (this.since === null) this.since = this.mono();
+  }
+
+  /** Stops; the ms since start() (0 if it was not running). */
+  stop() {
+    if (this.since === null) return 0;
+    const ms = Math.max(0, this.mono() - this.since);
+    this.since = null;
+    return ms;
+  }
+
+  /** The ms since start() without stopping (0 if not running). */
+  peek() {
+    return this.since === null ? 0 : Math.max(0, this.mono() - this.since);
+  }
+}
+
+/** A solving time as m:ss (h:mm:ss from an hour), rounded down to whole seconds. */
+function dailyTimeText(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
 
 /**
  * PuzzleSession: one puzzle on the board, with the same interface as LocalSession (see session.js), so the page draws
@@ -13650,15 +13904,16 @@ function screenKind() {
 function entryKind(st) {
   if (st && st.s) return st.s;
   if (GAME_PATH.test(location.pathname) && onlineAvailable()) return 'game';
-  if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles') return 'puzzle';
+  if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles' || dailyAddress()) return 'puzzle';
   return 'home';
 }
 
 /** The address of the front page and of local games: this page without a game path or a #puzzle part. */
-const navBase = () => (GAME_PATH.test(location.pathname) ? '/' : location.pathname + location.search);
+const navBase = () => (GAME_PATH.test(location.pathname) || DAILY_PATH.test(location.pathname) ? '/' : location.pathname + location.search);
 
 function navUrl() {
   const k = screenKind();
+  if (k === 'puzzle' && puzzleView.daily) return onlineAvailable() ? '/daily' : `${navBase()}${DAILY_HASH}`;
   if (k === 'puzzle') return `${navBase()}#puzzle/${session.puzzle.id}`;
   if (k === 'game') return `/g/${online ? online.id : replayView.id}`;
   return navBase();
@@ -13772,8 +14027,11 @@ function onPopState() {
   } else if (kind === 'puzzle') {
     const m = PUZZLE_HASH.exec(location.hash);
     const from = analysisView && analysisView.prev && analysisView.prev.kind === 'puzzle' ? analysisView.prev : null;
-    if (from && (!m || m[1] === from.session.puzzle.id)) analysisBackToPuzzle(); // Back from "Analyze this position"
-    else if (!puzzleView || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
+    const daily = dailyAddress();
+    if (from && (daily ? from.view.daily : !m || m[1] === from.session.puzzle.id)) analysisBackToPuzzle(); // Back from "Analyze this position"
+    else if (daily) {
+      if (!puzzleView || !puzzleView.daily) openDaily();
+    } else if (!puzzleView || puzzleView.daily || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
   } else if (kind === 'local' && analysisView && analysisView.prev && analysisView.prev.kind === 'local') {
     analysisBackToGame(); // Back from the analysis board to the finished local or computer game it came from
   } else if (kind === 'local' || kind === 'analysis') {
@@ -15724,8 +15982,11 @@ function puzzlesKnown() {
   return puzzleList;
 }
 
-/** Opens the puzzle screen: puzzle `id` if given (and known), else the next one of the chosen band. */
-async function openPuzzles(id = null) {
+/**
+ * Opens the puzzle screen: puzzle `id` if given (and known), else the next one of the chosen band. daily: {day, number,
+ * id} opens it as the daily puzzle (a missing puzzle then gets the fallback pick among the known ones).
+ */
+async function openPuzzles(id = null, { daily = null } = {}) {
   const band = puzzleProgressGet().band;
   const unknownId = id && !puzzlesKnown().some((p) => p.id === id);
   if (unknownId || !puzzlesKnown().some((p) => p.band === band)) {
@@ -15743,9 +16004,14 @@ async function openPuzzles(id = null) {
   }
   let p = id ? list.find((x) => x.id === id) : null;
   let note = '';
+  if (daily && !p) {
+    const alt = dailyFallbackId(daily.day, list);
+    p = list.find((x) => x.id === alt);
+    daily = { ...daily, id: alt };
+  }
   if (id && !p) note = t('pz.notFound');
   if (!p) p = puzzlePick(puzzleProgressGet().band, null);
-  startPuzzle(p, note);
+  startPuzzle(p, note, { daily });
 }
 
 /** The next puzzle of a band after `current` (easiest first), skipping solved ones while there are unsolved ones. */
@@ -15766,8 +16032,9 @@ function puzzlePick(band, current) {
  * Opens puzzle p. intro: play the opening animation (not for Try again). The "puzzle opened" time the server keeps for
  * the leaderboard is sent when the player can move, so after the animation.
  */
-function startPuzzle(p, note = '', { intro = true } = {}) {
+function startPuzzle(p, note = '', { intro = true, daily = null } = {}) {
   const review = puzzleReviewMode();
+  dailyWatchFlush(); // the daily puzzle's time so far, if it was on screen
   leaveOnline();
   clearTimeout(puzzleView && puzzleView.timer);
   cancelRefute();
@@ -15775,12 +16042,13 @@ function startPuzzle(p, note = '', { intro = true } = {}) {
   // card: the result card's state once the puzzle is over: 'auto' (shown once, when it ends), 'closed' (View board: the
   // compact result bar under the board instead, also while stepping through the moves), 'open' (reopened from the bar)
   // line: the lasting status line in the puzzle panel: null, 'ok' (right so far) or 'bad' (after a wrong move)
-  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto', line: null };
+  // daily: {day, number, id} when this is the daily puzzle (PUZZLES.md, "Daily puzzle"), else null
+  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto', line: null, daily };
   const animate = intro && !reducedMotion() && session.startIntro(); // before subscribe: no render yet
   if (animate) puzzleView.timer = setTimeout(puzzleIntroMove, PUZZLE_INTRO_WAIT_MS);
   else puzzleResultOpened(p);
   const pr = puzzleProgressGet();
-  if (pr.band !== p.band) {
+  if (pr.band !== p.band && !daily) {
     pr.band = p.band;
     puzzleProgressSave();
   }
@@ -15824,6 +16092,7 @@ const puzzleIntroPlaying = () => Boolean(puzzleView && session instanceof Puzzle
 /** Leaves the puzzle screen (another game was opened); the address loses its #puzzle part. */
 function leavePuzzles() {
   if (!puzzleView) return;
+  dailyWatchFlush();
   clearTimeout(puzzleView.timer);
   cancelRefute();
   puzzleView = null;
@@ -15837,6 +16106,7 @@ function puzzleAfterMove(res) {
   if (!res.right) {
     pr.attempts[id] = (pr.attempts[id] || 0) + 1;
     puzzleProgressSave();
+    dailyChange(dailySpoil); // the daily puzzle: no longer on the first try
     setNotice('');
     puzzleView.line = 'bad';
     render(); // the session drew the move before this was known
@@ -15949,6 +16219,7 @@ function puzzleRetryMove() {
 
 function puzzleSolved() {
   const pr = puzzleProgressGet();
+  if (puzzleView.daily && !session.revealed) dailyChange((dp, day) => dailySolved(dp, day, { firstTry: session.firstTry }));
   if (!session.revealed) {
     pr.solved[session.puzzle.id] = true;
     recordPuzzleHints(pr, session.puzzle.id, session.hintSteps);
@@ -15962,7 +16233,7 @@ function puzzleSolved() {
 
 function puzzleNext() {
   const cur = session.puzzle;
-  startPuzzle(puzzlePick(puzzleProgressGet().band, cur));
+  startPuzzle(puzzlePick(puzzleProgressGet().band, cur)); // from the daily puzzle: the normal puzzles of the chosen band
 }
 
 async function puzzleSetBand(band) {
@@ -15986,7 +16257,10 @@ function puzzleShowSolution() {
   clearTimeout(puzzleView.timer);
   cancelRefute();
   puzzleView.line = null;
-  if (s.phase !== 'solved' && s.phase !== 'shown') puzzleResultSend(s, 'gaveUp'); // the moves before the solution is shown
+  if (s.phase !== 'solved' && s.phase !== 'shown') {
+    puzzleResultSend(s, 'gaveUp'); // the moves before the solution is shown
+    dailyChange(dailyShown); // the daily puzzle stays unsolved today
+  }
   recordPuzzleHints(puzzleProgressGet(), s.puzzle.id, PUZZLE_HINT_STEPS.solution);
   puzzleProgressSave();
   const step = () => {
@@ -16008,13 +16282,14 @@ function puzzleHint() {
   if (!h) return;
   if (puzzleView.line === 'bad' && session.phase === 'play') puzzleView.line = session.rightMoves > 0 ? 'ok' : null; // back before the wrong move
   puzzleRecordHints();
+  if (session.hintLevel >= 2) dailyChange(dailySpoil); // the second hint: not on the first try
   if (h.goal) return;
   if (h.place) setNotice(t('pz.hintPlace'), true);
   else setNotice(t('pz.hintTower', { sq: h.from }), true);
 }
 
 function puzzleRetry() {
-  startPuzzle(session.puzzle, '', { intro: false }); // "Try again" after solving: no opening animation either
+  startPuzzle(session.puzzle, '', { intro: false, daily: puzzleView.daily }); // "Try again" after solving: no opening animation either
 }
 
 function puzzleResetProgress() {
@@ -16077,11 +16352,20 @@ function renderPuzzlePanel() {
   // the player's own row of disks in hand matches. The side is not a hint: the status line says whose turn it is anyway.
   const you = `<p class="pzyou ${p.side}"><span class="disc"></span><b>${t('pz.youPlay.' + p.side)}</b></p>` + puzzleLineHtml();
   top.className = `pside puzzlepanel side-${p.side} ${session.intro === 'before' ? session.state.turn : p.side}`;
+  const daily = puzzleView.daily;
+  // the daily puzzle: its label instead of the difficulty choice and the progress; else the way to it
+  const dailyRow = daily
+    ? `<div class="pzdaily"><span class="dltag">${t('dl.tag', { num: daily.number })}</span><span class="muted small" id="pz-dlstate">${escapeAttr(dailyStateText(daily.day))}</span>` +
+      `<button type="button" class="linkbtn" data-pz="all">${t('dl.allPuzzles')}</button></div>`
+    : `<div class="pzdailyrow"><button type="button" data-pz="daily">${t('dl.open', { num: dailyToday().number })}</button>` +
+      `<span class="muted small">${escapeAttr(dailyStateText(dailyToday().day))}</span></div>`;
   top.innerHTML =
-    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you +
-    `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>` +
-    `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>` +
-    (puzzleView.resetAsk
+    `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you + dailyRow +
+    (daily ? '' : `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>`) +
+    (daily ? '<div class="pzprog muted small">' : `<div class="pzprog muted small"><span>${t('pz.progress', { solved: solvedInBand, total: inBand.length })}</span>`) +
+    (daily
+      ? ''
+      : puzzleView.resetAsk
       ? `<span class="ask">${t('pz.resetAsk')}</span><button type="button" class="linkbtn" data-pz="reset-yes">${t('btn.resetProgress')}</button>` +
         `<button type="button" class="linkbtn quiet" data-pz="reset-no">${t('btn.cancel')}</button>`
       : `<button type="button" class="linkbtn quiet" data-pz="reset">${t('btn.resetProgress')}</button>`) +
@@ -16142,6 +16426,8 @@ function renderPuzzleActions() {
   // one button for both hint steps: "Hint" (the goal), then "Second hint" (the tower to move; after a wrong move it
   // first goes back to the position before it)
   const second = s.hintLevel >= 1;
+  // the daily puzzle has unlimited attempts and no Skip (All puzzles in the panel leaves it)
+  const skip = puzzleView.daily ? '' : `<button type="button" data-pz="skip">${t('btn.skip')}</button>`;
   const hintOn = second ? s.hintLevel < 2 && (s.phase === 'play' || s.phase === 'refuted') : playing;
   // once the puzzle is over (solved, or its solution shown) the Hint button gives way to "Analyze this position"
   el.innerHTML =
@@ -16150,13 +16436,13 @@ function renderPuzzleActions() {
       : `<button type="button" data-pz="hint"${hintOn ? '' : ' disabled'}>${t(second ? 'btn.hint2' : 'btn.hint')}</button>`) +
     `<button type="button" data-pz="solution"${playing ? '' : ' disabled'}>${t('btn.solution')}</button>` +
     (s.solved || s.phase === 'shown'
-      ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>`
+      ? `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" class="primary" data-pz="next">${t(puzzleView.daily ? 'dl.more' : 'btn.next')}</button>`
       : s.phase === 'refuted'
         ? (puzzleCanRetryMove(s)
             ? `<button type="button" class="primary" data-pz="retrymove">${t('btn.retryMove')}</button><button type="button" data-pz="again">${t('btn.restartPuzzle')}</button>`
             : `<button type="button" class="primary" data-pz="again">${t('btn.retry')}</button>`) +
-          `<button type="button" data-pz="skip">${t('btn.skip')}</button>`
-        : `<button type="button" data-pz="skip">${t('btn.skip')}</button>`);
+          skip
+        : skip);
 }
 
 function renderPuzzleStatus() {
@@ -16198,15 +16484,28 @@ function renderPuzzleBanner() {
   el.hidden = !card;
   bar.hidden = !over || card;
   if (!over) return;
-  const title = s.solved ? t('pz.solved') : t('pz.shown');
-  const sub = s.solved ? t(s.firstTry ? 'pz.solvedFirst' : 'pz.solvedSub') : t('pz.shownSub');
+  const daily = puzzleView.daily;
+  let title = s.solved ? t('pz.solved') : t('pz.shown');
+  let sub = s.solved ? t(s.firstTry ? 'pz.solvedFirst' : 'pz.solvedSub') : t('pz.shownSub');
+  if (daily) {
+    // the daily puzzle: the day's record (its first finish), whatever this replay did
+    const r = dailyProgressGet().days[daily.day];
+    if (r && r.solved) {
+      title = t('dl.solvedTitle', { num: daily.number });
+      sub = t(r.firstTry ? 'dl.sub.first' : 'dl.sub.solved', { time: dailyTimeText(r.ms || 0) });
+    } else if (r && r.shown) {
+      title = s.solved ? t('pz.solved') : t('pz.shown');
+      sub = t(s.solved ? 'dl.sub.after' : 'dl.sub.shown');
+    }
+  }
+  const nextLabel = t(daily ? 'dl.more' : 'btn.next');
   const tone = s.solved ? s.puzzle.side : 'draw';
   const analyze = canAnalyze() ? `<button type="button" data-pz="analyze">${t('an.puzzle')}</button>` : '';
   const board = onlineAvailable() ? `<button type="button" data-pz="leaderboard">${t('btn.leaderboard')}</button>` : '';
   if (card) {
     el.innerHTML =
       `<div class="bcard ${tone}"><h2>${title}</h2><p>${sub}</p>` +
-      `<div class="brow"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
+      `<div class="brow"><button type="button" class="primary" data-pz="next">${nextLabel}</button>` +
       `<button type="button" data-pz="retry">${t('btn.retry')}</button><button type="button" data-pz="view">${t('btn.view')}</button></div>` +
       (analyze ? `<div class="brow">${analyze}</div>` : '') +
       (board ? `<p class="small"><button type="button" class="linkbtn" data-pz="leaderboard">${t('btn.leaderboard')}</button></p>` : '') +
@@ -16218,8 +16517,8 @@ function renderPuzzleBanner() {
   bar.className = `resultbar ${tone}`;
   bar.innerHTML =
     `<p class="rbtext"><span class="chip ${s.solved ? s.puzzle.side : 'none'}"></span><strong>${title}</strong>` +
-    (s.solved && s.firstTry ? `<span class="rbsub">${t('pz.solvedFirst')}</span>` : '') + `</p>` +
-    `<div class="rbbtns"><button type="button" class="primary" data-pz="next">${t('btn.next')}</button>` +
+    (daily ? `<span class="rbsub">${sub}</span>` : s.solved && s.firstTry ? `<span class="rbsub">${t('pz.solvedFirst')}</span>` : '') + `</p>` +
+    `<div class="rbbtns"><button type="button" class="primary" data-pz="next">${nextLabel}</button>` +
     `<button type="button" data-pz="retry">${t('btn.retry')}</button>${analyze}${board}` +
     `<button type="button" data-pz="card">${t('pz.showResult')}</button></div>`;
 }
@@ -16243,6 +16542,8 @@ function onPuzzleClick(b) {
   else if (what === 'bad') puzzleToggleBad();
   else if (what === 'export') puzzleExportMarks();
   else if (what === 'leaderboard') openLeaderboard();
+  else if (what === 'daily') openDaily();
+  else if (what === 'all') startPuzzle(puzzlePick(puzzleProgressGet().band, null));
   else if (what === 'analyze') analyzeCurrent();
   else if (what === 'view' || what === 'card') {
     puzzleView.card = what === 'view' ? 'closed' : 'open';
@@ -16251,6 +16552,167 @@ function onPuzzleClick(b) {
     const next = document.querySelector(what === 'view' ? '#resultbar [data-pz="card"]' : '#banner [data-pz="view"]');
     if (next && document.activeElement && document.activeElement.closest('#banner, #resultbar') === null) next.focus({ preventScroll: true });
   }
+}
+
+// ------------------------------------------------------------------------------------------------
+// The daily puzzle (PUZZLES.md, "Daily puzzle"): one puzzle per UTC day, the same for everybody, on the normal puzzle
+// screen with a "Daily" label. On the site the day and its puzzle come from GET /api/daily (the server's clock: a
+// phone with a wrong clock still gets the right puzzle); the offline file uses the device clock and the embedded
+// schedule (DAILY_SCHEDULE_DAYS). The record of each day (time spent, solved, first try, solution shown) stays in this
+// browser under DAILY_STORAGE_KEY (src/daily.js dailyProgress).
+// The solving time: a stopwatch on the monotonic clock (performance.now) runs while the daily puzzle is on screen and
+// the player may move (from the end of the opening animation) and the tab is visible; it stops when the tab is hidden,
+// another screen opens, or the puzzle is solved or its solution shown. The time of all visits that day adds up (a
+// reload or Try again does not start it from zero); the time shown is the total when it was first solved.
+// ------------------------------------------------------------------------------------------------
+
+const DAILY_PATH = /^\/daily\/?$/;
+const DAILY_HASH = '#daily';
+const dailyMono = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+const dailyClock = new DailyClock({ wall: () => Date.now(), mono: dailyMono });
+const dailyWatch = new DailyStopwatch(dailyMono);
+let dailyWatchDay = null; // the day the stopwatch runs for
+let dailyServer = null; // {day, number, id}: the last answer of /api/daily
+let dailySyncing = null;
+let dailyProgressState = null;
+let dailyCardDay = null; // the day the front page card shows
+
+/** The address asks for the daily puzzle: /daily on the site, #daily (also offline). */
+const dailyAddress = () => typeof location !== 'undefined' && (DAILY_PATH.test(location.pathname) || location.hash === DAILY_HASH);
+
+function dailyProgressGet() {
+  if (dailyProgressState) return dailyProgressState;
+  let raw = null;
+  try {
+    const st = browserStorage();
+    raw = st ? JSON.parse(st.getItem(DAILY_STORAGE_KEY) || 'null') : null;
+  } catch (e) {
+    raw = null;
+  }
+  dailyProgressState = dailyProgress(raw);
+  return dailyProgressState;
+}
+
+function dailyProgressSave() {
+  try {
+    const st = browserStorage();
+    if (st) st.setItem(DAILY_STORAGE_KEY, JSON.stringify(dailyProgressState));
+  } catch (e) {
+    // storage full or blocked: the record lives on in this page
+  }
+}
+
+/** Asks the server for the day and its puzzle (on the site only). Resolves to true when it answered. */
+function dailySync() {
+  if (!onlineAvailable()) return Promise.resolve(false);
+  if (dailySyncing) return dailySyncing;
+  const sent = dailyMono();
+  dailySyncing = fetch('/api/daily', { cache: 'no-store', headers: { Accept: 'application/json' } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (!d || !dailyIsDay(d.day) || typeof d.id !== 'string' || !dailyClock.sync(d.now, sent, dailyMono())) return false;
+      dailyServer = { day: d.day, number: d.number, id: d.id };
+      renderDailyCard();
+      return true;
+    })
+    .catch(() => false)
+    .finally(() => {
+      dailySyncing = null;
+    });
+  return dailySyncing;
+}
+
+/** Today's daily puzzle: {day, number, id}, from the server's answer, else from the clock and the embedded schedule. */
+function dailyToday() {
+  const day = dailyClock.today();
+  if (dailyServer && dailyServer.day === day) return dailyServer;
+  const known = puzzlesKnown();
+  const sched = typeof DAILY_SCHEDULE_DAYS !== 'undefined' && DAILY_SCHEDULE_DAYS ? DAILY_SCHEDULE_DAYS : null;
+  const scheduled = sched && Object.prototype.hasOwnProperty.call(sched, day) ? sched[day] : null;
+  // on the site every puzzle can be loaded; the offline file has only the embedded ones
+  const usable = scheduled && (onlineAvailable() || known.some((p) => p.id === scheduled));
+  return { day, number: dailyNumber(day), id: usable ? scheduled : dailyFallbackId(day, known) };
+}
+
+/** The front page card, the Puzzles screen and #daily or /daily: opens today's puzzle as the daily puzzle. */
+async function openDaily() {
+  if (onlineAvailable() && !(dailyServer && dailyServer.day === dailyClock.today())) {
+    if (homeView) setNotice(t('pz.loading'), true);
+    await Promise.race([dailySync(), new Promise((r) => setTimeout(r, 3000))]); // never wait long for the server
+  }
+  const d = dailyToday();
+  await openPuzzles(d.id, { daily: d });
+}
+
+/** The daily puzzle is on screen and its day is `day`: the stopwatch may run (input allowed, tab visible, not finished). */
+function dailyWatchWanted() {
+  const v = puzzleView;
+  if (!v || !v.daily || !(session instanceof PuzzleSession) || session.intro !== null || puzzleOver(session)) return false;
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false;
+  return !dailyFinished(dailyProgressGet().days[v.daily.day]);
+}
+
+/** The daily puzzle is shown and the player may move: the stopwatch starts. */
+function dailyViewStart() {
+  if (!dailyWatchWanted()) return;
+  dailyRecord(dailyProgressGet(), puzzleView.daily.day);
+  dailyProgressSave();
+  dailyWatchDay = puzzleView.daily.day;
+  dailyWatch.start();
+  const el = byId('pz-dlstate');
+  if (el) el.textContent = dailyStateText(puzzleView.daily.day);
+}
+
+/** Stops the stopwatch and adds its time to the day it ran for. */
+function dailyWatchFlush() {
+  const ms = dailyWatch.stop();
+  if (dailyWatchDay && ms > 0) {
+    dailyAddTime(dailyProgressGet(), dailyWatchDay, ms);
+    dailyProgressSave();
+  }
+  dailyWatchDay = null;
+}
+
+/** A change to the record of the daily puzzle on screen: fn(progress, day). The stopwatch's time is added first. */
+function dailyChange(fn) {
+  if (!puzzleView || !puzzleView.daily) return;
+  dailyWatchFlush();
+  fn(dailyProgressGet(), puzzleView.daily.day);
+  dailyProgressSave();
+  if (dailyWatchWanted()) dailyViewStart();
+  renderDailyCard();
+}
+
+/** The tab was hidden or shown again: the stopwatch stops or goes on; the day is asked for again. */
+function dailyVisibility() {
+  if (document.visibilityState === 'hidden') dailyWatchFlush();
+  else {
+    if (dailyWatchWanted()) dailyViewStart();
+    if (homeView || (puzzleView && puzzleView.daily)) dailySync();
+  }
+}
+
+/** The state of a day's record in words: "Not started yet", "Solved on the first try in 0:42", ... */
+function dailyStateText(day) {
+  const pr = dailyProgressGet();
+  const st = dailyStatus(pr, day);
+  const r = pr.days[day];
+  if (st === 'first' || st === 'solved') return t('dl.state.' + st, { time: dailyTimeText(r.ms || 0) });
+  return t('dl.state.' + st);
+}
+
+/** Fills the front page card: number, state, countdown. Runs every second while the front page is shown. */
+function renderDailyCard() {
+  const box = byId('dailybox');
+  if (!box || !homeView) return;
+  const d = dailyToday();
+  if (dailyCardDay && dailyCardDay !== d.day && onlineAvailable()) dailySync(); // midnight UTC passed: ask again
+  dailyCardDay = d.day;
+  const st = dailyStatus(dailyProgressGet(), d.day);
+  box.classList.toggle('done', st === 'first' || st === 'solved');
+  byId('dl-num').textContent = '#' + d.number;
+  byId('dl-state').textContent = dailyStateText(d.day);
+  byId('dl-next').textContent = t('dl.next', { time: dailyCountdownText(dailyClock.msLeft()) });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -16277,6 +16739,7 @@ function puzzleToken() {
 
 /** "Puzzle opened": lets the server measure the time to the result. Nothing is shown from it. */
 function puzzleResultOpened(p) {
+  dailyViewStart();
   if (!onlineAvailable()) return;
   puzzleSocialPost(`/api/puzzles/${p.id}/open`, { token: puzzleToken() });
 }
@@ -16453,7 +16916,8 @@ function showOnlineButtons() {
 }
 
 function onHomeBox(id) {
-  if (id === 'puzzles') openPuzzles();
+  if (id === 'daily') openDaily();
+  else if (id === 'puzzles') openPuzzles();
   else openNewGame(id);
 }
 
@@ -16526,6 +16990,7 @@ function render() {
     byId('banner').hidden = true;
     byId('resultbar').hidden = true;
     byId('notice').textContent = noticeText;
+    renderDailyCard();
     renderTitle();
     return;
   }
@@ -17790,6 +18255,7 @@ function bindEvents() {
   byId('step-up').addEventListener('click', () => selection && setCount(selection.count + 1));
   byId('step-cancel').addEventListener('click', () => setCount(0));
   document.addEventListener('visibilitychange', () => {
+    dailyVisibility();
     analysisVisibility();
     if (session) syncWakeLock();
   });
@@ -17810,6 +18276,7 @@ function bindEvents() {
       goHome();
     });
   }
+  window.addEventListener('pagehide', dailyWatchFlush); // the daily puzzle's time so far is kept
   byId('home').addEventListener('click', (e) => {
     const b = e.target.closest('[data-home]');
     if (b) onHomeBox(b.dataset.home);
@@ -18115,12 +18582,17 @@ function boot(data) {
   showOnlineButtons();
   const m = GAME_PATH.exec(location.pathname);
   // opened through a link to something (a game or its replay, a puzzle, the admin page): no "Your name" window
-  const deepLink = Boolean((m && onlineAvailable()) || (isAdminPath(location.pathname) && onlineAvailable()) || PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles');
+  const deepLink = Boolean((m && onlineAvailable()) || (isAdminPath(location.pathname) && onlineAvailable()) || PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles' || dailyAddress());
+  setInterval(() => homeView && renderDailyCard(), 1000); // the countdown on the daily puzzle card
+  dailySync(); // the server's day (on the site)
   const restoring = Boolean(data && data.config && Array.isArray(data.moves));
   if (isAdminPath(location.pathname) && onlineAvailable()) {
     startAdmin(); // milestone 9: the admin page (the Worker serves /admin only when ADMIN_TOKEN is set)
   } else if (m && onlineAvailable()) {
     openGame(m[1]);
+  } else if (dailyAddress()) {
+    startGame(plainConfig());
+    openDaily(); // /daily (the link to share) or #daily
   } else if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles') {
     startGame(plainConfig());
     const pm = PUZZLE_HASH.exec(location.hash);

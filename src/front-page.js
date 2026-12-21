@@ -1,7 +1,8 @@
-// The front page: its five boxes and the rule for the "Your name" window. Pure (no DOM), tested under plain Node.
+// The front page: its boxes (the daily puzzle card first) and the rule for the "Your name" window. Pure (no DOM), tested under plain Node.
 
 /** The front page boxes, in order. online: needs the server (left out in the offline single file). */
 export const HOME_BOXES = [
+  { id: 'daily', online: false },
   { id: 'classic', online: true },
   { id: 'marathon', online: true },
   { id: 'puzzles', online: false },
