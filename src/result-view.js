@@ -6,9 +6,10 @@
 /**
  * The pause between the move that ends a game against an opponent (online, or the computer) and the result card: the
  * final position stays on screen, with the last move's animation finished and the move highlighted, so both players
- * see how the game ended. A click, tap, Enter or Esc ends the pause at once. The one place this value is set.
+ * see how the game ended. One second (it was 2.5 s until December 2026; testers found that too long). A click, tap,
+ * Enter or Esc ends the pause at once. The one place this value is set.
  */
-export const RESULT_DELAY_MS = 2500;
+export const RESULT_DELAY_MS = 1000;
 
 /** Results that a move produced (a King, the winning point in Marathon, a repetition draw); the rest have no last move. */
 export const RESULT_BY_MOVE = ['king', 'points', 'repetition'];

@@ -21,7 +21,7 @@ const PROJECTS = [
 ].filter((p) => !process.env.PROJECTS || process.env.PROJECTS.split(',').includes(p.name));
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 const ONLINE = process.env.ONLINE || '';
-const RESULT_DELAY_MS = 2500; // src/result-view.js
+const RESULT_DELAY_MS = 1000; // src/result-view.js
 
 // Short Classic games (5x5, Red first) found by a random search with the engine:
 const RED_KING = '+b1 +a1 +b2 b1-b2 +c4 +b3 b2-b3 2b3-a1 a1-b3 3b3-c4 c4-b3 +b1 b3-b1#'.split(' '); // Red's 7th move builds a red King
@@ -175,7 +175,63 @@ checks.resultBot = async ({ page, project, tag, base }) => {
   assert.match(await statusText(page), /Red wins/);
   assert.equal(await page.$$eval('#banner .resicon, #banner .pov', (x) => x.length), 0, `${tag}: local game card marked as yours`);
   assert.equal(await page.title(), 'Turrifex');
-  return 'no card for 2.5 s after a King (yours or the computer\'s), then the card; click/tap, Enter, Esc skip; resignation and local games at once';
+  return 'no card for 1 s after a King (yours or the computer\'s), then the card; click/tap, Enter, Esc skip; resignation and local games at once';
+};
+
+// 1b. Resign after the end (December 2026 fix). A finished game, "View board", stepping back: the Resign button is disabled
+// in the DOM at every position, and a click or tap on it does nothing (no "Resign?" question, the moves and the result
+// stay as they were). Against the computer and in a local game; online in resignAfterEndOnline.
+const resignState = (page) =>
+  page.evaluate(() => {
+    const b = document.getElementById('btn-resign');
+    return {
+      resign: b ? (b.disabled ? 'disabled' : 'live') : 'none',
+      asks: document.querySelectorAll('#mactions .ask, #mactions [data-resign], #mactions [data-abort], #mactions [data-tb]').length,
+      moves: document.querySelectorAll('#moves .mv').length,
+    };
+  });
+
+async function expectNoResignAfterEnd(page, project, tag, finalStatus) {
+  const press = presser(page, project);
+  await press('#bn-view');
+  const total = (await resignState(page)).moves;
+  for (let step = 0; step <= 3; step++) {
+    const at = `${tag} (${step} back)`;
+    const s = await resignState(page);
+    assert.equal(s.asks, 0, `${at}: a question of a running game is shown`);
+    assert.notEqual(s.resign, 'live', `${at}: Resign is clickable`);
+    if (s.resign === 'disabled') {
+      await press('#btn-resign');
+      const after = await resignState(page);
+      assert.deepEqual(after, s, `${at}: a ${project.touch ? 'tap' : 'click'} on the disabled Resign changed something`);
+    }
+    await press('#nav-prev');
+  }
+  for (let step = 0; step < 4; step++) {
+    await press('#nav-next');
+    assert.notEqual((await resignState(page)).resign, 'live', `${tag}: Resign clickable stepping forward`);
+  }
+  assert.equal((await resignState(page)).moves, total, `${tag}: moves changed`);
+  assert.match(await statusText(page), finalStatus, `${tag}: the result changed`);
+  assert.equal(await page.isVisible('#banner .bcard'), false, `${tag}: the result card came back`);
+}
+
+checks.resignAfterEnd = async ({ page, project, tag, base }) => {
+  await page.clock.install();
+  await computerGame(page, project, base, RED_KING);
+  await playAgainstComputer(page, project, RED_KING, RED_KING.length);
+  await page.keyboard.press('Escape'); // skip the pause before the result
+  assert.ok(await cardShown(page), `${tag}: no result card`);
+  await expectNoResignAfterEnd(page, project, `${tag}/computer`, /You won/);
+  // a local game on one screen
+  const press = presser(page, project);
+  await page.goto(`${base}/`);
+  await press('[data-home="local"]');
+  if (await page.isVisible('#btn-start')) await press('#btn-start');
+  for (const m of RED_KING) await playMove(page, project, m);
+  assert.ok(await cardShown(page), `${tag}: no result card in the local game`);
+  await expectNoResignAfterEnd(page, project, `${tag}/local`, /Red wins/);
+  return 'after the end, View board and stepping back: Resign disabled at every position, a click or tap changes nothing (computer, local)';
 };
 
 // 3. Multi-step puzzles (15130b1802, win in 2: 1c5-d3, +b1, c5-d5#). After a right move the panel's status line says
@@ -346,7 +402,7 @@ checks.analysisStart = async ({ newPage, project, tag, base }) => {
   return 'a finished game and a loaded game open at move 0 on the analysis board; the last button goes to the end';
 };
 
-const ONLINE_CHECKS = new Set(['resultOnline']);
+const ONLINE_CHECKS = new Set(['resultOnline', 'resignAfterEndOnline']);
 
 // 1 (online). Two players, a real local server, real time: after the King neither player gets the card at once, both
 // get it after the pause; a reload of the finished game shows it at once.
@@ -368,17 +424,43 @@ checks.resultOnline = async ({ newPage, project, tag }) => {
     for (const X of [A, B]) await X.waitForFunction((n) => document.querySelectorAll('#moves .mv').length >= n, i + 1);
   }
   const t0 = Date.now();
-  await A.waitForTimeout(800);
+  await A.waitForTimeout(400);
   for (const [who, X] of [['winner', A], ['loser', B]]) assert.ok(!(await cardShown(X)), `${tag}: the ${who} got the card at once`);
   await B.waitForSelector('#banner:not([hidden]) .bcard', { timeout: 6000 });
   await A.waitForSelector('#banner:not([hidden]) .bcard', { timeout: 6000 });
   const waited = Date.now() - t0;
-  assert.ok(waited >= RESULT_DELAY_MS - 900, `${tag}: the card after ${waited} ms`);
+  assert.ok(waited >= RESULT_DELAY_MS - 400, `${tag}: the card after ${waited} ms`);
   await expectPov(A, tag, 'won', 'You won');
   await expectPov(B, tag, 'lost', 'You lost');
   await A.reload();
   await A.waitForSelector('#banner:not([hidden]) .bcard', { timeout: 1500 });
   return `online: no card for both players right after the King, the card ${waited} ms later; a reload shows it at once`;
+};
+
+// 1b (online). A finished game between two players: for both, View board and stepping back never shows a live Resign,
+// Abort or take-back button, and the result stays.
+checks.resignAfterEndOnline = async ({ newPage, project, tag }) => {
+  const A = await newPage();
+  const B = await newPage();
+  const pa = presser(A, project);
+  await A.goto(`${ONLINE}/`);
+  await pa('[data-home="classic"]');
+  await A.check('input[name="color"][value="r"]', { force: true });
+  await pa('#btn-start');
+  await A.waitForURL(/\/g\/[a-z2-9]{12}$/);
+  await B.goto(A.url());
+  await A.waitForSelector('#banner', { state: 'hidden' });
+  for (let i = 0; i < RED_KING.length; i++) {
+    await playMove(i % 2 === 0 ? A : B, project, RED_KING[i]);
+    for (const X of [A, B]) await X.waitForFunction((n) => document.querySelectorAll('#moves .mv').length >= n, i + 1);
+  }
+  for (const [who, X, words] of [['winner', A, /You won/], ['loser', B, /You lost/]]) {
+    await X.keyboard.press('Escape');
+    await X.waitForSelector('#banner:not([hidden]) .bcard');
+    await expectNoResignAfterEnd(X, project, `${tag}/${who}`, words);
+    assert.equal(await X.$$eval('#mactions #btn-abort:not([disabled]), #mactions #btn-takeback:not([disabled])', (x) => x.length), 0, `${tag}/${who}: abort or take-back live`);
+  }
+  return 'online, both players: after the end, View board and stepping back show no live Resign, Abort or take-back';
 };
 
 let BASE = '';

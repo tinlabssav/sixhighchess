@@ -5,10 +5,13 @@ import { RESULT_DELAY_MS, resultByMove, resultDelayWanted, resultPerspective } f
 
 const king = { winner: 'r', reason: 'king', square: 'c3' };
 
-test('the result delay is one named constant of 2.5 s, used by the page from src/result-view.js only', () => {
-  assert.equal(RESULT_DELAY_MS, 2500);
+test('the result delay is one named constant of 1 s, used by the page from src/result-view.js only', () => {
+  assert.equal(RESULT_DELAY_MS, 1000);
   const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
-  assert.ok(!/\b2500\b/.test(ui), 'a second copy of the delay in ui.js');
+  assert.ok(!/\b2500\b/.test(ui), 'the old 2.5 s delay is still in ui.js');
+  const hold = /function resultHoldSync\(\)[\s\S]*?\n}\n/.exec(ui);
+  assert.ok(hold, 'resultHoldSync not found');
+  assert.ok(!/\b\d{3,}\b/.test(hold[0]), 'a second copy of the delay (a number in milliseconds) in resultHoldSync');
   assert.match(ui, /setTimeout\([\s\S]{0,80}RESULT_DELAY_MS\)/);
 });
 
