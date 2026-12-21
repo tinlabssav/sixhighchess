@@ -29,4 +29,8 @@ export const RETENTION = Object.freeze({
   puzzleOpenedMs: 24 * RETENTION_HOUR,
   /** Milestone 14: puzzle requests counted per puzzle token hash and per address hash, kept this long. */
   puzzleRequestCountMs: RETENTION_HOUR,
+  /** The daily puzzle: a day's solves (keyed token hash, name, first try, time) and its totals, deleted this long after that day. */
+  dailyResultMs: 400 * RETENTION_DAY,
+  /** The daily puzzle: the time a browser first opened the day's puzzle (to check the solving time), kept this long at most. */
+  dailyOpenedMs: 48 * RETENTION_HOUR,
 });

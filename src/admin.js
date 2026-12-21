@@ -135,9 +135,11 @@ function adminReportItem(r) {
   head.append(when, reason);
   const gameId = String(r.gameId || '');
   if (nameReport) {
-    // milestone 14: a name in a puzzle list or on the leaderboard (the puzzle id is 10 hex digits: shown as text)
+    // milestone 14: a name in a puzzle list or on the leaderboard (the puzzle id is 10 hex digits: shown as text); the
+    // daily puzzle's lists carry the day instead
     const where = document.createElement('code');
-    where.textContent = r.kind === 'puzzle' ? t('admin.where.puzzle', { id: String(r.puzzleId) }) : t('admin.where.leaderboard');
+    where.textContent =
+      r.kind === 'puzzle' ? t('admin.where.puzzle', { id: String(r.puzzleId) }) : r.kind === 'daily' ? t('admin.where.daily', { day: String(r.puzzleId) }) : t('admin.where.leaderboard');
     head.append(where);
   } else if (GAME_PATH.test('/g/' + gameId)) {
     const link = document.createElement('a');
@@ -227,7 +229,7 @@ async function adminAction(action, id) {
     return;
   }
   if (action === 'remove-entry') {
-    const res = await adminFetch('/api/admin/puzzle-entries/remove', r.kind === 'puzzle' ? { kind: 'puzzle', puzzleId: r.puzzleId, entry: r.entry } : { kind: 'leaderboard', entry: r.entry });
+    const res = await adminFetch('/api/admin/puzzle-entries/remove', r.kind === 'puzzle' || r.kind === 'daily' ? { kind: r.kind, puzzleId: r.puzzleId, entry: r.entry } : { kind: 'leaderboard', entry: r.entry });
     admin.busy = false;
     if (!adminCheckAnswer(res)) return;
     for (const x of admin.reports) {

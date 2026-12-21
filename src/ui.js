@@ -27,7 +27,7 @@ import { PuzzleSession } from './puzzle-session.js';
 import { RESULT_DELAY_MS, resultDelayWanted, resultPerspective } from './result-view.js';
 import { watchViewport } from './viewport.js';
 import { towerBadgeMode, towerBadgeInner, towerBadgePiece } from './tower-badge.js';
-import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard } from './puzzle-social.js';
+import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard, puzzleSocialRenderDaily } from './puzzle-social.js';
 import {
   DailyClock, DailyStopwatch, dailyProgress, dailyRecord, dailyFinished, dailyAddTime, dailySpoil, dailyShown, dailySolved, dailyStatus,
   dailyNumber, dailyFallbackId, dailyIsDay, dailyTimeText, dailyCountdownText, dailyStreak, dailyKeepBest, DAILY_STORAGE_KEY,
@@ -2697,7 +2697,7 @@ function startPuzzle(p, note = '', { intro = true, daily = null } = {}) {
   // compact result bar under the board instead, also while stepping through the moves), 'open' (reopened from the bar)
   // line: the lasting status line in the puzzle panel: null, 'ok' (right so far) or 'bad' (after a wrong move)
   // daily: {day, number, id} when this is the daily puzzle (PUZZLES.md, "Daily puzzle"), else null
-  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto', line: null, daily };
+  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto', line: null, daily, dailyStats: null, dailyNote: null };
   const animate = intro && !reducedMotion() && session.startIntro(); // before subscribe: no render yet
   if (animate) puzzleView.timer = setTimeout(puzzleIntroMove, PUZZLE_INTRO_WAIT_MS);
   else puzzleResultOpened(p);
@@ -2878,6 +2878,7 @@ function puzzleSolved() {
       dailySolved(dp, day, { firstTry: session.firstTry });
       dailyKeepBest(dp, dailyClock.today());
     });
+    dailyResultSend(session, puzzleView.daily);
   }
   if (!session.revealed) {
     pr.solved[session.puzzle.id] = true;
@@ -2919,6 +2920,7 @@ function puzzleShowSolution() {
   if (s.phase !== 'solved' && s.phase !== 'shown') {
     puzzleResultSend(s, 'gaveUp'); // the moves before the solution is shown
     dailyChange(dailyShown); // the daily puzzle stays unsolved today
+    if (puzzleView.daily) dailyStatsLoad(puzzleView.daily.day);
   }
   recordPuzzleHints(puzzleProgressGet(), s.puzzle.id, PUZZLE_HINT_STEPS.solution);
   puzzleProgressSave();
@@ -3038,8 +3040,10 @@ function renderPuzzlePanel() {
     .join('');
   if (!puzzleView.review) {
     bottom.className = `pside pzhands side-${p.side}`;
-    bottom.innerHTML = you + hands + '<div class="pzstats" id="pzstats" aria-live="polite"></div>';
-    renderPuzzleStats();
+    // the daily puzzle: the day's solvers and fastest times instead of the puzzle's own list
+    bottom.innerHTML = you + hands + (daily ? '<div class="pzstats dlstats" id="dlstats" aria-live="polite"></div>' : '<div class="pzstats" id="pzstats" aria-live="polite"></div>');
+    if (daily) renderDailyStats();
+    else renderPuzzleStats();
     return;
   }
   const bad = Boolean(pr.bad[p.id]);
@@ -3318,6 +3322,7 @@ function dailyViewStart() {
   dailyProgressSave();
   dailyWatchDay = puzzleView.daily.day;
   dailyWatch.start();
+  dailyResultOpened(puzzleView.daily.day);
   const el = byId('pz-dlstate');
   if (el) el.textContent = dailyStateText(puzzleView.daily.day);
 }
@@ -3359,6 +3364,85 @@ function dailyStateText(day) {
   if (st === 'first' || st === 'solved') return t('dl.state.' + st, { time: dailyTimeText(r.ms || 0) });
   return t('dl.state.' + st);
 }
+
+const dailyOpenedSent = new Set(); // days whose "opened" this page has sent
+
+/** "Opened" for the day's puzzle (on the site): the server keeps the first time, to check the solving time. */
+function dailyResultOpened(day) {
+  if (!onlineAvailable() || dailyOpenedSent.has(day) || dailyFinished(dailyProgressGet().days[day])) return;
+  dailyOpenedSent.add(day);
+  puzzleSocialPost('/api/daily/open', { token: puzzleToken(), day });
+}
+
+/**
+ * Sends the day's solve (on the site; once: the server keeps one per browser and day) with the moves, the first-try
+ * judgement and the time of the day's record; the answer's stats are shown. A solve the server already has, or
+ * refuses, only loads the stats.
+ */
+async function dailyResultSend(s, daily) {
+  if (!onlineAvailable()) return;
+  const pr = dailyProgressGet();
+  const r = pr.days[daily.day];
+  if (!r || !r.solved || r.sent) return dailyStatsLoad(daily.day);
+  const body = { token: puzzleToken(), day: daily.day, moves: s.play.played.slice(), firstTry: r.firstTry, ms: r.ms || 0, name: myName(), show: settings.puzzleNames };
+  const res = await puzzleSocialPost('/api/daily/result', body);
+  if (res.status === 200 || (res.data && res.data.error === 'ALREADY_SUBMITTED')) {
+    r.sent = true;
+    dailyProgressSave();
+  }
+  if (res.status === 200 && res.data && res.data.stats) dailyStatsShow(daily.day, res.data.stats);
+  else {
+    if (res.data && res.data.error === 'TOO_FAST' && puzzleView && puzzleView.daily) puzzleView.dailyNote = 'dls.notCounted';
+    dailyStatsLoad(daily.day);
+  }
+}
+
+/** Loads the day's numbers and fastest list (on the site, once the daily puzzle is finished on the board). */
+async function dailyStatsLoad(day) {
+  if (!onlineAvailable()) return;
+  const req = { day };
+  const pr = puzzleProgressGet();
+  if (pr.token) req.token = pr.token;
+  const res = await puzzleSocialPost('/api/daily/stats', req);
+  if (res.status === 200 && res.data && res.data.stats) dailyStatsShow(day, res.data.stats);
+}
+
+function dailyStatsShow(day, stats) {
+  if (!puzzleView || !puzzleView.daily || puzzleView.daily.day !== day) return;
+  puzzleView.dailyStats = stats;
+  renderDailyStats();
+}
+
+/** Fills the daily box under the board, only once the daily puzzle is finished on the board (no spoilers). */
+function renderDailyStats() {
+  const el = byId('dlstats');
+  if (!el || !puzzleView || !puzzleView.daily) return;
+  const s = session;
+  const finished = s instanceof PuzzleSession && (s.solved || s.phase === 'shown');
+  const day = puzzleView.daily.day;
+  puzzleSocialRenderDaily(el, finished ? puzzleView.dailyStats || null : null, {
+    report: (entry) => dailyReportName(day, entry),
+    reported: (entry) => puzzleReportedEntries.has(`daily:${day}:${entry}`),
+    timeText: dailyTimeText,
+  });
+  if (finished && puzzleView.dailyNote) {
+    const note = document.createElement('p');
+    note.className = 'small muted';
+    note.textContent = t(puzzleView.dailyNote);
+    el.appendChild(note);
+  }
+}
+
+/** Reports a name in a day's list. Resolves to true when it is (or already was) sent. */
+async function dailyReportName(day, entry) {
+  const res = await puzzleSocialPost('/api/daily/report', { token: puzzleToken(), day, entry });
+  const ok = res.status === 200 || (res.data && res.data.error === 'ALREADY_REPORTED');
+  if (ok) puzzleReportedEntries.add(`daily:${day}:${entry}`);
+  return ok;
+}
+
+/** The days this browser may have a daily result for on the server. */
+const dailyDaysOfProgress = () => Object.keys(dailyProgressGet().days);
 
 /** Fills the front page card: number, state, countdown. Runs every second while the front page is shown. */
 function renderDailyCard() {
@@ -3490,6 +3574,7 @@ function setPuzzleNames(on) {
   const pr = puzzleProgressGet();
   if (!onlineAvailable() || !pr.token) return;
   puzzleSocialPost('/api/puzzles/visibility', { token: pr.token, ids: puzzleIdsOfProgress(), show: on, name: settings.name || null });
+  puzzleSocialPost('/api/daily/visibility', { token: pr.token, days: dailyDaysOfProgress(), show: on, name: settings.name || null });
 }
 
 /**
@@ -3506,13 +3591,16 @@ async function deletePuzzleResults() {
   }
   msg.textContent = '';
   const res = await puzzleSocialPost('/api/puzzles/delete', { token: pr.token, ids: puzzleIdsOfProgress() });
-  if (res.status !== 200) {
+  const daily = await puzzleSocialPost('/api/daily/delete', { token: pr.token, days: dailyDaysOfProgress() });
+  if (res.status !== 200 || daily.status !== 200) {
     msg.textContent = t('set.deleteFailed');
     return;
   }
   pr.token = null;
   pr.sent = {};
   puzzleProgressSave();
+  for (const r of Object.values(dailyProgressGet().days)) r.sent = false;
+  dailyProgressSave();
   if (puzzleView) puzzleView.stats = null;
   msg.textContent = t('set.deleted');
   if (session) render();

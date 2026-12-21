@@ -647,6 +647,13 @@ export const STRINGS = {
     'dl.sub.after': 'Solved after the solution was shown: today counts as not solved.',
     'dl.sub.shown': 'Today’s puzzle counts as not solved. A new one comes at midnight UTC.',
     'dl.streak': { one: 'Streak: {n} day', other: 'Streak: {n} days' },
+    'dls.solvers': { one: '{n} player solved this daily puzzle', other: '{n} players solved this daily puzzle' },
+    'dls.firstTry': { one: '{n} on the first try', other: '{n} on the first try' },
+    'dls.fastest': 'Fastest on the first try:',
+    'dls.rank': 'Your place among the first-try solvers: {rank}',
+    'dls.you': 'you',
+    'dls.notCounted': 'This solve was not counted on the server: it came faster than a person can play the moves.',
+    'admin.where.daily': 'Daily puzzle {day}',
   },
 
   hu: {
@@ -1275,6 +1282,13 @@ export const STRINGS = {
     'dl.sub.after': 'A megoldás megnézése után oldottad meg: a mai nap nem számít megoldottnak.',
     'dl.sub.shown': 'A mai feladvány megoldatlannak számít. Az új éjfélkor (UTC) érkezik.',
     'dl.streak': { other: 'Sorozat: {n} nap' },
+    'dls.solvers': { other: '{n} játékos oldotta meg ezt a napi feladványt' },
+    'dls.firstTry': { other: '{n} elsőre' },
+    'dls.fastest': 'A leggyorsabbak elsőre:',
+    'dls.rank': 'A helyed az elsőre megoldók között: {rank}',
+    'dls.you': 'te',
+    'dls.notCounted': 'Ez a megoldás nem számít a szerveren: gyorsabban érkezett, mint ahogy ember megléphetné a lépéseket.',
+    'admin.where.daily': 'Napi feladvány: {day}',
   },
 
   de: {
@@ -1903,6 +1917,13 @@ export const STRINGS = {
     'dl.sub.after': 'Gelöst, nachdem die Lösung angezeigt wurde: heute zählt als nicht gelöst.',
     'dl.sub.shown': 'Das heutige Rätsel zählt als nicht gelöst. Um Mitternacht (UTC) kommt ein neues.',
     'dl.streak': { one: 'Serie: {n} Tag', other: 'Serie: {n} Tage' },
+    'dls.solvers': { one: '{n} Spieler hat dieses Tagesrätsel gelöst', other: '{n} Spieler haben dieses Tagesrätsel gelöst' },
+    'dls.firstTry': { one: '{n} beim ersten Versuch', other: '{n} beim ersten Versuch' },
+    'dls.fastest': 'Die Schnellsten beim ersten Versuch:',
+    'dls.rank': 'Dein Platz unter denen, die es beim ersten Versuch gelöst haben: {rank}',
+    'dls.you': 'du',
+    'dls.notCounted': 'Diese Lösung zählt auf dem Server nicht: Sie kam schneller, als ein Mensch die Züge spielen kann.',
+    'admin.where.daily': 'Tagesrätsel {day}',
   },
 
   fr: {
@@ -2531,6 +2552,13 @@ export const STRINGS = {
     'dl.sub.after': 'Résolu après avoir affiché la solution : aujourd’hui compte comme non résolu.',
     'dl.sub.shown': 'Le problème du jour compte comme non résolu. Un nouveau arrive à minuit (UTC).',
     'dl.streak': { one: 'Série : {n} jour', other: 'Série : {n} jours' },
+    'dls.solvers': { one: '{n} joueur a résolu ce problème du jour', other: '{n} joueurs ont résolu ce problème du jour' },
+    'dls.firstTry': { one: '{n} du premier coup', other: '{n} du premier coup' },
+    'dls.fastest': 'Les plus rapides du premier coup :',
+    'dls.rank': 'Votre place parmi ceux qui l’ont résolu du premier coup : {rank}',
+    'dls.you': 'vous',
+    'dls.notCounted': 'Cette solution n’est pas comptée sur le serveur : elle est arrivée plus vite qu’une personne ne peut jouer les coups.',
+    'admin.where.daily': 'Problème du jour {day}',
   },
 
   ru: {
@@ -3159,6 +3187,13 @@ export const STRINGS = {
     'dl.sub.after': 'Решена после показа решения: сегодняшний день не засчитан.',
     'dl.sub.shown': 'Сегодняшняя задача считается нерешённой. Новая появится в полночь (UTC).',
     'dl.streak': { one: 'Серия: {n} день', few: 'Серия: {n} дня', many: 'Серия: {n} дней', other: 'Серия: {n} дня' },
+    'dls.solvers': { one: '{n} игрок решил эту задачу дня', few: '{n} игрока решили эту задачу дня', many: '{n} игроков решили эту задачу дня', other: '{n} игрока решили эту задачу дня' },
+    'dls.firstTry': { one: '{n} с первой попытки', few: '{n} с первой попытки', many: '{n} с первой попытки', other: '{n} с первой попытки' },
+    'dls.fastest': 'Быстрее всех с первой попытки:',
+    'dls.rank': 'Ваше место среди решивших с первой попытки: {rank}',
+    'dls.you': 'вы',
+    'dls.notCounted': 'Это решение не засчитано на сервере: оно пришло быстрее, чем человек может сделать ходы.',
+    'admin.where.daily': 'Задача дня {day}',
   },
 
   es: {
@@ -3787,6 +3822,13 @@ export const STRINGS = {
     'dl.sub.after': 'Resuelto después de mostrar la solución: hoy cuenta como no resuelto.',
     'dl.sub.shown': 'El problema de hoy cuenta como no resuelto. Uno nuevo llega a medianoche (UTC).',
     'dl.streak': { one: 'Racha: {n} día', other: 'Racha: {n} días' },
+    'dls.solvers': { one: '{n} jugador resolvió este problema del día', other: '{n} jugadores resolvieron este problema del día' },
+    'dls.firstTry': { one: '{n} al primer intento', other: '{n} al primer intento' },
+    'dls.fastest': 'Los más rápidos al primer intento:',
+    'dls.rank': 'Tu puesto entre quienes lo resolvieron al primer intento: {rank}',
+    'dls.you': 'tú',
+    'dls.notCounted': 'Esta solución no cuenta en el servidor: llegó más rápido de lo que una persona puede jugar las jugadas.',
+    'admin.where.daily': 'Problema del día {day}',
   },
 };
 
