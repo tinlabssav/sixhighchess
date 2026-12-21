@@ -437,7 +437,9 @@ Details, rules and the mining log: PUZZLES.md.
 ## Puzzle results and the leaderboard (milestone 14)
 After a puzzle is finished on the site (solved, or Show solution) the page shows who else solved it; a leaderboard
 counts points. Details of the requests: PROTOCOL.md, "Puzzle results and the leaderboard". Not in the offline file.
-- `src/puzzle-results.js` (shared, pure): outcomes, `LEADERBOARD_POINTS` (Easy 1, Medium 2, Hard 3), the limits
+- `src/puzzle-results.js` (shared, pure): outcomes, `LEADERBOARD_POINTS` (the one points table: Beginner 0, Easy 1, Medium 2, Hard 3),
+  `puzzleResultCounts` / `puzzleResultServerSet` (a Beginner puzzle never counts: the page sends nothing for it and the
+  Worker's puzzle set leaves it out, so a hand-sent result is refused as `NO_SUCH_PUZZLE`; `PuzzleHost` refuses it too), the limits
   (`PUZZLE_RESULT_LIMITS`: 200 records per puzzle, 10 names, top 50, request counts), `leaderboardWeekStart` (Monday
   00:00 UTC), `leaderboardPoints` (only a solve with at most the first hint), `puzzleResultCompare` (best result first)
   and the request checks.
@@ -617,11 +619,15 @@ strikes, end), the browser record `turrifex.rush.v1` (`rushRecord`, `rushKeepBes
 (ui.js, "Puzzle Rush") puts each puzzle in a normal `PuzzleSession` (the shared solver checks moves) and draws the top
 bar (`#rushbar`) and the countdown cover (`#rushcover`); `rushView` is set while it is on screen (screen kind `rush`,
 address `#rush`). Nothing is sent to the server; a later stage can hand out the seed and replay the answers.
-Warm-ups (PUZZLES.md "Warm-up puzzles"): `src/warmup.js` (pure) has the "obvious King in one" rule, the judge
-(`warmupIsWin`), the mirror key and the patterns, and `WARMUP_COUNT`; `scripts/warmup-mine.mjs` builds
-`puzzles/warmup.json` from stored self-play games; build.mjs embeds it as `WARMUP_PUZZLES`. `RushRun` takes them as
-`warmup` (`rushWarmupPool`), hands out the first `WARMUP_COUNT` from their own seeded order and leaves them out of the
-ramp. In a warm-up, ui.js `rushWarmupNow()` makes a click on any disk take the whole tower.
+Beginner band and warm-ups (PUZZLES.md "Beginner puzzles"): `src/warmup.js` (pure) has the "obvious King in one" rule,
+the judge (`warmupIsWin`), the order (`warmupObviousKey`, `warmupRank`), the mirror key and the patterns, `WARMUP_COUNT`
+and `WARMUP_COUNTS_IN_RUSH_SCORE`; `scripts/warmup-mine.mjs` builds `puzzles/beginner.json` (band "beginner", `rank`,
+`anyWin`); build.mjs embeds it whole as `BEGINNER_PUZZLES`, and the page adds it to the known puzzles (no band file).
+src/puzzles.js: `PUZZLE_MENU_BANDS` (Beginner first), `puzzleAnyWin` (PuzzlePlay then accepts any King-making move),
+`PUZZLE_BEGINNER_GRADUATE` and `puzzleStartBand` (the first-visit default). `RushRun` takes the band as `warmup`
+(`rushWarmupPool`), hands out the first `WARMUP_COUNT` from their own seeded order, leaves them out of the ramp, scores
+them by `rules.warmupsScore`, and its result lists every puzzle for the end screen's boxes (links to `#puzzle/<id>`).
+On a puzzle with `anyWin`, ui.js `puzzleWholeTowerNow()` makes a click on any disk take the whole tower.
 
 ## Daily puzzle (milestone 18)
 One puzzle per UTC day for everybody (PUZZLES.md "Daily puzzle"; requests in PROTOCOL.md "Daily puzzle").

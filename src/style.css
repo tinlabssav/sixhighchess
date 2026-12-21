@@ -1151,7 +1151,18 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 @media (max-width: 699.98px) {
   /* Puzzle Rush: the status line keeps the height of two lines, so the board does not move between puzzles */
   .app.rush #status { min-height: 66px; align-items: center; flex-wrap: nowrap; } /* the longest goals take three lines (320 px, Hungarian, Spanish) */
+  /* the Puzzles screen too: the Beginner goal is shown at once and other goals appear after a Hint, so switching bands
+     or taking a hint does not move the board */
+  .app.puzzle #status { min-height: 66px; align-items: center; flex-wrap: nowrap; }
 }
 .pzrushrow { margin-top: 2px; }
 .rushhomebest { color: var(--good); font-weight: 600; }
 .rushhomebest:empty { display: none; }
+/* Puzzle Rush end screen: one box per puzzle of the run, each a link to its puzzle page (44 px targets) */
+.rushcard .rushboxes { margin: 0 0 12px; }
+.rushcard .rushboxes p { margin: 0 0 6px; }
+.rushcard .rbgrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-height: 148px; overflow-y: auto; padding: 2px; }
+.rushcard .rushbox { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 44px; height: 44px; box-sizing: border-box; border-radius: 8px; border: 2px solid; text-decoration: none; font: 600 14px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.rushcard .rushbox.ok { color: var(--good); border-color: var(--good); }
+.rushcard .rushbox.bad { color: var(--bad); border-color: var(--bad); }
+.rushcard .rushbox:focus-visible { outline: 3px solid var(--mk-hint); outline-offset: 1px; }

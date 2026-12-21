@@ -1,6 +1,7 @@
-// Warm-up puzzles for Puzzle Rush (src/warmup.js, puzzles/warmup.json): every position is a King in one that passes
-// the "obvious" rule, the judge accepts every King-making move and nothing else, the pool has no mirror duplicates and
-// keeps its variety, and the file stays out of the normal puzzle set. PUZZLES.md, "Warm-up puzzles".
+// Beginner puzzles (src/warmup.js, puzzles/beginner.json; also the Puzzle Rush warm-ups): every position is a King in
+// one that passes the "obvious" rule, the judge accepts every King-making move and nothing else, the band has no mirror
+// duplicates and keeps its variety, it is ordered most obvious first, and it stays out of puzzles/classic.json and the
+// daily schedule. PUZZLES.md, "Beginner puzzles".
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,13 +9,13 @@ import { legalMoves, applyMove, formatMove, KING_HEIGHT, squareIndex } from '../
 import { puzzleState, puzzleId, puzzleConfig, puzzleMoves, PuzzlePlay } from '../src/puzzles.js';
 import { PuzzleSession } from '../src/puzzle-session.js';
 import {
-  WARMUP_RULES, WARMUP_COUNT, WARMUP_FILE_VERSION, warmupIsWin, warmupWinningMoves, warmupTraps, warmupObvious,
-  warmupMirrorKey, warmupPattern,
+  WARMUP_RULES, WARMUP_COUNT, WARMUP_FILE_VERSION, WARMUP_BAND, warmupIsWin, warmupWinningMoves, warmupTraps, warmupObvious,
+  warmupMirrorKey, warmupPattern, warmupObviousKey, warmupRank,
 } from '../src/warmup.js';
 import { rushWarmupPool } from '../src/rush.js';
 
 const read = (f) => JSON.parse(fs.readFileSync(new URL(`../puzzles/${f}`, import.meta.url), 'utf8'));
-const file = read('warmup.json');
+const file = read('beginner.json');
 const classic = read('classic.json');
 const daily = read('daily.json');
 const blocklist = read('blocklist.json');
@@ -25,15 +26,18 @@ test('the rule and the count: at most 10 towers, one step; 3 warm-ups a run', ()
   assert.deepEqual({ ...WARMUP_RULES }, { maxTowers: 10, maxDistance: 1 });
   assert.equal(WARMUP_COUNT, 3);
   assert.equal(file.v, WARMUP_FILE_VERSION);
-  assert.equal(file.kind, 'warmup');
+  assert.equal(file.kind, 'beginner');
+  assert.equal(WARMUP_BAND, 'beginner');
   assert.deepEqual(file.rule, { ...WARMUP_RULES });
 });
 
-test('the pool: at least 150 positions, every one flagged, Classic, a King in one', () => {
+test('the band: at least 150 positions, every one flagged anyWin, band beginner, Classic, a King in one', () => {
   assert.ok(pool.length >= 150, `${pool.length}`);
   assert.equal(file.count, pool.length);
   for (const p of pool) {
-    assert.equal(p.warmup, true);
+    assert.equal(p.anyWin, true, p.id);
+    assert.equal(p.band, 'beginner', p.id);
+    assert.equal(p.warmup, undefined, p.id);
     assert.equal(p.type, 'win');
     assert.equal(p.n, 1);
     assert.equal(p.line.length, 1);
@@ -118,12 +122,30 @@ test('no mirror duplicates, one position per source game, both colours, no patte
   assert.equal(warmupMirrorKey(mirrored), warmupMirrorKey(s));
 });
 
-test('the warm-ups stay out of the normal puzzles: not in the set, the bands, the daily schedule or the blocklist', () => {
+test('the Beginner band stays out of the proved set: not in classic.json, the daily schedule or the blocklist', () => {
   const ids = new Set(pool.map((p) => p.id));
   assert.equal(ids.size, pool.length);
   for (const p of classic.puzzles) assert.ok(!ids.has(p.id), `in classic.json: ${p.id}`);
-  for (const p of classic.puzzles) assert.notEqual(p.warmup, true);
+  for (const p of classic.puzzles) assert.notEqual(p.band, 'beginner');
+  for (const p of classic.puzzles) assert.notEqual(p.anyWin, true, 'the proved set never accepts any winning move');
   for (const id of Object.values(daily.days)) assert.ok(!ids.has(id), `in the daily schedule: ${id}`);
   for (const id of blocklist.ids) assert.ok(!ids.has(id), `in the blocklist: ${id}`);
-  for (const p of pool) assert.equal(p.band, undefined, 'no difficulty band');
+  // the existing N = 1 puzzles stay Easy (17, all of the first set)
+  const oneMovers = classic.puzzles.filter((p) => p.type === 'win' && p.n === 1);
+  assert.equal(oneMovers.length, 17);
+  for (const p of oneMovers) assert.equal(p.band, 'easy', p.id);
+});
+
+test('order: ranks 0..n-1, most obvious first (fewer towers, then more Kings to choose from, straight before diagonal)', () => {
+  const byRank = pool.slice().sort((a, b) => a.rank - b.rank);
+  assert.deepEqual(byRank.map((p) => p.rank), byRank.map((_, i) => i));
+  for (let i = 1; i < byRank.length; i++) {
+    const a = warmupObviousKey(states.get(byRank[i - 1].id), byRank[i - 1].line[0]);
+    const b = warmupObviousKey(states.get(byRank[i].id), byRank[i].line[0]);
+    const cmp = a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || (byRank[i - 1].id < byRank[i].id ? -1 : 1);
+    assert.ok(cmp < 0, `rank ${i}: ${byRank[i].id}`);
+  }
+  // warmupRank gives the stored order back
+  const again = warmupRank(pool.map((p) => ({ ...p, rank: -1 })), (p) => states.get(p.id));
+  assert.deepEqual(again.map((p) => p.id), byRank.map((p) => p.id));
 });
