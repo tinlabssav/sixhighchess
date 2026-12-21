@@ -3693,7 +3693,7 @@ async function openRush() {
   }
   leaveOnline(); // also ends a rush still on screen
   closeOverlays();
-  const run = new RushRun({ pool, seed: rushSeed() });
+  const run = new RushRun({ pool, warmup: rushWarmupEmbedded(), seed: rushSeed() });
   run.start(rushNow());
   rushView = { run, timer: 0, tick: 0, line: null, result: null, best: null };
   rushView.tick = setInterval(rushTick, RUSH_TICK_MS);
@@ -3703,6 +3703,11 @@ async function openRush() {
   if (run.phase === 'over') return rushFinish();
   rushShow(run.upcoming); // drawn under the countdown's cover; no move until the clock starts
   navGo();
+}
+
+/** The warm-up puzzles embedded in the page (build.mjs, puzzles/warmup.json): the first of every run. */
+function rushWarmupEmbedded() {
+  return typeof WARMUP_PUZZLES !== 'undefined' && WARMUP_PUZZLES && Array.isArray(WARMUP_PUZZLES.puzzles) ? WARMUP_PUZZLES.puzzles : [];
 }
 
 /** Ends Puzzle Rush (another screen was opened). */
@@ -3847,7 +3852,7 @@ function renderRushPanel() {
   top.innerHTML =
     `<div class="nameline"><span class="disc"></span><b>${counting ? t('rush.ready') : puzzleTaskText(p)}</b></div>` + you +
     `<p class="pzprog muted small"><span>${t('rush.title')}</span>` +
-    (counting || v.result ? '' : `<span>${t('rush.puzzle', { n: number, band: t('pz.band.' + p.band) })}</span>`) + `</p>`;
+    (counting || v.result ? '' : `<span>${t('rush.puzzle', { n: number, band: t('pz.band.' + (p.warmup ? 'easy' : p.band)) })}</span>`) + `</p>`;
   const hands = counting
     ? ''
     : [p.side, otherColor(p.side)]

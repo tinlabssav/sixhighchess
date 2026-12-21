@@ -18,6 +18,9 @@ import { legalMoves, applyMove, squareIndex, formatMove, KING_HEIGHT } from './e
  */
 export const WARMUP_RULES = Object.freeze({ maxTowers: 10, maxDistance: 1 });
 
+/** How many warm-ups start every Puzzle Rush run (src/rush.js RUSH_RULES.warmups). Change it here only (e.g. to 2). */
+export const WARMUP_COUNT = 3;
+
 /** The file format version of puzzles/warmup.json. */
 export const WARMUP_FILE_VERSION = 1;
 
