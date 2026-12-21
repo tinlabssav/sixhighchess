@@ -102,3 +102,24 @@ test('first visit: no progress starts in Beginner; Easy after PUZZLE_BEGINNER_GR
   // the same storage key as before (no version bump: the new field is optional)
   assert.equal(fs.readFileSync(new URL('../src/puzzles.js', import.meta.url), 'utf8').includes("PUZZLE_STORAGE_KEY = 'turrifex.puzzles.v1'"), true);
 });
+
+test('npm run puzzles:verify checks every Beginner puzzle: all pass; a missing flag, a wrong move or bad moves fail', async () => {
+  const { verifyBeginnerFile, verifyBeginnerPuzzle } = await import('../scripts/puzzles-verify.mjs');
+  const file = read('beginner.json');
+  const classicIds = new Set(CLASSIC.map((p) => p.id));
+  const blocked = new Set(read('blocklist.json').ids);
+  const r = verifyBeginnerFile(file, blocked, classicIds);
+  assert.equal(r.checked, BEGINNER.length);
+  assert.deepEqual(r.failed, []);
+  const p = BEGINNER[0];
+  const s = puzzleState(p);
+  const notKing = legalMoves(s).map((m) => formatMove(s, m)).find((n) => !warmupWinningMoves(s).some((w) => formatMove(s, w) === n));
+  assert.match(verifyBeginnerPuzzle({ ...p, anyWin: undefined }), /anyWin/);
+  assert.match(verifyBeginnerPuzzle({ ...p, band: 'easy' }), /band/);
+  assert.match(verifyBeginnerPuzzle({ ...p, line: [notKing] }), /does not build the King/);
+  assert.match(verifyBeginnerPuzzle({ ...p, moves: 'a9-z1 ' + p.moves }), /do not replay|id/);
+  assert.match(verifyBeginnerPuzzle(p, new Set(), new Set([p.id])), /classic/);
+  assert.match(verifyBeginnerPuzzle(p, new Set([p.id])), /blocklist/);
+  const twice = verifyBeginnerFile({ ...file, count: file.count + 1, puzzles: file.puzzles.concat([file.puzzles[0]]) });
+  assert.ok(twice.failed.some((f) => /id twice/.test(f.why)));
+});
