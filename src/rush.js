@@ -1,4 +1,4 @@
-import { WARMUP_COUNT, WARMUP_COUNTS_IN_RUSH_SCORE, WARMUP_BAND } from './warmup.js';
+import { WARMUP_COUNT } from './warmup.js';
 
 /**
  * Puzzle Rush (PUZZLES.md, "Puzzle Rush"): solve as many quick puzzles as possible in a fixed time, with a few strikes.
@@ -66,10 +66,8 @@ export const RUSH_RULES = Object.freeze({
   /** The ramp: the first `mediumFrom` puzzles answered correctly are Easy, then Medium, and Hard from the `hardFrom`-th correct answer on. */
   mediumFrom: 5,
   hardFrom: 14,
-  /** Warm-ups (PUZZLES.md, "Beginner puzzles"): the first WARMUP_COUNT puzzles of a run come from the Beginner band. */
+  /** Warm-ups (PUZZLES.md, "Warm-up puzzles"): the first WARMUP_COUNT puzzles of a run come from the warm-up pool. */
   warmups: WARMUP_COUNT,
-  /** Whether a solved warm-up scores (src/warmup.js WARMUP_COUNTS_IN_RUSH_SCORE): the score and the accuracy follow it. */
-  warmupsScore: WARMUP_COUNTS_IN_RUSH_SCORE,
 });
 
 /**
@@ -124,14 +122,14 @@ export function rushOrder(pool, seed) {
 }
 
 /**
- * The warm-up pool of a run: the Beginner band (puzzles/beginner.json: band "beginner", `anyWin`, King in one), ordered
- * by id and without duplicates, so the page and a server get the same pool from the same file.
+ * The warm-up pool of a run (puzzles/warmup.json): the puzzles flagged `warmup`, King in one, ordered by id and without
+ * duplicates, so the page and a server get the same pool from the same file.
  */
 export function rushWarmupPool(puzzles) {
   const seen = new Set();
   const out = [];
   for (const p of puzzles || []) {
-    if (!p || p.band !== WARMUP_BAND || p.anyWin !== true || p.type !== 'win' || p.n !== 1 || typeof p.id !== 'string' || !Array.isArray(p.line) || seen.has(p.id)) continue;
+    if (!p || p.warmup !== true || p.type !== 'win' || p.n !== 1 || typeof p.id !== 'string' || !Array.isArray(p.line) || seen.has(p.id)) continue;
     seen.add(p.id);
     out.push(p);
   }
@@ -154,8 +152,7 @@ export class RushRun {
     this.seed = seed >>> 0;
     this.order = rushOrder({ ...pool, warmup: rushWarmupPool(warmup) }, this.seed);
     this.taken = { easy: 0, medium: 0, hard: 0, warmup: 0 }; // how many of each band's order have been handed out
-    this.warmupRight = 0; // warm-ups answered correctly: never in the ramp; in the score only if rules.warmupsScore
-    this.rampRight = 0; // the other puzzles answered correctly: they move the ramp
+    this.warmupRight = 0; // warm-ups answered correctly: they count in the score, not in the ramp
     this.phase = 'idle';
     this.startedAt = null; // when the countdown started
     this.score = 0;
@@ -228,12 +225,10 @@ export class RushRun {
     this.tick(now);
     if (this.phase !== 'play' || !this.puzzle) return { ok: false, over: this.phase === 'over' };
     const ms = this.elapsed(now);
-    const warm = this.puzzle.band === 'warmup';
     this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms });
-    if (!right) this.strikes++; // a wrong warm-up is a strike too
-    else if (warm) this.warmupRight++;
-    else this.rampRight++;
-    this.score = this.rampRight + (this.rules.warmupsScore === false ? 0 : this.warmupRight);
+    if (right) this.score++;
+    else this.strikes++;
+    if (right && this.puzzle.band === 'warmup') this.warmupRight++;
     this.puzzle = null;
     if (this.strikes >= this.rules.strikes) {
       this._end('strikes', ms);
@@ -250,15 +245,9 @@ export class RushRun {
     return this.current();
   }
 
-  /** The answers that count in the score and the accuracy (without the warm-ups when rules.warmupsScore is false). */
-  get scored() {
-    return this.rules.warmupsScore === false ? this.answers.filter((a) => a.band !== 'warmup') : this.answers;
-  }
-
-  /** Correct answers out of the answers that count, 0..1 (1 before the first one). */
+  /** Correct answers out of all answers, 0..1 (1 before the first answer). */
   get accuracy() {
-    const n = this.scored.length;
-    return n ? this.score / n : 1;
+    return this.answers.length ? this.score / this.answers.length : 1;
   }
 
   /** The result of an ended run, for the end screen, the personal best and the share text. */
@@ -266,10 +255,8 @@ export class RushRun {
     return {
       score: this.score,
       strikes: this.strikes,
-      answered: this.scored.length,
+      answered: this.answers.length,
       accuracy: this.accuracy,
-      // every puzzle of the run in order, warm-ups included (the end screen's boxes link to each one's puzzle page)
-      puzzles: this.answers.map((a) => ({ id: a.id, band: a.band, right: a.right })),
       reason: this.endReason,
       ms: this.endedAt === null ? 0 : this.endedAt,
     };
@@ -284,7 +271,7 @@ export class RushRun {
       this.shownAt = Math.max(0, Math.min(this.rules.durationMs, now - this.clockStart));
       return;
     }
-    const want = rushBandFor(this.rampRight, this.rules);
+    const want = rushBandFor(this.score - this.warmupRight, this.rules);
     for (const band of RUSH_FALLBACK[want]) {
       const list = this.order[band];
       if (this.taken[band] < list.length) {

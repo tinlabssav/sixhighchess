@@ -1,6 +1,5 @@
 import { newGame, applyMove, parseMove, formatMove, legalMoves, squareIndex, squareName } from './engine.js';
 import { Solver, SolverError, solverKingSign, solverNotation } from './solver.js';
-import { warmupIsWin, WARMUP_BAND } from './warmup.js';
 
 /**
  * Puzzles (Classic): the shared, pure part. Used by the miner, the build and verify scripts and the Puzzles screen.
@@ -17,20 +16,7 @@ import { warmupIsWin, WARMUP_BAND } from './warmup.js';
 
 /** Version of the puzzle file format (puzzles/classic.json "v"). */
 export const PUZZLE_FILE_VERSION = 1;
-/** The bands of the mined, proved set (puzzles/classic.json). */
 export const PUZZLE_BANDS = Object.freeze(['easy', 'medium', 'hard']);
-/** The band of the Beginner puzzles (puzzles/beginner.json, src/warmup.js): King in one, any King counts, no points. */
-export const PUZZLE_BEGINNER = WARMUP_BAND;
-/** The bands of the Puzzles screen's menu, in their order: Beginner first, then the proved set's. */
-export const PUZZLE_MENU_BANDS = Object.freeze([PUZZLE_BEGINNER, ...PUZZLE_BANDS]);
-
-/**
- * Does puzzle p accept any winning move? (The flag `anyWin` in the data, PUZZLES.md "Stored form": the Beginner band.)
- * Then every move that builds the player's King at once is right, and the stored line is only one example.
- */
-export function puzzleAnyWin(p) {
-  return Boolean(p && p.anyWin === true && p.type === 'win' && p.n === 1);
-}
 /**
  * The page's progress in the browser (localStorage, one key; PUZZLES.md, Privacy Policy): {solved: {id: true},
  * attempts: {id: wrong moves}, hints: {id: hint steps}, band, bad: {id: true} (review mode marks)}. Nothing is sent
@@ -248,8 +234,6 @@ export class PuzzlePlay {
     let why = 'wrong';
     if (p.type === 'defend') {
       ok = notation === p.line[0];
-    } else if (puzzleAnyWin(p)) {
-      ok = warmupIsWin(this.state, mv); // any King-making move (no search needed)
     } else {
       const left = p.n - this.step;
       if (this.lineMove() === notation && this.onLine) ok = true;
@@ -440,33 +424,13 @@ export function recordPuzzleHints(progress, id, steps) {
 }
 
 /**
- * First visit: a player who has not chosen a band starts in Beginner, and in Easy once they have solved this many
- * Beginner puzzles (puzzleStartBand). The player can always choose any band. Change it here only.
- */
-export const PUZZLE_BEGINNER_GRADUATE = 10;
-
-/**
- * The band the Puzzles screen opens in: the band the player chose (progress.chosen), else Beginner until
- * PUZZLE_BEGINNER_GRADUATE Beginner puzzles are solved, then Easy. `beginnerIds`: the ids of the Beginner band.
- */
-export function puzzleStartBand(progress, beginnerIds) {
-  if (progress.chosen && PUZZLE_MENU_BANDS.includes(progress.band)) return progress.band;
-  let n = 0;
-  for (const id of beginnerIds) if (progress.solved[id]) n++;
-  return n >= PUZZLE_BEGINNER_GRADUATE ? 'easy' : PUZZLE_BEGINNER;
-}
-
-/**
  * Progress object read back from storage, cleaned: {solved: {id: true}, attempts: {id: n}, hints: {id: 0-3}, band,
- * chosen, bad: {id: true}, token, sent: {id: true}}. `band` is the band last shown; `chosen` is true once the player
- * picked a band themself (then the screen opens in it; else puzzleStartBand decides). Progress stored before the
- * Beginner band (no `chosen`) counts as chosen when it has any solved, tried or helped puzzle, so returning players keep
- * their band; without any, the player starts in Beginner like a new one. Milestone 14: `token` is this browser's random puzzle token (null until
+ * bad: {id: true}, token, sent: {id: true}}. Milestone 14: `token` is this browser's random puzzle token (null until
  * the first result is sent to the server), `sent` the puzzles whose result was sent (kept by Reset progress, so that
  * "Delete my puzzle results" still finds them).
  */
 export function puzzleProgress(raw) {
-  const out = { solved: {}, attempts: {}, hints: {}, band: PUZZLE_BEGINNER, chosen: false, bad: {}, token: null, sent: {} };
+  const out = { solved: {}, attempts: {}, hints: {}, band: 'easy', bad: {}, token: null, sent: {} };
   if (!raw || typeof raw !== 'object') return out;
   if (typeof raw.token === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(raw.token)) out.token = raw.token;
   if (raw.sent && typeof raw.sent === 'object') {
@@ -487,12 +451,7 @@ export function puzzleProgress(raw) {
       if (/^[0-9a-f]{10}$/.test(k) && Number.isInteger(v) && v >= 0 && v <= PUZZLE_HINT_STEPS.solution) out.hints[k] = v;
     }
   }
-  if (PUZZLE_MENU_BANDS.includes(raw.band)) out.band = raw.band;
-  if (typeof raw.chosen === 'boolean') out.chosen = raw.chosen && PUZZLE_MENU_BANDS.includes(raw.band);
-  else if (PUZZLE_MENU_BANDS.includes(raw.band)) {
-    const any = (o) => Object.keys(o).length > 0;
-    out.chosen = any(out.solved) || any(out.attempts) || any(out.hints);
-  }
+  if (PUZZLE_BANDS.includes(raw.band)) out.band = raw.band;
   if (raw.bad && typeof raw.bad === 'object') {
     for (const k of Object.keys(raw.bad)) if (/^[0-9a-f]{10}$/.test(k) && raw.bad[k]) out.bad[k] = true;
   }

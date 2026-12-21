@@ -81,24 +81,20 @@ if (fs.existsSync(dailyFileUrl)) {
   console.log(`daily: ${Object.keys(kept).length} scheduled days embedded`);
 }
 
-// Beginner puzzles (PUZZLES.md, "Beginner puzzles"): the band "beginner" of the Puzzles screen and the first puzzles of
-// every Puzzle Rush run. Embedded whole in a compact form (small, and needed at once, also offline); no file of their
-// own on the site. Never part of puzzles/classic.json, so never in the daily schedule or the server's puzzle set.
-let beginnerPrelude = 'const BEGINNER_PUZZLES = null;';
-const beginnerFileUrl = new URL('./puzzles/beginner.json', import.meta.url);
-if (fs.existsSync(beginnerFileUrl)) {
-  const file = JSON.parse(fs.readFileSync(beginnerFileUrl, 'utf8'));
+// Warm-up puzzles for Puzzle Rush (PUZZLES.md, "Warm-up puzzles"): a pool of their own, embedded whole (every run
+// starts with them, also offline), in a compact form. Never part of the puzzle set, the bands or the daily schedule.
+let warmupPrelude = 'const WARMUP_PUZZLES = null;';
+const warmupFileUrl = new URL('./puzzles/warmup.json', import.meta.url);
+if (fs.existsSync(warmupFileUrl)) {
+  const file = JSON.parse(fs.readFileSync(warmupFileUrl, 'utf8'));
   const def = (c) => !c || (c.size === 5 && c.firstPlayer === 'r' && c.drawOnThreefold === true);
-  const compact = file.puzzles
-    .slice()
-    .sort((a, b) => a.rank - b.rank)
-    .map(({ id, rank, side, line, config, moves }) => ({ id, type: 'win', n: 1, band: 'beginner', rank, anyWin: true, side, line, ...(def(config) ? {} : { config }), moves }));
+  const compact = file.puzzles.map(({ id, side, line, config, moves }) => ({ id, type: 'win', n: 1, warmup: true, side, line, ...(def(config) ? {} : { config }), moves }));
   const text = JSON.stringify({ v: file.v, puzzles: compact });
-  beginnerPrelude = `const BEGINNER_PUZZLES = ${text};`;
-  console.log(`beginner: ${compact.length} puzzles embedded (${(text.length / 1024).toFixed(1)} KB)`);
+  warmupPrelude = `const WARMUP_PUZZLES = ${text};`;
+  console.log(`warm-up: ${compact.length} puzzles embedded (${(text.length / 1024).toFixed(1)} KB)`);
 }
 
-const js = [workerPrelude, puzzlePrelude, dailyPrelude, beginnerPrelude].concat(['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/storage.js', './src/new-game.js', './src/front-page.js', './src/names.js', './src/protocol.js', './src/retention.js', './src/lobby-protocol.js', './src/clock-sync.js', './src/remote-session.js', './src/game-record.js', './src/replay-session.js', './src/analysis-tree.js', './src/analysis-session.js', './src/bot.js', './src/solver.js', './src/analysis-engine.js', './src/analysis-display.js', './src/analysis-review-constants.js', './src/analysis-review.js', './src/warmup.js', './src/puzzles.js', './src/puzzle-results.js', './src/daily.js', './src/puzzle-session.js', './src/rush.js', './src/bot-worker.js', './src/bot-session.js', './src/online.js', './src/lobby-client.js', './src/site-config.js', './src/legal.js', './src/admin.js', './src/puzzle-social.js', './src/viewport.js', './src/result-view.js', './src/tower-badge.js', './src/ui.js'].map((f) => stripModule(read(f)))).join('\n');
+const js = [workerPrelude, puzzlePrelude, dailyPrelude, warmupPrelude].concat(['./src/engine.js', './src/clock.js', './src/session.js', './src/i18n.js', './src/storage.js', './src/new-game.js', './src/front-page.js', './src/names.js', './src/protocol.js', './src/retention.js', './src/lobby-protocol.js', './src/clock-sync.js', './src/remote-session.js', './src/game-record.js', './src/replay-session.js', './src/analysis-tree.js', './src/analysis-session.js', './src/bot.js', './src/solver.js', './src/analysis-engine.js', './src/analysis-display.js', './src/analysis-review-constants.js', './src/analysis-review.js', './src/puzzles.js', './src/daily.js', './src/puzzle-session.js', './src/warmup.js', './src/rush.js', './src/bot-worker.js', './src/bot-session.js', './src/online.js', './src/lobby-client.js', './src/site-config.js', './src/legal.js', './src/admin.js', './src/puzzle-social.js', './src/viewport.js', './src/result-view.js', './src/tower-badge.js', './src/ui.js'].map((f) => stripModule(read(f)))).join('\n');
 const script = `(function () {\n'use strict';\n${js}\n})();`;
 if (script.includes('</script>')) throw new Error('script contains </script>');
 

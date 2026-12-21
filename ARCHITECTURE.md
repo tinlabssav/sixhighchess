@@ -437,9 +437,7 @@ Details, rules and the mining log: PUZZLES.md.
 ## Puzzle results and the leaderboard (milestone 14)
 After a puzzle is finished on the site (solved, or Show solution) the page shows who else solved it; a leaderboard
 counts points. Details of the requests: PROTOCOL.md, "Puzzle results and the leaderboard". Not in the offline file.
-- `src/puzzle-results.js` (shared, pure): outcomes, `LEADERBOARD_POINTS` (the one points table: Beginner 0, Easy 1, Medium 2, Hard 3),
-  `puzzleResultCounts` / `puzzleResultServerSet` (a Beginner puzzle never counts: the page sends nothing for it and the
-  Worker's puzzle set leaves it out, so a hand-sent result is refused as `NO_SUCH_PUZZLE`; `PuzzleHost` refuses it too), the limits
+- `src/puzzle-results.js` (shared, pure): outcomes, `LEADERBOARD_POINTS` (Easy 1, Medium 2, Hard 3), the limits
   (`PUZZLE_RESULT_LIMITS`: 200 records per puzzle, 10 names, top 50, request counts), `leaderboardWeekStart` (Monday
   00:00 UTC), `leaderboardPoints` (only a solve with at most the first hint), `puzzleResultCompare` (best result first)
   and the request checks.

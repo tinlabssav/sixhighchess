@@ -11,26 +11,8 @@ import { RETENTION } from './retention.js';
 /** The two outcomes the server records. "gaveUp" is Show solution. */
 export const PUZZLE_RESULT_OUTCOMES = Object.freeze(['solved', 'gaveUp']);
 
-/**
- * Points by the band shown to players, fixed at solve time: the one table of puzzle points (the page, the server and
- * the docs use only this). Beginner is worth 0: its solves never reach the server at all (puzzleResultCounts).
- */
-export const LEADERBOARD_POINTS = Object.freeze({ beginner: 0, easy: 1, medium: 2, hard: 3 });
-
-/**
- * Does a result on puzzle p count on the server (puzzle statistics, "who else solved it", the leaderboard)? Only for a
- * band worth points, and never for a puzzle that accepts any winning move (the Beginner band, `anyWin`). The page sends
- * nothing for the others, and the server's puzzle set (puzzleResultServerSet) leaves them out, so a result sent by hand
- * is refused as an unknown puzzle.
- */
-export function puzzleResultCounts(p) {
-  return Boolean(p && typeof p.id === 'string' && (LEADERBOARD_POINTS[p.band] || 0) > 0 && p.anyWin !== true);
-}
-
-/** The server's puzzles by id (worker/index.js): every puzzle of the file whose results count (puzzleResultCounts). */
-export function puzzleResultServerSet(puzzles) {
-  return new Map((puzzles || []).filter(puzzleResultCounts).map((p) => [p.id, p]));
-}
+/** Points by the difficulty band shown to players, fixed at solve time. */
+export const LEADERBOARD_POINTS = Object.freeze({ easy: 1, medium: 2, hard: 3 });
 
 /** The leaderboard's two tabs. */
 export const LEADERBOARD_PERIODS = Object.freeze(['week', 'all']);

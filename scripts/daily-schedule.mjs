@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import { isMain } from './is-main.mjs';
 import {
-  DAILY_LAUNCH_DAY, DAILY_SCHEDULE_VERSION, dailyAddDays, dailyBand, dailyEligible, dailyDay, dailyDaysBetween, dailyHash, dailyIsDay, dailyWeekStart,
+  DAILY_LAUNCH_DAY, DAILY_SCHEDULE_VERSION, dailyAddDays, dailyBand, dailyDay, dailyDaysBetween, dailyHash, dailyIsDay, dailyWeekStart,
 } from '../src/daily.js';
 
 export const DAILY_SCHEDULE_SEED = 'turrifex-daily-1';
@@ -27,13 +27,10 @@ export const DAILY_MIN_DAYS_AHEAD = 60;
 /** The source game of a puzzle: its `source` without the ply ('mine2/123@45' -> 'mine2/123'). */
 export const dailySourceGame = (p) => String(p.source || p.id).split('@')[0];
 
-/**
- * The pool: shipped puzzles that are not blocklisted and may be a daily (dailyEligible: never the Beginner band), as
- * {id, band, type, source}.
- */
+/** The pool: shipped puzzles that are not blocklisted, as {id, band, type, source}. */
 export function dailyPool(puzzleFile, blocklist = { ids: [] }) {
   const blocked = new Set(blocklist.ids || []);
-  return puzzleFile.puzzles.filter((p) => !blocked.has(p.id) && dailyEligible(p)).map((p) => ({ id: p.id, band: p.band, type: p.type, source: p.source }));
+  return puzzleFile.puzzles.filter((p) => !blocked.has(p.id)).map((p) => ({ id: p.id, band: p.band, type: p.type, source: p.source }));
 }
 
 /**
