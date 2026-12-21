@@ -34,7 +34,7 @@ import {
   DailyClock, DailyStopwatch, dailyProgress, dailyRecord, dailyFinished, dailyAddTime, dailySpoil, dailyShown, dailySolved, dailyStatus,
   dailyNumber, dailyFallbackId, dailyIsDay, dailyTimeText, dailyCountdownText, dailyStreak, dailyKeepBest, dailyShareText, DAILY_STORAGE_KEY,
 } from './daily.js';
-import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_MENU_BANDS, PUZZLE_BEGINNER, PUZZLE_FILE_VERSION, puzzleAnyWin } from './puzzles.js';
+import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, puzzleStartBand, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_MENU_BANDS, PUZZLE_BEGINNER, PUZZLE_FILE_VERSION, puzzleAnyWin } from './puzzles.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -2657,7 +2657,7 @@ function puzzlesKnown() {
  * id} opens it as the daily puzzle (a missing puzzle then gets the fallback pick among the known ones).
  */
 async function openPuzzles(id = null, { daily = null } = {}) {
-  const band = puzzleProgressGet().band;
+  const band = puzzleOpenBand();
   const unknownId = id && !puzzlesKnown().some((p) => p.id === id);
   if (unknownId || !puzzlesKnown().some((p) => p.band === band)) {
     const wait = unknownId ? puzzleLoadAll() : puzzleLoadBand(band);
@@ -2680,8 +2680,16 @@ async function openPuzzles(id = null, { daily = null } = {}) {
     daily = { ...daily, id: alt };
   }
   if (id && !p) note = t('pz.notFound');
-  if (!p) p = puzzlePick(puzzleProgressGet().band, null);
+  if (!p) p = puzzlePick(band, null);
   startPuzzle(p, note, { daily });
+}
+
+/**
+ * The band the Puzzles screen opens in (src/puzzles.js puzzleStartBand): the player's own choice, else Beginner on a
+ * first visit and Easy after PUZZLE_BEGINNER_GRADUATE Beginner solves. Next stays in the band on screen.
+ */
+function puzzleOpenBand() {
+  return puzzleStartBand(puzzleProgressGet(), puzzleBeginnerEmbedded().map((p) => p.id));
 }
 
 /** The next puzzle of a band after `current` (easiest first), skipping solved ones while there are unsolved ones. */
@@ -2916,6 +2924,7 @@ async function puzzleSetBand(band) {
   if (!PUZZLE_MENU_BANDS.includes(band)) return;
   const pr = puzzleProgressGet();
   pr.band = band;
+  pr.chosen = true; // the player's own choice: the screen opens in it from now on
   puzzleProgressSave();
   // the band's file: wait for it only if no puzzle of the band is known yet (else it loads in the background)
   const wait = puzzleLoadBand(band);
@@ -2973,7 +2982,7 @@ function puzzleResetProgress() {
   const band = puzzleProgressGet().band;
   const old = puzzleProgressGet();
   // the token and the list of results sent stay, so that "Delete my puzzle results" still finds them
-  puzzleProgressState = puzzleProgress({ band, bad: old.bad, token: old.token, sent: old.sent });
+  puzzleProgressState = puzzleProgress({ band, chosen: old.chosen, bad: old.bad, token: old.token, sent: old.sent });
   puzzleProgressSave();
   puzzleView.resetAsk = false;
   startPuzzle(puzzlePick(band, null));
@@ -3234,7 +3243,7 @@ function onPuzzleClick(b) {
   else if (what === 'leaderboard') openLeaderboard();
   else if (what === 'share') dailyShare();
   else if (what === 'daily') openDaily();
-  else if (what === 'all') startPuzzle(puzzlePick(puzzleProgressGet().band, null));
+  else if (what === 'all') startPuzzle(puzzlePick(puzzleOpenBand(), null));
   else if (what === 'analyze') analyzeCurrent();
   else if (what === 'view' || what === 'card') {
     puzzleView.card = what === 'view' ? 'closed' : 'open';

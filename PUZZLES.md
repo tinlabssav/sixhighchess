@@ -403,7 +403,8 @@ checks a sample of answers independently (legal by the engine, refuting by a nai
 separate solver).
 
 Progress stays in the browser: `turrifex.puzzles.v1` in localStorage, `{solved: {id: true}, attempts: {id: wrong
-moves}, hints: {id: steps}, band, bad: {id: true}}`; hints is the most hint steps ever used on the puzzle (0 none, 1 the
+moves}, hints: {id: steps}, band, chosen, bad: {id: true}}` (`chosen`: the player picked the band; see "First visit" in
+"Beginner puzzles"); hints is the most hint steps ever used on the puzzle (0 none, 1 the
 goal, 2 the tower, 3 the solution shown; `PUZZLE_HINT_STEPS` in src/puzzles.js), and a solved puzzle without hints gets 0,
 for later features. "Reset progress" forgets solved puzzles, attempts and hints. No account, no analytics.
 Milestone 14 adds `token` (the browser's random puzzle token) and `sent` (puzzles whose result went to the server);
