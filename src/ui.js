@@ -24,7 +24,7 @@ import { LobbyConnection, lobbyToken } from './lobby-client.js';
 import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
-import { RushRun, rushPool, rushSeed, rushClockText } from './rush.js';
+import { RushRun, rushPool, rushSeed, rushClockText, rushRecord, rushKeepBest, rushPercent, rushShareText, RUSH_STORAGE_KEY } from './rush.js';
 import { RESULT_DELAY_MS, resultDelayWanted, resultPerspective } from './result-view.js';
 import { watchViewport } from './viewport.js';
 import { towerBadgeMode, towerBadgeInner, towerBadgePiece } from './tower-badge.js';
@@ -3027,7 +3027,10 @@ function renderPuzzlePanel() {
     ? `<div class="pzdaily"><span class="dltag">${t('dl.tag', { num: daily.number })}</span><span class="muted small" id="pz-dlstate">${escapeAttr(dailyStateText(daily.day))}</span>` +
       `<button type="button" class="linkbtn" data-pz="all">${t('dl.allPuzzles')}</button></div>`
     : `<div class="pzdailyrow"><button type="button" data-pz="daily">${t('dl.open', { num: dailyToday().number })}</button>` +
-      `<span class="muted small">${escapeAttr(dailyStateText(dailyToday().day))}</span></div>`;
+      `<span class="muted small">${escapeAttr(dailyStateText(dailyToday().day))}</span></div>` +
+      // Puzzle Rush: the way to it from the Puzzles screen, with the personal best
+      `<div class="pzdailyrow pzrushrow"><button type="button" data-rush="open">${t('rush.open')}</button>` +
+      `<span class="muted small">${escapeAttr(rushBestLine())}</span></div>`;
   top.innerHTML =
     `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you + dailyRow +
     (daily ? '' : `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>`) +
@@ -3409,7 +3412,11 @@ function dailyShareGet() {
  * desktops) the clipboard. The link is part of the text, so apps that drop a separate url field still show it.
  */
 async function dailyShare() {
-  const text = dailyShareGet();
+  return shareResultText(dailyShareGet());
+}
+
+/** Shares a result text: the system share menu on touch screens (where offered), else the clipboard, with a notice. */
+async function shareResultText(text) {
   if (!text) return;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     try {
@@ -3688,7 +3695,7 @@ async function openRush() {
   closeOverlays();
   const run = new RushRun({ pool, seed: rushSeed() });
   run.start(rushNow());
-  rushView = { run, timer: 0, tick: 0, line: null, result: null };
+  rushView = { run, timer: 0, tick: 0, line: null, result: null, best: null };
   rushView.tick = setInterval(rushTick, RUSH_TICK_MS);
   setNotice('');
   resignOpen = false;
@@ -3783,6 +3790,8 @@ function rushFinish() {
   clearTimeout(v.timer);
   clearInterval(v.tick);
   v.result = v.run.result();
+  v.best = rushKeepBest(rushRecordGet(), v.result, new Date().toISOString().slice(0, 10));
+  rushRecordSave();
   selection = null;
   render();
   const first = document.querySelector('#banner [data-rush="again"]');
@@ -3883,15 +3892,72 @@ function renderRushBanner() {
     el.innerHTML = '';
     return;
   }
+  const rec = rushRecordGet();
+  const isNew = rushView.best && rushView.best.best;
+  // the best before this run when it was beaten ("New personal best!"), else the best (perhaps this run's own score)
+  const best = isNew ? null : rec.best ? rec.best.score : r.score;
+  const acc = r.answered ? t('rush.accuracyValue', { p: rushPercent(r.accuracy), n: r.score, total: r.answered }) : '–';
   el.innerHTML =
     `<div class="bcard rushcard"><h2>${t('rush.over.' + r.reason)}</h2>` +
     `<p class="rushscore"><b class="rnum">${r.score}</b><span>${t('rush.solved', { n: r.score })}</span></p>` +
-    `<div class="brow"><button type="button" class="primary" data-rush="again">${t('rush.again')}</button></div></div>`;
+    (isNew ? `<p class="rushbest"><span aria-hidden="true">\u2605 </span>${t('rush.newBest')}</p>` : '') +
+    `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd></dl>` +
+    `<div class="brow"><button type="button" class="primary" data-rush="again">${t('rush.again')}</button>` +
+    `<button type="button" data-rush="share">${t('rush.share')}</button></div>` +
+    `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
 }
 
 function onRushClick(b) {
   const what = b.dataset.rush;
-  if (what === 'again') openRush();
+  if (what === 'again' || what === 'open') openRush();
+  else if (what === 'share') shareResultText(rushShareGet());
+  else if (what === 'puzzles') openPuzzles();
+}
+
+let rushRecordState = null;
+
+/** The browser's Puzzle Rush record (src/rush.js rushRecord): the personal best and the number of runs. */
+function rushRecordGet() {
+  if (rushRecordState) return rushRecordState;
+  let raw = null;
+  try {
+    const st = browserStorage();
+    raw = st ? JSON.parse(st.getItem(RUSH_STORAGE_KEY) || 'null') : null;
+  } catch (e) {
+    raw = null;
+  }
+  rushRecordState = rushRecord(raw);
+  return rushRecordState;
+}
+
+function rushRecordSave() {
+  try {
+    const st = browserStorage();
+    if (st) st.setItem(RUSH_STORAGE_KEY, JSON.stringify(rushRecordState));
+  } catch (e) {
+    /* storage full or blocked: the best lasts for this visit only */
+  }
+}
+
+/** "3 minutes, 3 strikes" and the personal best, if any (the Puzzles screen and the front page box). */
+function rushBestLine() {
+  const b = rushRecordGet().best;
+  return b ? `${t('rush.openSub')} · ${t('rush.bestShort', { n: b.score })}` : t('rush.openSub');
+}
+
+/** The front page box: the personal best, if any. */
+function renderRushHome() {
+  const el = byId('rush-homebest');
+  const b = rushRecordGet().best;
+  const text = b ? t('rush.bestShort', { n: b.score }) : '';
+  if (el.textContent !== text) el.textContent = text;
+}
+
+/** The share text of the run that has ended (never a puzzle or a move). */
+function rushShareGet() {
+  const r = rushView && rushView.result;
+  if (!r) return null;
+  return rushShareText(t, { score: r.score, accuracy: r.accuracy, url: /^https?:$/.test(location.protocol) ? `${location.origin}/${RUSH_HASH}` : '' });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -4030,6 +4096,7 @@ function render() {
     byId('resultbar').hidden = true;
     byId('notice').textContent = noticeText;
     renderDailyCard();
+    renderRushHome();
     renderTitle();
     return;
   }

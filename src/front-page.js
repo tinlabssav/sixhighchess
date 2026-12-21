@@ -6,6 +6,7 @@ export const HOME_BOXES = [
   { id: 'classic', online: true },
   { id: 'marathon', online: true },
   { id: 'puzzles', online: false },
+  { id: 'rush', online: false },
   { id: 'computer', online: false },
   { id: 'local', online: false },
 ];

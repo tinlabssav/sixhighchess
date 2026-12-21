@@ -1183,6 +1183,13 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .rushbar .rbstrikes .rlbl { display: none; }
 }
 .rushline:not(.ok):not(.bad) { border-color: transparent; background: none; }
+@media (max-width: 699.98px) {
+  /* Puzzle Rush: the status line keeps the height of two lines, so the board does not move between puzzles */
+  .app.rush #status { min-height: 42px; align-items: center; }
+}
+.pzrushrow { margin-top: 2px; }
+.rushhomebest { color: var(--good); font-weight: 600; }
+.rushhomebest:empty { display: none; }
 
 </style>
 </head>
@@ -1252,6 +1259,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
         <button type="button" class="homebox" data-home="classic"><b data-i18n="home.classic">Play Classic</b><small data-i18n="home.classic.sub"></small></button>
         <button type="button" class="homebox" data-home="marathon"><b data-i18n="home.marathon">Play Marathon</b><small data-i18n="home.marathon.sub"></small></button>
         <button type="button" class="homebox" data-home="puzzles"><b data-i18n="btn.puzzles">Puzzles</b><small data-i18n="home.puzzles.sub"></small></button>
+        <!-- Puzzle Rush (PUZZLES.md): the personal best, if any, is filled in by ui.js -->
+        <button type="button" class="homebox rushbox" data-home="rush"><b data-i18n="rush.title">Puzzle Rush</b><small><span data-i18n="home.rush.sub"></span> <span id="rush-homebest" class="rushhomebest"></span></small></button>
         <button type="button" class="homebox" data-home="computer"><b data-i18n="home.computer">Play against Computer</b><small data-i18n="home.computer.sub"></small></button>
         <button type="button" class="homebox" data-home="local"><b data-i18n="home.local">Play Local Game</b><small data-i18n="home.local.sub"></small></button>
       </nav>
@@ -3260,6 +3269,17 @@ const STRINGS = {
     'rush.again': 'Play again',
     'rush.hint': 'Solve as many puzzles as you can. A wrong move is a strike.',
     'rush.puzzle': 'Puzzle {n} · {band}',
+    'rush.best': 'Personal best',
+    'rush.newBest': 'New personal best!',
+    'rush.accuracy': 'Accuracy',
+    'rush.accuracyValue': '{p}% ({n} of {total})',
+    'rush.share': 'Share result',
+    'rush.share.text': 'Turrifex Puzzle Rush: {n} solved in 3 minutes, {p}% accuracy',
+    'rush.allPuzzles': 'All puzzles',
+    'rush.open': 'Puzzle Rush',
+    'rush.openSub': '3 minutes, 3 strikes',
+    'rush.bestShort': 'Best: {n}',
+    'home.rush.sub': 'Quick puzzles against the clock.',
   },
 
   hu: {
@@ -3922,6 +3942,17 @@ const STRINGS = {
     'rush.again': 'Új roham',
     'rush.hint': 'Oldj meg minél több feladványt! Egy rossz lépés egy hiba.',
     'rush.puzzle': '{n}. feladvány · {band}',
+    'rush.best': 'Legjobb eredményed',
+    'rush.newBest': 'Új egyéni csúcs!',
+    'rush.accuracy': 'Pontosság',
+    'rush.accuracyValue': '{p}% ({total}-ből {n})',
+    'rush.share': 'Eredmény megosztása',
+    'rush.share.text': 'Turrifex Feladványroham: {n} megoldás 3 perc alatt, {p}% pontosság',
+    'rush.allPuzzles': 'Összes feladvány',
+    'rush.open': 'Feladványroham',
+    'rush.openSub': '3 perc, 3 hiba',
+    'rush.bestShort': 'Legjobb: {n}',
+    'home.rush.sub': 'Gyors feladványok időre.',
   },
 
   de: {
@@ -4584,6 +4615,17 @@ const STRINGS = {
     'rush.again': 'Nochmal spielen',
     'rush.hint': 'Löse so viele Rätsel wie möglich. Ein falscher Zug ist ein Fehler.',
     'rush.puzzle': 'Rätsel {n} · {band}',
+    'rush.best': 'Bestleistung',
+    'rush.newBest': 'Neue Bestleistung!',
+    'rush.accuracy': 'Genauigkeit',
+    'rush.accuracyValue': '{p} % ({n} von {total})',
+    'rush.share': 'Ergebnis teilen',
+    'rush.share.text': 'Turrifex Rätsel-Sprint: {n} gelöst in 3 Minuten, {p} % Genauigkeit',
+    'rush.allPuzzles': 'Alle Rätsel',
+    'rush.open': 'Rätsel-Sprint',
+    'rush.openSub': '3 Minuten, 3 Fehler',
+    'rush.bestShort': 'Bestwert: {n}',
+    'home.rush.sub': 'Schnelle Rätsel gegen die Uhr.',
   },
 
   fr: {
@@ -5246,6 +5288,17 @@ const STRINGS = {
     'rush.again': 'Rejouer',
     'rush.hint': 'Résolvez autant de problèmes que possible. Un mauvais coup compte comme une erreur.',
     'rush.puzzle': 'Problème {n} · {band}',
+    'rush.best': 'Record personnel',
+    'rush.newBest': 'Nouveau record personnel !',
+    'rush.accuracy': 'Précision',
+    'rush.accuracyValue': '{p} % ({n} sur {total})',
+    'rush.share': 'Partager le résultat',
+    'rush.share.text': 'Turrifex, Course aux problèmes : {n} résolus en 3 minutes, {p} % de précision',
+    'rush.allPuzzles': 'Tous les problèmes',
+    'rush.open': 'Course aux problèmes',
+    'rush.openSub': '3 minutes, 3 erreurs',
+    'rush.bestShort': 'Record : {n}',
+    'home.rush.sub': 'Des problèmes rapides contre la montre.',
   },
 
   ru: {
@@ -5908,6 +5961,17 @@ const STRINGS = {
     'rush.again': 'Сыграть ещё',
     'rush.hint': 'Решите как можно больше задач. Неверный ход — это ошибка.',
     'rush.puzzle': 'Задача {n} · {band}',
+    'rush.best': 'Личный рекорд',
+    'rush.newBest': 'Новый личный рекорд!',
+    'rush.accuracy': 'Точность',
+    'rush.accuracyValue': '{p}% ({n} из {total})',
+    'rush.share': 'Поделиться результатом',
+    'rush.share.text': 'Turrifex, «Штурм задач»: решено {n} за 3 минуты, точность {p}%',
+    'rush.allPuzzles': 'Все задачи',
+    'rush.open': 'Штурм задач',
+    'rush.openSub': '3 минуты, 3 ошибки',
+    'rush.bestShort': 'Рекорд: {n}',
+    'home.rush.sub': 'Быстрые задачи на время.',
   },
 
   es: {
@@ -6570,6 +6634,17 @@ const STRINGS = {
     'rush.again': 'Jugar otra vez',
     'rush.hint': 'Resuelve tantos problemas como puedas. Una jugada incorrecta es un fallo.',
     'rush.puzzle': 'Problema {n} · {band}',
+    'rush.best': 'Mejor marca',
+    'rush.newBest': '¡Nueva mejor marca!',
+    'rush.accuracy': 'Precisión',
+    'rush.accuracyValue': '{p} % ({n} de {total})',
+    'rush.share': 'Compartir resultado',
+    'rush.share.text': 'Turrifex, Contrarreloj de problemas: {n} resueltos en 3 minutos, {p} % de precisión',
+    'rush.allPuzzles': 'Todos los problemas',
+    'rush.open': 'Contrarreloj de problemas',
+    'rush.openSub': '3 minutos, 3 fallos',
+    'rush.bestShort': 'Mejor: {n}',
+    'home.rush.sub': 'Problemas rápidos contra reloj.',
   },
 };
 
@@ -6853,6 +6928,7 @@ const HOME_BOXES = [
   { id: 'classic', online: true },
   { id: 'marathon', online: true },
   { id: 'puzzles', online: false },
+  { id: 'rush', online: false },
   { id: 'computer', online: false },
   { id: 'local', online: false },
 ];
@@ -12014,6 +12090,56 @@ function rushClockText(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+// ---------------------------------------------------------------------------------------------
+// The personal best (in the browser only) and the share text
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The browser's Puzzle Rush record (localStorage, one key; the Privacy Policy lists it): {v: 1, best: {score, accuracy,
+ * day} | null, runs}. best is the highest score (a tie keeps the earlier one); runs counts the runs that ended. Nothing
+ * of it is sent anywhere.
+ */
+const RUSH_STORAGE_KEY = 'turrifex.rush.v1';
+
+/** A clean record from whatever was stored (anything unusable gives an empty record). */
+function rushRecord(raw) {
+  const out = { v: 1, best: null, runs: 0 };
+  if (!raw || typeof raw !== 'object' || raw.v !== 1) return out;
+  const b = raw.best;
+  if (b && Number.isInteger(b.score) && b.score > 0 && b.score < 10_000) {
+    const acc = Number(b.accuracy);
+    out.best = { score: b.score, accuracy: Number.isFinite(acc) ? Math.max(0, Math.min(1, acc)) : 0, day: typeof b.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.day) ? b.day : null };
+  }
+  if (Number.isInteger(raw.runs) && raw.runs > 0) out.runs = Math.min(raw.runs, 1e9);
+  return out;
+}
+
+/**
+ * Counts an ended run and keeps it as the best if its score is higher. Changes `rec`. Returns {best: true} when this
+ * run is a new personal best, and the best before it (null if none).
+ */
+function rushKeepBest(rec, result, day) {
+  const before = rec.best ? { ...rec.best } : null;
+  rec.runs += 1;
+  const better = result.score > 0 && (!before || result.score > before.score);
+  if (better) rec.best = { score: result.score, accuracy: result.accuracy, day: day || null };
+  return { best: better, before };
+}
+
+/** Accuracy as a whole percent (rounded down, so 100 only when every answer was right). */
+function rushPercent(accuracy) {
+  return Math.floor(Math.max(0, Math.min(1, Number(accuracy) || 0)) * 100 + 1e-9);
+}
+
+/**
+ * The text of "Share result": the score, the time and the accuracy, never a puzzle or a move. tr is the page's t().
+ * "Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy" and the address on its own line (none offline).
+ */
+function rushShareText(tr, { score, accuracy, url }) {
+  const text = tr('rush.share.text', { n: score, p: rushPercent(accuracy) });
+  return url ? `${text}\n${url}` : text;
+}
+
 
 /**
  * The computer opponent's Web Worker (milestone 8): it runs the search off the page's main thread, so the page never
@@ -12877,6 +13003,7 @@ const LEGAL_TEXTS = {
         'a random code that lets the list of open games (“Play online”) recognise your own game;',
         'your puzzle progress (which puzzles you solved, how many tries and hints they took, the difficulty you chose), a random puzzle code that links your puzzle results on the server to this browser, and, if you use the review mode, the puzzles you marked. The marks never leave your browser.',
         'your daily puzzle record (for each day: whether you solved the daily puzzle, on the first try or not, how long it took, and whether you showed the solution) and your longest streak.',
+        'your Puzzle Rush personal best (the highest score, its accuracy and date) and how many runs you finished. Puzzle Rush sends nothing to the server.',
       ]],
       ['p', 'The page sends your name and these codes to the server only when you play online, use “Play online”, or finish a puzzle on the site (the offline file sends nothing). You can remove all of it by clearing this site’s data in your browser.'],
       ['h', 'What the server stores'],
@@ -12927,6 +13054,7 @@ const LEGAL_TEXTS = {
         'egy véletlen kódot, amelyből a nyitott játszmák listája („Játék online”) felismeri a saját játszmádat;',
         'a feladványokban elért haladásodat (mely feladványokat oldottad meg, hány próbálkozással és segítséggel, melyik nehézséget választottad), egy véletlen feladványkódot, amely a szerveren tárolt feladványeredményeidet ehhez a böngészőhöz köti, és ha az ellenőrző módot használod, a megjelölt feladványokat. A jelölések sosem hagyják el a böngésződet.',
         'a napi feladványok naplója (minden napra: megoldottad-e a napi feladványt, elsőre-e, mennyi ideig tartott, és megnézted-e a megoldást) és a leghosszabb sorozatod.',
+        'a Feladványroham legjobb eredményed (a legmagasabb pontszám, a pontossága és a dátuma), és hogy hány rohamot fejeztél be. A Feladványroham semmit sem küld a szerverre.',
       ]],
       ['p', 'Az oldal csak akkor küldi el a nevedet és ezeket a kódokat a szervernek, ha online játszol, a „Játék online” részt használod, vagy befejezel egy feladványt a weboldalon (az offline fájl semmit sem küld). Mindezt törölheted, ha a böngésződben törlöd ennek az oldalnak az adatait.'],
       ['h', 'Mit tárol a szerver'],
@@ -12977,6 +13105,7 @@ const LEGAL_TEXTS = {
         'einen zufälligen Code, an dem die Liste offener Partien („Online spielen“) deine eigene Partie erkennt;',
         'deinen Fortschritt bei den Rätseln (welche Rätsel du gelöst hast, wie viele Versuche und Hinweise du gebraucht hast, welche Schwierigkeit du gewählt hast), einen zufälligen Rätselcode, der deine Rätselergebnisse auf dem Server mit diesem Browser verbindet, und, wenn du den Prüfmodus benutzt, die Rätsel, die du markiert hast. Die Markierungen verlassen deinen Browser nie.',
         'dein Tagesrätsel-Protokoll (für jeden Tag: ob du das Tagesrätsel gelöst hast, beim ersten Versuch oder nicht, wie lange es gedauert hat und ob du die Lösung angezeigt hast) und deine längste Serie.',
+        'deine Bestleistung im Rätsel-Sprint (die höchste Punktzahl, ihre Genauigkeit und ihr Datum) und wie viele Läufe du beendet hast. Der Rätsel-Sprint sendet nichts an den Server.',
       ]],
       ['p', 'Die Seite sendet deinen Namen und diese Codes nur dann an den Server, wenn du online spielst, „Online spielen“ benutzt oder auf der Website ein Rätsel beendest (die Offline-Datei sendet nichts). Du kannst alles entfernen, indem du die Daten dieser Website in deinem Browser löschst.'],
       ['h', 'Was der Server speichert'],
@@ -13027,6 +13156,7 @@ const LEGAL_TEXTS = {
         'un code aléatoire qui permet à la liste des parties ouvertes (« Jouer en ligne ») de reconnaître votre propre partie ;',
         'votre progression dans les problèmes (ceux que vous avez résolus, le nombre d’essais et d’indices, la difficulté choisie), un code de problèmes aléatoire qui relie vos résultats sur le serveur à ce navigateur et, si vous utilisez le mode de relecture, les problèmes que vous avez marqués. Les marques ne quittent jamais votre navigateur.',
         'votre historique des problèmes du jour (pour chaque jour : si vous avez résolu le problème du jour, du premier coup ou non, le temps passé et si vous avez affiché la solution) et votre plus longue série.',
+        'votre record personnel à la Course aux problèmes (le meilleur score, sa précision et sa date) et le nombre de parties terminées. La Course aux problèmes n’envoie rien au serveur.',
       ]],
       ['p', 'La page n’envoie votre nom et ces codes au serveur que lorsque vous jouez en ligne, utilisez « Jouer en ligne » ou terminez un problème sur le site (le fichier hors ligne n’envoie rien). Vous pouvez tout effacer en supprimant les données de ce site dans votre navigateur.'],
       ['h', 'Ce que le serveur enregistre'],
@@ -13077,6 +13207,7 @@ const LEGAL_TEXTS = {
         'случайный код, по которому список открытых партий («Играть онлайн») узнаёт вашу собственную партию;',
         'ваш прогресс в задачах (какие задачи вы решили, сколько понадобилось попыток и подсказок, какую сложность вы выбрали), случайный код задач, который связывает ваши результаты на сервере с этим браузером, и, если вы используете режим проверки, отмеченные вами задачи. Отметки никогда не покидают ваш браузер.',
         'ваш журнал задач дня (для каждого дня: решили ли вы задачу дня, с первой попытки или нет, сколько времени это заняло и смотрели ли вы решение) и ваша самая длинная серия.',
+        'ваш личный рекорд в «Штурме задач» (лучший результат, его точность и дата) и число завершённых попыток. «Штурм задач» ничего не отправляет на сервер.',
       ]],
       ['p', 'Страница отправляет ваше имя и эти коды на сервер только когда вы играете онлайн, пользуетесь разделом «Играть онлайн» или заканчиваете задачу на сайте (офлайн-файл ничего не отправляет). Всё это можно удалить, очистив данные этого сайта в браузере.'],
       ['h', 'Что хранит сервер'],
@@ -13127,6 +13258,7 @@ const LEGAL_TEXTS = {
         'un código aleatorio con el que la lista de partidas abiertas («Jugar en línea») reconoce tu propia partida;',
         'tu progreso en los problemas (cuáles resolviste, cuántos intentos y pistas necesitaste y la dificultad que elegiste), un código de problemas aleatorio que vincula tus resultados en el servidor con este navegador y, si usas el modo de revisión, los problemas que marcaste. Las marcas nunca salen de tu navegador.',
         'tu registro de problemas del día (para cada día: si resolviste el problema del día, al primer intento o no, cuánto tardaste y si mostraste la solución) y tu racha más larga.',
+        'tu mejor marca en la Contrarreloj de problemas (la puntuación más alta, su precisión y su fecha) y cuántas partidas terminaste. La Contrarreloj de problemas no envía nada al servidor.',
       ]],
       ['p', 'La página envía tu nombre y estos códigos al servidor solo cuando juegas en línea, usas «Jugar en línea» o terminas un problema en el sitio (el archivo sin conexión no envía nada). Puedes borrarlo todo eliminando los datos de este sitio en tu navegador.'],
       ['h', 'Qué guarda el servidor'],
@@ -17051,7 +17183,10 @@ function renderPuzzlePanel() {
     ? `<div class="pzdaily"><span class="dltag">${t('dl.tag', { num: daily.number })}</span><span class="muted small" id="pz-dlstate">${escapeAttr(dailyStateText(daily.day))}</span>` +
       `<button type="button" class="linkbtn" data-pz="all">${t('dl.allPuzzles')}</button></div>`
     : `<div class="pzdailyrow"><button type="button" data-pz="daily">${t('dl.open', { num: dailyToday().number })}</button>` +
-      `<span class="muted small">${escapeAttr(dailyStateText(dailyToday().day))}</span></div>`;
+      `<span class="muted small">${escapeAttr(dailyStateText(dailyToday().day))}</span></div>` +
+      // Puzzle Rush: the way to it from the Puzzles screen, with the personal best
+      `<div class="pzdailyrow pzrushrow"><button type="button" data-rush="open">${t('rush.open')}</button>` +
+      `<span class="muted small">${escapeAttr(rushBestLine())}</span></div>`;
   top.innerHTML =
     `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you + dailyRow +
     (daily ? '' : `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>`) +
@@ -17433,7 +17568,11 @@ function dailyShareGet() {
  * desktops) the clipboard. The link is part of the text, so apps that drop a separate url field still show it.
  */
 async function dailyShare() {
-  const text = dailyShareGet();
+  return shareResultText(dailyShareGet());
+}
+
+/** Shares a result text: the system share menu on touch screens (where offered), else the clipboard, with a notice. */
+async function shareResultText(text) {
   if (!text) return;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     try {
@@ -17712,7 +17851,7 @@ async function openRush() {
   closeOverlays();
   const run = new RushRun({ pool, seed: rushSeed() });
   run.start(rushNow());
-  rushView = { run, timer: 0, tick: 0, line: null, result: null };
+  rushView = { run, timer: 0, tick: 0, line: null, result: null, best: null };
   rushView.tick = setInterval(rushTick, RUSH_TICK_MS);
   setNotice('');
   resignOpen = false;
@@ -17807,6 +17946,8 @@ function rushFinish() {
   clearTimeout(v.timer);
   clearInterval(v.tick);
   v.result = v.run.result();
+  v.best = rushKeepBest(rushRecordGet(), v.result, new Date().toISOString().slice(0, 10));
+  rushRecordSave();
   selection = null;
   render();
   const first = document.querySelector('#banner [data-rush="again"]');
@@ -17907,15 +18048,72 @@ function renderRushBanner() {
     el.innerHTML = '';
     return;
   }
+  const rec = rushRecordGet();
+  const isNew = rushView.best && rushView.best.best;
+  // the best before this run when it was beaten ("New personal best!"), else the best (perhaps this run's own score)
+  const best = isNew ? null : rec.best ? rec.best.score : r.score;
+  const acc = r.answered ? t('rush.accuracyValue', { p: rushPercent(r.accuracy), n: r.score, total: r.answered }) : '–';
   el.innerHTML =
     `<div class="bcard rushcard"><h2>${t('rush.over.' + r.reason)}</h2>` +
     `<p class="rushscore"><b class="rnum">${r.score}</b><span>${t('rush.solved', { n: r.score })}</span></p>` +
-    `<div class="brow"><button type="button" class="primary" data-rush="again">${t('rush.again')}</button></div></div>`;
+    (isNew ? `<p class="rushbest"><span aria-hidden="true">\u2605 </span>${t('rush.newBest')}</p>` : '') +
+    `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd></dl>` +
+    `<div class="brow"><button type="button" class="primary" data-rush="again">${t('rush.again')}</button>` +
+    `<button type="button" data-rush="share">${t('rush.share')}</button></div>` +
+    `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
 }
 
 function onRushClick(b) {
   const what = b.dataset.rush;
-  if (what === 'again') openRush();
+  if (what === 'again' || what === 'open') openRush();
+  else if (what === 'share') shareResultText(rushShareGet());
+  else if (what === 'puzzles') openPuzzles();
+}
+
+let rushRecordState = null;
+
+/** The browser's Puzzle Rush record (src/rush.js rushRecord): the personal best and the number of runs. */
+function rushRecordGet() {
+  if (rushRecordState) return rushRecordState;
+  let raw = null;
+  try {
+    const st = browserStorage();
+    raw = st ? JSON.parse(st.getItem(RUSH_STORAGE_KEY) || 'null') : null;
+  } catch (e) {
+    raw = null;
+  }
+  rushRecordState = rushRecord(raw);
+  return rushRecordState;
+}
+
+function rushRecordSave() {
+  try {
+    const st = browserStorage();
+    if (st) st.setItem(RUSH_STORAGE_KEY, JSON.stringify(rushRecordState));
+  } catch (e) {
+    /* storage full or blocked: the best lasts for this visit only */
+  }
+}
+
+/** "3 minutes, 3 strikes" and the personal best, if any (the Puzzles screen and the front page box). */
+function rushBestLine() {
+  const b = rushRecordGet().best;
+  return b ? `${t('rush.openSub')} · ${t('rush.bestShort', { n: b.score })}` : t('rush.openSub');
+}
+
+/** The front page box: the personal best, if any. */
+function renderRushHome() {
+  const el = byId('rush-homebest');
+  const b = rushRecordGet().best;
+  const text = b ? t('rush.bestShort', { n: b.score }) : '';
+  if (el.textContent !== text) el.textContent = text;
+}
+
+/** The share text of the run that has ended (never a puzzle or a move). */
+function rushShareGet() {
+  const r = rushView && rushView.result;
+  if (!r) return null;
+  return rushShareText(t, { score: r.score, accuracy: r.accuracy, url: /^https?:$/.test(location.protocol) ? `${location.origin}/${RUSH_HASH}` : '' });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -18054,6 +18252,7 @@ function render() {
     byId('resultbar').hidden = true;
     byId('notice').textContent = noticeText;
     renderDailyCard();
+    renderRushHome();
     renderTitle();
     return;
   }

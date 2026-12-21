@@ -10,7 +10,7 @@ import { HOME_BOXES, NAME_POPUP_FIRST_VISIT_ONLY, namePopupWanted } from '../src
 import { clockConfig } from '../src/clock.js';
 
 test('the front page has five boxes in the agreed order; the two online ones need the server', () => {
-  assert.deepEqual(HOME_BOXES.map((b) => b.id), ['daily', 'classic', 'marathon', 'puzzles', 'computer', 'local']);
+  assert.deepEqual(HOME_BOXES.map((b) => b.id), ['daily', 'classic', 'marathon', 'puzzles', 'rush', 'computer', 'local']);
   assert.deepEqual(HOME_BOXES.filter((b) => b.online).map((b) => b.id), ['classic', 'marathon']);
   assert.deepEqual(NEW_GAME_KINDS, ['classic', 'marathon', 'computer', 'local']);
 });

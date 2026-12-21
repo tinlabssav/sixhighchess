@@ -268,3 +268,53 @@ export function rushClockText(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+
+// ---------------------------------------------------------------------------------------------
+// The personal best (in the browser only) and the share text
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The browser's Puzzle Rush record (localStorage, one key; the Privacy Policy lists it): {v: 1, best: {score, accuracy,
+ * day} | null, runs}. best is the highest score (a tie keeps the earlier one); runs counts the runs that ended. Nothing
+ * of it is sent anywhere.
+ */
+export const RUSH_STORAGE_KEY = 'turrifex.rush.v1';
+
+/** A clean record from whatever was stored (anything unusable gives an empty record). */
+export function rushRecord(raw) {
+  const out = { v: 1, best: null, runs: 0 };
+  if (!raw || typeof raw !== 'object' || raw.v !== 1) return out;
+  const b = raw.best;
+  if (b && Number.isInteger(b.score) && b.score > 0 && b.score < 10_000) {
+    const acc = Number(b.accuracy);
+    out.best = { score: b.score, accuracy: Number.isFinite(acc) ? Math.max(0, Math.min(1, acc)) : 0, day: typeof b.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.day) ? b.day : null };
+  }
+  if (Number.isInteger(raw.runs) && raw.runs > 0) out.runs = Math.min(raw.runs, 1e9);
+  return out;
+}
+
+/**
+ * Counts an ended run and keeps it as the best if its score is higher. Changes `rec`. Returns {best: true} when this
+ * run is a new personal best, and the best before it (null if none).
+ */
+export function rushKeepBest(rec, result, day) {
+  const before = rec.best ? { ...rec.best } : null;
+  rec.runs += 1;
+  const better = result.score > 0 && (!before || result.score > before.score);
+  if (better) rec.best = { score: result.score, accuracy: result.accuracy, day: day || null };
+  return { best: better, before };
+}
+
+/** Accuracy as a whole percent (rounded down, so 100 only when every answer was right). */
+export function rushPercent(accuracy) {
+  return Math.floor(Math.max(0, Math.min(1, Number(accuracy) || 0)) * 100 + 1e-9);
+}
+
+/**
+ * The text of "Share result": the score, the time and the accuracy, never a puzzle or a move. tr is the page's t().
+ * "Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy" and the address on its own line (none offline).
+ */
+export function rushShareText(tr, { score, accuracy, url }) {
+  const text = tr('rush.share.text', { n: score, p: rushPercent(accuracy) });
+  return url ? `${text}\n${url}` : text;
+}
