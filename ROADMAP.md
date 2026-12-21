@@ -23,6 +23,7 @@ no chat at launch; server is authoritative for rules and clocks.
 | 15 | Analysis board, stage 1: variation tree, Analyze on finished games, replays and puzzles, Load game opens there (ANALYSIS.md) | A finished game can be explored with variations | Done |
 | 16 | Analysis board, stage 2: engine analysis for Classic (up to three lines, estimate bar, proved forced Kings, arrows) | The engine explains a position, in the browser | Done |
 | 17 | Analysis board, stage 3: game review: inaccuracies, mistakes, blunders and proven "allowed" / "missed a forced King" marks in a finished or loaded game (ANALYSIS.md) | Players see their decisive mistakes | Built; confirm on real phones |
+| 19 | Puzzle Rush: 3 minutes, 3 strikes, quick puzzles only, difficulty ramps with the score, personal best in the browser, Share result (PUZZLES.md "Puzzle Rush") | Players have a fast, replayable puzzle mode | Built (stage 1, no server); a top 20 with a server check is the next stage |
 | 18 | Daily puzzle: one puzzle per UTC day for everybody, streak, daily stats with the 10 fastest first-try solvers, Share result, link previews for `/` and `/daily` (PUZZLES.md) | Players come back every day and share their result | Built; confirm on the live site and in real Discord, WhatsApp and Facebook posts |
 
 Notes on milestone 1:
@@ -259,3 +260,14 @@ Notes on milestone 18 (daily puzzle, PUZZLES.md "Daily puzzle"):
   it copies; the preview language follows the crawler's Accept-Language (most send none: English).
 - Open: real link previews in Discord, WhatsApp, Facebook and others can only be checked with real posts on the live
   site; how the share menu looks on real phones; whether 3 s is the right minimum for easy puzzles.
+
+Notes on milestone 19 (Puzzle Rush, PUZZLES.md "Puzzle Rush"):
+- Decided (task): quick puzzles only (a Win in at most 2 own moves, a one-move Defend), at least 150 per band without
+  lowering the standard (Easy 772, Medium 500, Hard 180); 3 minutes, 3 strikes; the right move shown for at most a
+  second after a strike; no hints, no skip, no pause; a 3-2-1 countdown; the personal best in `turrifex.rush.v1`.
+- Chosen here: Easy for the first 5 correct answers, Medium for answers 6 to 14, Hard from the 15th; the order is a
+  per-band shuffle by a 32-bit seed (so a later server can hand out the seed and replay the run); a strike shows the
+  right move for 0.9 s; the goal is shown at once (no hints in a rush); no opening animation, 0.2 s for the defender's
+  reply and 0.25 s to the next puzzle; accuracy rounded down; the share link is `/#rush`.
+- Open: Medium and Hard rushes are all Defend puzzles (there are no quick wins in those bands); more quick Hard
+  puzzles need more mining. Stage 2: the weekly and all-time top 20 with a server check.

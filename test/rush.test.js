@@ -1,0 +1,247 @@
+// Puzzle Rush (src/rush.js): the ramp, the seeded order without repeats, the clock and the strikes with injected time,
+// the end-screen numbers (score, accuracy, personal best) and the share text. PUZZLES.md, "Puzzle Rush".
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  RUSH_RULES, RushRun, rushBandFor, rushRandom, rushOrder, rushSeed, rushClockText,
+  rushRecord, rushKeepBest, rushPercent, rushShareText, RUSH_STORAGE_KEY,
+} from '../src/rush.js';
+import { LANGUAGES, STRINGS, t } from '../src/i18n.js';
+
+const langs = LANGUAGES.map((l) => l.code);
+
+/** A small made-up pool: n puzzles per band, ids like e000, m000, h000 (only id, band, type and line matter here). */
+function fakePool(n = 40) {
+  const pool = {};
+  for (const [band, c] of [['easy', 'e'], ['medium', 'm'], ['hard', 'h']]) {
+    pool[band] = Array.from({ length: n }, (_, i) => ({ id: `${c}${String(i).padStart(3, '0')}`, band, type: 'defend', line: ['a1'] }));
+  }
+  return pool;
+}
+
+/** A run with its clock at 0 (the countdown starts at t = -countdownMs). */
+function started(seed = 7, pool = fakePool()) {
+  const run = new RushRun({ pool, seed });
+  run.start(-RUSH_RULES.countdownMs);
+  return run;
+}
+
+test('the rules: 3 minutes, 3 strikes, a 3 s countdown, the right move shown under a second', () => {
+  assert.equal(RUSH_RULES.durationMs, 180_000);
+  assert.equal(RUSH_RULES.strikes, 3);
+  assert.equal(RUSH_RULES.countdownMs, 3_000);
+  assert.ok(RUSH_RULES.revealMs > 0 && RUSH_RULES.revealMs <= 1000);
+});
+
+test('the ramp: the first 5 correct answers Easy, then Medium, Hard from the 15th', () => {
+  const bands = Array.from({ length: 20 }, (_, i) => rushBandFor(i));
+  assert.deepEqual(bands.slice(0, 5), Array(5).fill('easy'));
+  assert.deepEqual(bands.slice(5, 14), Array(9).fill('medium'));
+  assert.deepEqual(bands.slice(14), Array(6).fill('hard'));
+  // a run: the band of the puzzle that becomes the k-th correct answer
+  const run = started();
+  run.tick(0);
+  const solvedBands = [];
+  for (let k = 0; k < 20; k++) {
+    solvedBands.push(run.current().band);
+    run.answer(k * 1000 + 500, true);
+    run.next(k * 1000 + 600);
+  }
+  assert.deepEqual(solvedBands, bands);
+  // a strike does not move the ramp on: still Easy after 4 right and 2 wrong
+  const r2 = started();
+  r2.tick(0);
+  for (const right of [true, false, true, true, false, true]) {
+    r2.answer(100, right);
+    r2.next(100);
+  }
+  assert.equal(r2.current().band, 'easy');
+  r2.answer(200, true);
+  r2.next(200);
+  assert.equal(r2.current().band, 'medium');
+});
+
+test('the seeded generator and the order: the same seed gives the same sequence, another seed another', () => {
+  const a = rushRandom(42);
+  const b = rushRandom(42);
+  const xs = Array.from({ length: 50 }, () => a());
+  assert.deepEqual(xs, Array.from({ length: 50 }, () => b()));
+  assert.ok(xs.every((x) => x >= 0 && x < 1));
+  assert.notDeepEqual(xs, Array.from({ length: 50 }, rushRandom(43)));
+  // fixed numbers, so a server (item 5) or another machine gets exactly the same
+  assert.equal(rushRandom(1)().toFixed(10), '0.6270739406');
+  const pool = fakePool();
+  const o1 = rushOrder(pool, 123);
+  const o2 = rushOrder(pool, 123);
+  const o3 = rushOrder(pool, 124);
+  for (const band of ['easy', 'medium', 'hard']) {
+    assert.deepEqual(o1[band].map((p) => p.id), o2[band].map((p) => p.id));
+    assert.deepEqual(o1[band].map((p) => p.id).sort(), pool[band].map((p) => p.id), 'a shuffle of the band');
+  }
+  assert.notDeepEqual(o1.easy.map((p) => p.id), o3.easy.map((p) => p.id));
+  assert.deepEqual(pool.easy.map((p) => p.id), fakePool().easy.map((p) => p.id), 'the pool itself is not changed');
+  for (let i = 0; i < 20; i++) {
+    const s = rushSeed();
+    assert.ok(Number.isInteger(s) && s >= 0 && s < 2 ** 32);
+  }
+  assert.equal(rushSeed(() => 0.5), 2 ** 31);
+});
+
+test('no repeats inside a run, and the same seed and answers give the same puzzles (what a server would replay)', () => {
+  const play = (seed, answers) => {
+    const run = started(seed, fakePool(12));
+    run.tick(0);
+    const ids = [];
+    for (let k = 0; k < answers.length && run.current(); k++) {
+      ids.push(run.current().id);
+      run.answer(k * 10 + 5, answers[k]);
+      if (run.phase === 'over') break;
+      run.next(k * 10 + 6);
+    }
+    return { ids, run };
+  };
+  const answers = [true, true, false, true, true, true, true, false, true, true, true, true, true, true, true, true, true, true, true, true];
+  const a = play(9, answers);
+  const b = play(9, answers);
+  assert.deepEqual(a.ids, b.ids);
+  assert.equal(new Set(a.ids).size, a.ids.length);
+  assert.notDeepEqual(play(10, answers).ids, a.ids);
+  // a long run through a small pool: a band that runs out falls back to the others, never a repeat; at the end 'pool'
+  const run = started(3, fakePool(4));
+  run.tick(0);
+  const seen = new Set();
+  for (let k = 0; k < 20 && run.current(); k++) {
+    assert.ok(!seen.has(run.current().id));
+    seen.add(run.current().id);
+    run.answer(k + 1, true);
+    run.next(k + 1);
+  }
+  assert.equal(seen.size, 12);
+  assert.equal(run.phase, 'over');
+  assert.equal(run.endReason, 'pool');
+});
+
+test('the countdown: 3, 2, 1, then the clock starts; no puzzle before it, the first one prepared', () => {
+  const run = new RushRun({ pool: fakePool(), seed: 5 });
+  assert.equal(run.phase, 'idle');
+  assert.ok(run.start(1000));
+  assert.ok(!run.start(1000), 'started once');
+  assert.equal(run.phase, 'countdown');
+  assert.equal(run.current(), null);
+  assert.ok(run.upcoming && run.upcoming.band === 'easy');
+  const first = run.upcoming.id;
+  assert.deepEqual([1000, 1001, 2000, 2001, 3000, 3999].map((n) => run.countdownLeft(n)), [3, 3, 2, 2, 1, 1]);
+  assert.equal(run.timeLeft(2500), 180_000, 'the clock does not run during the countdown');
+  assert.equal(run.answer(2500, true).ok, false, 'no answer during the countdown');
+  assert.ok(!run.tick(3999));
+  assert.ok(run.tick(4000));
+  assert.equal(run.phase, 'play');
+  assert.equal(run.current().id, first);
+  assert.equal(run.upcoming, null);
+  assert.equal(run.countdownLeft(4000), 0);
+  assert.equal(run.timeLeft(4000), 180_000);
+  assert.equal(run.timeLeft(5500), 178_500);
+});
+
+test('the clock: injected time, no pause (a hidden tab or a long gap still counts), time up ends the run', () => {
+  const run = started();
+  run.tick(0);
+  assert.equal(rushClockText(run.timeLeft(0)), '3:00');
+  assert.equal(rushClockText(run.timeLeft(1)), '3:00', 'whole seconds, rounded up');
+  assert.equal(rushClockText(run.timeLeft(1000)), '2:59');
+  assert.equal(rushClockText(run.timeLeft(170_500)), '0:10');
+  run.answer(10_000, true);
+  run.next(10_000);
+  // nothing happens for two minutes (a hidden tab: no tick at all), then a move: the time went on
+  assert.equal(run.timeLeft(130_000), 50_000);
+  assert.ok(run.answer(130_000, true).ok);
+  run.next(130_000);
+  assert.equal(run.score, 2);
+  // the time runs out: a move after it does not count, the run ends by time at exactly 180 s
+  assert.deepEqual(run.answer(180_000, true), { ok: false, over: true });
+  assert.equal(run.phase, 'over');
+  assert.equal(run.endReason, 'time');
+  assert.equal(run.score, 2);
+  assert.equal(run.timeLeft(999_999), 0);
+  assert.equal(rushClockText(run.timeLeft(999_999)), '0:00');
+  assert.equal(run.result().ms, 180_000);
+  // tick() alone ends it too (the page's timer), and says so once
+  const r2 = started();
+  r2.tick(0);
+  assert.ok(!r2.tick(179_999));
+  assert.ok(r2.tick(180_000));
+  assert.ok(!r2.tick(180_001));
+  assert.equal(r2.next(180_001), null);
+});
+
+test('strikes: a wrong move is a strike, the third ends the run; the numbers of the end screen', () => {
+  const run = started();
+  run.tick(0);
+  const answers = [true, false, true, true, false, true, false];
+  let last;
+  for (const [k, right] of answers.entries()) {
+    last = run.answer(1000 * (k + 1), right);
+    if (!last.over) assert.ok(run.next(1000 * (k + 1)));
+  }
+  assert.deepEqual(last, { ok: true, over: true });
+  assert.equal(run.phase, 'over');
+  assert.equal(run.endReason, 'strikes');
+  assert.equal(run.current(), null);
+  assert.equal(run.next(8000), null);
+  const r = run.result();
+  assert.deepEqual(r, { score: 4, strikes: 3, answered: 7, accuracy: 4 / 7, reason: 'strikes', ms: 7000 });
+  assert.equal(rushPercent(r.accuracy), 57);
+  assert.equal(rushPercent(1), 100);
+  assert.equal(rushPercent(0.999), 99, 'rounded down: 100 only when every answer was right');
+  assert.equal(rushPercent(0), 0);
+  // the answers, with their times, for a later server check
+  assert.deepEqual(run.answers.map((a) => [a.right, a.ms]), answers.map((x, k) => [x, 1000 * (k + 1)]));
+  // an empty pool: over at once
+  const empty = new RushRun({ pool: { easy: [], medium: [], hard: [] }, seed: 1 });
+  empty.start(0);
+  assert.equal(empty.phase, 'over');
+  assert.equal(empty.endReason, 'pool');
+});
+
+test('the personal best: versioned key, a clean record from anything stored, only a higher score replaces it', () => {
+  assert.equal(RUSH_STORAGE_KEY, 'turrifex.rush.v1');
+  for (const raw of [null, 'x', 5, {}, { v: 2, best: { score: 9 } }, { v: 1, best: { score: -1 } }, { v: 1, best: { score: 1.5 } }]) {
+    assert.deepEqual(rushRecord(raw), { v: 1, best: null, runs: 0 }, JSON.stringify(raw));
+  }
+  assert.deepEqual(rushRecord({ v: 1, best: { score: 12, accuracy: 3, day: 'bad' }, runs: 4 }), { v: 1, best: { score: 12, accuracy: 1, day: null }, runs: 4 });
+  const rec = rushRecord(null);
+  assert.deepEqual(rushKeepBest(rec, { score: 0, accuracy: 0 }, '2027-01-01'), { best: false, before: null }, 'a score of 0 is no best');
+  assert.deepEqual(rushKeepBest(rec, { score: 8, accuracy: 0.8 }, '2027-01-01'), { best: true, before: null });
+  assert.deepEqual(rushKeepBest(rec, { score: 8, accuracy: 1 }, '2027-01-02'), { best: false, before: { score: 8, accuracy: 0.8, day: '2027-01-01' } }, 'a tie keeps the first');
+  assert.deepEqual(rushKeepBest(rec, { score: 11, accuracy: 0.9 }, '2027-01-03').best, true);
+  assert.deepEqual(rec, { v: 1, best: { score: 11, accuracy: 0.9, day: '2027-01-03' }, runs: 4 });
+  assert.deepEqual(rushRecord(JSON.parse(JSON.stringify(rec))), rec, 'survives a round trip through storage');
+});
+
+test('share text: score, 3 minutes and accuracy, the link on its own line, no puzzle or move, in six languages', () => {
+  const en = (k, v) => t(k, v, 'en');
+  assert.equal(rushShareText(en, { score: 12, accuracy: 0.86, url: 'https://example.test/#rush' }), 'Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy\nhttps://example.test/#rush');
+  assert.equal(rushShareText(en, { score: 0, accuracy: 0, url: '' }), 'Turrifex Puzzle Rush: 0 solved in 3 minutes, 0% accuracy');
+  const moveLike = /\b[a-f][1-6]\b|[+#]|\d-[a-f]/;
+  assert.equal(langs.length, 6);
+  for (const lang of langs) {
+    const text = rushShareText((k, v) => t(k, v, lang), { score: 17, accuracy: 0.85, url: '' });
+    assert.match(text, /^Turrifex/, lang);
+    assert.ok(text.includes('17') && text.includes('85') && text.includes('3'), `${lang}: ${text}`);
+    assert.ok(!/[{}]/.test(text) && !moveLike.test(text), `${lang}: ${text}`);
+  }
+});
+
+test('six-language parity of every Puzzle Rush text (and none left in English by mistake)', () => {
+  const keys = Object.keys(STRINGS.en).filter((k) => k.startsWith('rush.') || k === 'home.rush.sub');
+  const same = new Set(['fr/rush.score', 'fr/rush.ok']); // the same words in French
+  assert.ok(keys.length >= 25, `${keys.length} keys`);
+  for (const lang of langs) {
+    for (const k of keys) {
+      assert.ok(STRINGS[lang][k] !== undefined, `${lang}/${k}`);
+      if (lang !== 'en' && !same.has(`${lang}/${k}`) && typeof STRINGS.en[k] === 'string' && !/^\{/.test(STRINGS.en[k])) {
+        assert.notEqual(STRINGS[lang][k], STRINGS.en[k], `${lang}/${k} is the English text`);
+      }
+    }
+  }
+});

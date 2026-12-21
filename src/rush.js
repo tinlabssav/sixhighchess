@@ -1,0 +1,320 @@
+/**
+ * Puzzle Rush (PUZZLES.md, "Puzzle Rush"): solve as many quick puzzles as possible in a fixed time, with a few strikes.
+ * The shared, pure part: which puzzles a run may use, the order they come in, the clock and the strikes, the score, the
+ * personal best and the share text. No DOM, no timers, no storage: the time is always passed in as a number (ms, a
+ * monotonic clock), so a server can replay a run. The page puts every source file into one scope, so every top-level
+ * name here starts with `rush` or `RUSH_`.
+ */
+
+/**
+ * Rush uses only quick puzzles: a Win with at most RUSH_MAX_WIN_N of the player's own moves, or a Defend puzzle whose
+ * solution is one move. The standard is not lowered when a band is short.
+ */
+export const RUSH_MAX_WIN_N = 2;
+
+/** True when puzzle p is quick enough for a rush. */
+export function rushEligible(p) {
+  if (!p || typeof p.id !== 'string' || !Array.isArray(p.line)) return false;
+  if (p.type === 'win') return Number.isInteger(p.n) && p.n >= 1 && p.n <= RUSH_MAX_WIN_N;
+  if (p.type === 'defend') return p.line.length === 1;
+  return false;
+}
+
+/**
+ * The rush pool: the eligible puzzles of each band, ordered by id (not by the band's rank), so the same puzzle file
+ * gives the same pool on the page and on a server, whatever order the puzzles were loaded in.
+ * @returns {{easy: object[], medium: object[], hard: object[]}}
+ */
+export function rushPool(puzzles) {
+  const pool = { easy: [], medium: [], hard: [] };
+  const seen = new Set();
+  for (const p of puzzles || []) {
+    if (!rushEligible(p) || !pool[p.band] || seen.has(p.id)) continue;
+    seen.add(p.id);
+    pool[p.band].push(p);
+  }
+  for (const band of Object.keys(pool)) pool[band].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return pool;
+}
+
+/** How many puzzles of each band, and of each type, a pool has: {easy: {win, defend, total}, ...}. */
+export function rushPoolCounts(pool) {
+  const out = {};
+  for (const [band, list] of Object.entries(pool)) {
+    const win = list.filter((p) => p.type === 'win').length;
+    out[band] = { win, defend: list.length - win, total: list.length };
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// A run: 3 minutes, 3 strikes, difficulty by the number of correct answers, no repeats
+// ---------------------------------------------------------------------------------------------
+
+/** The rules of a run. Change them here only (the docs and the tests quote them). */
+export const RUSH_RULES = Object.freeze({
+  /** The run's time, from the end of the countdown. It runs on while the tab is hidden (no pause). */
+  durationMs: 180_000,
+  /** Wrong moves that end the run. */
+  strikes: 3,
+  /** The 3-2-1 countdown before the clock starts. */
+  countdownMs: 3_000,
+  /** After a wrong move: how long the right move is shown before the next puzzle (at most one second). */
+  revealMs: 900,
+  /** The ramp: the first `mediumFrom` puzzles answered correctly are Easy, then Medium, and Hard from the `hardFrom`-th correct answer on. */
+  mediumFrom: 5,
+  hardFrom: 14,
+});
+
+/**
+ * The band of the next puzzle, by the number of correct answers so far: 0-4 Easy (the first five), 5-13 Medium, from
+ * 14 on Hard (the next puzzle after 14 correct answers is the 15th to be solved, so "from the 15th Hard").
+ */
+export function rushBandFor(correct, rules = RUSH_RULES) {
+  if (correct >= rules.hardFrom) return 'hard';
+  if (correct >= rules.mediumFrom) return 'medium';
+  return 'easy';
+}
+
+/** The fallback order of bands when one runs out in a run (so a run never stops for lack of puzzles before all are used). */
+const RUSH_FALLBACK = Object.freeze({ easy: ['easy', 'medium', 'hard'], medium: ['medium', 'hard', 'easy'], hard: ['hard', 'medium', 'easy'] });
+
+/** A run's seed: a whole number 0 .. 2^32 - 1 (the page makes a random one; a server could hand one out). */
+export function rushSeed(rand = Math.random) {
+  return Math.floor(rand() * 4294967296) >>> 0;
+}
+
+/** A small seeded generator (mulberry32): the same seed gives the same numbers on every machine. Returns () => [0, 1). */
+export function rushRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let x = a;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * The order a run takes each band's puzzles in: the band's pool (ordered by id) shuffled by the seed (Fisher-Yates,
+ * one generator per band so the bands do not depend on each other). A run walks through it from the front, so no puzzle
+ * comes twice, and the sequence depends only on the seed and on how many answers were correct when each puzzle came.
+ */
+export function rushOrder(pool, seed) {
+  const out = {};
+  const bands = ['easy', 'medium', 'hard'];
+  bands.forEach((band, i) => {
+    const list = (pool[band] || []).slice();
+    const rand = rushRandom((seed + Math.imul(i + 1, 0x9e3779b9)) >>> 0);
+    for (let k = list.length - 1; k > 0; k--) {
+      const j = Math.floor(rand() * (k + 1));
+      [list[k], list[j]] = [list[j], list[k]];
+    }
+    out[band] = list;
+  });
+  return out;
+}
+
+/**
+ * One rush. Phases: 'countdown' (from start(now) for countdownMs; no move), 'play' (the clock runs), 'over'. Every
+ * method that depends on time takes `now` (ms of a monotonic clock); nothing here reads a clock or sets a timer.
+ *
+ * The page: start(now) shows 3-2-1; when tick(now) turns the phase to 'play', it shows current(); after the player's
+ * move it calls answer(now, true | false); after a correct answer, or after a wrong one once the right move has been
+ * shown (revealMs), next() gives the next puzzle. tick(now) ends the run when the time is up, whatever is happening.
+ * Results: score (correct answers), strikes, accuracy, the puzzles with their answers and times (for a later server
+ * check: the same seed and answers give the same sequence).
+ */
+export class RushRun {
+  constructor({ pool, seed, rules = RUSH_RULES }) {
+    this.rules = rules;
+    this.seed = seed >>> 0;
+    this.order = rushOrder(pool, this.seed);
+    this.taken = { easy: 0, medium: 0, hard: 0 }; // how many of each band's order have been handed out
+    this.phase = 'idle';
+    this.startedAt = null; // when the countdown started
+    this.score = 0;
+    this.strikes = 0;
+    this.answers = []; // {id, band, right, ms}: one per answered puzzle, ms from the clock's start to the answer
+    this.puzzle = null; // the puzzle on screen ({..., band}); null between puzzles and at the end
+    this.shownAt = 0; // the clock time (ms since its start) the current puzzle was shown at
+    this.endReason = null; // 'time' | 'strikes' | 'pool'
+    this.endedAt = null; // ms on the run's clock when it ended (at most durationMs)
+  }
+
+  /** Starts the countdown. */
+  start(now) {
+    if (this.phase !== 'idle') return false;
+    this.phase = 'countdown';
+    this.startedAt = now;
+    this._take(this.clockStart); // the first puzzle is chosen now, so the page can draw it under the countdown's cover
+    return true;
+  }
+
+  /** The puzzle that comes when the countdown ends (null otherwise): the page prepares it, hidden. */
+  get upcoming() {
+    return this.phase === 'countdown' ? this.puzzle : null;
+  }
+
+  /** When the clock starts (the end of the countdown). */
+  get clockStart() {
+    return this.startedAt + this.rules.countdownMs;
+  }
+
+  /** The run's clock: ms since the end of the countdown (0 during it), never past durationMs. */
+  elapsed(now) {
+    if (this.startedAt === null) return 0;
+    if (this.endedAt !== null) return this.endedAt;
+    return Math.max(0, Math.min(this.rules.durationMs, now - this.clockStart));
+  }
+
+  /** Time left on the clock (ms); during the countdown the whole duration. */
+  timeLeft(now) {
+    return this.rules.durationMs - this.elapsed(now);
+  }
+
+  /** Whole seconds of the countdown still to show (3, 2, 1), or 0 once it is over. */
+  countdownLeft(now) {
+    if (this.phase !== 'countdown') return 0;
+    return Math.max(0, Math.ceil((this.clockStart - now) / 1000));
+  }
+
+  /**
+   * Moves the run on to `now`: the countdown turns into play (with the first puzzle), and the run ends when the time
+   * is up. Returns true when the phase changed.
+   */
+  tick(now) {
+    const before = this.phase;
+    if (this.phase === 'countdown' && now >= this.clockStart) this.phase = 'play';
+    if (this.phase === 'play' && now - this.clockStart >= this.rules.durationMs) this._end('time', this.rules.durationMs);
+    return this.phase !== before;
+  }
+
+  /** The puzzle to solve now, or null. */
+  current() {
+    return this.phase === 'play' ? this.puzzle : null;
+  }
+
+  /**
+   * The player answered the current puzzle: right (solved it) or wrong (a strike). A move after the time is up is not
+   * counted (the run ends by time). Returns {ok, over} (over: the run has ended with this answer).
+   */
+  answer(now, right) {
+    this.tick(now);
+    if (this.phase !== 'play' || !this.puzzle) return { ok: false, over: this.phase === 'over' };
+    const ms = this.elapsed(now);
+    this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms });
+    if (right) this.score++;
+    else this.strikes++;
+    this.puzzle = null;
+    if (this.strikes >= this.rules.strikes) {
+      this._end('strikes', ms);
+      return { ok: true, over: true };
+    }
+    return { ok: true, over: false };
+  }
+
+  /** The next puzzle after an answer (the band by the score so far). Null when the run is over. */
+  next(now) {
+    this.tick(now);
+    if (this.phase !== 'play') return null;
+    if (!this.puzzle) this._take(now);
+    return this.current();
+  }
+
+  /** Correct answers out of all answers, 0..1 (1 before the first answer). */
+  get accuracy() {
+    return this.answers.length ? this.score / this.answers.length : 1;
+  }
+
+  /** The result of an ended run, for the end screen, the personal best and the share text. */
+  result() {
+    return {
+      score: this.score,
+      strikes: this.strikes,
+      answered: this.answers.length,
+      accuracy: this.accuracy,
+      reason: this.endReason,
+      ms: this.endedAt === null ? 0 : this.endedAt,
+    };
+  }
+
+  _take(now) {
+    const want = rushBandFor(this.score, this.rules);
+    for (const band of RUSH_FALLBACK[want]) {
+      const list = this.order[band];
+      if (this.taken[band] < list.length) {
+        this.puzzle = { ...list[this.taken[band]++], band };
+        this.shownAt = Math.max(0, Math.min(this.rules.durationMs, now - this.clockStart));
+        return;
+      }
+    }
+    this.puzzle = null;
+    this._end('pool', Math.max(0, Math.min(this.rules.durationMs, now - this.clockStart)));
+  }
+
+  _end(reason, ms) {
+    if (this.phase === 'over') return;
+    this.phase = 'over';
+    this.puzzle = null;
+    this.endReason = reason;
+    this.endedAt = ms;
+  }
+}
+
+/** The time on the rush clock: "2:59" (whole seconds, rounded up, so 0:00 only when the time is really up). */
+export function rushClockText(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The personal best (in the browser only) and the share text
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The browser's Puzzle Rush record (localStorage, one key; the Privacy Policy lists it): {v: 1, best: {score, accuracy,
+ * day} | null, runs}. best is the highest score (a tie keeps the earlier one); runs counts the runs that ended. Nothing
+ * of it is sent anywhere.
+ */
+export const RUSH_STORAGE_KEY = 'turrifex.rush.v1';
+
+/** A clean record from whatever was stored (anything unusable gives an empty record). */
+export function rushRecord(raw) {
+  const out = { v: 1, best: null, runs: 0 };
+  if (!raw || typeof raw !== 'object' || raw.v !== 1) return out;
+  const b = raw.best;
+  if (b && Number.isInteger(b.score) && b.score > 0 && b.score < 10_000) {
+    const acc = Number(b.accuracy);
+    out.best = { score: b.score, accuracy: Number.isFinite(acc) ? Math.max(0, Math.min(1, acc)) : 0, day: typeof b.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.day) ? b.day : null };
+  }
+  if (Number.isInteger(raw.runs) && raw.runs > 0) out.runs = Math.min(raw.runs, 1e9);
+  return out;
+}
+
+/**
+ * Counts an ended run and keeps it as the best if its score is higher. Changes `rec`. Returns {best: true} when this
+ * run is a new personal best, and the best before it (null if none).
+ */
+export function rushKeepBest(rec, result, day) {
+  const before = rec.best ? { ...rec.best } : null;
+  rec.runs += 1;
+  const better = result.score > 0 && (!before || result.score > before.score);
+  if (better) rec.best = { score: result.score, accuracy: result.accuracy, day: day || null };
+  return { best: better, before };
+}
+
+/** Accuracy as a whole percent (rounded down, so 100 only when every answer was right). */
+export function rushPercent(accuracy) {
+  return Math.floor(Math.max(0, Math.min(1, Number(accuracy) || 0)) * 100 + 1e-9);
+}
+
+/**
+ * The text of "Share result": the score, the time and the accuracy, never a puzzle or a move. tr is the page's t().
+ * "Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy" and the address on its own line (none offline).
+ */
+export function rushShareText(tr, { score, accuracy, url }) {
+  const text = tr('rush.share.text', { n: score, p: rushPercent(accuracy) });
+  return url ? `${text}\n${url}` : text;
+}
