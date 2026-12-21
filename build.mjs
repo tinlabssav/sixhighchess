@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { headersFile, robotsFile } from './worker/headers.js';
+import { previewBlock } from './worker/preview.js';
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -105,7 +106,9 @@ const html = read('./src/index.template.html')
     read('./src/style.css')
       .replace('/*__ABOLITION_SRC__*/', () => abolitionSrc)
       .replace('/*__SAIRA_SRC__*/', () => sairaSrc))
-  .replace('/*__JS__*/', () => script);
+  .replace('/*__JS__*/', () => script)
+  // link previews (worker/preview.js): English, relative addresses; the Worker rewrites the block for "/" and "/daily"
+  .replace('<!--__PREVIEW__-->', () => previewBlock({ kind: 'home', origin: '', lang: 'en' }));
 
 fs.mkdirSync(new URL('./dist/', import.meta.url), { recursive: true });
 fs.writeFileSync(new URL('./dist/index.html', import.meta.url), html);
@@ -123,6 +126,11 @@ fs.mkdirSync(new URL('./dist/fonts/', import.meta.url), { recursive: true });
 for (const f of fs.readdirSync(new URL('./static/fonts/', import.meta.url))) {
   if (f.startsWith('turrifex-title')) continue; // embedded into index.html
   fs.copyFileSync(new URL(`./static/fonts/${f}`, import.meta.url), new URL(`./dist/fonts/${f}`, import.meta.url));
+}
+// the link-preview picture (worker/preview.js), made by scripts/og-image.mjs and committed under static/og/
+fs.mkdirSync(new URL('./dist/og/', import.meta.url), { recursive: true });
+for (const f of fs.existsSync(new URL('./static/og/', import.meta.url)) ? fs.readdirSync(new URL('./static/og/', import.meta.url)) : []) {
+  fs.copyFileSync(new URL(`./static/og/${f}`, import.meta.url), new URL(`./dist/og/${f}`, import.meta.url));
 }
 fs.writeFileSync(new URL('./dist/_headers', import.meta.url), headersFile());
 fs.mkdirSync(new URL('./dist/puzzles/', import.meta.url), { recursive: true });

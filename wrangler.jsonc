@@ -9,12 +9,13 @@
   "compatibility_date": "2026-12-01",
 
   // Everything in dist/ (built by `node build.mjs`) is served as static files: / -> dist/index.html, /echo.html, ...
-  // Only /ws/*, /api/*, /g/* and /admin run the Worker script first; every other path is answered straight from dist/.
+  // Only /, /daily, /ws/*, /api/*, /g/* and /admin run the Worker script first; every other path is answered straight from
+  // dist/. The Worker writes the link-preview tags into the page for / and /daily (worker/preview.js).
   // ASSETS lets the Worker serve the game page for /g/<id>.
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/ws/*", "/api/*", "/g/*", "/admin", "/admin/*"]
+    "run_worker_first": ["/", "/daily", "/daily/", "/ws/*", "/api/*", "/g/*", "/admin", "/admin/*"]
   },
 
   // One Durable Object instance per name. GameRoomDO: one per online game (name = game id).

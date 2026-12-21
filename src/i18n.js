@@ -659,6 +659,11 @@ export const STRINGS = {
     'dl.share.solved': 'Turrifex Daily #{num}: solved in {time}, streak {n}',
     'dl.shareCopied': 'Result copied.',
     'dl.shareFailed': 'Could not copy the result.',
+    'og.desc': 'Stack disks into towers that move like chess pieces, and be the first to build a six-disk King. Play online, against the computer, or solve puzzles. Based on Six MaKING by József Dorsonczky.',
+    'og.dailyTitle': 'Turrifex Daily puzzle #{num}',
+    'og.dailyTitleSoon': 'Turrifex Daily puzzle',
+    'og.dailyDesc': 'One new Turrifex puzzle every day, the same for everybody. Solve it on the first try, keep your streak and compare your time. Based on Six MaKING by József Dorsonczky.',
+    'og.imageAlt': 'The Turrifex board with towers of red and white disks',
   },
 
   hu: {
@@ -1299,6 +1304,11 @@ export const STRINGS = {
     'dl.share.solved': 'Turrifex napi feladvány #{num}: megoldva, {time} alatt, sorozat: {n}',
     'dl.shareCopied': 'Eredmény vágólapra másolva.',
     'dl.shareFailed': 'Az eredményt nem sikerült másolni.',
+    'og.desc': 'Rakj korongokból tornyokat, amelyek sakkfigurákként lépnek, és építs elsőként hatkorongos Királyt! Játssz online, a gép ellen, vagy oldj meg feladványokat. Dorsonczky József Six MaKING játéka alapján.',
+    'og.dailyTitle': 'Turrifex napi feladvány #{num}',
+    'og.dailyTitleSoon': 'Turrifex napi feladvány',
+    'og.dailyDesc': 'Minden nap egy új Turrifex-feladvány, mindenkinek ugyanaz. Oldd meg elsőre, tartsd meg a sorozatodat, és hasonlítsd össze az idődet! Dorsonczky József Six MaKING játéka alapján.',
+    'og.imageAlt': 'A Turrifex tábla piros és fehér korongokból álló tornyokkal',
   },
 
   de: {
@@ -1939,6 +1949,11 @@ export const STRINGS = {
     'dl.share.solved': 'Turrifex Tagesrätsel #{num}: in {time} gelöst, Serie {n}',
     'dl.shareCopied': 'Ergebnis kopiert.',
     'dl.shareFailed': 'Das Ergebnis konnte nicht kopiert werden.',
+    'og.desc': 'Staple Scheiben zu Türmen, die wie Schachfiguren ziehen, und baue als Erster einen König aus sechs Scheiben. Spiele online, gegen den Computer oder löse Rätsel. Nach Six MaKING von József Dorsonczky.',
+    'og.dailyTitle': 'Turrifex Tagesrätsel #{num}',
+    'og.dailyTitleSoon': 'Turrifex Tagesrätsel',
+    'og.dailyDesc': 'Jeden Tag ein neues Turrifex-Rätsel, für alle dasselbe. Löse es im ersten Versuch, halte deine Serie und vergleiche deine Zeit. Nach Six MaKING von József Dorsonczky.',
+    'og.imageAlt': 'Das Turrifex-Brett mit Türmen aus roten und weißen Scheiben',
   },
 
   fr: {
@@ -2579,6 +2594,11 @@ export const STRINGS = {
     'dl.share.solved': 'Turrifex, problème du jour #{num} : résolu en {time}, série {n}',
     'dl.shareCopied': 'Résultat copié.',
     'dl.shareFailed': 'Impossible de copier le résultat.',
+    'og.desc': 'Empilez des disques en tours qui se déplacent comme des pièces d’échecs, et soyez le premier à bâtir un Roi de six disques. Jouez en ligne, contre l’ordinateur, ou résolvez des problèmes. D’après Six MaKING de József Dorsonczky.',
+    'og.dailyTitle': 'Turrifex, problème du jour #{num}',
+    'og.dailyTitleSoon': 'Turrifex, problème du jour',
+    'og.dailyDesc': 'Un nouveau problème Turrifex chaque jour, le même pour tous. Résolvez-le du premier coup, gardez votre série et comparez votre temps. D’après Six MaKING de József Dorsonczky.',
+    'og.imageAlt': 'Le plateau de Turrifex avec des tours de disques rouges et blancs',
   },
 
   ru: {
@@ -3219,6 +3239,11 @@ export const STRINGS = {
     'dl.share.solved': 'Turrifex, задача дня #{num}: решена за {time}, серия {n}',
     'dl.shareCopied': 'Результат скопирован.',
     'dl.shareFailed': 'Не удалось скопировать результат.',
+    'og.desc': 'Складывайте диски в башни, которые ходят как шахматные фигуры, и первыми постройте Короля из шести дисков. Играйте онлайн, против компьютера или решайте задачи. По игре Six MaKING (József Dorsonczky).',
+    'og.dailyTitle': 'Turrifex, задача дня #{num}',
+    'og.dailyTitleSoon': 'Turrifex, задача дня',
+    'og.dailyDesc': 'Каждый день новая задача Turrifex, одна для всех. Решите её с первой попытки, сохраните серию и сравните своё время. По игре Six MaKING (József Dorsonczky).',
+    'og.imageAlt': 'Доска Turrifex с башнями из красных и белых дисков',
   },
 
   es: {
@@ -3859,6 +3884,11 @@ export const STRINGS = {
     'dl.share.solved': 'Turrifex, problema del día #{num}: resuelto en {time}, racha {n}',
     'dl.shareCopied': 'Resultado copiado.',
     'dl.shareFailed': 'No se pudo copiar el resultado.',
+    'og.desc': 'Apila discos en torres que se mueven como piezas de ajedrez y sé el primero en construir un Rey de seis discos. Juega en línea, contra el ordenador o resuelve problemas. Basado en Six MaKING de József Dorsonczky.',
+    'og.dailyTitle': 'Turrifex, problema del día #{num}',
+    'og.dailyTitleSoon': 'Turrifex, problema del día',
+    'og.dailyDesc': 'Un nuevo problema de Turrifex cada día, el mismo para todos. Resuélvelo al primer intento, mantén tu racha y compara tu tiempo. Basado en Six MaKING de József Dorsonczky.',
+    'og.imageAlt': 'El tablero de Turrifex con torres de discos rojos y blancos',
   },
 };
 

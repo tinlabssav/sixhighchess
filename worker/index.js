@@ -36,7 +36,8 @@ import PUZZLE_FILE from '../puzzles/classic.json';
 import DAILY_FILE from '../puzzles/daily.json';
 import { isDailyRoute, dailyRouteBodyMax, dailyRouteResponse } from './daily-routes.js';
 import { DailyHost } from './daily-host.js';
-import { dailyIsDay } from '../src/daily.js';
+import { dailyIsDay, dailyDay, dailyNumber } from '../src/daily.js';
+import { previewKind, previewLanguage, previewPage } from './preview.js';
 
 /** Milestone 14: the shipped puzzles by id (the same file the page loads), for checking results on the server. */
 const PUZZLES_BY_ID = new Map((PUZZLE_FILE.puzzles || []).map((p) => [p.id, p]));
@@ -250,16 +251,46 @@ function routeName(path) {
   if (path.startsWith('/ws/g/')) return 'game-socket';
   if (path === '/ws/lobby') return 'lobby-socket';
   if (path.startsWith('/g/')) return 'game-page';
+  if (path === '/' || path === '/index.html' || /^\/daily\/?$/.test(path)) return 'page';
   return 'other';
+}
+
+/**
+ * The page (dist/index.html) for "/", "/daily", game pages and the admin page, with its link-preview block made to fit
+ * (worker/preview.js): absolute addresses and the visitor's language for "/" and "/daily", none for the others.
+ * A HEAD request gets the static file's answer as it is.
+ */
+async function pageResponse(request, env, url) {
+  const headers = new Headers(request.headers);
+  for (const h of ['If-None-Match', 'If-Modified-Since', 'Range']) headers.delete(h); // the body is rewritten: always a whole 200
+  const asset = await env.ASSETS.fetch(new Request(new URL('/', url), { method: request.method, headers }));
+  if (request.method !== 'GET' || asset.status !== 200) return asset;
+  const kind = previewKind(url.pathname);
+  const html = previewPage(await asset.text(), {
+    kind,
+    origin: url.origin,
+    lang: previewLanguage(request.headers.get('Accept-Language')),
+    number: dailyNumber(dailyDay(Date.now())),
+  });
+  const out = new Response(html, asset);
+  out.headers.delete('ETag');
+  out.headers.delete('Content-Length');
+  out.headers.set('Content-Type', 'text/html; charset=utf-8');
+  out.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+  if (kind) out.headers.set('Vary', 'Accept-Language');
+  return out;
 }
 
 async function route(request, env, url) {
     const path = url.pathname;
 
+    // the front page and /daily (which opens the daily puzzle): the page with its link-preview tags
+    if (previewKind(path)) return pageResponse(request, env, url);
+
     if (path === '/admin' || path === '/admin/') {
       // milestone 9: the admin page is the normal page (it shows the admin view at /admin), only when a token is set
       if (!adminConfigured(env.ADMIN_TOKEN)) return new Response('Not found', { status: 404 });
-      return env.ASSETS.fetch(new Request(new URL('/', url), { method: request.method, headers: request.headers }));
+      return pageResponse(request, env, url);
     }
     const mod = await moderation(request, env, path);
     if (mod) return mod;
@@ -275,8 +306,8 @@ async function route(request, env, url) {
 
     let m = /^\/g\/([^/]+)\/?$/.exec(path);
     if (m && GAME_ID_PATTERN.test(m[1])) {
-      // the same page as "/", which reads the id from the address bar
-      return env.ASSETS.fetch(new Request(new URL('/', url), { method: request.method, headers: request.headers }));
+      // the same page as "/", which reads the id from the address bar; no link-preview tags (as before), still noindex
+      return pageResponse(request, env, url);
     }
 
     m = /^\/ws\/g\/([^/]+)$/.exec(path);
