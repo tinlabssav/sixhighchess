@@ -362,6 +362,45 @@ Refusal codes: `BAD_REQUEST`, `BAD_TOKEN`, `NO_SUCH_PUZZLE`, `RESULT_INVALID`, `
 `ALREADY_REPORTED`, `TOO_MANY_REQUESTS`, `TOO_MANY_REPORTS` (`PUZZLE_RESULT_ERROR_CODES`); the page shows none of them
 (a refused or unreachable request simply shows nothing).
 
+## Daily puzzle (milestone 18)
+HTTP only, JSON answers with `Cache-Control: no-store`. Rules in `src/daily.js`, `src/daily-results.js` and
+`worker/daily-routes.js`; one `DailyDO` per UTC day (`worker/daily-host.js`). Not available in the offline single file
+(it uses the device clock and the embedded schedule). A day is a `YYYY-MM-DD` string in UTC.
+
+- `GET /api/daily`: `200 {day, number, id, now, msLeft, secondsLeft}`: today's UTC day, its daily number (Daily #1 is
+  2026-12-21), the puzzle id (from `puzzles/daily.json`, else the fallback pick), the server's time in ms and the time
+  until the next day. The page uses `now` to set its clock, so the device clock does not decide the day.
+
+Every `POST` (JSON body, at most 2048 bytes; 8192 for `delete` and `visibility`) uses the same puzzle `token` and passes
+the same gate as the milestone-14 puzzle requests (keyed token hash, 240 requests an hour per token hash and 1200 per
+address hash, else `429 TOO_MANY_REQUESTS` with `Retry-After`). Only the hash reaches the day's object.
+
+- `POST /api/daily/open` `{token, day}`: the daily puzzle was shown. Only the first open is kept (deleted 48 hours
+  after the day). `200 {ok: true}`.
+- `POST /api/daily/result` `{token, day, moves, firstTry, ms, name?, show}`: a solve. `moves` as for puzzle results
+  (the player's moves and the replies); `firstTry` the browser's own claim (no wrong move, no second hint before the
+  solve); `ms` the solving time measured by the page. Refused with `422 RESULT_INVALID` when the moves do not solve the
+  day's puzzle (`puzzleResultValid`), `422 TOO_FAST` when `ms`, or the server's own time from open to result, is below
+  the minimum (3 s plus 1.5 s per further player move, `dailyResultMinMs`), `409 ALREADY_SUBMITTED` for a second result
+  of the same token hash and day. The time kept is at most the server's measurement plus 5 s (none without an open:
+  counted, not ranked). `name` is checked with `src/names.js`. `200 {ok: true, stats}`.
+- `POST /api/daily/stats` `{token?, day}`: `200 {stats}`, `stats` = `{day, solvers, firstTry, top: [{entry, name, ms,
+  me?}], me: {firstTry, ms, rank} | null}`. `top`: the 10 fastest first-try solvers who show their name; `rank` the
+  asker's place among the first-try solvers. The page asks only after finishing the puzzle (no spoilers).
+- `POST /api/daily/visibility` `{token, days, show, name?}` and `POST /api/daily/delete` `{token, days}` (at most 400
+  days): the Settings switch and "Delete my puzzle results". `200 {ok: true}`.
+- `POST /api/daily/report` `{token, day, entry}`: a name report, as for puzzle names (kind `daily`). `200 {ok: true}`;
+  `404 NO_SUCH_ENTRY`; `409 ALREADY_REPORTED`; `429 TOO_MANY_REPORTS`.
+
+`open` and `result` accept the day itself and the previous day for 30 minutes after midnight UTC; `stats`, `delete`,
+`visibility` and `report` any day from 2026-12-21 to today. Else `400 DAY_CLOSED`. Refusal codes: `BAD_REQUEST`,
+`BAD_TOKEN`, `DAY_CLOSED`, `RESULT_INVALID`, `TOO_FAST`, `ALREADY_SUBMITTED`, `NO_SUCH_ENTRY`, `ALREADY_REPORTED`,
+`TOO_MANY_REQUESTS`, `TOO_MANY_REPORTS` (`DAILY_RESULT_ERROR_CODES` lists the three new ones). The page
+shows only `TOO_FAST` ("not counted on the server").
+
+Pages: `GET /` and `GET /daily` are answered by the Worker with the page and its link-preview tags
+(`worker/preview.js`); `/daily` opens the daily puzzle.
+
 ## Rules the server enforces
 - A move is checked in this order: sender is a player (`NOT_A_PLAYER`), game not over (`GAME_OVER`), `ply` follows the
   server's move list (`OUT_OF_SYNC`, followed by a fresh `snapshot`), sender's turn (`NOT_YOUR_TURN`), then the engine
