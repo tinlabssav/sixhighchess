@@ -14,19 +14,94 @@
 // have 2n - 1 plies. A Defend puzzle must also pass the Defend rules B and C (scripts/puzzle-defend-rules.mjs: the
 // search to depth 8 finds no King for the opponent after the saving move, and the opponent's estimated chance there is
 // at most WIN_CAP_DEFEND); --no-defend-rules skips them. A full run (no --sample) writes docs/puzzles/verify.json.
+//
+// Every run also checks every Beginner puzzle (puzzles/beginner.json, verifyBeginnerPuzzle; a second or two, so never
+// sampled): the moves replay legally, the side to move has at least one King-making move and the stored one is among
+// them, the stored data has the flag (band "beginner", anyWin, a win in one, a rank), it passes the "obvious" rule,
+// and the independent reference solver (scripts/puzzle-reference.mjs) agrees move by move with the page's judge on
+// which moves build the King. A Beginner id must not be in puzzles/classic.json or the blocklist.
+// --beginner-only checks only those.
 import { isMain } from './is-main.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { referenceCheckPuzzle } from './puzzle-reference.mjs';
+import { referenceCheckPuzzle, ReferenceSolver, ReferenceStuck } from './puzzle-reference.mjs';
 import { checkDefendRules } from './puzzle-defend-rules.mjs';
 import { ROOT } from './game-store.mjs';
 import { createRng } from '../src/bot.js';
-import { legalMoves } from '../src/engine.js';
+import { legalMoves, formatMove } from '../src/engine.js';
+import { warmupIsWin, warmupObvious, WARMUP_FILE_VERSION, WARMUP_BAND } from '../src/warmup.js';
 import { solverAnalyzeWin, solverAnalyzeDefend, SolverError } from '../src/solver.js';
 import { puzzleId, puzzleState, puzzleSymmetryKey, puzzleCanonicalKey as puzzleCanonicalKey8, puzzleMoves, PUZZLE_FILE_VERSION, PUZZLE_MAX_N, PUZZLE_MAX_K, PUZZLE_BANDS } from '../src/puzzles.js';
 import { PUZZLE_FILE, BLOCKLIST_FILE } from './puzzles-build.mjs';
+
+/** The Beginner band's file (PUZZLES.md, "Beginner puzzles"). */
+export const BEGINNER_FILE = path.join(ROOT, 'puzzles', 'beginner.json');
+
+/**
+ * Checks one Beginner puzzle; returns null if it is right, else what failed. `classicIds`: the ids of
+ * puzzles/classic.json (a Beginner puzzle is never one of them).
+ */
+export function verifyBeginnerPuzzle(p, blocked = new Set(), classicIds = new Set()) {
+  if (!p || !/^[0-9a-f]{10}$/.test(p.id)) return 'bad id';
+  if (blocked.has(p.id)) return 'in the blocklist';
+  if (classicIds.has(p.id)) return 'also in puzzles/classic.json';
+  if (p.band !== WARMUP_BAND) return `band ${p.band}, not ${WARMUP_BAND}`;
+  if (p.anyWin !== true) return 'the flag anyWin is missing';
+  if (p.type !== 'win' || p.n !== 1) return 'not a win in one';
+  if (!Number.isInteger(p.rank) || p.rank < 0) return 'no rank';
+  if (!Array.isArray(p.line) || p.line.length !== 1) return 'the line is not one move';
+  let s;
+  try {
+    s = puzzleState(p);
+  } catch (e) {
+    return `moves do not replay: ${e.message}`;
+  }
+  if (puzzleId(p.config, p.moves) !== p.id) return 'id is not the hash of the configuration and moves';
+  if (s.result) return 'the game is over at the puzzle position';
+  if (s.turn !== p.side) return 'side to move differs';
+  if (p.source && Number(p.source.split('@')[1]) !== puzzleMoves(p).length) return 'the stored moves do not stop at the puzzle ply';
+  const moves = legalMoves(s);
+  if (!moves.length) return 'no legal move';
+  const plain = (m) => formatMove(s, m).replace('#', '');
+  const judged = moves.filter((m) => warmupIsWin(s, m)).map(plain);
+  if (!judged.length) return 'no King-making move';
+  const stored = p.line[0].replace('#', '');
+  if (!judged.includes(stored)) return `the stored move ${p.line[0]} does not build the King`;
+  if (Number.isInteger(p.wins) && p.wins !== judged.length) return `${judged.length} King-making moves, stored ${p.wins}`;
+  const ob = warmupObvious(s);
+  if (!ob.ok) return `not obvious: ${ob.why}`;
+  // the independent reference: which moves force the King within one move, played by the engine's public functions
+  try {
+    const ref = new ReferenceSolver();
+    if (!ref.wins(s, 1)) return 'reference check: no King in one';
+    const byRef = moves.filter((m) => ref.moveWins(s, m, 1)).map(plain);
+    if (byRef.join(' ') !== judged.join(' ')) return `reference check: King-making moves ${byRef.join(' ')}, the judge ${judged.join(' ')}`;
+  } catch (e) {
+    if (e instanceof ReferenceStuck) return 'reference check: no legal move';
+    throw e;
+  }
+  return null;
+}
+
+/** Checks a whole Beginner file: {checked, failed: [{id, why}]} (also the file's own fields, as id "file"). */
+export function verifyBeginnerFile(file, blocked = new Set(), classicIds = new Set()) {
+  const failed = [];
+  if (file.v !== WARMUP_FILE_VERSION) failed.push({ id: 'file', why: `version ${file.v}, expected ${WARMUP_FILE_VERSION}` });
+  if (file.count !== file.puzzles.length) failed.push({ id: 'file', why: 'count differs from the number of puzzles' });
+  const ids = new Set();
+  const ranks = new Set();
+  for (const p of file.puzzles) {
+    if (ids.has(p.id)) failed.push({ id: p.id, why: 'id twice' });
+    ids.add(p.id);
+    if (ranks.has(p.rank)) failed.push({ id: p.id, why: `rank ${p.rank} twice` });
+    ranks.add(p.rank);
+    const why = verifyBeginnerPuzzle(p, blocked, classicIds);
+    if (why) failed.push({ id: p.id, why });
+  }
+  return { checked: file.puzzles.length, failed };
+}
 
 /** Checks one puzzle; returns null if it is proved, else what failed. */
 export function verifyPuzzle(p, blocked = new Set(), { reference = true, defendRules = true } = {}) {
@@ -100,12 +175,18 @@ if (isMainThread && isMain(import.meta.url)) {
   if (file.v !== PUZZLE_FILE_VERSION) throw new Error(`unknown puzzle file version ${file.v}`);
   if (file.count !== file.puzzles.length) throw new Error('count differs from the number of puzzles');
   const blocked = fs.existsSync(BLOCKLIST_FILE) ? new Set(JSON.parse(fs.readFileSync(BLOCKLIST_FILE, 'utf8')).ids || []) : new Set();
-  let list = file.puzzles;
   const failures = [];
   const fail = (id, why) => {
     console.log(`${id}: FAILED: ${why}`);
     failures.push({ id, why });
   };
+  // the Beginner band: every puzzle, every run (fast)
+  const tb = Date.now();
+  const beginner = verifyBeginnerFile(JSON.parse(fs.readFileSync(BEGINNER_FILE, 'utf8')), blocked, new Set(file.puzzles.map((p) => p.id)));
+  for (const f of beginner.failed) fail(`beginner ${f.id}`, f.why);
+  console.log(`${beginner.checked - beginner.failed.length} of ${beginner.checked} Beginner puzzles right (King-making moves confirmed by the reference) in ${((Date.now() - tb) / 1000).toFixed(1)} s`);
+  if (argv.includes('--beginner-only')) process.exit(failures.length ? 1 : 0);
+  let list = file.puzzles;
   // ids and positions are unique (positions under all 16 symmetries: board symmetries and the colour swap). The first
   // set (built before the colour swap was used) may hold colour-swapped pairs: they are reported, not failed (the build
   // never adds a new one).
@@ -174,6 +255,7 @@ if (isMainThread && isMain(import.meta.url)) {
       file: { built: file.built, count: file.count, byBandType: counts },
       reference,
       defendRules,
+      beginner: { checked: beginner.checked, failed: beginner.failed },
       checked: list.length,
       failed: failures,
       sameUpToSymmetry: colourPairs,
