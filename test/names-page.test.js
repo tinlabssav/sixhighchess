@@ -67,7 +67,7 @@ test('milestone 14: names in puzzle lists and on the leaderboard are put in with
 test('milestone 14: nothing of the puzzle results runs in the offline single file', () => {
   for (const fn of ['puzzleResultOpened', 'puzzleResultSend', 'openLeaderboard']) {
     const body = new RegExp(`function ${fn}[\\s\\S]*?\\n}`).exec(ui)[0];
-    assert.match(body, /if \(!onlineAvailable\(\)( \|\| [^\n]*)?\) return;/, fn);
+    assert.match(body, /if \(!onlineAvailable\(\)\) return;/, fn);
   }
   assert.match(ui, /byId\('puzzlesettings'\)\.hidden = !can;/);
 });

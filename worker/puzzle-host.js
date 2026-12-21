@@ -23,7 +23,7 @@
  */
 import { puzzleResultValid } from '../server/puzzle-check.js';
 import { checkName } from '../src/names.js';
-import { PUZZLE_RESULT_LIMITS, PUZZLE_RESULT_ENTRY, leaderboardPoints, puzzleResultCounts, puzzleResultCompare, puzzleResultCategory } from '../src/puzzle-results.js';
+import { PUZZLE_RESULT_LIMITS, PUZZLE_RESULT_ENTRY, leaderboardPoints, puzzleResultCompare, puzzleResultCategory } from '../src/puzzle-results.js';
 
 const RECORD = 'r:';
 const OPENED = 'o:';
@@ -62,7 +62,7 @@ export class PuzzleHost {
 
   /** "Puzzle opened": remembers the time, so that the result can say how long it took. */
   async open(hash, now) {
-    if (!puzzleResultCounts(this.puzzle) || !isHash(hash)) return { ok: false, code: 'NO_SUCH_PUZZLE' };
+    if (!this.puzzle || !isHash(hash)) return { ok: false, code: 'NO_SUCH_PUZZLE' };
     await this.storage.put(OPENED + hash, now);
     if ((await this.storage.getAlarm()) === null) await this._schedule(now);
     return { ok: true };
@@ -74,7 +74,7 @@ export class PuzzleHost {
    * @returns {{ok: true, stats} | {ok: false, code}}
    */
   async result({ hash, outcome, hints, attempts, moves, name, show }, now) {
-    if (!puzzleResultCounts(this.puzzle)) return { ok: false, code: 'NO_SUCH_PUZZLE' }; // also a Beginner puzzle: never stored
+    if (!this.puzzle) return { ok: false, code: 'NO_SUCH_PUZZLE' };
     if (!isHash(hash)) return { ok: false, code: 'BAD_TOKEN' };
     if (!this.validate(this.puzzle, outcome, moves)) return { ok: false, code: 'RESULT_INVALID' };
     const opened = await this.storage.get(OPENED + hash);

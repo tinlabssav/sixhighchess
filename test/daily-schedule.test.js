@@ -142,30 +142,3 @@ test('npm run check:launch warns when fewer than 60 days are scheduled', () => {
   const gone = POOL.filter((p) => p.id !== FILE.days[DAILY_LAUNCH_DAY]);
   assert.match(findScheduleIssues(FILE, gone, DAILY_LAUNCH_DAY)[0].what, /1 scheduled puzzle\(s\) left/);
 });
-
-test('the Beginner band is never a daily puzzle: not in the schedule, the script\'s pool or the fallback pick; Easy days stay Easy', () => {
-  const beginner = read('puzzles/beginner.json').puzzles;
-  const ids = new Set(beginner.map((p) => p.id));
-  for (const [day, id] of Object.entries(FILE.days)) {
-    assert.ok(!ids.has(id), `${day}: a Beginner puzzle`);
-    assert.notEqual(BY_ID.get(id) && BY_ID.get(id).band, 'beginner', day);
-  }
-  // Mondays and Tuesdays stay Easy
-  for (const [day, id] of Object.entries(FILE.days)) if (['easy'].includes(dailyBand(day))) assert.equal(BY_ID.get(id).band, 'easy', day);
-  // even if Beginner puzzles were put into the file the script reads, its pool leaves them out
-  const classic = read('puzzles/classic.json');
-  const mixed = dailyPool({ puzzles: classic.puzzles.concat(beginner) }, read('puzzles/blocklist.json'));
-  assert.equal(mixed.length, POOL.length);
-  assert.ok(mixed.every((p) => !ids.has(p.id)));
-  // the fallback pick (the page passes every puzzle it knows, Beginner included) never picks one, on any weekday
-  const known = POOL.concat(beginner.map((p) => ({ id: p.id, band: p.band, anyWin: true })));
-  for (let i = 0; i < 60; i++) {
-    const day = dailyAddDays('2027-01-04', i);
-    const id = dailyFallbackId(day, known);
-    assert.ok(!ids.has(id), `${day}: fallback ${id}`);
-    assert.equal(BY_ID.get(id).band, dailyBand(day), day);
-  }
-  // a pool of Beginner puzzles alone has no daily at all, and a scheduled Beginner id is not used
-  assert.equal(dailyFallbackId('2027-01-04', beginner), null);
-  assert.equal(dailyPuzzleId('2027-01-04', { '2027-01-04': beginner[0].id }, known) === beginner[0].id, false);
-});

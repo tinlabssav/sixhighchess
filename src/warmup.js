@@ -1,12 +1,10 @@
 import { legalMoves, applyMove, squareIndex, formatMove, KING_HEIGHT } from './engine.js';
 
 /**
- * Beginner puzzles (PUZZLES.md, "Beginner puzzles"; formerly the Rush warm-ups): a King in one move that is easy to see,
- * mined from stored self-play games into their own file, puzzles/beginner.json. They are the band "beginner" of the
- * Puzzles screen (shown before Easy) and the first puzzles of every Puzzle Rush run. Every King-making move is right
- * (the flag `anyWin` in the data). They are never in puzzles/classic.json: no daily schedule, no points, no puzzle
- * results or statistics on the server. Pure (no DOM, no storage). The page puts every source file into one scope, so
- * every top-level name here starts with `warmup` or `WARMUP_`.
+ * Warm-up puzzles for Puzzle Rush (PUZZLES.md, "Warm-up puzzles"): a King in one move that is easy to see, mined from
+ * stored self-play games into their own file, puzzles/warmup.json. They are never in the normal puzzle set: no band, no
+ * daily schedule, no puzzle results or statistics on the server. Pure (no DOM, no storage). The page puts every source
+ * file into one scope, so every top-level name here starts with `warmup` or `WARMUP_`.
  */
 
 /**
@@ -23,21 +21,8 @@ export const WARMUP_RULES = Object.freeze({ maxTowers: 10, maxDistance: 1 });
 /** How many warm-ups start every Puzzle Rush run (src/rush.js RUSH_RULES.warmups). Change it here only (e.g. to 2). */
 export const WARMUP_COUNT = 3;
 
-/**
- * Do the warm-ups count in a Puzzle Rush run's score? true: a solved warm-up scores 1 like any other puzzle. false: it
- * scores nothing and is left out of the accuracy too (the end screen, the personal best and the share text all use the
- * run's score and accuracy, src/rush.js RushRun.result). Either way a wrong warm-up is a strike. Change it here only.
- */
-export const WARMUP_COUNTS_IN_RUSH_SCORE = true;
-
-/**
- * The file format version of puzzles/beginner.json. 2: every puzzle has band "beginner", a rank (the order of the band,
- * most obvious first) and `anyWin: true` (version 1 was puzzles/warmup.json, with `warmup: true` and no band).
- */
-export const WARMUP_FILE_VERSION = 2;
-
-/** The band name of these puzzles on the Puzzles screen (src/puzzles.js PUZZLE_MENU_BANDS). */
-export const WARMUP_BAND = 'beginner';
+/** The file format version of puzzles/warmup.json. */
+export const WARMUP_FILE_VERSION = 1;
 
 /** The Chebyshev distance (king steps) between two squares. */
 function warmupDistance(from, to, size) {
@@ -134,25 +119,4 @@ export function warmupPattern(state, notation) {
   const to = squareIndex(m[3], size);
   const diag = from % size !== to % size && Math.floor(from / size) !== Math.floor(to / size);
   return `h${state.cells[from].length}-${diag ? 'diag' : 'straight'}-${warmupArea(m[3], size)}`;
-}
-
-/**
- * How obvious a position's King is, as a sort key (smaller = more obvious), from the same things the "obvious" rule
- * looks at: fewer towers on the board first (the rule's quiet board), then more King-making moves (more ways to find
- * one), then a straight step before a diagonal one (for the stored move). Ties: by id. Used for the order (`rank`) of
- * the Beginner band.
- */
-export function warmupObviousKey(state, notation) {
-  const towers = state.cells.filter((c) => c !== '').length;
-  const wins = warmupWinningMoves(state).length;
-  const pattern = warmupPattern(state, notation) || '';
-  return [towers, -wins, pattern.includes('-diag-') ? 1 : 0];
-}
-
-/** Sets `rank` on every puzzle of the band (0 = most obvious), given a function that gives a puzzle's engine state. */
-export function warmupRank(puzzles, stateOf) {
-  const keyed = puzzles.map((p) => ({ p, k: warmupObviousKey(stateOf(p), p.line[0]) }));
-  keyed.sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2] || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0));
-  keyed.forEach(({ p }, i) => (p.rank = i));
-  return keyed.map(({ p }) => p);
 }

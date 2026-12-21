@@ -86,20 +86,11 @@ export function dailyHash(str, seed = 0) {
 }
 
 /**
- * May puzzle p be a daily puzzle? Only one of the proved set's bands (Easy, Medium, Hard): never the Beginner band
- * (puzzles/beginner.json, `anyWin`), which the schedule script never sees either.
- */
-export function dailyEligible(p) {
-  return Boolean(p && typeof p.id === 'string' && ['easy', 'medium', 'hard'].includes(p.band) && p.anyWin !== true);
-}
-
-/**
  * The fallback for a day missing from the schedule: a puzzle of the day's band picked by a hash of the date, from
- * `pool` ([{id, band}], any order: it is sorted by id first; puzzles that may not be a daily are left out). Any of those
- * bands if that band is empty; null for an empty pool.
+ * `pool` ([{id, band}], any order: it is sorted by id first). Any band if that band is empty; null for an empty pool.
  */
 export function dailyFallbackId(day, pool) {
-  const all = [...pool].filter(dailyEligible).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const all = [...pool].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   if (!all.length) return null;
   const band = dailyBand(day);
   const inBand = all.filter((p) => p.band === band);
@@ -113,7 +104,7 @@ export function dailyFallbackId(day, pool) {
  */
 export function dailyPuzzleId(day, schedule, pool) {
   const id = schedule && Object.prototype.hasOwnProperty.call(schedule, day) ? schedule[day] : null;
-  if (id && pool.some((p) => p.id === id && dailyEligible(p))) return id;
+  if (id && pool.some((p) => p.id === id)) return id;
   return dailyFallbackId(day, pool);
 }
 
