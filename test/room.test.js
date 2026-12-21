@@ -228,6 +228,20 @@ test('resign ends the game for the other colour', () => {
   assert.equal(r.session.canUndo, false);
 });
 
+test('a resign for a game won on the board is refused with GAME_OVER and changes nothing', () => {
+  const { r, w, room } = game({ timeControl: FIVE_PLUS_THREE });
+  const line = '+b1 +a1 +b2 b1-b2 +c4 +b3 b2-b3 2b3-a1 a1-b3 3b3-c4 c4-b3 +b1 b3-b1#'.split(' '); // Red builds a King
+  line.forEach((m, i) => assert.equal((i % 2 ? w : r).session.submit(m).ok, true, m));
+  assert.equal(room.result.winner, 'r');
+  assert.equal(room.result.reason, 'king');
+  const before = { result: structuredClone(room.result), moves: [...room.moves], r: r.inbox.length };
+  assert.equal(w.session.resign('w'), false); // the client does not even send it
+  w.raw({ type: 'resign' });
+  assert.equal(w.last('error').code, 'GAME_OVER');
+  assert.deepEqual({ result: room.result, moves: room.moves, r: r.inbox.length }, before); // nothing sent to the winner
+  assert.deepEqual(w.session.finalState.result, before.result);
+});
+
 // ---------- take-back -------------------------------------------------------------------------------
 
 test('take-back accepted: own last move removed, both clocks restored as in LocalSession', () => {

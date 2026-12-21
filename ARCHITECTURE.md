@@ -57,6 +57,13 @@ This replaces the single New game window that the milestone sections below still
   capture-phase click or keydown (Enter, Esc) listener ends it at once (`resultHoldEnd`); a tap on the board then does
   nothing else. Local games, replays, imports, the analysis board, puzzles, resignation, time-out, abandonment and abort
   show the result at once. Browser test: `scripts/e2e-feedback.cjs`.
+- Actions after the end (December 2026 fix): `renderActionsInner` decides "the game is over" from
+  `session.finalState.result`, never from the shown position, so "View board" and stepping back to an earlier move
+  keep Resign disabled in the DOM (and its "Resign?" question closed); online, a finished game's bar has only the
+  rematch and result actions, the claim line in the status bar also reads `finalState`. Take back stays in a finished
+  game against the computer or on one screen (it is a result action there, also on the result card). The server
+  answers a resign for a finished game with the error `GAME_OVER` and changes nothing (`test/room.test.js`). Browser
+  test: `resignAfterEnd` and `resignAfterEndOnline` in `scripts/e2e-feedback.cjs`.
 - "You won" / "You lost": `resultPerspective({kind, me, result})` (src/result-view.js) gives `won`, `lost`, `draw` or
   null. In the person's own online game or game against the computer, the result card, the status line and the page
   title (`renderTitle`: "You won · Turrifex") say it from their side (`res.you.won`, `res.you.lost`, `res.draw`), with

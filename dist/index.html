@@ -16514,7 +16514,7 @@ function renderNet() {
   else if (st === 'replaced') parts.push(`<span class="warn">${t('online.replaced')}</span><button type="button" data-net="reconnect">${t('btn.reconnect')}</button>`);
   else if (st === 'notfound') parts.push(`<span class="bad">${t('online.notFound')}</span><button type="button" data-net="new">${t('btn.new')}</button>`);
   else if (st === 'full') parts.push(`<span class="bad">${t('online.full')}</span><button type="button" data-net="new">${t('btn.new')}</button>`);
-  else if (st === 'open' && (role === 'r' || role === 'w') && session.seats[otherColor(role)] === 'away' && !session.state.result) {
+  else if (st === 'open' && (role === 'r' || role === 'w') && session.seats[otherColor(role)] === 'away' && !session.finalState.result) {
     const wait = session.claimIn();
     claimShown = wait === null ? '' : wait > 0 ? 'wait' : 'now';
     if (claimShown === 'wait') parts.push(`<span class="warn" id="claimline">${claimText(wait)}</span>`);
@@ -17148,7 +17148,10 @@ function renderActionsInner() {
   if (puzzleView) return renderPuzzleActions();
   const el = byId('mactions');
   if (analysisView) return renderAnalysisActions(el);
-  const over = Boolean(session.state.result);
+  // over: the game's result, not the shown position's, so viewing an earlier move ("View board", stepping back)
+  // never brings back an action of a running game (resign, its confirmation)
+  const over = Boolean(session.finalState.result);
+  if (over) resignOpen = false;
   if (replayView) {
     // read-only: export, and for a loaded game "Play on from here" (untimed, on this screen)
     el.innerHTML = analyzeButton() + exportButtons() + moderationIcons() + (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '');
@@ -17181,6 +17184,8 @@ function renderOnlineActions(el, over) {
     return;
   }
   if (session.finalState.result) {
+    resignOpen = false;
+    abortOpen = false;
     // with the result banner closed ("View board"), the rematch controls are here
     el.innerHTML = (dismissedBannerPly === session.finalState.plies ? rematchHtml() : '') + analyzeButton() + exportButtons() + moderationIcons();
     return;
@@ -17774,11 +17779,12 @@ function bindEvents() {
       renderActions();
     }
     else if (b.id === 'btn-resign') {
+      if (session.finalState.result) return; // the button is disabled then; a game that is over cannot be resigned
       resignOpen = true;
       renderActions();
     } else if (b.dataset.resign) {
       resignOpen = false;
-      if (b.dataset.resign === 'no') renderActions();
+      if (b.dataset.resign === 'no' || session.finalState.result) renderActions();
       else session.resign(b.dataset.resign);
     }
   });
