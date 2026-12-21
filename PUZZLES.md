@@ -473,6 +473,23 @@ committed. Game pages `/g/<id>` have no preview tags and stay noindex.
 
 Browser check: `node build.mjs && npm run test:e2e:daily` (card states, solve, share text, stats, phone sizes).
 
+## Puzzle Rush
+Solve as many quick puzzles as possible against the clock (src/rush.js).
+
+**Pool.** Only quick puzzles: a Win with at most 2 of the player's own moves (`n` ≤ 2, `RUSH_MAX_WIN_N`) and a Defend
+puzzle (always one move). Ordered by id within a band, so the page and a server get the same pool from the same file.
+In the current file (2,680 puzzles):
+
+| Band | Win (n ≤ 2) | Defend | Rush pool |
+|---|---|---|---|
+| Easy | 272 (n = 1: 17, n = 2: 255) | 500 | 772 |
+| Medium | 0 | 500 | 500 |
+| Hard | 0 | 180 | 180 |
+
+Every band has at least 150, so the standard was not lowered. Medium and Hard have no quick wins at all (their wins
+are wins in 3 and 4), so in those bands a rush is all Defend puzzles. Hard is the thinnest (180).
+`test/rush-pool.test.js` checks these numbers.
+
 ### Review mode (`?review`)
 Add `?review` to the address (for example `https://<site>/?review#puzzles`). The panel then shows the puzzle's id, the
 solution, its kind, band, level and source game, a "Mark as bad" button (marks are kept in the browser, under
