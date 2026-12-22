@@ -128,6 +128,58 @@ async function check(browser, engine, project, base) {
   }
   assert.deepEqual(await page.$$eval('#banner .rushbox', (x) => x.map((a) => [a.tagName, a.getAttribute('href'), a.target, a.rel])), ids.map((id) => ['A', puzzleUrl(id), '_blank', 'noopener']), `${tag}: the links`);
 
+  // the end screen's own address: stored when the run ended; a reload keeps the results
+  assert.equal(before.url, `${base}/#rush/results`, `${tag}: the end screen's address`);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('turrifex.rush.v1')));
+  assert.deepEqual(stored.last.puzzles.map((p) => [p.id, p.right]), [[ids[0], true], [ids[1], false]], `${tag}: the stored run`);
+  const same = async (what) => {
+    await page.waitForSelector('#banner:not([hidden]) .rushcard');
+    assert.deepEqual(await endScreen(page), before, `${tag}: the results changed after ${what}`);
+  };
+  await page.reload();
+  await same('a reload');
+
+  // Back to it: from the Puzzles screen (in the page), and from a puzzle opened in this very tab (a page load)
+  await press(page, '#banner [data-rush="puzzles"]');
+  await page.waitForSelector('.pzrushrow');
+  await page.goBack();
+  await same('Back from the Puzzles screen');
+  await page.goto('about:blank');
+  await page.goto(puzzleUrl(ids[1]));
+  await page.goBack();
+  await page.goBack();
+  await same('Back after a page load');
+
+  // the "Last run" entry on the Puzzles screen
+  await page.goto('about:blank');
+  await page.goto(`${base}/#puzzles`);
+  assert.equal(await page.textContent('.pzrushrow [data-rush="results"]'), 'Last run: 1', `${tag}: Last run`);
+  await press(page, '.pzrushrow [data-rush="results"]');
+  await same('Last run');
+  await page.goBack();
+  await page.waitForSelector('.pzrushrow [data-rush="results"]');
+
+  // a window open while the time runs out: closing it shows the results, not a new rush
+  await page.goto('about:blank');
+  await page.goto(`${base}/#rush`);
+  await page.waitForSelector('#rushcover:not([hidden])');
+  await page.evaluate(() => document.querySelector('#btn-settings').click());
+  await page.waitForSelector('#settings:not([hidden])');
+  await page.evaluate(() => window.__advance(200_000));
+  await page.waitForSelector('#banner:not([hidden]) .rushcard', { state: 'attached' });
+  await page.goBack();
+  await page.waitForFunction(() => location.hash === '#rush/results');
+  assert.ok(await page.isVisible('#banner .rushcard'), `${tag}: the results after closing a window`);
+  assert.ok(await page.isHidden('#rushcover'), `${tag}: a new rush started by closing a window`);
+
+  // nothing stored: the Puzzles screen says so
+  await page.evaluate(() => localStorage.removeItem('turrifex.rush.v1'));
+  await page.goto('about:blank');
+  await page.goto(`${base}/#rush/results`);
+  await page.waitForSelector('.pznote');
+  assert.match(await page.textContent('.pznote'), /No finished rush/, `${tag}: no stored run`);
+  assert.equal(await page.$('[data-rush="results"]'), null, `${tag}: Last run without a run`);
+
   assert.deepEqual(errors, [], `${tag}: page errors`);
   await ctx.close();
 }

@@ -25,7 +25,7 @@ import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
 import { LEADERBOARD_POINTS, puzzleResultCounts } from './puzzle-results.js';
-import { RushRun, rushPool, rushSeed, rushClockText, rushRecord, rushKeepBest, rushPercent, rushShareText, RUSH_STORAGE_KEY } from './rush.js';
+import { RushRun, rushPool, rushSeed, rushClockText, rushRecord, rushKeepBest, rushKeepLast, rushEndedRun, rushPercent, rushShareText, RUSH_STORAGE_KEY } from './rush.js';
 import { RESULT_DELAY_MS, resultDelayWanted, resultPerspective } from './result-view.js';
 import { watchViewport } from './viewport.js';
 import { towerBadgeMode, towerBadgeInner, towerBadgePiece } from './tower-badge.js';
@@ -563,7 +563,7 @@ function entryKind(st) {
   if (st && st.s) return st.s;
   if (GAME_PATH.test(location.pathname) && onlineAvailable()) return 'game';
   if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles' || dailyAddress()) return 'puzzle';
-  if (location.hash === RUSH_HASH) return 'rush';
+  if (location.hash === RUSH_HASH || location.hash === RUSH_RESULTS_HASH) return 'rush';
   return 'home';
 }
 
@@ -574,7 +574,7 @@ function navUrl() {
   const k = screenKind();
   if (k === 'puzzle' && puzzleView.daily) return onlineAvailable() ? '/daily' : `${navBase()}${DAILY_HASH}`;
   if (k === 'puzzle') return `${navBase()}#puzzle/${session.puzzle.id}`;
-  if (k === 'rush') return `${navBase()}${RUSH_HASH}`;
+  if (k === 'rush') return `${navBase()}${rushView.result ? RUSH_RESULTS_HASH : RUSH_HASH}`;
   if (k === 'game') return `/g/${online ? online.id : replayView.id}`;
   return navBase();
 }
@@ -642,8 +642,17 @@ function navOverlay(id) {
 /** A window was closed by the page (X, Esc, a click outside, or before the next screen): its entry goes. */
 function navOverlayClosed() {
   navRun(() => {
-    if ((history.state || {}).overlay) navBack();
+    if ((history.state || {}).overlay) navBack(navRushEnded);
   });
+}
+
+/**
+ * The rush on screen has ended: its history entry gets the end screen's address (#rush/results) instead of #rush, which
+ * would start a new rush after a reload. While a window is open over it, this waits until the window is closed.
+ */
+function navRushEnded() {
+  const now = history.state || {};
+  if (rushView && rushView.result && entryKind(now) === 'rush' && !now.overlay) history.replaceState({ s: 'rush', back: now.back }, '', navUrl());
 }
 
 /** The first entry, at the end of boot: its screen by the address (a reload forgets an open window). */
@@ -693,7 +702,10 @@ function onPopState() {
       if (!puzzleView || !puzzleView.daily) openDaily();
     } else if (!puzzleView || puzzleView.daily || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
   } else if (kind === 'rush') {
-    if (!rushView) openRush(); // Forward to a rush that is gone: a new one
+    if (location.hash === RUSH_RESULTS_HASH) {
+      if (!rushView || !rushView.result) openRushResults(); // Back to the results of a rush: the stored last run
+    } else if (rushView && rushView.result && st.s) navRushEnded(); // Back closed a window the rush had ended under
+    else if (!rushView || rushView.result) openRush(); // Forward to a rush that is gone, or #rush typed: a new one
   } else if (kind === 'local' && analysisView && analysisView.prev && analysisView.prev.kind === 'local') {
     analysisBackToGame(); // Back from the analysis board to the finished local or computer game it came from
   } else if (kind === 'local' || kind === 'analysis') {
@@ -2654,9 +2666,10 @@ function puzzlesKnown() {
 
 /**
  * Opens the puzzle screen: puzzle `id` if given (and known), else the next one of the chosen band. daily: {day, number,
- * id} opens it as the daily puzzle (a missing puzzle then gets the fallback pick among the known ones).
+ * id} opens it as the daily puzzle (a missing puzzle then gets the fallback pick among the known ones). note: a line to
+ * show in the puzzle panel.
  */
-async function openPuzzles(id = null, { daily = null } = {}) {
+async function openPuzzles(id = null, { daily = null, note = '' } = {}) {
   const band = puzzleOpenBand();
   const unknownId = id && !puzzlesKnown().some((p) => p.id === id);
   if (unknownId || !puzzlesKnown().some((p) => p.band === band)) {
@@ -2673,7 +2686,6 @@ async function openPuzzles(id = null, { daily = null } = {}) {
     return;
   }
   let p = id ? list.find((x) => x.id === id) : null;
-  let note = '';
   if (daily && !p) {
     const alt = dailyFallbackId(daily.day, list);
     p = list.find((x) => x.id === alt);
@@ -3049,7 +3061,8 @@ function renderPuzzlePanel() {
       `<span class="muted small">${escapeAttr(dailyStateText(dailyToday().day))}</span></div>` +
       // Puzzle Rush: the way to it from the Puzzles screen, with the personal best
       `<div class="pzdailyrow pzrushrow"><button type="button" data-rush="open">${t('rush.open')}</button>` +
-      `<span class="muted small">${escapeAttr(rushBestLine())}</span></div>`;
+      `<span class="muted small">${escapeAttr(rushBestLine())}</span>` +
+      (rushRecordGet().last ? `<button type="button" class="linkbtn" data-rush="results">${t('rush.last', { n: rushRecordGet().last.score })}</button>` : '') + `</div>`;
   top.innerHTML =
     `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you + dailyRow +
     (daily ? '' : `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>`) +
@@ -3690,10 +3703,12 @@ async function deletePuzzleResults() {
 // rules, the order of the puzzles and the clock are in src/rush.js (pure, time passed in); this part draws them. The
 // puzzle on the board is a normal PuzzleSession (its move check is the shared solver's), with no hint, no skip, no
 // pause and no opening animation. The clock is the monotonic clock (performance.now), so it runs on while the tab is
-// hidden. #rush is its address (also offline).
+// hidden. #rush is its address (also offline), #rush/results that of the end screen: it shows the last run stored in
+// this browser, so a reload, Back or a link leads to the results again.
 // ------------------------------------------------------------------------------------------------
 
 const RUSH_HASH = '#rush';
+const RUSH_RESULTS_HASH = '#rush/results';
 const RUSH_REPLY_MS = 200; // the defender's reply in a win in 2 comes after this pause (a normal puzzle: PUZZLE_REPLY_MS)
 const RUSH_NEXT_MS = 250; // after a solve, the next puzzle comes after this pause (the move is seen landing)
 const RUSH_TICK_MS = 200; // how often the top bar's clock is brought up to date
@@ -3726,6 +3741,29 @@ async function openRush() {
   abortOpen = false;
   if (run.phase === 'over') return rushFinish();
   rushShow(run.upcoming); // drawn under the countdown's cover; no move until the clock starts
+  navGo();
+}
+
+/**
+ * The end screen of the last run (#rush/results), from the browser's record: the same card as when the run ended. Behind
+ * it is the run's last puzzle that is known without loading anything. Without a stored run: the Puzzles screen.
+ */
+function openRushResults() {
+  const last = rushRecordGet().last;
+  if (!last) {
+    navRun(() => history.replaceState({ s: 'puzzle', back: (history.state || {}).back }, '', `${navBase()}#puzzles`));
+    openPuzzles(null, { note: t('rush.noLast') });
+    return;
+  }
+  leaveOnline();
+  closeOverlays();
+  rushView = { run: rushEndedRun(last), timer: 0, tick: 0, line: null, result: last, best: { best: last.best } };
+  setNotice('');
+  resignOpen = false;
+  abortOpen = false;
+  const known = new Map(puzzlesKnown().map((p) => [p.id, p]));
+  const shown = last.puzzles.filter((p) => known.has(p.id)).pop();
+  rushShow(shown ? { ...known.get(shown.id), band: shown.band } : puzzlesKnown()[0]);
   navGo();
 }
 
@@ -3828,9 +3866,11 @@ function rushFinish() {
   clearInterval(v.tick);
   v.result = v.run.result();
   v.best = rushKeepBest(rushRecordGet(), v.result, new Date().toISOString().slice(0, 10));
+  rushKeepLast(rushRecordGet(), v.result, v.best.best); // stored now, at the end of the run, for #rush/results
   rushRecordSave();
   selection = null;
   render();
+  navRun(navRushEnded);
   const first = document.querySelector('#banner [data-rush="again"]');
   if (first) first.focus({ preventScroll: true });
 }
@@ -3971,20 +4011,33 @@ function onRushClick(b) {
   if (what === 'again' || what === 'open') openRush();
   else if (what === 'share') shareResultText(rushShareGet());
   else if (what === 'puzzles') openPuzzles();
+  else if (what === 'results') openRushResults();
 }
 
 let rushRecordState = null;
+let rushRecordText = null; // the stored text rushRecordState was read from
 
-/** The browser's Puzzle Rush record (src/rush.js rushRecord): the personal best and the number of runs. */
+/**
+ * The browser's Puzzle Rush record (src/rush.js rushRecord): the personal best, the number of runs and the last run.
+ * Read again when the stored text changed: another tab may have played a rush (the results boxes open new tabs). When
+ * nothing is stored (storage blocked or full), this visit's own record is kept.
+ */
 function rushRecordGet() {
-  if (rushRecordState) return rushRecordState;
-  let raw = null;
+  let text = null;
   try {
     const st = browserStorage();
-    raw = st ? JSON.parse(st.getItem(RUSH_STORAGE_KEY) || 'null') : null;
+    text = st ? st.getItem(RUSH_STORAGE_KEY) : null;
+  } catch (e) {
+    text = null;
+  }
+  if (rushRecordState && (text === null || text === rushRecordText)) return rushRecordState;
+  let raw = null;
+  try {
+    raw = JSON.parse(text || 'null');
   } catch (e) {
     raw = null;
   }
+  rushRecordText = text;
   rushRecordState = rushRecord(raw);
   return rushRecordState;
 }
@@ -3992,7 +4045,11 @@ function rushRecordGet() {
 function rushRecordSave() {
   try {
     const st = browserStorage();
-    if (st) st.setItem(RUSH_STORAGE_KEY, JSON.stringify(rushRecordState));
+    const text = JSON.stringify(rushRecordState);
+    if (st) {
+      st.setItem(RUSH_STORAGE_KEY, text);
+      rushRecordText = text;
+    }
   } catch (e) {
     /* storage full or blocked: the best lasts for this visit only */
   }
@@ -5773,7 +5830,7 @@ function boot(data) {
   showOnlineButtons();
   const m = GAME_PATH.exec(location.pathname);
   // opened through a link to something (a game or its replay, a puzzle, the admin page): no "Your name" window
-  const deepLink = Boolean((m && onlineAvailable()) || (isAdminPath(location.pathname) && onlineAvailable()) || PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles' || dailyAddress() || location.hash === RUSH_HASH);
+  const deepLink = Boolean((m && onlineAvailable()) || (isAdminPath(location.pathname) && onlineAvailable()) || PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles' || dailyAddress() || location.hash === RUSH_HASH || location.hash === RUSH_RESULTS_HASH);
   setInterval(() => homeView && renderDailyCard(), 1000); // the countdown on the daily puzzle card
   dailySync(); // the server's day (on the site)
   const restoring = Boolean(data && data.config && Array.isArray(data.moves));
@@ -5791,6 +5848,9 @@ function boot(data) {
   } else if (location.hash === RUSH_HASH) {
     startGame(plainConfig());
     openRush(); // #rush: Puzzle Rush (its countdown starts at once)
+  } else if (location.hash === RUSH_RESULTS_HASH) {
+    startGame(plainConfig());
+    openRushResults(); // #rush/results: the end screen of the last run
   } else if (restoring) {
     startGame(data.config, data);
   } else {

@@ -318,8 +318,8 @@ export function rushClockText(ms) {
 
 /**
  * The browser's Puzzle Rush record (localStorage, one key; the Privacy Policy lists it): {v: 1, best: {score, accuracy,
- * day} | null, runs}. best is the highest score (a tie keeps the earlier one); runs counts the runs that ended. Nothing
- * of it is sent anywhere.
+ * day} | null, runs, last?}. best is the highest score (a tie keeps the earlier one); runs counts the runs that ended;
+ * last is the last run that ended, for the end screen's own address (#rush/results). Nothing of it is sent anywhere.
  */
 export const RUSH_STORAGE_KEY = 'turrifex.rush.v1';
 
@@ -333,7 +333,45 @@ export function rushRecord(raw) {
     out.best = { score: b.score, accuracy: Number.isFinite(acc) ? Math.max(0, Math.min(1, acc)) : 0, day: typeof b.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.day) ? b.day : null };
   }
   if (Number.isInteger(raw.runs) && raw.runs > 0) out.runs = Math.min(raw.runs, 1e9);
+  const last = rushLast(raw.last);
+  if (last) out.last = last;
   return out;
+}
+
+/**
+ * A clean stored last run, or null if it is not usable: what RushRun.result() gave ({score, strikes, answered, accuracy,
+ * puzzles: [{id, band, right}], reason, ms}) and `best` (it was a new personal best when it ended).
+ */
+export function rushLast(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.puzzles) || raw.puzzles.length > 10_000) return null;
+  const count = (n) => Number.isInteger(n) && n >= 0 && n <= raw.puzzles.length;
+  if (!count(raw.score) || !count(raw.strikes) || !count(raw.answered) || raw.score > raw.answered) return null;
+  if (!['time', 'strikes', 'pool'].includes(raw.reason)) return null;
+  const puzzles = [];
+  for (const p of raw.puzzles) {
+    if (!p || !/^[0-9a-f]{10}$/.test(p.id) || !['warmup', 'easy', 'medium', 'hard'].includes(p.band)) return null;
+    puzzles.push({ id: String(p.id), band: p.band, right: p.right === true });
+  }
+  const ms = Number.isFinite(raw.ms) ? Math.max(0, Math.min(RUSH_RULES.durationMs, raw.ms)) : 0;
+  return { score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, reason: raw.reason, ms, best: raw.best === true };
+}
+
+/** Keeps an ended run (RushRun.result()) as the last run; best: it is a new personal best. Changes `rec`. */
+export function rushKeepLast(rec, result, best) {
+  rec.last = { ...result, best: Boolean(best) };
+}
+
+/** An ended RushRun with a stored last run's numbers (rushLast), so the page draws its end screen as after the run. */
+export function rushEndedRun(last) {
+  const run = new RushRun({ pool: {}, seed: 0 });
+  run.phase = 'over';
+  run.startedAt = 0; // the clock reads endedAt only for a run that has started
+  run.score = last.score;
+  run.strikes = last.strikes;
+  run.answers = last.puzzles.map((p) => ({ ...p }));
+  run.endReason = last.reason;
+  run.endedAt = last.ms;
+  return run;
 }
 
 /**
