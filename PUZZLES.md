@@ -526,12 +526,28 @@ are wins in 3 and 4), so in those bands a rush is all Defend puzzles. Hard is th
 **End screen**: why it ended ("Time's up", "Three strikes", "No more puzzles"), the score, "New personal best!" or the
 personal best, the accuracy (correct answers of all answered puzzles, rounded down: "66% (2 of 3)"), **Play again**,
 **Share result** and **All puzzles**. Under the numbers, **Your puzzles**: one box per puzzle of the run, in order
-(warm-ups included), with its number and ✓ or ✗; each box is a link to that puzzle's normal page (`#puzzle/<id>`), so it
-can be studied, tried again and shared (44 px boxes; the row scrolls after about three rows). Share result uses the phone's share menu (Web Share API) or the clipboard:
+(warm-ups included), with its number and ✓ or ✗; each box is a plain link to that puzzle's normal page (the full
+address, `<site>/?from=rush#puzzle/<id>`) that opens a **new tab**, so the results stay where they are and the puzzle can
+be studied, tried again and shared (44 px boxes; the row scrolls after about three rows). No click handler touches the
+boxes: Ctrl or middle click, a long press and "copy link" are the browser's own. Share result uses the phone's share menu (Web Share API) or the clipboard:
 "Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy" and the link `/#rush`; no puzzle, no move.
 
-**Personal best**: in the browser only, `turrifex.rush.v1` = `{v: 1, best: {score, accuracy, day} | null, runs}`
-(`rushRecord`, `rushKeepBest`): a higher score replaces it, a tie keeps the earlier one, a score of 0 is no best.
+**Back to the results**: the end screen has its own address, `#rush/results`. The run is stored when it ends (`last`
+below), and the address draws the end screen from it, so the results are still there after a reload, with the Back
+button and in another tab. Ways to it:
+- **Last run: N** on the Puzzles screen, once there is a run (on phones below the board). There is no separate Rush start
+  screen: `#rush` starts the countdown at once.
+- **Back to rush results** on a puzzle page opened from a box. The mark `?from=rush` in the address decides it, nothing
+  remembered, so it works in a new tab. It stands in place of the Puzzle Rush row, so the board does not move. The next
+  puzzle, and any puzzle from the menu, has no mark and no button; neither has a browser without a stored run (somebody
+  who was sent the link).
+
+Only the last run is kept: after another rush, every way leads to the newer one. Behind the card is the run's last puzzle
+that the page knows without loading a file. Without a stored run, `#rush/results` opens the Puzzles screen with a note.
+
+**Personal best and last run**: in the browser only, `turrifex.rush.v1` = `{v: 1, best: {score, accuracy, day} | null,
+runs, last?}`; `last` = `{score, strikes, answered, accuracy, puzzles: [{id, band, right}], reason, ms, best}`
+(`rushKeepLast`, `rushLast`; the record is read again when another tab changed it) (`rushRecord`, `rushKeepBest`): a higher score replaces it, a tie keeps the earlier one, a score of 0 is no best.
 Nothing about a rush is sent to the server (the Privacy Policy lists the key).
 
 **Entries**: the front page box **Puzzle Rush** (with "Best: N" once there is one), the **Puzzle Rush** button on the
@@ -545,7 +561,9 @@ seed and answers, the countdown, the clock with injected time and no pause, time
 the personal best, the share text and six-language parity), `test/rush-pool.test.js`; in a browser
 `npm run test:e2e:rush` (`scripts/e2e-rush.cjs`: entries, countdown cover, the top bar and the board not moving, a
 strike shown under a second, time up while the clock is moved on as by a hidden tab, three strikes, the end screen,
-Share result, 44 px targets, phones at 320, 360, 393 px and sideways, Hungarian).
+Share result, 44 px targets, phones at 320, 360, 393 px and sideways, Hungarian), and `npm run test:e2e:rush-results`
+(`scripts/e2e-rush-results.cjs`: Chromium, Firefox and WebKit, desktop and phones: a box opens a new tab, Ctrl and middle
+click, the results tab unchanged, a reload, Back, Last run, Back to rush results only on pages opened from a rush).
 
 **Later (separate stage)**: a weekly and an all-time top 20 with a server-started run (seed kept on the server) and a
 server-side replay of the answers with the shared solver (it must take the warm-ups from `puzzles/beginner.json` too, and follow `WARMUP_COUNTS_IN_RUSH_SCORE`).

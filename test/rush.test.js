@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   RUSH_RULES, RushRun, rushBandFor, rushPool, rushRandom, rushOrder, rushSeed, rushClockText,
-  rushRecord, rushKeepBest, rushPercent, rushShareText, RUSH_STORAGE_KEY,
+  rushRecord, rushKeepBest, rushKeepLast, rushEndedRun, rushIsFrom, rushSearch, rushPercent, rushShareText, RUSH_STORAGE_KEY,
 } from '../src/rush.js';
 import { LANGUAGES, STRINGS, t } from '../src/i18n.js';
 import { WARMUP_COUNT, WARMUP_COUNTS_IN_RUSH_SCORE } from '../src/warmup.js';
@@ -408,4 +408,58 @@ test('the end screen and the share text use only the run result (no score of the
   assert.doesNotMatch(card, /run\.score|answers\.length/);
   const share = /function rushShareGet[\s\S]*?\n}/.exec(ui)[0];
   assert.match(share, /score: r\.score, accuracy: r\.accuracy/);
+});
+
+// ---- the last run (#rush/results) and the mark of puzzles opened from it (?from=rush) ----
+
+test('the last run: kept with the record, and its end screen has the same numbers after a round trip through storage', () => {
+  const hex = (band) => Array.from({ length: 30 }, (_, i) => ({ id: `${band.charCodeAt(0).toString(16)}${String(i).padStart(8, '0')}`, band, type: 'defend', side: 'r', line: ['+a1'] }));
+  const warm = fakeWarmups().map((p, i) => ({ ...p, id: `ff${String(i).padStart(8, '0')}` }));
+  const play = (answers, end) => {
+    const run = new RushRun({ pool: { easy: hex('easy'), medium: hex('medium'), hard: hex('hard') }, warmup: warm, seed: 3 });
+    run.start(-RUSH_RULES.countdownMs);
+    run.tick(0);
+    playRun(run, answers);
+    if (end) run.tick(end);
+    return run;
+  };
+  for (const run of [play([true, true, false, true, false, false]), play([true, false, true], RUSH_RULES.durationMs), play([], RUSH_RULES.durationMs)]) {
+    const rec = rushRecord(null);
+    const result = run.result();
+    rushKeepBest(rec, result, '2027-01-01');
+    rushKeepLast(rec, result, true);
+    const { last } = rushRecord(JSON.parse(JSON.stringify(rec)));
+    assert.deepEqual(last, { ...result, best: true });
+    const ended = rushEndedRun(last);
+    assert.deepEqual(ended.result(), result);
+    assert.equal(ended.timeLeft(5), run.timeLeft(1e9), 'the clock in the top bar');
+    assert.equal(ended.countdownLeft(0), 0);
+    assert.equal(ended.current(), null);
+  }
+});
+
+test('the last run: anything unusable in the storage is no last run, and the best is still read', () => {
+  const good = { score: 1, strikes: 1, answered: 2, accuracy: 0.5, reason: 'time', ms: 180000, best: false, puzzles: [{ id: '0123456789', band: 'warmup', right: true }, { id: 'abcdef0123', band: 'easy', right: false }] };
+  const best = { score: 4, accuracy: 1, day: null };
+  assert.deepEqual(rushRecord({ v: 1, best, runs: 2, last: good }).last, good);
+  const bad = [null, 5, {}, { ...good, score: 3 }, { ...good, score: -1 }, { ...good, reason: '<b>' }, { ...good, puzzles: 'x' }, { ...good, puzzles: [null, null] }, { ...good, puzzles: [{ id: '"><img>', band: 'easy' }, good.puzzles[1]] }, { ...good, puzzles: [{ ...good.puzzles[0], band: 'x' }, good.puzzles[1]] }];
+  for (const last of bad) assert.deepEqual(rushRecord({ v: 1, best, runs: 2, last }), { v: 1, best, runs: 2 }, JSON.stringify(last));
+});
+
+test('from=rush: found, added and removed in the query, everything else stays as it is', () => {
+  assert.ok(rushIsFrom('?from=rush') && rushIsFrom('?review&from=rush'));
+  for (const q of ['', '?', '?review', '?from=rushes', '?xfrom=rush', undefined]) assert.equal(rushIsFrom(q), false, q);
+  assert.equal(rushSearch('', true), '?from=rush');
+  assert.equal(rushSearch('?review', true), '?review&from=rush');
+  assert.equal(rushSearch('?from=rush', true), '?from=rush');
+  assert.equal(rushSearch('?review&from=rush', false), '?review');
+  assert.equal(rushSearch('?from=rush', false), '');
+});
+
+test('the results boxes are plain links to a new tab: no click handler gets them', () => {
+  const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  const boxes = /function rushBoxesHtml[\s\S]*?\n}/.exec(ui)[0];
+  assert.match(boxes, /<a class="rushbox [^\n]*target="_blank" rel="noopener"/);
+  assert.doesNotMatch(boxes, /data-rush/);
+  assert.doesNotMatch(/function onRushClick[\s\S]*?\n}/.exec(ui)[0], /preventDefault/);
 });

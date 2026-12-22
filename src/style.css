@@ -1062,7 +1062,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .pzhands.side-r { border-left-color: var(--red); background: linear-gradient(rgba(220, 74, 85, 0.08), rgba(220, 74, 85, 0.08)), var(--panel); }
   .pzhands .pzyou { background: none; border-left: 0; padding: 2px 0 4px; }
   .pzhand.mine { margin-left: 0; }
-  .app.puzzle .pzbands { order: 7; }
+  .app.puzzle .pzbands, .app.puzzle .pzlastrun { order: 7; }
   .app.puzzle .pzprog, .app.puzzle .pznote { order: 8; }
   .app.puzzle #side-bottom { order: 6; }
   .app.puzzle #hint { order: 9; }
@@ -1155,7 +1155,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
      or taking a hint does not move the board */
   .app.puzzle #status { min-height: 66px; align-items: center; flex-wrap: nowrap; }
 }
-.pzrushrow { margin-top: 2px; }
+.pzrushrow, .pzrushback { margin-top: 2px; }
+.pzlastrun { margin: 0 0 6px; }
 .rushhomebest { color: var(--good); font-weight: 600; }
 .rushhomebest:empty { display: none; }
 /* Puzzle Rush end screen: one box per puzzle of the run, each a link to its puzzle page (44 px targets) */
