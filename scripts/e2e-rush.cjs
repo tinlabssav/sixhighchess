@@ -40,6 +40,7 @@ function serve() {
 // the page's settings, and a clock the test can move on (performance.now plus an offset): the rush clock is the
 // monotonic clock, so moving it on is what a hidden tab does to it
 const INIT = () => {
+  if (location.protocol === 'about:') return; // a new tab before its page has loaded: no storage there
   if (!localStorage.getItem('turrifex.settings.v1')) {
     localStorage.setItem('turrifex.settings.v1', JSON.stringify({ settingsVersion: 2, nameSeen: true, name: 'Tester', language: 'en' }));
   }
@@ -230,9 +231,10 @@ async function run(engine, base) {
     assert.equal(stored.runs, 1, `${tag}: runs stored`);
     if (project.touch) assert.deepEqual(await smallTargets(page, '#banner'), [], `${tag}: small targets on the end screen`);
     // the results boxes: one per puzzle in order (two warm-ups solved, one strike), each a link to its puzzle page
-    const boxes = await page.$$eval('#banner .rushbox', (x) => x.map((a) => ({ href: a.getAttribute('href'), ok: a.classList.contains('ok'), w: a.getBoundingClientRect().width, h: a.getBoundingClientRect().height })));
+    const boxes = await page.$$eval('#banner .rushbox', (x) => x.map((a) => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel, ok: a.classList.contains('ok'), w: a.getBoundingClientRect().width, h: a.getBoundingClientRect().height })));
     assert.deepEqual(boxes.map((b) => b.ok), [true, true, false], `${tag}: result boxes`);
-    assert.equal(boxes[0].href, `#puzzle/${w1}`, `${tag}: the first box links to the first warm-up's page`);
+    assert.equal(boxes[0].href, `${base}/#puzzle/${w1}`, `${tag}: the first box links to the first warm-up's page`);
+    for (const b of boxes) assert.deepEqual([b.target, b.rel], ['_blank', 'noopener'], `${tag}: a result box does not open a new tab`);
     for (const b of boxes) assert.ok(b.w >= 44 && b.h >= 44, `${tag}: a result box is smaller than 44 px`);
     await shot('end-time');
 
@@ -279,7 +281,8 @@ async function run(engine, base) {
     await page.waitForSelector('#rush-homebest');
     assert.match(await page.textContent('#rush-homebest'), /Best: 2/, `${tag}: best on the front page`);
 
-    // 10. a result box opens the normal puzzle page of that puzzle, a warm-up too (the Beginner band); a fresh load
+    // 10. a result box opens the normal puzzle page of that puzzle in a new tab, a warm-up too (the Beginner band); a
+    // fresh load (more about the boxes: e2e-rush-results.cjs)
     await page.goto(`${base}/?again#rush`);
     await page.waitForSelector('#rushcover', { state: 'hidden', timeout: 6000 });
     const first = await current();
@@ -289,11 +292,16 @@ async function run(engine, base) {
       if (i < 2) await page.waitForFunction((old) => document.querySelector('#board').dataset.rushPuzzle !== old, id, { timeout: 3000 });
     }
     await page.waitForSelector('#banner:not([hidden]) .rushcard .rushbox', { timeout: 3000 });
+    const opened = ctx.waitForEvent('page');
     await press('#banner .rushbox');
-    await page.waitForFunction((id) => location.hash === `#puzzle/${id}`, first, { timeout: 3000 });
-    await page.waitForSelector('#rushbar', { state: 'hidden' });
-    assert.ok(await page.isChecked('input[name="pzband"][value="beginner"]'), `${tag}: the warm-up opened in the Beginner band`);
-    await page.waitForFunction(() => /any King counts/.test(document.querySelector('#status').textContent), null, { timeout: 4000 }); // after the opening animation
+    const tab = await opened;
+    tab.on('pageerror', (e) => errors.push(e.message));
+    await tab.waitForFunction((id) => location.hash === `#puzzle/${id}`, first, { timeout: 5000 });
+    await tab.waitForSelector('#rushbar', { state: 'hidden' });
+    assert.ok(await tab.isChecked('input[name="pzband"][value="beginner"]'), `${tag}: the warm-up opened in the Beginner band`);
+    await tab.waitForFunction(() => /any King counts/.test(document.querySelector('#status').textContent), null, { timeout: 5000 }); // after the opening animation
+    await tab.close();
+    assert.ok(await page.isVisible('#banner .rushcard'), `${tag}: the end screen went away`);
 
     if (project.touch) {
       const sw = await page.evaluate(() => document.documentElement.scrollWidth);

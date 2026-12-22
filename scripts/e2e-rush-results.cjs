@@ -32,6 +32,7 @@ function serve() {
 
 // saved settings, and a clock the test can move on (performance.now plus an offset), as in e2e-rush.cjs
 const INIT = () => {
+  if (location.protocol === 'about:') return; // a new tab before its page has loaded: no storage there
   if (!localStorage.getItem('turrifex.settings.v1')) {
     localStorage.setItem('turrifex.settings.v1', JSON.stringify({ settingsVersion: 2, nameSeen: true, name: 'Tester', language: 'en' }));
   }
@@ -96,6 +97,8 @@ async function check(browser, engine, project, base) {
   page.on('pageerror', (e) => errors.push(e.message));
   const press = (p, sel) => (project.touch ? p.tap(sel) : p.click(sel));
 
+  const puzzleUrl = (id) => `${base}/#puzzle/${id}`;
+
   await page.goto(`${base}/#rush`);
   const ids = await finishRush(page, project);
   const before = await endScreen(page);
@@ -106,8 +109,24 @@ async function check(browser, engine, project, base) {
   const tab = await opened;
   const after = await endScreen(page);
   assert.ok(tab, `${tag}: no new page; the original page went from ${before.url} to ${after.url}, end screen ${after.card ? 'still there' : 'gone'}`);
-  await tab.waitForFunction((id) => location.hash === `#puzzle/${id}`, ids[0]);
+  assert.equal(tab.url() === 'about:blank' ? await tab.waitForURL(/puzzle/).then(() => tab.url()) : tab.url(), puzzleUrl(ids[0]), `${tag}: the new page's address`);
+  await tab.waitForFunction(() => document.querySelector('.app').classList.contains('puzzle'));
   assert.deepEqual(after, before, `${tag}: the original page changed`);
+
+  // Ctrl (Cmd) click and middle click: a new tab too, the original page unchanged; every box has the full address
+  // (what a long press or "copy link" uses)
+  if (!project.touch) {
+    for (const [how, options] of [['Ctrl click', { modifiers: ['ControlOrMeta'] }], ['middle click', { button: 'middle' }]]) {
+      const next = ctx.waitForEvent('page', { timeout: 5_000 }).catch(() => null);
+      await page.click('#banner .rushbox:nth-child(2)', options);
+      const t = await next;
+      assert.ok(t, `${tag}: ${how}: no new page`);
+      await t.waitForURL(puzzleUrl(ids[1]));
+      assert.deepEqual(await endScreen(page), before, `${tag}: the original page changed after ${how}`);
+      await t.close();
+    }
+  }
+  assert.deepEqual(await page.$$eval('#banner .rushbox', (x) => x.map((a) => [a.tagName, a.getAttribute('href'), a.target, a.rel])), ids.map((id) => ['A', puzzleUrl(id), '_blank', 'noopener']), `${tag}: the links`);
 
   assert.deepEqual(errors, [], `${tag}: page errors`);
   await ctx.close();

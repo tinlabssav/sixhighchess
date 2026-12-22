@@ -18597,28 +18597,27 @@ function renderRushBanner() {
 
 /**
  * The results panel of the end screen: one box per puzzle of the run, in order (warm-ups included), solved or missed,
- * each a link to that puzzle's normal page (#puzzle/<id>), so it can be opened, studied and shared.
+ * each a plain link to that puzzle's normal page (rushPuzzleUrl) that opens a new tab, so the results stay where they
+ * are. No click handler touches these links (no data-rush): Ctrl or middle click, a long press and "copy link" are the
+ * browser's own.
  */
 function rushBoxesHtml(list) {
   if (!list.length) return '';
   const boxes = list
     .map((p, i) => {
       const label = t(p.right ? 'rush.boxOk' : 'rush.boxBad', { n: i + 1 });
-      return `<a class="rushbox ${p.right ? 'ok' : 'bad'}" href="#puzzle/${escapeAttr(p.id)}" data-rush="puzzle" data-id="${escapeAttr(p.id)}" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">` +
+      return `<a class="rushbox ${p.right ? 'ok' : 'bad'}" href="${escapeAttr(rushPuzzleUrl(p.id))}" target="_blank" rel="noopener" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">` +
         `<span class="rbn">${i + 1}</span><span class="rbm" aria-hidden="true">${p.right ? '\u2713' : '\u2717'}</span></a>`;
     })
     .join('');
   return `<div class="rushboxes"><p class="small muted">${t('rush.yourPuzzles')}</p><div class="rbgrid">${boxes}</div></div>`;
 }
 
-function onRushClick(b, e) {
+/** The full address of a puzzle's page: this page's own address (the site, or the offline file) and #puzzle/<id>. */
+const rushPuzzleUrl = (id) => new URL(`${location.pathname}#puzzle/${id}`, location.href).href;
+
+function onRushClick(b) {
   const what = b.dataset.rush;
-  if (what === 'puzzle') {
-    if (e && (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) return; // a new tab or window: the link as it is
-    if (e) e.preventDefault();
-    if (/^[0-9a-f]{10}$/.test(b.dataset.id || '')) openPuzzles(b.dataset.id); // the normal puzzle page (leaves the rush)
-    return;
-  }
   if (what === 'again' || what === 'open') openRush();
   else if (what === 'share') shareResultText(rushShareGet());
   else if (what === 'puzzles') openPuzzles();
@@ -20197,7 +20196,7 @@ function bindEvents() {
     const b = e.target.closest('[data-pz]');
     if (b && !b.disabled) onPuzzleClick(b);
     const r = e.target.closest('[data-rush]');
-    if (r && !r.disabled) onRushClick(r, e);
+    if (r && !r.disabled) onRushClick(r);
   });
   document.addEventListener('change', (e) => {
     if (e.target && e.target.name === 'pzband' && puzzleView) puzzleSetBand(e.target.value);
