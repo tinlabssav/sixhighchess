@@ -51,7 +51,7 @@ const INIT = () => {
     skew += ms;
   };
   window.__shared = [];
-  if (matchMedia('(pointer: coarse)').matches) navigator.share = async (d) => void window.__shared.push(d);
+  navigator.share = async (d) => void window.__shared.push(d); // the page uses it on touch screens only
 };
 
 const box = (p, sel) =>

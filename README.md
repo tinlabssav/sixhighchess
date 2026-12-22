@@ -37,7 +37,7 @@ src/bot-session.js       BotSession: a local game against the computer (take-bac
 src/solver.js            puzzles: exhaustive proof search (forced King in N, only move), shared by miner and page (PUZZLES.md)
 src/puzzles.js           puzzles: format, ids, symmetry, move check, order and progress (pure)
 src/puzzle-session.js    PuzzleSession: one puzzle on the board, with the LocalSession interface
-src/rush.js              Puzzle Rush: quick-puzzle pool, seeded order, run clock and strikes, personal best, share text (pure)
+src/rush.js              Puzzle Rush: quick-puzzle pool, seeded order, run clock and strikes, personal best, last run, share text (pure)
 src/warmup.js            Beginner puzzles (also the Rush warm-ups): the "obvious King in one" rule, the judge, order, patterns (pure)
 src/daily.js             daily puzzle: UTC days, fallback pick, server-synced clock, stopwatch, streak, share text (pure)
 src/daily-results.js     daily puzzle results on the server: request checks, minimum solve time, limits (pure)
@@ -75,6 +75,7 @@ scripts/e2e-mobile.cjs   browser test of the phone interface (npm run test:e2e:m
 scripts/mobile-shots.cjs contact sheets of the phone screens: docs/mobile/contact-<language>.jpg
 scripts/e2e-layout.cjs   layout, keyboard and clarity checks in Chromium, Firefox and WebKit (npm run test:e2e:layout)
 scripts/e2e-rush.cjs     browser test of Puzzle Rush: countdown, top bar, strikes, end screen, phones (npm run test:e2e:rush)
+scripts/e2e-rush-results.cjs  browser test of the Rush results in Chromium, Firefox and WebKit: boxes open new tabs, reload, Back (npm run test:e2e:rush-results)
 scripts/e2e-beginner.cjs browser test of the Beginner band: first visit, band selector on phones, no server call (npm run test:e2e:beginner)
 server/reports.js        milestone 9: the rules for a report and for deleting a game (pure)
 server/admin-auth.js     milestone 9: the admin token check (constant-time comparison)
@@ -169,8 +170,11 @@ one step onto another tower), from the Beginner band; they count in the score (o
 correct answers are Easy puzzles, then Medium, and from the 15th Hard. A wrong
 move is a strike: the right move is shown for a moment, then the next puzzle comes. No hints, no skip. The bar above
 the board shows the time left, the score and the strikes. At the end: the score, your personal best (kept in this
-browser), the accuracy, one box per puzzle of the run (each opens that puzzle's page), **Play again** and **Share result** (a spoiler-free line such as "Turrifex Puzzle Rush: 12
+browser), the accuracy, one box per puzzle of the run (each opens that puzzle's page in a new tab), **Play again** and **Share result** (a spoiler-free line such as "Turrifex Puzzle Rush: 12
 solved in 3 minutes, 86% accuracy"). Browser check: `node build.mjs && npm run test:e2e:rush` (PUZZLES.md "Puzzle Rush").
+The results have their own address, `#rush/results`: they survive a reload and the Back button, **Last run** on the
+Puzzles screen opens them again, and a puzzle opened from a box has **Back to rush results**. This browser keeps the last
+run only.
 
 ```
 npm run puzzles:mine -- --minutes 60   # find puzzle candidates in the stored bot games (data/selfplay/)
