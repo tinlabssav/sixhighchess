@@ -233,7 +233,7 @@ async function run(engine, base) {
     // the results boxes: one per puzzle in order (two warm-ups solved, one strike), each a link to its puzzle page
     const boxes = await page.$$eval('#banner .rushbox', (x) => x.map((a) => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel, ok: a.classList.contains('ok'), w: a.getBoundingClientRect().width, h: a.getBoundingClientRect().height })));
     assert.deepEqual(boxes.map((b) => b.ok), [true, true, false], `${tag}: result boxes`);
-    assert.equal(boxes[0].href, `${base}/#puzzle/${w1}`, `${tag}: the first box links to the first warm-up's page`);
+    assert.equal(boxes[0].href, `${base}/?from=rush#puzzle/${w1}`, `${tag}: the first box links to the first warm-up's page`);
     for (const b of boxes) assert.deepEqual([b.target, b.rel], ['_blank', 'noopener'], `${tag}: a result box does not open a new tab`);
     for (const b of boxes) assert.ok(b.w >= 44 && b.h >= 44, `${tag}: a result box is smaller than 44 px`);
     await shot('end-time');

@@ -386,6 +386,21 @@ export function rushKeepBest(rec, result, day) {
   return { best: better, before };
 }
 
+/**
+ * The mark of a puzzle page opened from a rush's results box: `from=rush` in the address's query, so it works in a new
+ * tab. True if the query (location.search) has it.
+ */
+export function rushIsFrom(search) {
+  return String(search || '').replace(/^\?/, '').split('&').includes('from=rush');
+}
+
+/** The query `search` with the mark (from: true) or without it; everything else in it stays as it is. */
+export function rushSearch(search, from) {
+  const rest = String(search || '').replace(/^\?/, '').split('&').filter((x) => x && x !== 'from=rush');
+  if (from) rest.push('from=rush');
+  return rest.length ? `?${rest.join('&')}` : '';
+}
+
 /** Accuracy as a whole percent (rounded down, so 100 only when every answer was right). */
 export function rushPercent(accuracy) {
   return Math.floor(Math.max(0, Math.min(1, Number(accuracy) || 0)) * 100 + 1e-9);

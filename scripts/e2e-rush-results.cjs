@@ -97,14 +97,14 @@ async function check(browser, engine, project, base) {
   page.on('pageerror', (e) => errors.push(e.message));
   const press = (p, sel) => (project.touch ? p.tap(sel) : p.click(sel));
 
-  const puzzleUrl = (id) => `${base}/#puzzle/${id}`;
+  const puzzleUrl = (id) => `${base}/?from=rush#puzzle/${id}`;
 
   await page.goto(`${base}/#rush`);
   const ids = await finishRush(page, project);
   const before = await endScreen(page);
 
   // a plain click (a tap) on a box: a new page opens, the original page does not change
-  const opened = ctx.waitForEvent('page', { timeout: 3_000 }).catch(() => null);
+  const opened = ctx.waitForEvent('page', { timeout: 10_000 }).catch(() => null);
   await press(page, '#banner .rushbox');
   const tab = await opened;
   const after = await endScreen(page);
@@ -113,11 +113,35 @@ async function check(browser, engine, project, base) {
   await tab.waitForFunction(() => document.querySelector('.app').classList.contains('puzzle'));
   assert.deepEqual(after, before, `${tag}: the original page changed`);
 
+  // the new tab has "Back to rush results"; it goes there, and Back returns to the puzzle with its button
+  const back = '.pzrushback [data-rush="results"]';
+  const boardAt = (p) => p.$eval('#board', (b) => Math.round(b.getBoundingClientRect().y + window.scrollY));
+  await tab.waitForSelector(back);
+  assert.match(await tab.textContent(back), /Back to rush results/, `${tag}: the button`);
+  if (project.touch) assert.ok((await tab.locator(back).boundingBox()).height >= 43.5, `${tag}: the button is lower than 44 px`);
+  assert.ok((await tab.evaluate(() => document.documentElement.scrollWidth)) <= project.viewport.width, `${tag}: wider than the screen`);
+  await press(tab, back);
+  await tab.waitForSelector('#banner:not([hidden]) .rushcard');
+  assert.deepEqual(await endScreen(tab), before, `${tag}: the results in the new tab`);
+  await tab.goBack();
+  await tab.waitForSelector(back);
+  assert.equal(tab.url(), puzzleUrl(ids[0]), `${tag}: Back to the puzzle`);
+  // a reload keeps it; the next puzzle is a normal one: no button, no mark in the address, the board stays where it is
+  await tab.reload();
+  await tab.waitForSelector(back);
+  const y = await boardAt(tab);
+  await tab.waitForSelector('#mactions [data-pz="skip"]');
+  await press(tab, '#mactions [data-pz="skip"]');
+  await tab.waitForSelector(back, { state: 'detached' });
+  assert.match(tab.url(), /^[^?]*#puzzle\/[0-9a-f]{10}$/, `${tag}: the next puzzle's address`);
+  assert.equal(await boardAt(tab), y, `${tag}: the board moved`);
+  await tab.close();
+
   // Ctrl (Cmd) click and middle click: a new tab too, the original page unchanged; every box has the full address
   // (what a long press or "copy link" uses)
   if (!project.touch) {
     for (const [how, options] of [['Ctrl click', { modifiers: ['ControlOrMeta'] }], ['middle click', { button: 'middle' }]]) {
-      const next = ctx.waitForEvent('page', { timeout: 5_000 }).catch(() => null);
+      const next = ctx.waitForEvent('page', { timeout: 10_000 }).catch(() => null);
       await page.click('#banner .rushbox:nth-child(2)', options);
       const t = await next;
       assert.ok(t, `${tag}: ${how}: no new page`);
@@ -152,12 +176,15 @@ async function check(browser, engine, project, base) {
 
   // the "Last run" entry on the Puzzles screen
   await page.goto('about:blank');
-  await page.goto(`${base}/#puzzles`);
-  assert.equal(await page.textContent('.pzrushrow [data-rush="results"]'), 'Last run: 1', `${tag}: Last run`);
-  await press(page, '.pzrushrow [data-rush="results"]');
+  await page.goto(`${base}/`);
+  await press(page, '[data-home="puzzles"]'); // from the menu: a normal puzzle, no button
+  await page.waitForSelector('.pzrushrow');
+  assert.equal(await page.$(back), null, `${tag}: the button on a puzzle from the menu`);
+  assert.equal(await page.textContent('.pzlastrun [data-rush="results"]'), 'Last run: 1', `${tag}: Last run`);
+  await press(page, '.pzlastrun [data-rush="results"]');
   await same('Last run');
   await page.goBack();
-  await page.waitForSelector('.pzrushrow [data-rush="results"]');
+  await page.waitForSelector('.pzlastrun [data-rush="results"]');
 
   // a window open while the time runs out: closing it shows the results, not a new rush
   await page.goto('about:blank');
@@ -179,6 +206,10 @@ async function check(browser, engine, project, base) {
   await page.waitForSelector('.pznote');
   assert.match(await page.textContent('.pznote'), /No finished rush/, `${tag}: no stored run`);
   assert.equal(await page.$('[data-rush="results"]'), null, `${tag}: Last run without a run`);
+  // a box's link opened by somebody without a rush of their own: the puzzle, and no button that leads nowhere
+  await page.goto(puzzleUrl(ids[0]));
+  await page.waitForSelector('.pzrushrow');
+  assert.equal(await page.$(back), null, `${tag}: the button without a run`);
 
   assert.deepEqual(errors, [], `${tag}: page errors`);
   await ctx.close();

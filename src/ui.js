@@ -25,7 +25,7 @@ import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
 import { LEADERBOARD_POINTS, puzzleResultCounts } from './puzzle-results.js';
-import { RushRun, rushPool, rushSeed, rushClockText, rushRecord, rushKeepBest, rushKeepLast, rushEndedRun, rushPercent, rushShareText, RUSH_STORAGE_KEY } from './rush.js';
+import { RushRun, rushPool, rushSeed, rushClockText, rushRecord, rushKeepBest, rushKeepLast, rushEndedRun, rushIsFrom, rushSearch, rushPercent, rushShareText, RUSH_STORAGE_KEY } from './rush.js';
 import { RESULT_DELAY_MS, resultDelayWanted, resultPerspective } from './result-view.js';
 import { watchViewport } from './viewport.js';
 import { towerBadgeMode, towerBadgeInner, towerBadgePiece } from './tower-badge.js';
@@ -567,12 +567,13 @@ function entryKind(st) {
   return 'home';
 }
 
-/** The address of the front page and of local games: this page without a game path or a #puzzle part. */
-const navBase = () => (GAME_PATH.test(location.pathname) || DAILY_PATH.test(location.pathname) ? '/' : location.pathname + location.search);
+/** The address of the front page and of local games: this page without a game path, a #puzzle part or the from=rush mark. */
+const navBase = () => (GAME_PATH.test(location.pathname) || DAILY_PATH.test(location.pathname) ? '/' : location.pathname + rushSearch(location.search, false));
 
 function navUrl() {
   const k = screenKind();
   if (k === 'puzzle' && puzzleView.daily) return onlineAvailable() ? '/daily' : `${navBase()}${DAILY_HASH}`;
+  if (k === 'puzzle' && puzzleView.fromRush) return `${location.pathname}${rushSearch(location.search, true)}#puzzle/${session.puzzle.id}`;
   if (k === 'puzzle') return `${navBase()}#puzzle/${session.puzzle.id}`;
   if (k === 'rush') return `${navBase()}${rushView.result ? RUSH_RESULTS_HASH : RUSH_HASH}`;
   if (k === 'game') return `/g/${online ? online.id : replayView.id}`;
@@ -700,7 +701,7 @@ function onPopState() {
     if (from && (daily ? from.view.daily : !m || m[1] === from.session.puzzle.id)) analysisBackToPuzzle(); // Back from "Analyze this position"
     else if (daily) {
       if (!puzzleView || !puzzleView.daily) openDaily();
-    } else if (!puzzleView || puzzleView.daily || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null);
+    } else if (!puzzleView || puzzleView.daily || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null, { fromRush: puzzleFromRushAddress() });
   } else if (kind === 'rush') {
     if (location.hash === RUSH_RESULTS_HASH) {
       if (!rushView || !rushView.result) openRushResults(); // Back to the results of a rush: the stored last run
@@ -2572,6 +2573,8 @@ let puzzleFull = false; // the full file was loaded
 let puzzleLoading = null;
 let puzzleProgressState = null;
 
+/** The address is a puzzle opened from a rush's results box (?from=rush#puzzle/<id>). */
+const puzzleFromRushAddress = () => PUZZLE_HASH.test(location.hash) && rushIsFrom(location.search);
 const puzzleReviewMode = () => typeof location !== 'undefined' && new URLSearchParams(location.search).has('review');
 
 function puzzleProgressGet() {
@@ -2667,9 +2670,9 @@ function puzzlesKnown() {
 /**
  * Opens the puzzle screen: puzzle `id` if given (and known), else the next one of the chosen band. daily: {day, number,
  * id} opens it as the daily puzzle (a missing puzzle then gets the fallback pick among the known ones). note: a line to
- * show in the puzzle panel.
+ * show in the puzzle panel. fromRush: the page was opened from a rush's results box (it gets "Back to rush results").
  */
-async function openPuzzles(id = null, { daily = null, note = '' } = {}) {
+async function openPuzzles(id = null, { daily = null, note = '', fromRush = false } = {}) {
   const band = puzzleOpenBand();
   const unknownId = id && !puzzlesKnown().some((p) => p.id === id);
   if (unknownId || !puzzlesKnown().some((p) => p.band === band)) {
@@ -2693,7 +2696,7 @@ async function openPuzzles(id = null, { daily = null, note = '' } = {}) {
   }
   if (id && !p) note = t('pz.notFound');
   if (!p) p = puzzlePick(band, null);
-  startPuzzle(p, note, { daily });
+  startPuzzle(p, note, { daily, fromRush: fromRush && p.id === id });
 }
 
 /**
@@ -2722,7 +2725,7 @@ function puzzlePick(band, current) {
  * Opens puzzle p. intro: play the opening animation (not for Try again). The "puzzle opened" time the server keeps for
  * the leaderboard is sent when the player can move, so after the animation.
  */
-function startPuzzle(p, note = '', { intro = true, daily = null } = {}) {
+function startPuzzle(p, note = '', { intro = true, daily = null, fromRush = false } = {}) {
   const review = puzzleReviewMode();
   dailyWatchFlush(); // the daily puzzle's time so far, if it was on screen
   leaveOnline();
@@ -2733,7 +2736,8 @@ function startPuzzle(p, note = '', { intro = true, daily = null } = {}) {
   // compact result bar under the board instead, also while stepping through the moves), 'open' (reopened from the bar)
   // line: the lasting status line in the puzzle panel: null, 'ok' (right so far) or 'bad' (after a wrong move)
   // daily: {day, number, id} when this is the daily puzzle (PUZZLES.md, "Daily puzzle"), else null
-  puzzleView = { review, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto', line: null, daily, dailyStats: null, dailyNote: null };
+  // fromRush: opened from a rush's results box (the address says so): "Back to rush results"; Next leads to a normal puzzle
+  puzzleView = { review, fromRush, resetAsk: false, note, timer: 0, allSolved: false, stats: null, card: 'auto', line: null, daily, dailyStats: null, dailyNote: null };
   const animate = intro && !reducedMotion() && session.startIntro(); // before subscribe: no render yet
   if (animate) puzzleView.timer = setTimeout(puzzleIntroMove, PUZZLE_INTRO_WAIT_MS);
   else puzzleResultOpened(p);
@@ -2987,7 +2991,7 @@ function puzzleHint() {
 }
 
 function puzzleRetry() {
-  startPuzzle(session.puzzle, '', { intro: false, daily: puzzleView.daily }); // "Try again" after solving: no opening animation either
+  startPuzzle(session.puzzle, '', { intro: false, daily: puzzleView.daily, fromRush: puzzleView.fromRush }); // "Try again" after solving: no opening animation either
 }
 
 function puzzleResetProgress() {
@@ -3054,15 +3058,18 @@ function renderPuzzlePanel() {
   top.className = `pside puzzlepanel side-${p.side} ${session.intro === 'before' ? session.state.turn : p.side}`;
   const daily = puzzleView.daily;
   // the daily puzzle: its label instead of the difficulty choice and the progress; else the way to it
+  // opened from a rush's results box: the way back to them (not when this browser has no run, e.g. a link somebody sent)
+  const rushBack = puzzleView.fromRush && rushRecordGet().last ? `<div class="pzdailyrow pzrushback"><button type="button" data-rush="results"><span aria-hidden="true">\u2190 </span>${t('rush.back')}</button></div>` : '';
   const dailyRow = daily
     ? `<div class="pzdaily"><span class="dltag">${t('dl.tag', { num: daily.number })}</span><span class="muted small" id="pz-dlstate">${escapeAttr(dailyStateText(daily.day))}</span>` +
       `<button type="button" class="linkbtn" data-pz="all">${t('dl.allPuzzles')}</button></div>`
     : `<div class="pzdailyrow"><button type="button" data-pz="daily">${t('dl.open', { num: dailyToday().number })}</button>` +
       `<span class="muted small">${escapeAttr(dailyStateText(dailyToday().day))}</span></div>` +
-      // Puzzle Rush: the way to it from the Puzzles screen, with the personal best
-      `<div class="pzdailyrow pzrushrow"><button type="button" data-rush="open">${t('rush.open')}</button>` +
-      `<span class="muted small">${escapeAttr(rushBestLine())}</span>` +
-      (rushRecordGet().last ? `<button type="button" class="linkbtn" data-rush="results">${t('rush.last', { n: rushRecordGet().last.score })}</button>` : '') + `</div>`;
+      // Puzzle Rush: the way to it from the Puzzles screen, with the personal best, and the last run's results (on phones
+      // below the board, so the board stays where it is). On a page opened from the results, the way back instead.
+      (rushBack || `<div class="pzdailyrow pzrushrow"><button type="button" data-rush="open">${t('rush.open')}</button>` +
+      `<span class="muted small">${escapeAttr(rushBestLine())}</span></div>` +
+      (rushRecordGet().last ? `<div class="pzlastrun"><button type="button" class="linkbtn" data-rush="results">${t('rush.last', { n: rushRecordGet().last.score })}</button></div>` : ''));
   top.innerHTML =
     `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you + dailyRow +
     (daily ? '' : `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>`) +
@@ -4003,15 +4010,21 @@ function rushBoxesHtml(list) {
   return `<div class="rushboxes"><p class="small muted">${t('rush.yourPuzzles')}</p><div class="rbgrid">${boxes}</div></div>`;
 }
 
-/** The full address of a puzzle's page: this page's own address (the site, or the offline file) and #puzzle/<id>. */
-const rushPuzzleUrl = (id) => new URL(`${location.pathname}#puzzle/${id}`, location.href).href;
+/**
+ * The full address of a puzzle's page opened from the results: this page's own address (the site, or the offline file),
+ * the mark ?from=rush (it gives that page "Back to rush results") and #puzzle/<id>.
+ */
+const rushPuzzleUrl = (id) => new URL(`${location.pathname}${rushSearch('', true)}#puzzle/${id}`, location.href).href;
 
 function onRushClick(b) {
   const what = b.dataset.rush;
   if (what === 'again' || what === 'open') openRush();
   else if (what === 'share') shareResultText(rushShareGet());
   else if (what === 'puzzles') openPuzzles();
-  else if (what === 'results') openRushResults();
+  else if (what === 'results') {
+    openRushResults();
+    window.scrollTo(0, 0); // "Last run" is below the board on phones
+  }
 }
 
 let rushRecordState = null;
@@ -5844,7 +5857,7 @@ function boot(data) {
   } else if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles') {
     startGame(plainConfig());
     const pm = PUZZLE_HASH.exec(location.hash);
-    openPuzzles(pm ? pm[1] : null);
+    openPuzzles(pm ? pm[1] : null, { fromRush: puzzleFromRushAddress() });
   } else if (location.hash === RUSH_HASH) {
     startGame(plainConfig());
     openRush(); // #rush: Puzzle Rush (its countdown starts at once)

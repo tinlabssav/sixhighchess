@@ -703,6 +703,7 @@ export const STRINGS = {
     'rush.bestShort': 'Best: {n}',
     'rush.last': 'Last run: {n}',
     'rush.noLast': 'No finished rush in this browser yet.',
+    'rush.back': 'Back to rush results',
     'home.rush.sub': 'Quick puzzles against the clock.',
   },
 
@@ -1388,6 +1389,7 @@ export const STRINGS = {
     'rush.bestShort': 'Legjobb: {n}',
     'rush.last': 'Utolsó roham: {n}',
     'rush.noLast': 'Ebben a böngészőben még nincs befejezett roham.',
+    'rush.back': 'Vissza a roham eredményéhez',
     'home.rush.sub': 'Gyors feladványok időre.',
   },
 
@@ -2073,6 +2075,7 @@ export const STRINGS = {
     'rush.bestShort': 'Bestwert: {n}',
     'rush.last': 'Letzter Lauf: {n}',
     'rush.noLast': 'In diesem Browser gibt es noch keinen beendeten Lauf.',
+    'rush.back': 'Zurück zum Sprint-Ergebnis',
     'home.rush.sub': 'Schnelle Rätsel gegen die Uhr.',
   },
 
@@ -2758,6 +2761,7 @@ export const STRINGS = {
     'rush.bestShort': 'Record : {n}',
     'rush.last': 'Dernière partie : {n}',
     'rush.noLast': 'Aucune course terminée dans ce navigateur pour l’instant.',
+    'rush.back': 'Retour aux résultats de la course',
     'home.rush.sub': 'Des problèmes rapides contre la montre.',
   },
 
@@ -3443,6 +3447,7 @@ export const STRINGS = {
     'rush.bestShort': 'Рекорд: {n}',
     'rush.last': 'Последний штурм: {n}',
     'rush.noLast': 'В этом браузере ещё нет завершённых штурмов.',
+    'rush.back': 'Назад к результатам штурма',
     'home.rush.sub': 'Быстрые задачи на время.',
   },
 
@@ -4128,6 +4133,7 @@ export const STRINGS = {
     'rush.bestShort': 'Mejor: {n}',
     'rush.last': 'Última partida: {n}',
     'rush.noLast': 'Aún no hay ninguna contrarreloj terminada en este navegador.',
+    'rush.back': 'Resultados de la contrarreloj',
     'home.rush.sub': 'Problemas rápidos contra reloj.',
   },
 };
