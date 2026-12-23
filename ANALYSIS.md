@@ -87,8 +87,9 @@ Tester feedback (December 2026). Drawings are green, the engine's arrows gold; b
   otherwise a further line only if it is not a forced King for the opponent (unless every line is) and its estimated
   chance is at least **10 %** or its score at most **150 points** below the best line's (so the best defences in a lost
   position can still be compared). The Lines choice offers only what can be shown: none with one legal move; 2 and 3
-  are disabled, with "No other lines in this position", when the position cannot show them (fewer legal moves, a
-  single King in one, or fewer lines worth showing than were searched). The person's choice is kept and used again
+  are disabled when the position cannot show them. The note says why (`worse`): "The other moves are much worse" when
+  legal moves are left out by the rules above (a single King in one, or fewer lines worth showing than were searched),
+  "No other lines in this position" only when every legal move is on the screen. The person's choice is kept and used again
   where it makes sense.
 - With the engine off, nothing that needs it is shown (Lines, Show arrows, Analyse/Stop, the expand button on phones);
   the panel keeps its height, so the board and the step buttons do not move. (There is no "Show errors" option.)
@@ -143,6 +144,73 @@ The evaluation favours the player whose turn it is at the end of the search: at 
 were won by the side to move 59 % of the time, at depth 3 only 43 %. The estimate therefore uses the mean of the best
 scores of the last two finished depths (`AnalysisSearch.estimateScore`); each line's percentage is moved by the same
 amount, so line 1 agrees with the bar.
+
+### Tempo fights: does the verdict depend on the depth? (December 2026)
+**The report.** Puzzle `0b36af71f7`, played on to 12. +b3 2d3-b3 13. 2d3-b4, White to move: White 88 % at depth 9, and
+after the best move (+a4) Red 80 % at depth 8. Three waiting moves (+a4, +b5, +c4) had the same score and line.
+
+**What happened.** Two things, one on top of the other:
+1. The score of a single depth zig-zags: -147, +219, -155 at depths 8, 9, 10 (21 %, 88 %, 20 % for White). The mean of
+   two neighbouring depths ("Odd and even depths" above) is there to cancel this, and gives 58 %.
+2. **The mean was switched off by the search table.** The worker keeps the table while one steps through a game. The
+   bot's rule takes any stored score at least as deep as asked, so after looking at neighbouring positions "depth 5",
+   "6", "7" and "8" all returned the same stored deeper score, and the mean was the mean of one number with itself: 88 % at
+   every depth. `AnalysisSearcher` (`src/analysis-engine.js`) now takes a stored score only if it is deeper by an even
+   number of plies or a King. The same steps now show White 58 % before +a4 and 57-58 % after it. Used by the board and
+   the game review (`keptTable: true`); not by the bot, nor by the Defend puzzle rules or the calibration, which search
+   with a fresh table and keep their exact numbers.
+
+**Measured** with `node scripts/analysis-tempo.mjs --positions 300 --depth 5 --nodes 2000000` (full tables:
+`docs/analysis-tempo.txt`; 255 positions of stored games, one per game; "jump": more than 15 points of chance between a
+position and the position after its best move, **both at the same depth**, ± 95 %):
+
+| | Jumps |
+|---|---|
+| One depth only | 63 ± 6 % |
+| Mean of two depths, fresh table | 6 ± 3 % |
+| Mean of two depths, table kept while stepping, old rule | 31 ± 6 % |
+| Mean of two depths, table kept while stepping, **new rule** | **7 ± 3 %** (65 jumps gone, 5 new; x1.02 positions, same time) |
+
+**The parity effect is real and universal.** From an even to the next odd depth the score of the side to move goes up,
+from odd to even it goes down, in every one of the 255 positions at every step (+154 ± 10 points from depth 4 to 5).
+
+**But waiting moves are not its cause.** A placement is called harmless if it blocks no line and changes no King move and
+no near-King move of either colour; the tempo count is the smaller of the two sides' numbers (never more than the disks in
+hand); "tempo-rich" is 8 or more. Tempo-rich positions jump *less* at one depth (50 ± 8 % against 89 ± 7 %). That is
+partly the phase, but within the middlegame the direction is the same (count 9 or more: 55 ± 10 %, fewer: 86 ± 10 %; rank
+correlation of the count with the last step -0.41), and in the endgame there is none (0.00). What does explain most of it
+is **who makes the last threat**: the side that moves last can nearly always threaten a King, and the evaluation charges
+160 or 450 points for a threat that the next move often answers. Searching such leaves one ply further shrinks the step
+from 154 to 40 points.
+
+**Is the evaluation aware of whose turn it is?** Half of it. A side to move with a King move is already scored as a won
+game (`evaluate`), not with a bonus. A side to move that *faces* a King move is charged 160 (one) or 450 (two or more),
+whether it can stop it or not. Two experiments, in the script only:
+
+| Search (mean of two depths; each with its own best curve) | Jumps > 15 | Log-loss of the game result | Positions | Time |
+|---|---|---|---|---|
+| As it is | 6 ± 3 % | 0.6169 | x1 | x1 |
+| "lost": a leaf where no move stops the King is a lost game | 7 ± 3 % (2 gone, 4 new) | +0.011 ± 0.018 | x1.7 | x1.8 |
+| "extend": a leaf under a King threat is searched one ply further (at most 4 in a row) | 3 ± 2 % (14 gone, 7 new, p = 0.19) | -0.013 ± 0.030 | x1.4 | x1.8 |
+
+"lost" does not help: one more ply finds the same thing. "extend" points the right way, but neither the jumps nor the
+agreement with the results is better beyond doubt, it costs nearly twice the time (about half a ply), and it needs a new
+curve (its scores are about 4 times smaller for the same chance) and then new review thresholds. **Neither is used.**
+(The experiments' code is not tuned for speed; the count of positions is the fairer cost.)
+
+**The "volatile" marker.** Shown beside the estimate when the last two depths differ by more than
+**`ANALYSIS_VOLATILE_POINTS` = 40 points** (`analysisVolatile`, `src/analysis-display.js`), with a tooltip that a click or
+tap also opens. The number, their mean, stays. Never with a proof or a King found by the search. Why not 15: the
+zig-zag is so common that 15 marks half of all positions and 81 % of the endgames, and a marker that is nearly always on
+says nothing. 40 marks 22 % (opening 0 %, middlegame 17 %, endgame 46 %); the tester's position differs by 67.
+
+**Would "extend" help the bot?** Unknown; it is not in the bot. To find out: put it behind an option of `Searcher` that
+is off by default (`test/analysis-engine.test.js` checks that the levels still play the same moves), let
+`scripts/bot-scan.mjs` take it as a variant, and play paired games against today's bot (same openings, colours swapped)
+**with the same number of positions per move** (`--level hard --nodes N`), never at a fixed depth, where the extension
+would get its extra work for free. `--stop` ends early on a clear result; about 2,000 games give ± 2 points. Then once
+more on fresh openings (`--seed-offset`) and at Medium. Adopt it only if both runs win by more than their error bars.
+The threat weights (160 / 450) should be fitted again with it, because the extension takes over part of their work.
 
 ### Calibration
 **Refit (December 2026): k = 0.0091**, one curve for every phase. The first fit (k = 0.0136, below under "The first

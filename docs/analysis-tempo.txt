@@ -1,0 +1,72 @@
+300 positions, 255 measured. Left out: King found by the search (opening 0, middlegame 14, endgame 20); more than 2000000 positions searched (opening 0, middlegame 0, endgame 11)
+  tempo count, opening: quartiles 12 / 13 / 13
+  tempo count, middlegame: quartiles 8 / 9 / 10
+  tempo count, endgame: quartiles 2 / 3 / 5
+
+Jump of more than 15 points between parent and child at the same depth (5; kept table 4), ± 95 %
+| Phase | Class | Positions | One depth | Mean of two depths | Kept table, old rule (mean) | Kept table, new rule (mean) |
+|---|---|---|---|---|---|---|
+| all | all | 255 | 63 % ± 6 | 6 % ± 3 | 31 % ± 6 | 7 % ± 3 |
+| all | tempo-rich | 170 | 50 % ± 8 | 4 % ± 3 | 19 % ± 6 | 5 % ± 3 |
+| all | other | 85 | 89 % ± 7 | 9 % ± 6 | 54 % ± 11 | 12 % ± 7 |
+| opening | tempo-rich | 50 | 16 % ± 10 | 0 % ± 0 | 2 % ± 4 | 0 % ± 0 |
+| opening | other | 0 | - | - | - | - |
+| middlegame | tempo-rich | 120 | 64 % ± 9 | 6 % ± 4 | 27 % ± 8 | 8 % ± 5 |
+| middlegame | other | 16 | 75 % ± 21 | 13 % ± 16 | 63 % ± 24 | 13 % ± 16 |
+| endgame | tempo-rich | 0 | - | - | - | - |
+| endgame | other | 69 | 93 % ± 6 | 9 % ± 7 | 52 % ± 12 | 12 % ± 8 |
+
+Tempo count within one phase (rank correlation; a tempo effect would show as a positive number)
+  opening: with the size of the last step -0.38; jumps > 15 at one depth: count >= 13: 7 % ± 10 (27), below: 26 % ± 18 (23)
+  middlegame: with the size of the last step -0.41; jumps > 15 at one depth: count >= 9: 55 % ± 10 (92), below: 86 % ± 10 (44)
+  endgame: with the size of the last step 0.00; jumps > 15 at one depth: count >= 3: 90 % ± 9 (42), below: 96 % ± 7 (27)
+Kept table: the two depths averaged had the very same score in 29 % (old rule), 0 % (new rule), 0 % (fresh table) of the positions; the new rule searched x1.02 positions in x1.00 time
+
+plain: mean change of the score from depth d - 1 to d (side to move, points ± standard error)
+| Phase | Class (positions without a King) | to 2 | to 3 | to 4 | to 5 | mean size, last step | up to odd, down to even every time |
+|---|---|---|---|---|---|---|---|
+| all | all (255) | -119 ± 10 | 114 ± 9 | -131 ± 9 | 154 ± 10 | 154 | 100 % |
+| all | tempo-rich (170) | -80 ± 10 | 74 ± 9 | -83 ± 8 | 91 ± 8 | 91 | 100 % |
+| all | other (85) | -197 ± 19 | 195 ± 18 | -229 ± 18 | 281 ± 19 | 281 | 100 % |
+| opening | tempo-rich (50) | -21 ± 1 | 25 ± 3 | -31 ± 5 | 32 ± 3 | 32 | 100 % |
+| middlegame | tempo-rich (120) | -105 ± 14 | 95 ± 12 | -104 ± 11 | 116 ± 11 | 116 | 100 % |
+| middlegame | other (16) | -204 ± 53 | 176 ± 39 | -218 ± 41 | 256 ± 45 | 256 | 100 % |
+| endgame | other (69) | -196 ± 20 | 199 ± 20 | -232 ± 20 | 287 ± 22 | 287 | 100 % |
+
+extend: mean change of the score from depth d - 1 to d (side to move, points ± standard error)
+| Phase | Class (positions without a King) | to 2 | to 3 | to 4 | to 5 | mean size, last step | up to odd, down to even every time |
+|---|---|---|---|---|---|---|---|
+| all | all (244) | -37 ± 2 | 34 ± 1 | -37 ± 1 | 40 ± 1 | 40 | 98 % |
+| all | tempo-rich (168) | -30 ± 1 | 27 ± 1 | -31 ± 1 | 33 ± 1 | 33 | 97 % |
+| all | other (76) | -54 ± 3 | 50 ± 2 | -53 ± 2 | 56 ± 2 | 56 | 99 % |
+| opening | tempo-rich (50) | -20 ± 1 | 20 ± 1 | -23 ± 1 | 25 ± 1 | 25 | 100 % |
+| middlegame | tempo-rich (118) | -34 ± 2 | 30 ± 1 | -34 ± 1 | 36 ± 1 | 36 | 96 % |
+| middlegame | other (13) | -42 ± 5 | 41 ± 3 | -38 ± 4 | 49 ± 5 | 49 | 100 % |
+| endgame | other (63) | -56 ± 4 | 52 ± 3 | -56 ± 3 | 57 ± 2 | 57 | 98 % |
+
+Evaluation experiments (fresh table). Each search has its own curve: today's k times (its best k / the best k of plain, same display), so that a search with smaller scores does not look calm only because of the curve
+| Search | Display | Jumps > 15 | Jumps > 25 | Mean jump | Log-loss of the result (best k) | Positions searched | Time |
+|---|---|---|---|---|---|---|---|
+| plain | one depth | 63 % ± 6 | 46 % ± 6 | 27.4 | 0.6652 (0.0028) | x1.00 typical, x1.00 in all | x1.00 typical, x1.00 in all |
+| lost | one depth | 47 % ± 6 | 37 % ± 6 | 21.0 | 0.6721 (0.0018) | x1.59 typical, x1.73 in all | x1.59 typical, x1.82 in all |
+| extend | one depth | 90 % ± 4 | 72 % ± 6 | 33.1 | 0.6578 (0.0121) | x1.28 typical, x1.36 in all | x1.57 typical, x1.83 in all |
+| plain | mean of two | 6 % ± 3 | 2 % ± 2 | 4.3 | 0.6169 (0.0094) | x1.00 typical, x1.00 in all | x1.00 typical, x1.00 in all |
+| lost | mean of two | 7 % ± 3 | 4 % ± 2 | 4.4 | 0.6283 (0.0087) | x1.59 typical, x1.73 in all | x1.59 typical, x1.82 in all |
+| extend | mean of two | 3 % ± 2 | 2 % ± 2 | 4.1 | 0.6038 (0.0382) | x1.28 typical, x1.36 in all | x1.57 typical, x1.83 in all |
+
+Paired, jumps > 15, mean of two depths
+  kept table, new rule against old rule: 65 jumps gone, 5 new (sign test p = 0.000)
+  lost against plain: 2 jumps gone, 4 new (sign test p = 0.688)
+  lost against plain, log-loss of the result: 0.0113 ± 0.0180 (95 %; negative is better)
+  extend against plain: 14 jumps gone, 7 new (sign test p = 0.189)
+  extend against plain, log-loss of the result: -0.0132 ± 0.0304 (95 %; negative is better)
+
+Share of positions where the last two depths differ by more than a threshold (points of chance): the "volatile" marker
+| Threshold | All | Tempo-rich | Other | Opening | Middlegame | Endgame |
+|---|---|---|---|---|---|---|
+| 10 | 64 % | 49 % | 94 % | 16 % | 66 % | 94 % |
+| 15 | 50 % | 34 % | 82 % | 4 % | 51 % | 81 % |
+| 20 | 44 % | 28 % | 76 % | 2 % | 43 % | 77 % |
+| 25 | 41 % | 26 % | 72 % | 2 % | 39 % | 74 % |
+| 30 | 37 % | 23 % | 65 % | 2 % | 35 % | 67 % |
+| 40 | 22 % | 10 % | 45 % | 0 % | 17 % | 46 % |
