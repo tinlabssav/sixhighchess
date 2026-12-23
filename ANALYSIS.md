@@ -64,8 +64,8 @@ Tester feedback (December 2026). Drawings are green, the engine's arrows gold; b
   40, or at the safety limit: 60 s of searching on a desktop, 30 s on a touch device. The time counts only while the
   tab is visible (the worker pauses when the tab is hidden).
 - Memory caps: the search table is cleared at 300,000 entries (desktop) or 100,000 (touch), the proof tables at
-  400,000 or 150,000 (the memory this takes was not measured). The table is kept while the board is open (stepping back
-  and forth finds the positions again) and dropped when the board is left.
+  400,000 or 150,000 (the memory this takes was not measured). Every position starts with an empty search table ("Jumps
+  after playing the best move"); the proofs found are kept while the board is open.
 - Results are kept per position for the session (`AnalysisCache`, at most 400 positions): stepping back to a position
   shows its analysis at once; a finished one is not searched again (press **Analyse** to search it again).
 - The panel does not move anything (tester feedback, December 2026): its rows have fixed heights (the head with the
@@ -114,8 +114,9 @@ consistency harness and the tests check the same function the page uses.
    first move of every line on the screen is given to the solver: "can the opponent force a King within n moves after
    it?", n = 1, 2, ... up to 6, always as far as the question about the whole position has got (win n, **lines n**, loss
    n). Same budget as before (4 million positions, touch 1.5 million, 35 % of the time), plus 25 % of it for lines that
-   appear only after it is spent. A refuted move leaves the running: the search repeats its last depth without it, the
-   lines are sorted again, and the bar follows the best line that is left. If there is room the refuted line stays at
+   appear only after it is spent. A refuted move leaves the running: the lines are
+   sorted again at once and the bar follows the best line that is left (with one line, or when all of them are
+   refuted, the search first repeats its last depth without them). If there is room the refuted line stays at
    the end as "White: King in n" (its title says "This move allows White to force a King in n moves"), without an
    arrow. Moves the search itself already saw losing are not listed.
 3. *No proof:* the bar is the chance of line 1, the very same number (99 % at most). A King that only the search has
@@ -124,6 +125,10 @@ consistency harness and the tests check the same function the page uses.
 **Proofs are remembered** (`AnalysisMemory`, in the worker, while the board is open): a proof also holds for the
 positions along its line, so after playing a move of a proved line the proof is there at once instead of an estimate;
 and a forced King found after a move refutes that move in the position before (stepping back shows it).
+
+**A move of a line on the screen** starts with what that line already said (`analysisCarry`): the same chance, now seen
+from the other side, instead of the first shallow depths of a new search. It stays until the new search is as deep as
+the line was after its first move, or has taken as long; a proof replaces it at once.
 
 **Smoothing** still delays an ordinary change of the best move, but it holds or replaces a whole result object, and it
 never holds a result whose line has been refuted meanwhile.
@@ -139,8 +144,52 @@ The game review is not affected: it asks the solver only the two questions about
 self-play games (every phase, both colours, some close to the end so that proofs occur) with a simulated clock that
 counts searched positions, so it can be repeated exactly. It compares the evaluation before and after the best move
 (at a fixed depth, and as the page shows it), looks for contradictions between bar, label and lines at every moment,
-checks the proofs with the independent reference solver, delivers answers late and out of order, and swaps the colours.
+checks the proofs with the independent reference solver (of the 94 proofs before the fix it confirmed 80 at once and 12
+more with a larger budget, 2 were too large for it, none was wrong), delivers answers late and out of order, and swaps the colours.
 `--parts fixed`, `mirror` or `page` with `--reuse earlier.json` measures one part again.
+
+## Jumps after playing the best move
+Tester report: "playing the first move of the best line often changes the evaluation drastically at once". What the
+harness found (a jump: more than 15 percentage points; December 2026):
+
+| Suspected cause | Found | What was done |
+|---|---|---|
+| **The search table kept from the position before** | **the main cause**: about four of five jumps that were still there after 3 s | every position starts with an empty table |
+| **The first number came from a much shallower search** (depth mismatch) | 34 of 200 jumped already in the first number shown | the line's evaluation is carried over (`analysisCarry`) |
+| Fixed penalties for a standing King threat (160 / 450 points) at the end of a line | 16 of the 17 jumps (of 360) at a fixed depth of 5, mostly in endgames; these remain | tried, not kept (below) |
+| Missing Ko or repetition history | none: the page passes the whole history | – |
+| Table bounds in the multi-line search | at the same horizon 3 of 360 scores differed, none by more than 60 points | – |
+| The curve fitted at depth 5, used for deeper scores | not a cause of jumps: a visit of 3 s ends at depth 5 (median) | – |
+
+**Result** (360 positions, the page simulated for 3 s; docs/analysis-consistency.md): jumps in the first number shown
+after the move **56 (15.6 %) before, 0 after** (it is the line's own number now); after 3 s **52 (14.4 %) before,
+6 (1.7 %) after**. With 12 s per position (60 positions): 5 before, 2 after. The time per position did not change (the
+search itself is the same). The jumps at a fixed depth of 5 (17 of 360, 4.7 %) are a property of the search and its
+evaluation, and did not change.
+
+**Why the kept table did harm.** The evaluation leans towards the side to play at the end of the line, so the estimate
+is the mean of two neighbouring depths ("Odd and even depths"). After the best move, the kept table already held
+results one ply deeper than the new search asked for, and a deeper result is always accepted. So "depth 4" and
+"depth 5" of the new search both returned depth-5 results, the lean no longer cancelled, and the evaluation moved
+towards one side. Measured on the same 200 positions after 3 s: 33 jumps with the kept table, 7 with an empty one. The
+mean depth reached after the move did not fall (4.6 with, 4.75 without).
+
+The same mixing happened inside one position when a refuted line was dropped and the last depth repeated; the repeated
+depth now starts with an empty table (`AnalysisSearch.refute`).
+
+**Tried and not kept: searching on while a King is threatened** (up to 4 plies more, for the analysis only). At a fixed
+depth of 5 the jumps fell from 17 to 7 of 360 positions for 12 % more searched positions, but the score then predicted
+the results of the stored games worse (log-loss 0.534 against 0.516, each with its own fitted curve; paired difference
+0.017, 95 % interval 0.004 to 0.033; 1,011 positions of 130 games), it would need a new curve, and the live engine
+and the game review would no longer agree. On the page, with the kept table, it only helped from 32 to 23 of 200.
+Smaller penalties for the threat instead of the extension cost 1.7 to 2.7 times the searched positions and did not
+give fewer jumps.
+
+**The computer player** also keeps its table between its moves. Two plies lie between two of its searches, and it uses
+the score of its last depth, not a mean, so the effect above does not reach it: on 70 positions (Hard, about 215,000
+searched positions per move) the search with the kept and with an empty table reached the same depth in 63; there the
+scores differed by 0.3 points on average and never by more than 60, and it chose another, equally scored move in 5.
+Nothing was changed there.
 
 ## Data flow: what produced each number before the consistency fix
 Mapped in December 2026 after two tester reports ("99 % in one place, a forced King for the other side in another" and
@@ -469,7 +518,8 @@ player's worker, which reviews them one after the other and reports each as soon
   about 0.35 s more per position), with a budget of **300,000 positions per position**: when it runs out, nothing is
   claimed for that position.
 - The search table starts empty with each review and is kept from position to position (cap 200,000 entries, then
-  cleared); the live engine goes on with it afterwards. Each position is searched in one piece, not in 50 ms slices,
+  cleared); it belongs to the review alone. Every position is searched to exactly depth 5, so the table never holds the
+  deeper results that made the live evaluation jump ("Jumps after playing the best move"). Each position is searched in one piece, not in 50 ms slices,
   so the result does not depend on timing: the same game gives the same marks on every device
   (`test/analysis-review.test.js` checks that the slice length changes nothing; the browser test gets the same marks on
   a desktop and a phone). A Cancel takes effect after the position being searched (about 0.1-0.2 s).
@@ -586,6 +636,11 @@ Not verified: real human games (their rates are unknown) and the time on a real 
   lost position and silence when nothing is proved; Marathon never proved; the estimate (monotonic, antisymmetric,
   never certain) and its averaged score; the time limit; worker messages (replace, pause, resume, stop); the cache;
   the settings.
+- `test/analysis-consistency.test.js`: bar, label and lines agree on fixed positions (a proof wins everywhere, whatever
+  the estimate says, 99 % for the other side included); a refuted line goes down, also in a real position where the
+  estimate likes it (90 %) and Red forces a King in 4; late answers and answers about another position are dropped;
+  proofs are remembered; swapped colours give the mirror image, also after a move; what was analysed before does not
+  change the numbers; the evaluation carried over after playing a line's move.
 - `test/analysis-curve.test.js`: the refitted estimate curve: 50 % at equal evaluation, increasing, both sides add up to
   100 %, the fitted steepness.
 - `test/analysis-guard.test.js`: the guard in the page code.
