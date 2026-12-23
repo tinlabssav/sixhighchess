@@ -10425,6 +10425,49 @@ function analysisLinesToShow(data, { wanted = 3, legal = 3, kingMoves = [], chan
   return { lines: keep.slice(0, wanted), max };
 }
 
+/** Red's estimated winning chance (0..1) from an analysis, or null. A proof counts as certain. */
+function analysisRedChance(data, turn) {
+  if (!data) return null;
+  if (data.proof) return data.proof.side === 'r' ? 1 : 0;
+  if (!data.lines.length) return null;
+  const p = analysisWinChance(analysisEstimateOf(data, data.lines[0].score));
+  return turn === 'r' ? p : 1 - p;
+}
+
+/**
+ * The score a line's estimate uses: its search score moved by the same amount as the best line's
+ * (AnalysisSearch.estimateScore: the mean of the last two depths), so line 1 agrees with the bar.
+ */
+function analysisEstimateOf(data, score) {
+  const best = data.lines.length ? data.lines[0].score : score;
+  if (typeof data.estimateScore !== 'number' || analysisKingDistance(score) || analysisKingDistance(best)) return score;
+  return score + (data.estimateScore - best);
+}
+
+/** A line's evaluation: {kind: 'king', side, n} for a forced King, else {kind: 'chance', side: the side to move, p}. */
+function analysisLineEval(data, l, turn) {
+  if (l.proof) return { kind: 'king', side: data.proof.side, n: data.proof.n };
+  const n = analysisKingDistance(l.score);
+  if (n) return { kind: 'king', side: n > 0 ? turn : turn === 'r' ? 'w' : 'r', n: Math.abs(n) };
+  return { kind: 'chance', side: turn, p: analysisWinChance(analysisEstimateOf(data, l.score)) };
+}
+
+/**
+ * Everything the page shows of a settled snapshot (or of null: nothing yet), as plain data: the bar, the label, the
+ * lines and the arrows (the lines' first moves). src/ui.js only draws it; scripts/analysis-consistency.mjs checks it.
+ * @param o  {turn, wanted, legal, kingMoves} (see analysisLinesToShow)
+ * @returns  {red: Red's chance (0..1) or null, label: null | {kind: 'win'|'loss', side, n}, lines: [{pv, ev}], max}
+ */
+function analysisScreen(data, { turn, wanted = 3, legal = 3, kingMoves = [] }) {
+  const pick = analysisLinesToShow(data, { wanted, legal, kingMoves, chance: (score) => analysisWinChance(analysisEstimateOf(data, score)) });
+  return {
+    red: analysisRedChance(data, turn),
+    label: data && data.proof ? { kind: data.proof.kind, side: data.proof.side, n: data.proof.n } : null,
+    lines: pick.lines.map((l) => ({ pv: l.pv, ev: analysisLineEval(data, l, turn) })),
+    max: pick.max,
+  };
+}
+
 /**
  * Game review (analysis board, stage 3; ANALYSIS.md, "Game review"): every threshold and limit of the review, in one
  * place. The page, the worker, the tests and scripts/analysis-review-check.mjs all read them from here.
@@ -15970,31 +16013,8 @@ function analysisVisibility() {
 /** A chance (0..1) as a whole percentage, "64". */
 const analysisPct = (p) => `${Math.round(p * 100)}`;
 
-/** Red's estimated winning chance (0..1) from an analysis, or null. A proof counts as certain. */
-function analysisRedChance(data, turn) {
-  if (!data) return null;
-  if (data.proof) return data.proof.side === 'r' ? 1 : 0;
-  if (!data.lines.length) return null;
-  const p = analysisWinChance(analysisEstimateOf(data, data.lines[0].score));
-  return turn === 'r' ? p : 1 - p;
-}
-
-/**
- * The score a line's estimate uses: its search score moved by the same amount as the best line's
- * (AnalysisSearch.estimateScore: the mean of the last two depths), so line 1 agrees with the bar.
- */
-function analysisEstimateOf(data, score) {
-  const best = data.lines.length ? data.lines[0].score : score;
-  if (typeof data.estimateScore !== 'number' || analysisKingDistance(score) || analysisKingDistance(best)) return score;
-  return score + (data.estimateScore - best);
-}
-
-/** The text of a line's evaluation: "Red: King in 3" for a forced King, else the side to move's chance. */
-function analysisLineEval(data, score, turn) {
-  const n = analysisKingDistance(score);
-  if (n) return { text: t('an.kingFor.' + (score > 0 ? turn : otherColor(turn)), { n: Math.abs(n) }), side: score > 0 ? turn : otherColor(turn) };
-  return { text: `${analysisPct(analysisWinChance(analysisEstimateOf(data, score)))} %`, side: turn };
-}
+/** The text of a line's evaluation (analysisScreen's `ev`): "Red: King in 3", else the side to move's chance. */
+const analysisEvalText = (ev) => (ev.kind === 'king' ? t('an.kingFor.' + ev.side, { n: ev.n }) : `${analysisPct(ev.p)} %`);
 
 /** Draws the engine panel, the estimate bar and the arrows. */
 function renderEngine() {
@@ -16016,10 +16036,10 @@ function renderEngine() {
   // the lines worth showing (src/analysis-display.js): different moves only, only winning moves when there is a forced
   // King, never more than the legal moves; `max` is what the Lines choice can offer here
   const facts = block ? { legal: 0, kingMoves: [] } : analysisPositionFacts(st);
-  const pick = analysisLinesToShow(data, { wanted: prefs.lines, legal: facts.legal, kingMoves: facts.kingMoves, chance: (score) => analysisWinChance(analysisEstimateOf(data, score)) });
+  const pick = analysisScreen(data, { turn: st.turn, wanted: prefs.lines, legal: facts.legal, kingMoves: facts.kingMoves });
   const shownLines = pick.lines;
   const running = Boolean(analysisRun) && analysisRun.posKey === analysisPositionKey(st);
-  const red = analysisRedChance(data, st.turn);
+  const red = pick.red;
 
   // the estimate bar beside the board (desktop) and in the strip (phones): Red from below, as on the board
   bar.hidden = red === null;
@@ -16039,10 +16059,10 @@ function renderEngine() {
   if (!block) html += `<button type="button" id="an-expand" class="engexpand" aria-expanded="${analysisExpanded}" title="${t('an.expand')}" aria-label="${t('an.expand')}">${analysisExpanded ? '▴' : '▾'}</button>`;
   html += '</div><div class="engrow">';
   if (block) html += `<p class="engmsg" id="an-block">${t(block)}</p>`;
-  else if (data && data.proof) {
+  else if (pick.label) {
     // a proof says what is certain instead of an estimate
-    const key = data.proof.kind === 'win' ? 'an.forceWin.' : 'an.allLose.';
-    const text = t(key + data.proof.side, { n: data.proof.n });
+    const key = pick.label.kind === 'win' ? 'an.forceWin.' : 'an.allLose.';
+    const text = t(key + pick.label.side, { n: pick.label.n });
     html += `<p class="engproof" id="an-proof" title="${escapeAttr(text)}">${text}</p>`;
   } else if (red !== null) {
     html +=
@@ -16055,8 +16075,7 @@ function renderEngine() {
   html += `</div><ol class="englines" title="${t('an.lineTitle')}">`;
   if (!block) {
     shownLines.forEach((l, i) => {
-      const ev = l.proof ? { text: t('an.kingFor.' + data.proof.side, { n: data.proof.n }), side: data.proof.side } : analysisLineEval(data, l.score, st.turn);
-      html += `<li class="eline l${i + 1}"><span class="eev ${ev.side}">${ev.text}</span>`;
+      html += `<li class="eline l${i + 1}"><span class="eev ${l.ev.side}">${analysisEvalText(l.ev)}</span>`;
       l.pv.slice(0, ANALYSIS_LIMITS.pvMoves).forEach((m, j) => {
         html += `<button type="button" class="pvm" data-line="${i}" data-i="${j}">${showNotation(m)}</button>`;
       });

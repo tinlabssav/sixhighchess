@@ -1,5 +1,5 @@
 import { MATE, MATE_NEAR } from './bot.js';
-import { analysisWinChance } from './analysis-engine.js';
+import { analysisWinChance, analysisKingDistance } from './analysis-engine.js';
 
 /**
  * What the analysis board shows of a running analysis (tester feedback, December 2026: the arrows jumped around in the
@@ -133,4 +133,47 @@ export function analysisLinesToShow(data, { wanted = 3, legal = 3, kingMoves = [
   const searched = Math.min(cap, data.linesAsked || 1);
   const max = keep.length < searched ? Math.max(1, keep.length) : cap;
   return { lines: keep.slice(0, wanted), max };
+}
+
+/** Red's estimated winning chance (0..1) from an analysis, or null. A proof counts as certain. */
+export function analysisRedChance(data, turn) {
+  if (!data) return null;
+  if (data.proof) return data.proof.side === 'r' ? 1 : 0;
+  if (!data.lines.length) return null;
+  const p = analysisWinChance(analysisEstimateOf(data, data.lines[0].score));
+  return turn === 'r' ? p : 1 - p;
+}
+
+/**
+ * The score a line's estimate uses: its search score moved by the same amount as the best line's
+ * (AnalysisSearch.estimateScore: the mean of the last two depths), so line 1 agrees with the bar.
+ */
+export function analysisEstimateOf(data, score) {
+  const best = data.lines.length ? data.lines[0].score : score;
+  if (typeof data.estimateScore !== 'number' || analysisKingDistance(score) || analysisKingDistance(best)) return score;
+  return score + (data.estimateScore - best);
+}
+
+/** A line's evaluation: {kind: 'king', side, n} for a forced King, else {kind: 'chance', side: the side to move, p}. */
+function analysisLineEval(data, l, turn) {
+  if (l.proof) return { kind: 'king', side: data.proof.side, n: data.proof.n };
+  const n = analysisKingDistance(l.score);
+  if (n) return { kind: 'king', side: n > 0 ? turn : turn === 'r' ? 'w' : 'r', n: Math.abs(n) };
+  return { kind: 'chance', side: turn, p: analysisWinChance(analysisEstimateOf(data, l.score)) };
+}
+
+/**
+ * Everything the page shows of a settled snapshot (or of null: nothing yet), as plain data: the bar, the label, the
+ * lines and the arrows (the lines' first moves). src/ui.js only draws it; scripts/analysis-consistency.mjs checks it.
+ * @param o  {turn, wanted, legal, kingMoves} (see analysisLinesToShow)
+ * @returns  {red: Red's chance (0..1) or null, label: null | {kind: 'win'|'loss', side, n}, lines: [{pv, ev}], max}
+ */
+export function analysisScreen(data, { turn, wanted = 3, legal = 3, kingMoves = [] }) {
+  const pick = analysisLinesToShow(data, { wanted, legal, kingMoves, chance: (score) => analysisWinChance(analysisEstimateOf(data, score)) });
+  return {
+    red: analysisRedChance(data, turn),
+    label: data && data.proof ? { kind: data.proof.kind, side: data.proof.side, n: data.proof.n } : null,
+    lines: pick.lines.map((l) => ({ pv: l.pv, ev: analysisLineEval(data, l, turn) })),
+    max: pick.max,
+  };
 }

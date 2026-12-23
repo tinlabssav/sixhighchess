@@ -98,6 +98,15 @@ Tester feedback (December 2026). Drawings are green, the engine's arrows gold; b
   tasks (main-thread work of 50 ms or more) at full speed, with the CPU slowed 4 times, or as a phone with the CPU
   slowed 6 times; a 16 ms timer was at most 6, 30 and 46 ms late.
 
+## Consistency harness
+`npm run analysis:consistency` (scripts/analysis-consistency.mjs; not part of `npm test`; result:
+[docs/analysis-consistency.md](docs/analysis-consistency.md)). It runs the page's own code on positions of the stored
+self-play games (every phase, both colours, some close to the end so that proofs occur) with a simulated clock that
+counts searched positions, so it can be repeated exactly. It compares the evaluation before and after the best move
+(at a fixed depth, and as the page shows it), looks for contradictions between bar, label and lines at every moment,
+checks the proofs with the independent reference solver, delivers answers late and out of order, and swaps the colours.
+`--parts fixed` or `--parts page` with `--reuse earlier.json` measures one half again.
+
 ## Data flow: what produces each number (before the consistency fix)
 Mapped in December 2026 after two tester reports ("99 % in one place, a forced King for the other side in another" and
 "playing the best move changes the evaluation at once"). This table describes the code **as it was then**; "How the
