@@ -374,6 +374,100 @@ if (process.env.ONLINE) {
   };
 }
 
+// 3. Choosing how many disks move. Touch: the first tap takes the whole tower, every further tap goes 1, 2, ... whole, 1;
+//    the number shows on the square and in the stepper. Mouse: a disk takes itself and those above, the same again puts down.
+checks.select = async ({ open, press, square, phone }) => {
+  const page = await open();
+  await loadGame(page);
+  const [sq, h] = await page.evaluate(() => {
+    const t = [...document.querySelectorAll('.cell.tower.actionable')].map((c) => [c.dataset.sq, Number(c.querySelector('.badge').dataset.h)]);
+    return t.sort((a, b) => b[1] - a[1])[0];
+  });
+  assert.ok(h >= 3, `a tower of 3 or more: ${sq} ${h}`);
+  const before = await moves(page);
+  const shown = () =>
+    page.evaluate(() => {
+      const pill = document.querySelector('.selcount text');
+      const n = document.querySelector('#step-count b');
+      return { n: document.getElementById('stepbar').hidden ? null : n.textContent, pill: pill ? pill.textContent : null, rings: document.querySelectorAll('.selring').length };
+    });
+  const nothing = { n: null, pill: null, rings: 0 };
+  const same = await still(page, ['.boardwrap']);
+  if (phone) {
+    const want = [h];
+    for (let n = 1; n <= h; n++) want.push(n);
+    want.push(1);
+    for (const n of want) {
+      await square(page, sq);
+      assert.deepEqual(await shown(), { n: String(n), pill: `${n} / ${h}`, rings: 1 }, `tap ${n}`);
+      assert.match(await text(page, '#hint'), /Tap this tower again/);
+      assert.ok(await inView(page, '#stepbar'));
+    }
+    await same('tower in hand');
+    // a tap on a disk counts like a tap anywhere else on the tower
+    const at = await page.evaluate((s) => {
+      const b = document.querySelector(`.cell[data-sq="${s}"] .disk`).getBoundingClientRect();
+      return [b.x + b.width / 2, b.bottom - 3];
+    }, sq);
+    await page.touchscreen.tap(...at);
+    assert.equal((await shown()).n, '2');
+    // the stepper and the taps agree
+    await press(page, '#step-down');
+    assert.equal((await shown()).pill, `1 / ${h}`);
+    await press(page, '#step-up');
+    assert.equal((await shown()).pill, `2 / ${h}`);
+    await press(page, '#step-cancel');
+    assert.deepEqual(await shown(), nothing, 'Put down');
+    assert.deepEqual(await moves(page), before, 'choosing never moves');
+    // the move takes the number shown
+    await square(page, sq);
+    let target = null;
+    let n = 0;
+    while (!target && n < h) {
+      await square(page, sq);
+      n += 1;
+      target = await page.evaluate(() => {
+        const t = document.querySelector('.tgt');
+        return t ? t.closest('.cell').dataset.sq : null;
+      });
+    }
+    assert.ok(target, 'a destination');
+    await square(page, target);
+    await page.waitForFunction((m) => [...document.querySelectorAll('#moves .mv')].some((e) => e.textContent.includes(m)), `${n === h ? '' : n}${sq}-${target}`);
+  } else {
+    const disk = (level) =>
+      page.evaluate(([s, l]) => document.querySelector(`.cell[data-sq="${s}"] .disk[data-level="${l}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })), [sq, level]);
+    const number = () => page.evaluate(() => document.querySelector('#step-count b').textContent);
+    await square(page, sq);
+    assert.equal(await number(), String(h), 'the square takes the whole tower');
+    await disk(h - 1);
+    assert.equal(await number(), '1', 'the top disk');
+    await disk(h - 2);
+    assert.equal(await number(), '2', 'the second disk');
+    assert.equal((await shown()).pill, null, 'no number on the square with a mouse');
+    await disk(h - 2);
+    assert.equal((await shown()).rings, 0, 'the same disk again puts the tower down');
+    await square(page, sq);
+    await page.keyboard.press('2');
+    assert.equal(await number(), '2', 'the key 2');
+    await square(page, sq);
+    assert.equal(await number(), String(h));
+    await square(page, sq);
+    assert.equal((await shown()).rings, 0);
+    await same('tower in hand');
+    assert.deepEqual(await moves(page), before);
+  }
+  // a single disk: the second tap (or click) puts it down, on a new game's board
+  await startLocal(page, press);
+  await square(page, 'b3');
+  await square(page, 'c3');
+  await square(page, 'b3');
+  assert.equal((await shown()).rings, 1);
+  await square(page, 'b3');
+  assert.deepEqual(await shown(), nothing, 'a single disk is put down');
+  return `${sq}, ${h} disks: ${phone ? 'taps go round, the number on the square, the stepper agrees, the move takes that many' : 'disk, square and keys as before'}`;
+};
+
 let BASE = '';
 async function main() {
   const server = await serve();

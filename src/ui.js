@@ -4671,6 +4671,10 @@ function renderBoard() {
         // in both modes, and a label with both ("Queen, 5 disks")
         const label = badgeLabel(h);
         svg += `<g class="badge" role="img" aria-label="${escapeAttr(label)}" data-h="${h}"><title>${escapeAttr(label)}</title><circle cx="${x + CELL - 16}" cy="${y + 17}" r="11"/>${towerBadgeInner(h, x + CELL - 16, y + 17, settings.towerBadge, { size: 17 })}</g>`;
+        // how many disks are in hand, on the tower itself (the stepper under the board says it too)
+        if (isSel && lastPointer === 'touch') {
+          svg += `<g class="selcount" aria-hidden="true"><rect x="${x + CELL / 2 - 27}" y="${y + CELL - 27}" width="54" height="24" rx="12"/><text x="${x + CELL / 2}" y="${y + CELL - 15}">${selection.count} / ${stack.length}</text></g>`;
+        }
         svg += `<title>${towerText(sq, stack)}</title>`;
       } else if (canPlace && !selection) {
         const c = DISK[st.turn];
@@ -5320,8 +5324,11 @@ function hintFor(sq) {
   return stack ? towerText(sq, stack) : t('hover.empty', { sq });
 }
 
+/** On a touch screen the "hovered" square is only the last one tapped: with a tower in hand the hint says what to do. */
+const hintNow = () => (hoverSquare && !(selection && lastPointer === 'touch') ? hintFor(hoverSquare) : defaultHint());
+
 function renderHint() {
-  byId('hint').textContent = hoverSquare ? hintFor(hoverSquare) : defaultHint();
+  byId('hint').textContent = hintNow();
   byId('notice').textContent = noticeText;
 }
 
@@ -5354,6 +5361,9 @@ function submitMove(move) {
   }
 }
 
+/** A tap on the tower already in hand: 1, 2, ... up to the whole tower, then 1 again (the first tap takes it whole). */
+const nextCount = (count, h) => (count >= h ? 1 : count + 1);
+
 function onBoardClick(e) {
   const cellEl = e.target.closest('.cell');
   if (!cellEl || !session || homeView) return;
@@ -5373,7 +5383,8 @@ function onBoardClick(e) {
     return;
   }
   const sq = cellEl.dataset.sq;
-  // a tap on a touch screen takes the whole tower (disks are too thin to tap one); the stepper sets the number.
+  // a tap on a touch screen takes the whole tower, whichever disk it hits: a disk shows about 7 px of its height on a
+  // phone, far too thin to tap. More taps on the tower go through the numbers (nextCount), the stepper does the same.
   // In a Beginner puzzle (also a Rush warm-up) a click anywhere on a tower takes it whole: the obvious King is made so.
   const diskEl = lastPointer === 'touch' || puzzleWholeTowerNow() ? null : e.target.closest('.disk');
   const level = diskEl ? Number(diskEl.dataset.level) : null;
@@ -5392,7 +5403,8 @@ function onBoardClick(e) {
     const h = stack.length;
     const count = level === null ? h : h - level;
     if (selection && selection.from === sq) {
-      selection = selection.count === count || lastPointer === 'touch' ? null : { from: sq, count };
+      if (lastPointer === 'touch') selection = h > 1 ? { from: sq, count: nextCount(selection.count, h) } : null;
+      else selection = selection.count === count ? null : { from: sq, count };
       render();
       return;
     }
@@ -5421,7 +5433,7 @@ function onBoardHover(e) {
   const sq = cellEl ? cellEl.dataset.sq : null;
   if (sq === hoverSquare) return;
   hoverSquare = sq;
-  if (session) byId('hint').textContent = hoverSquare ? hintFor(hoverSquare) : defaultHint();
+  if (session) byId('hint').textContent = hintNow();
 }
 
 function setCount(n) {

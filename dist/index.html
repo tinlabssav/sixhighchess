@@ -179,7 +179,7 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
    small viewport height (svh: the height with the browser's bars shown), else vh. */
 .boardwrap { position: relative; width: min(100%, calc(100vh - 200px), 760px); width: min(100%, calc(var(--stable-h, 100svh) - 200px), 760px); min-width: 300px; aspect-ratio: 1; }
 #board { width: 100%; height: 100%; }
-.board { overflow: visible; display: block; width: 100%; height: 100%; border-radius: var(--r); user-select: none; outline: 1px solid #000; box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.9); }
+.board { overflow: visible; display: block; width: 100%; height: 100%; border-radius: var(--r); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; outline: 1px solid #000; box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.9); }
 .sq { fill: rgba(0, 0, 0, 0); stroke: rgba(0, 0, 0, 0.3); stroke-width: 1; }
 .cell.actionable { cursor: pointer; }
 .cell.actionable:hover .sq { fill: rgba(255, 255, 255, 0.13); }
@@ -208,6 +208,10 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .badge text { fill: #fff; font: 700 12px var(--body); text-anchor: middle; dominant-baseline: central; }
 /* Settings, Tower badge, "Chess piece": the piece's silhouette in the same circle (test/tower-badge.test.js: 3:1) */
 .badge .bpiece { fill: #fff; }
+/* touch: how many disks of the tower in hand move ("2 / 4") */
+.selcount { pointer-events: none; }
+.selcount rect { fill: #14110d; stroke: #fff; stroke-width: 1.5; }
+.selcount text { fill: #fff; font: 700 18px var(--body); text-anchor: middle; dominant-baseline: central; }
 .rpiece { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
 .rpiece .bpiece { fill: currentColor; }
 .kinglabel { pointer-events: none; }
@@ -3104,8 +3108,8 @@ const STRINGS = {
     'btn.shareLink': 'Share link',
     'online.shareText': 'Play Turrifex with me',
     'hint.defaultTouch': 'Tap an empty square to place a disk, or a tower to move it.',
-    'hint.selectedTouch': 'Tap a highlighted tower to move. − and + under the board change how many disks move.',
-    'rules.controlsTouch': 'Tap an empty square to place a disk. Tap a tower to pick it up whole; the <b>−</b> and <b>+</b> buttons under the board choose how many of its top disks move (2 / 4: the top 2 of 4). Tap a highlighted tower to move there. <b>Put down</b>, or tapping the tower again, cancels. The <b>Moves</b> button under the board opens the whole game: tap a move to see it, and Copy or Download the game there; the arrows next to it step back and forward.',
+    'hint.selectedTouch': 'Tap a highlighted tower to move. Tap this tower again (or − and +) to change how many disks move.',
+    'rules.controlsTouch': 'Tap an empty square to place a disk. Tap a tower to pick it up whole. Tap it again to take only its top disk, then the top 2, and so on up to the whole tower and round again; the number shows on the square (2 / 4: the top 2 of 4). The <b>−</b> and <b>+</b> buttons under the board do the same. Tap a highlighted tower to move there. <b>Put down</b>, or tapping an empty square that is not highlighted, cancels. The <b>Moves</b> button under the board opens the whole game: tap a move to see it, and Copy or Download the game there; the arrows next to it step back and forward.',
     'rules.draw': '<b>Your own arrows and circles:</b> drag with the right mouse button from one square to another for an arrow, right-click a square for a circle; the same again removes it, and <code>Shift</code> gives a second colour. On a touch screen turn on the pencil above the board, then drag or tap; moves are off until you turn it off. A click or tap on the board clears the drawings, and so does a move in a game or puzzle. Nobody else sees them.',
     'hint.over': 'Game over. Use the move list to look back through the game.',
     'hint.noDisks.r': 'Red has no disks left in reserve and must move a tower.',
@@ -3797,8 +3801,8 @@ const STRINGS = {
     'btn.shareLink': 'Link megosztása',
     'online.shareText': 'Játssz velem Turrifexet',
     'hint.defaultTouch': 'Koppints egy üres mezőre korong lerakásához, vagy egy toronyra a mozgatásához.',
-    'hint.selectedTouch': 'Koppints egy kiemelt toronyra a lépéshez. A tábla alatti − és + gombbal változtathatod, hány korong mozog.',
-    'rules.controlsTouch': 'Koppints egy üres mezőre korong lerakásához. Egy toronyra koppintva az egészet felveszed; a tábla alatti <b>−</b> és <b>+</b> gomb választja ki, hány felső korongja mozogjon (2 / 4: a 4-ből a felső 2). Koppints egy kiemelt toronyra a lépéshez. A <b>Letesz</b> gomb, vagy ha újra a toronyra koppintasz, visszavonja a kijelölést. A tábla alatti <b>Lépések</b> gomb megnyitja az egész játszmát: koppints egy lépésre a megtekintéséhez, és ott másolhatod vagy letöltheted a játszmát; a mellette lévő nyilakkal előre-hátra léphetsz.',
+    'hint.selectedTouch': 'Koppints egy kiemelt toronyra a lépéshez. A mozgó korongok számát újabb koppintás erre a toronyra (vagy a − és +) változtatja.',
+    'rules.controlsTouch': 'Koppints egy üres mezőre korong lerakásához. Egy toronyra koppintva az egészet felveszed. Ha újra rákoppintasz, csak a felső korongját viszed, aztán a felső 2-t, és így tovább az egész toronyig, majd elölről; a szám a mezőn is látszik (2 / 4: a 4-ből a felső 2). A tábla alatti <b>−</b> és <b>+</b> gomb ugyanezt állítja. Koppints egy kiemelt toronyra a lépéshez. A <b>Letesz</b> gomb, vagy ha egy nem kiemelt üres mezőre koppintasz, visszavonja a kijelölést. A tábla alatti <b>Lépések</b> gomb megnyitja az egész játszmát: koppints egy lépésre a megtekintéséhez, és ott másolhatod vagy letöltheted a játszmát; a mellette lévő nyilakkal előre-hátra léphetsz.',
     'rules.draw': '<b>Saját nyilak és körök:</b> nyílhoz húzd az egeret a jobb gombbal egyik mezőről a másikra, körhöz kattints jobb gombbal egy mezőre; ugyanez még egyszer törli, a <code>Shift</code> pedig egy második színt ad. Érintőképernyőn kapcsold be a tábla fölötti ceruzát, majd húzd az ujjad vagy koppints; amíg be van kapcsolva, nem lehet lépni. A táblára kattintva vagy koppintva a rajzok törlődnek, és játszmában vagy feladványban egy lépés is törli őket. Rajtad kívül senki sem látja őket.',
     'hint.over': 'Vége a játéknak. A lépéslistával visszanézheted a játszmát.',
     'hint.noDisks.r': 'Pirosnak elfogyott a tartalék korongja, tornyot kell mozgatnia.',
@@ -4490,8 +4494,8 @@ const STRINGS = {
     'btn.shareLink': 'Link teilen',
     'online.shareText': 'Spiel Turrifex mit mir',
     'hint.defaultTouch': 'Tippe auf ein leeres Feld, um eine Scheibe zu setzen, oder auf einen Stapel, um ihn zu bewegen.',
-    'hint.selectedTouch': 'Tippe auf einen markierten Stapel, um zu ziehen. − und + unter dem Brett ändern, wie viele Scheiben mitgehen.',
-    'rules.controlsTouch': 'Tippe auf ein leeres Feld, um eine Scheibe zu setzen. Tippe auf einen Stapel, um ihn ganz aufzunehmen; <b>−</b> und <b>+</b> unter dem Brett wählen, wie viele seiner oberen Scheiben ziehen (2 / 4: die oberen 2 von 4). Tippe auf einen markierten Stapel, um dorthin zu ziehen. <b>Absetzen</b> oder ein erneuter Tipp auf den Stapel bricht ab. Die Schaltfläche <b>Züge</b> unter dem Brett öffnet die ganze Partie: Tippe auf einen Zug, um ihn anzusehen; dort kannst du die Partie auch kopieren oder herunterladen. Die Pfeile daneben gehen vor und zurück.',
+    'hint.selectedTouch': 'Tippe auf einen markierten Stapel, um zu ziehen. Tippe erneut auf diesen Stapel (oder − und +), um die Anzahl zu ändern.',
+    'rules.controlsTouch': 'Tippe auf ein leeres Feld, um eine Scheibe zu setzen. Tippe auf einen Stapel, um ihn ganz aufzunehmen. Tippe erneut darauf, um nur die oberste Scheibe zu nehmen, dann die oberen 2 und so weiter bis zum ganzen Stapel und wieder von vorn; die Zahl steht auf dem Feld (2 / 4: die oberen 2 von 4). <b>−</b> und <b>+</b> unter dem Brett tun dasselbe. Tippe auf einen markierten Stapel, um dorthin zu ziehen. <b>Absetzen</b> oder ein Tipp auf ein leeres, nicht markiertes Feld bricht ab. Die Schaltfläche <b>Züge</b> unter dem Brett öffnet die ganze Partie: Tippe auf einen Zug, um ihn anzusehen; dort kannst du die Partie auch kopieren oder herunterladen. Die Pfeile daneben gehen vor und zurück.',
     'rules.draw': '<b>Eigene Pfeile und Kreise:</b> Ziehe mit der rechten Maustaste von einem Feld zum anderen für einen Pfeil, Rechtsklick auf ein Feld für einen Kreis; dasselbe noch einmal entfernt es, <code>Shift</code> gibt eine zweite Farbe. Auf einem Touchscreen schalte den Stift über dem Brett ein und ziehe oder tippe; Züge sind aus, bis du ihn ausschaltest. Ein Klick oder Tipp auf das Brett löscht die Zeichnungen, ebenso ein Zug in einer Partie oder einem Rätsel. Niemand sonst sieht sie.',
     'hint.over': 'Spiel beendet. Mit der Zugliste kannst du die Partie durchgehen.',
     'hint.noDisks.r': 'Rot hat keine Scheiben mehr im Vorrat und muss einen Stapel bewegen.',
@@ -5183,8 +5187,8 @@ const STRINGS = {
     'btn.shareLink': 'Partager le lien',
     'online.shareText': 'Joue à Turrifex avec moi',
     'hint.defaultTouch': 'Touchez une case vide pour poser un disque, ou une pile pour la déplacer.',
-    'hint.selectedTouch': 'Touchez une pile en surbrillance pour jouer. − et + sous le plateau changent le nombre de disques déplacés.',
-    'rules.controlsTouch': 'Touchez une case vide pour poser un disque. Touchez une pile pour la prendre entière ; les boutons <b>−</b> et <b>+</b> sous le plateau choisissent combien de ses disques du dessus se déplacent (2 / 4 : les 2 du dessus sur 4). Touchez une pile en surbrillance pour y aller. <b>Reposer</b>, ou toucher de nouveau la pile, annule. Le bouton <b>Coups</b> sous le plateau ouvre toute la partie : touchez un coup pour le voir, et copiez ou téléchargez la partie depuis là ; les flèches à côté avancent et reculent.',
+    'hint.selectedTouch': 'Touchez une pile en surbrillance pour jouer. Touchez encore cette pile (ou − et +) pour changer le nombre de disques.',
+    'rules.controlsTouch': 'Touchez une case vide pour poser un disque. Touchez une pile pour la prendre entière. Touchez-la encore pour ne prendre que son disque du dessus, puis les 2 du dessus, et ainsi de suite jusqu’à la pile entière, puis de nouveau depuis le début ; le nombre s’affiche sur la case (2 / 4 : les 2 du dessus sur 4). Les boutons <b>−</b> et <b>+</b> sous le plateau font de même. Touchez une pile en surbrillance pour y aller. <b>Reposer</b>, ou toucher une case vide qui n’est pas en surbrillance, annule. Le bouton <b>Coups</b> sous le plateau ouvre toute la partie : touchez un coup pour le voir, et copiez ou téléchargez la partie depuis là ; les flèches à côté avancent et reculent.',
     'rules.draw': '<b>Vos propres flèches et cercles :</b> faites glisser avec le bouton droit d’une case à une autre pour une flèche, clic droit sur une case pour un cercle ; la même chose une seconde fois l’efface, et <code>Maj</code> donne une seconde couleur. Sur un écran tactile, activez le crayon au-dessus du plateau, puis glissez ou touchez ; les coups sont désactivés tant qu’il est activé. Un clic ou une touche sur le plateau efface les dessins, tout comme un coup dans une partie ou un problème. Personne d’autre ne les voit.',
     'hint.over': 'Partie terminée. Utilisez la liste des coups pour revoir la partie.',
     'hint.noDisks.r': 'Rouge n\'a plus de disques en réserve et doit déplacer une pile.',
@@ -5876,8 +5880,8 @@ const STRINGS = {
     'btn.shareLink': 'Поделиться ссылкой',
     'online.shareText': 'Сыграй со мной в Turrifex',
     'hint.defaultTouch': 'Коснитесь пустой клетки, чтобы поставить диск, или башни, чтобы переместить её.',
-    'hint.selectedTouch': 'Коснитесь подсвеченной башни, чтобы сходить. Кнопки − и + под доской меняют число перемещаемых дисков.',
-    'rules.controlsTouch': 'Коснитесь пустой клетки, чтобы поставить диск. Коснитесь башни, чтобы взять её целиком; кнопки <b>−</b> и <b>+</b> под доской выбирают, сколько верхних дисков переместить (2 / 4: верхние 2 из 4). Коснитесь подсвеченной башни, чтобы сходить туда. <b>Положить</b> или повторное касание башни отменяет выбор. Кнопка <b>Ходы</b> под доской открывает всю партию: коснитесь хода, чтобы увидеть его, там же можно скопировать или скачать партию; стрелки рядом листают ходы назад и вперёд.',
+    'hint.selectedTouch': 'Коснитесь подсвеченной башни, чтобы сходить. Коснитесь этой башни ещё раз (или − и +), чтобы изменить число дисков.',
+    'rules.controlsTouch': 'Коснитесь пустой клетки, чтобы поставить диск. Коснитесь башни, чтобы взять её целиком. Коснитесь её ещё раз, чтобы взять только верхний диск, затем верхние 2 и так далее до всей башни и снова по кругу; число видно на клетке (2 / 4: верхние 2 из 4). Кнопки <b>−</b> и <b>+</b> под доской делают то же самое. Коснитесь подсвеченной башни, чтобы сходить туда. <b>Положить</b> или касание пустой неподсвеченной клетки отменяет выбор. Кнопка <b>Ходы</b> под доской открывает всю партию: коснитесь хода, чтобы увидеть его, там же можно скопировать или скачать партию; стрелки рядом листают ходы назад и вперёд.',
     'rules.draw': '<b>Свои стрелки и круги:</b> проведите правой кнопкой мыши от клетки к клетке для стрелки, щёлкните правой кнопкой по клетке для круга; повтор удаляет, а <code>Shift</code> даёт второй цвет. На сенсорном экране включите карандаш над доской и проведите или коснитесь; пока он включён, ходить нельзя. Нажатие на доску стирает рисунки, как и ход в партии или задаче. Кроме вас, их никто не видит.',
     'hint.over': 'Игра окончена. Список ходов позволяет просмотреть партию.',
     'hint.noDisks.r': 'У красных закончились диски в запасе, нужно ходить башней.',
@@ -6569,8 +6573,8 @@ const STRINGS = {
     'btn.shareLink': 'Compartir enlace',
     'online.shareText': 'Juega a Turrifex conmigo',
     'hint.defaultTouch': 'Toca una casilla vacía para colocar un disco, o una pila para moverla.',
-    'hint.selectedTouch': 'Toca una pila resaltada para mover. − y + bajo el tablero cambian cuántos discos se mueven.',
-    'rules.controlsTouch': 'Toca una casilla vacía para colocar un disco. Toca una pila para tomarla entera; los botones <b>−</b> y <b>+</b> bajo el tablero eligen cuántos de sus discos de arriba se mueven (2 / 4: los 2 de arriba de 4). Toca una pila resaltada para mover allí. <b>Soltar</b>, o tocar la pila otra vez, cancela. El botón <b>Jugadas</b> bajo el tablero abre toda la partida: toca una jugada para verla, y copia o descarga la partida desde allí; las flechas de al lado avanzan y retroceden.',
+    'hint.selectedTouch': 'Toca una pila resaltada para mover. Toca otra vez esta pila (o − y +) para cambiar cuántos discos se mueven.',
+    'rules.controlsTouch': 'Toca una casilla vacía para colocar un disco. Toca una pila para tomarla entera. Tócala otra vez para tomar solo su disco de arriba, luego los 2 de arriba, y así hasta la pila entera y vuelta a empezar; el número se ve en la casilla (2 / 4: los 2 de arriba de 4). Los botones <b>−</b> y <b>+</b> bajo el tablero hacen lo mismo. Toca una pila resaltada para mover allí. <b>Soltar</b>, o tocar una casilla vacía no resaltada, cancela. El botón <b>Jugadas</b> bajo el tablero abre toda la partida: toca una jugada para verla, y copia o descarga la partida desde allí; las flechas de al lado avanzan y retroceden.',
     'rules.draw': '<b>Tus propias flechas y círculos:</b> arrastra con el botón derecho de una casilla a otra para una flecha, clic derecho en una casilla para un círculo; repetirlo lo borra, y <code>Mayús</code> da un segundo color. En una pantalla táctil activa el lápiz sobre el tablero y arrastra o toca; no se puede jugar mientras esté activado. Un clic o toque en el tablero borra los dibujos, igual que una jugada en una partida o un problema. Nadie más los ve.',
     'hint.over': 'Fin de la partida. Usa la lista de jugadas para repasarla.',
     'hint.noDisks.r': 'Las rojas no tienen discos en reserva y deben mover una pila.',
@@ -19938,6 +19942,10 @@ function renderBoard() {
         // in both modes, and a label with both ("Queen, 5 disks")
         const label = badgeLabel(h);
         svg += `<g class="badge" role="img" aria-label="${escapeAttr(label)}" data-h="${h}"><title>${escapeAttr(label)}</title><circle cx="${x + CELL - 16}" cy="${y + 17}" r="11"/>${towerBadgeInner(h, x + CELL - 16, y + 17, settings.towerBadge, { size: 17 })}</g>`;
+        // how many disks are in hand, on the tower itself (the stepper under the board says it too)
+        if (isSel && lastPointer === 'touch') {
+          svg += `<g class="selcount" aria-hidden="true"><rect x="${x + CELL / 2 - 27}" y="${y + CELL - 27}" width="54" height="24" rx="12"/><text x="${x + CELL / 2}" y="${y + CELL - 15}">${selection.count} / ${stack.length}</text></g>`;
+        }
         svg += `<title>${towerText(sq, stack)}</title>`;
       } else if (canPlace && !selection) {
         const c = DISK[st.turn];
@@ -20587,8 +20595,11 @@ function hintFor(sq) {
   return stack ? towerText(sq, stack) : t('hover.empty', { sq });
 }
 
+/** On a touch screen the "hovered" square is only the last one tapped: with a tower in hand the hint says what to do. */
+const hintNow = () => (hoverSquare && !(selection && lastPointer === 'touch') ? hintFor(hoverSquare) : defaultHint());
+
 function renderHint() {
-  byId('hint').textContent = hoverSquare ? hintFor(hoverSquare) : defaultHint();
+  byId('hint').textContent = hintNow();
   byId('notice').textContent = noticeText;
 }
 
@@ -20621,6 +20632,9 @@ function submitMove(move) {
   }
 }
 
+/** A tap on the tower already in hand: 1, 2, ... up to the whole tower, then 1 again (the first tap takes it whole). */
+const nextCount = (count, h) => (count >= h ? 1 : count + 1);
+
 function onBoardClick(e) {
   const cellEl = e.target.closest('.cell');
   if (!cellEl || !session || homeView) return;
@@ -20640,7 +20654,8 @@ function onBoardClick(e) {
     return;
   }
   const sq = cellEl.dataset.sq;
-  // a tap on a touch screen takes the whole tower (disks are too thin to tap one); the stepper sets the number.
+  // a tap on a touch screen takes the whole tower, whichever disk it hits: a disk shows about 7 px of its height on a
+  // phone, far too thin to tap. More taps on the tower go through the numbers (nextCount), the stepper does the same.
   // In a Beginner puzzle (also a Rush warm-up) a click anywhere on a tower takes it whole: the obvious King is made so.
   const diskEl = lastPointer === 'touch' || puzzleWholeTowerNow() ? null : e.target.closest('.disk');
   const level = diskEl ? Number(diskEl.dataset.level) : null;
@@ -20659,7 +20674,8 @@ function onBoardClick(e) {
     const h = stack.length;
     const count = level === null ? h : h - level;
     if (selection && selection.from === sq) {
-      selection = selection.count === count || lastPointer === 'touch' ? null : { from: sq, count };
+      if (lastPointer === 'touch') selection = h > 1 ? { from: sq, count: nextCount(selection.count, h) } : null;
+      else selection = selection.count === count ? null : { from: sq, count };
       render();
       return;
     }
@@ -20688,7 +20704,7 @@ function onBoardHover(e) {
   const sq = cellEl ? cellEl.dataset.sq : null;
   if (sq === hoverSquare) return;
   hoverSquare = sq;
-  if (session) byId('hint').textContent = hoverSquare ? hintFor(hoverSquare) : defaultHint();
+  if (session) byId('hint').textContent = hintNow();
 }
 
 function setCount(n) {

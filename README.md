@@ -299,10 +299,11 @@ Click an empty square to place a disk. Click a tower to pick it up, or one of it
 above it (keys `1`-`9` also set the number). Click a highlighted tower to move. `Esc` cancels, `U` undo, `R` redo,
 `N` front page, arrow keys step through the game, `?` rules.
 
-On a touch screen: tap an empty square to place a disk, tap a tower to pick it all up, then **−** and **+** under the
-board choose how many of its top disks move ("2 / 4": the top 2 of 4; **+** always means one more, whatever the arrow
-key setting). Tap a highlighted tower to move; **Put down** or tapping the tower again cancels. Rules → Controls shows
-this text on touch screens.
+On a touch screen: tap an empty square to place a disk, tap a tower to pick it all up. Tap the same tower again to take
+only its top disk, again for the top 2, and so on up to the whole tower and round again; the number shows on the square
+("2 / 4": the top 2 of 4). **−** and **+** under the board do the same (**+** always means one more, whatever the arrow
+key setting). Tap a highlighted tower to move; **Put down**, or a tap on an empty square that is not highlighted, cancels.
+Rules → Controls shows this text on touch screens.
 
 **Your own arrows and circles**, on every board except Puzzle Rush: drag with the right mouse button from square to
 square for an arrow, right click a square for a circle, the same again removes it, Shift (or Alt) gives a second colour.

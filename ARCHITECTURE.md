@@ -559,8 +559,13 @@ bot, clock, server and protocol did not.
   backdrop (`#sheetback`). Overlays (windows, result card) are bottom sheets with a sticky title row, the body scrolls.
 - Stepper (`#stepbar`): − / count / + / Put down under the board, shown below 1100 px and on coarse pointers whenever a
   tower is selected; it calls the same `setCount` as the keys. In portrait phones it replaces the control bar while a
-  tower is selected (`.app.selecting`). A touch tap on a tower takes the whole tower (the disk tapped is ignored, fingers
-  are too wide for it); tapping the selected tower again puts it down. `touchFirst()` (`pointer: coarse`) picks the
+  tower is selected (`.app.selecting`). A touch tap on a tower takes the whole tower, whichever disk it
+  hits; more taps on it go 1, 2, ... whole, 1 (`nextCount`), and a single disk is put down by the second tap. While the
+  last press on the board was a touch (`lastPointer`), the count is also drawn on the square (`.selcount`, inside the
+  board's picture, so nothing moves). Before December 2026 the second tap put the tower down, and the stepper was the only
+  way to a part of a tower: testers did not find it. Tapping a disk itself is not offered: a disk shows about 7 px of its
+  height on a phone and stays below 28 px on any tablet. A mouse or a pen still picks by the disk clicked.
+  `touchFirst()` (`pointer: coarse`) picks the
   touch texts for the hint line and Rules → Controls.
 - Header: `#btn-menu` shows Lobby, Settings and Rules as a dropdown (`.top.menuopen`); Esc and an outside tap close it.
 - Home button (`#btn-gohome`): a 44 x 44 px tap target centred on the title's capital letters, not on its line box: the
