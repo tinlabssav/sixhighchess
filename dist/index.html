@@ -368,7 +368,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
    below, White from above, as the players sit), and the best moves as arrows over the board */
 /* Fixed rows, so the panel never changes height while the engine works (tester feedback): head, status row, lines (room
    for three, each one row, cut off at the end), options. Nothing outside the panel moves when its content changes. */
-.enginepanel { --eng-head: 32px; --eng-row: 24px; --eng-line: 26px; --eng-opts: 32px; display: grid; gap: 6px; padding: 10px 12px; align-content: start;
+.enginepanel { position: relative; --eng-head: 32px; --eng-row: 24px; --eng-line: 26px; --eng-opts: 32px; display: grid; gap: 6px; padding: 10px 12px; align-content: start;
   grid-template-rows: var(--eng-head) var(--eng-row) calc(3 * var(--eng-line) + 2 * 4px) var(--eng-opts); }
 .enginepanel > * { min-width: 0; overflow: hidden; }
 .enginepanel[hidden] { display: none; }
@@ -388,6 +388,8 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .engest .hbar i { display: block; height: 100%; background: var(--red); transition: width 0.6s ease-out; }
 .engest .pr { color: #ff8a93; }
 .engest small { font: 12px var(--body); }
+.engvol { position: relative; flex: none !important; margin-left: 8px; padding: 1px 7px; border: 1px dashed var(--accent); border-radius: var(--r); background: transparent; color: var(--accent); font: 12px var(--body); white-space: nowrap; cursor: pointer; }
+.engvolnote { position: absolute; left: 12px; right: 12px; top: calc(var(--eng-head) + var(--eng-row) + 24px); z-index: 2; margin: 0; padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--accent); border-radius: var(--r); font-size: 13px; line-height: 1.4; }
 .engproof { margin: 0; padding: 2px 8px; background: #2a2410; border-left: 3px solid var(--accent); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .englines { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: var(--eng-line); gap: 4px; align-content: start; }
 .eline { display: block; height: var(--eng-line); line-height: var(--eng-line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--line); }
@@ -1003,6 +1005,10 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .app.analysis #hint { order: 8; }
   .engtoggle { min-height: 44px; }
   .engrun { min-height: 44px; }
+  .enginepanel > .engrow { overflow: visible; }
+  .engvol { min-height: 0; min-width: 0; }
+  .engvol::after { content: ''; position: absolute; inset: -4px -8px -20px -20px; } /* touch target, away from the expand button above */
+  .engvolnote { top: auto; bottom: calc(100% + 4px); font-size: 14px; } /* the panel is at the bottom of the screen: open upwards */
   .engexpand { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); cursor: pointer; }
   .enginepanel:not(.open) .eline:not(.l1), .enginepanel:not(.open) .engopts, .enginepanel:not(.open) .enote { display: none; }
   .enginepanel:not(.open) .eline { border-top: 0; }
@@ -2637,6 +2643,9 @@ const STRINGS = {
     'an.chanceAria': 'Estimated winning chance: Red {r} %, White {w} %',
     'an.lines': 'Lines',
     'an.noOtherLines': 'No other lines in this position',
+    'an.othersWorse': 'The other moves are much worse',
+    'an.volatile': 'volatile',
+    'an.volatileTitle': 'The last two search depths disagree by a lot; the number shown is their average. In tempo fights, where it matters who makes the last threat, the result depends on the search depth.',
     'an.arrows': 'Show arrows',
     'an.forceWin.r': { one: 'Red can force a King in {n} move', other: 'Red can force a King in {n} moves' },
     'an.forceWin.w': { one: 'White can force a King in {n} move', other: 'White can force a King in {n} moves' },
@@ -3325,6 +3334,9 @@ const STRINGS = {
     'an.chanceAria': 'Becsült nyerési esély: Piros {r} %, Fehér {w} %',
     'an.lines': 'Változatok',
     'an.noOtherLines': 'Ebben az állásban nincs más változat',
+    'an.othersWorse': 'A többi lépés sokkal rosszabb',
+    'an.volatile': 'ingadozó',
+    'an.volatileTitle': 'Az utolsó két keresési mélység nagyon eltérő eredményt ad; a kiírt szám a kettő átlaga. Tempóharcban, amikor az számít, kié az utolsó fenyegetés, az eredmény a keresési mélységtől függ.',
     'an.arrows': 'Nyilak',
     'an.forceWin.r': { one: 'Piros {n} lépésben kikényszeríti a királyt', other: 'Piros {n} lépésben kikényszeríti a királyt' },
     'an.forceWin.w': { one: 'Fehér {n} lépésben kikényszeríti a királyt', other: 'Fehér {n} lépésben kikényszeríti a királyt' },
@@ -4013,6 +4025,9 @@ const STRINGS = {
     'an.chanceAria': 'Geschätzte Gewinnchance: Rot {r} %, Weiß {w} %',
     'an.lines': 'Varianten',
     'an.noOtherLines': 'Keine weiteren Varianten in dieser Stellung',
+    'an.othersWorse': 'Die anderen Züge sind viel schlechter',
+    'an.volatile': 'schwankend',
+    'an.volatileTitle': 'Die letzten beiden Suchtiefen weichen stark voneinander ab; angezeigt wird ihr Mittelwert. In Tempokämpfen, wenn es darauf ankommt, wer die letzte Drohung aufstellt, hängt das Ergebnis von der Suchtiefe ab.',
     'an.arrows': 'Pfeile zeigen',
     'an.forceWin.r': { one: 'Rot erzwingt einen König in {n} Zug', other: 'Rot erzwingt einen König in {n} Zügen' },
     'an.forceWin.w': { one: 'Weiß erzwingt einen König in {n} Zug', other: 'Weiß erzwingt einen König in {n} Zügen' },
@@ -4701,6 +4716,9 @@ const STRINGS = {
     'an.chanceAria': 'Chance de gain estimée : Rouge {r} %, Blanc {w} %',
     'an.lines': 'Lignes',
     'an.noOtherLines': 'Pas d’autre ligne dans cette position',
+    'an.othersWorse': 'Les autres coups sont bien moins bons',
+    'an.volatile': 'instable',
+    'an.volatileTitle': 'Les deux dernières profondeurs de recherche donnent des résultats très différents ; le nombre affiché est leur moyenne. Dans une lutte de tempo, où il importe de savoir qui crée la dernière menace, le résultat dépend de la profondeur de recherche.',
     'an.arrows': 'Afficher les flèches',
     'an.forceWin.r': { one: 'Rouge peut forcer un roi en {n} coup', other: 'Rouge peut forcer un roi en {n} coups' },
     'an.forceWin.w': { one: 'Blanc peut forcer un roi en {n} coup', other: 'Blanc peut forcer un roi en {n} coups' },
@@ -5389,6 +5407,9 @@ const STRINGS = {
     'an.chanceAria': 'Оценка шансов на победу: красные {r} %, белые {w} %',
     'an.lines': 'Линии',
     'an.noOtherLines': 'Других линий в этой позиции нет',
+    'an.othersWorse': 'Остальные ходы намного хуже',
+    'an.volatile': 'неустойчиво',
+    'an.volatileTitle': 'Две последние глубины поиска сильно расходятся; показано их среднее. В борьбе за темп, когда важно, кто создаст последнюю угрозу, результат зависит от глубины поиска.',
     'an.arrows': 'Показывать стрелки',
     'an.forceWin.r': { one: 'Красные форсируют короля за {n} ход', few: 'Красные форсируют короля за {n} хода', many: 'Красные форсируют короля за {n} ходов', other: 'Красные форсируют короля за {n} хода' },
     'an.forceWin.w': { one: 'Белые форсируют короля за {n} ход', few: 'Белые форсируют короля за {n} хода', many: 'Белые форсируют короля за {n} ходов', other: 'Белые форсируют короля за {n} хода' },
@@ -6077,6 +6098,9 @@ const STRINGS = {
     'an.chanceAria': 'Probabilidad de ganar estimada: Rojo {r} %, Blanco {w} %',
     'an.lines': 'Líneas',
     'an.noOtherLines': 'No hay otras líneas en esta posición',
+    'an.othersWorse': 'Las demás jugadas son mucho peores',
+    'an.volatile': 'inestable',
+    'an.volatileTitle': 'Las dos últimas profundidades de búsqueda difieren mucho; el número mostrado es su media. En las luchas de tiempos, donde importa quién hace la última amenaza, el resultado depende de la profundidad de búsqueda.',
     'an.arrows': 'Mostrar flechas',
     'an.forceWin.r': { one: 'Rojo puede forzar un rey en {n} jugada', other: 'Rojo puede forzar un rey en {n} jugadas' },
     'an.forceWin.w': { one: 'Blanco puede forzar un rey en {n} jugada', other: 'Blanco puede forzar un rey en {n} jugadas' },
@@ -10657,6 +10681,7 @@ function analysisCarry(data, move, { posKey = null } = {}) {
     lines: [{ code: null, notation: line.pv[1], score, pv: line.pv.slice(1) }],
     estimateScore: Math.abs(score) > MATE_NEAR ? score : -analysisEstimateOf(data, line.score),
     carried: true,
+    volatile: analysisVolatile(data), // the same two depths, seen from the other side
     carryMs: Math.max(data.elapsedMs, ANALYSIS_STABLE.touch.maxWaitMs),
   };
 }
@@ -10717,6 +10742,28 @@ class AnalysisSmoother {
 }
 
 /**
+ * The "volatile" marker (tester report, December 2026; ANALYSIS.md, "Tempo fights"): the last two finished depths, one
+ * odd and one even, disagree by more than this many points of winning chance. The number shown is their mean, and it
+ * stays on the screen; the marker only says that it depends on the search depth.
+ */
+const ANALYSIS_VOLATILE_POINTS = 40;
+
+/** Is the estimate of this snapshot volatile? Never with a proof or a King found by the search (nothing to average). */
+function analysisVolatile(data, chance = analysisWinChance) {
+  if (!data || data.proof) return false;
+  if (data.carried) return Boolean(data.volatile); // the number carried over from the position before (analysisCarry)
+  const h = data.history || [];
+  if (h.length < 2) return false;
+  const a = h[h.length - 1];
+  const b = h[h.length - 2];
+  if (a.depth !== b.depth + 1 || typeof a.score !== 'number' || typeof b.score !== 'number') return false;
+  if (Math.abs(a.score) > MATE_NEAR || Math.abs(b.score) > MATE_NEAR) return false;
+  // only when the number shown really is their mean (after a refuted line it may not be)
+  if (typeof data.estimateScore !== 'number' || Math.abs(data.estimateScore - (a.score + b.score) / 2) > 0.01) return false;
+  return 100 * Math.abs(chance(a.score) - chance(b.score)) > ANALYSIS_VOLATILE_POINTS;
+}
+
+/**
  * Which engine lines are worth showing (tester feedback: "Lines 2 and 3" often showed nothing new). Every line is a
  * different first move. When the side to move can build a King at once, only such moves are shown. When the best line
  * is a forced King for the side to move (found by the search or proved), only other forced Kings. Otherwise a further
@@ -10731,7 +10778,8 @@ const ANALYSIS_LINE_RULE = Object.freeze({ minChance: 0.1, nearBest: 150 });
  * @param data   a settled snapshot (or null)
  * @param o      {wanted: lines the person chose, legal: number of legal moves, kingMoves: notations of the moves that
  *               build a King for the side to move at once, chance: score -> estimated chance of the side to move}
- * @returns      {lines: [{score, pv, proof?}], max: the most lines this position can show (for the Lines choice)}
+ * @returns      {lines: [{score, pv, proof?}], max: the most lines this position can show (for the Lines choice),
+ *               worse: other legal moves exist, but they are left out because they are much worse}
  */
 function analysisLinesToShow(data, { wanted = 3, legal = 3, kingMoves = [], chance = analysisWinChance } = {}) {
   const cap = Math.max(0, Math.min(3, legal));
@@ -10743,15 +10791,15 @@ function analysisLinesToShow(data, { wanted = 3, legal = 3, kingMoves = [], chan
     found.forEach((l) => l.pv && add(l.pv[0])); // the proof's move first, then the search's order
     kingMoves.forEach(add);
     const lines = order.slice(0, cap).map((m) => found.find((l) => l.pv && l.pv[0] === m) || { score: MATE - 1, pv: [m] });
-    return { lines: data ? lines.slice(0, wanted) : [], max: Math.max(1, Math.min(cap, kingMoves.length)) };
+    return { lines: data ? lines.slice(0, wanted) : [], max: Math.max(1, Math.min(cap, kingMoves.length)), worse: legal > kingMoves.length };
   }
-  if (!data) return { lines: [], max: cap };
+  if (!data) return { lines: [], max: cap, worse: false };
   const proof = data.proof || null;
   const refuted = analysisRefuted(data);
   const first = proof && proof.line && proof.line.length ? [{ proof: true, score: data.lines[0] ? data.lines[0].score : 0, pv: proof.line }] : [];
   const seen = new Set();
   const distinct = first.concat(data.lines).filter((l) => l.pv && l.pv.length && !seen.has(l.pv[0]) && seen.add(l.pv[0]));
-  if (!distinct.length) return { lines: [], max: cap };
+  if (!distinct.length) return { lines: [], max: cap, worse: false };
   const lostIn = (l) => l.lost || (refuted.has(l.pv[0]) ? refuted.get(l.pv[0]).n : 0);
   const win = (l) => l.proof || l.won || l.score > MATE_NEAR;
   const lost = (l) => l.score < -MATE_NEAR;
@@ -10780,7 +10828,7 @@ function analysisLinesToShow(data, { wanted = 3, legal = 3, kingMoves = [], chan
   // fewer lines than were searched for: the others are not worth showing, so asking for more cannot show more
   const searched = Math.min(cap, data.linesAsked || 1);
   const max = keep.length < searched ? Math.max(1, keep.length) : cap;
-  return { lines: keep.slice(0, wanted), max };
+  return { lines: keep.slice(0, wanted), max, worse: max < cap && !(proof && proof.kind === 'loss') };
 }
 
 /**
@@ -10822,7 +10870,8 @@ function analysisEvalRed(ev) {
  * @param o  {turn, wanted, legal, kingMoves} (see analysisLinesToShow), posKey: the position on the screen (a result of
  *           another position is not shown)
  * @returns  {red: Red's chance (0..1) or null, label: null | {kind: 'win'|'loss', side, n}, lines: [{pv, ev}],
- *            arrows: first moves (not of refuted lines), max}
+ *            arrows: first moves (not of refuted lines), max, worse (see analysisLinesToShow), volatile: the estimate
+ *            depends on the search depth (analysisVolatile)}
  */
 function analysisScreen(data, { turn, wanted = 3, legal = 3, kingMoves = [], posKey = null }) {
   const d = data && posKey && data.posKey && data.posKey !== posKey ? null : data;
@@ -10836,6 +10885,8 @@ function analysisScreen(data, { turn, wanted = 3, legal = 3, kingMoves = [], pos
     lines,
     arrows: lines.filter((l) => !l.ev.refuted).map((l) => l.pv[0]),
     max: pick.max,
+    worse: pick.worse,
+    volatile: analysisVolatile(d),
   };
 }
 
@@ -16429,8 +16480,12 @@ function renderEngine() {
   const facts = block ? { legal: 0, kingMoves: [] } : analysisPositionFacts(st);
   const pick = analysisScreen(data, { turn: st.turn, wanted: prefs.lines, legal: facts.legal, kingMoves: facts.kingMoves, posKey: analysisPositionKey(st) });
   const shownLines = pick.lines;
+  // why fewer than three lines are on offer: the rest is much worse, or there really is no other legal move
+  const otherLines = t(pick.worse ? 'an.othersWorse' : 'an.noOtherLines');
   const running = Boolean(analysisRun) && analysisRun.posKey === analysisPositionKey(st);
   const red = pick.red;
+  const volatile = !block && red !== null && pick.volatile;
+  if (!volatile || analysisVolatileOpen !== analysisPositionKey(st)) analysisVolatileOpen = null;
 
   // the estimate bar beside the board (desktop) and in the strip (phones): Red from below, as on the board
   bar.hidden = red === null;
@@ -16460,6 +16515,8 @@ function renderEngine() {
       `<div class="engest" role="img" aria-label="${t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) })}">` +
       `<span class="pr">${analysisPct(red)} %</span><span class="hbar"><i style="width:${(red * 100).toFixed(1)}%"></i></span><span class="pw">${analysisPct(1 - red)} %</span>` +
       `<small class="muted">${t('an.estimate')}</small></div>`;
+    // beside the row, not in it: the row is one picture for a screen reader, the marker is a button of its own
+    if (volatile) html += `<button type="button" id="an-volatile" class="engvol" title="${escapeAttr(t('an.volatileTitle'))}" aria-expanded="${Boolean(analysisVolatileOpen)}">${t('an.volatile')}</button>`;
   } else if (running) {
     html += `<p class="engmsg thinking" id="an-thinking">${t('an.thinking')}</p>`;
   }
@@ -16474,7 +16531,8 @@ function renderEngine() {
       html += '</li>';
     });
     // why 2 or 3 lines are not offered here: in the first free line row (the rows are there anyway)
-    if (facts.legal > 1 && pick.max < 3 && shownLines.length < 3) html += `<li class="enote muted" id="an-nolines">${t('an.noOtherLines')}</li>`;
+    // ("no other lines" only when every legal move is on the screen)
+    if (shownLines.length && shownLines.length < 3 && (pick.worse || shownLines.length >= facts.legal)) html += `<li class="enote muted" id="an-nolines">${otherLines}</li>`;
   }
   html += '</ol><div class="engopts">';
   if (!block) {
@@ -16485,12 +16543,14 @@ function renderEngine() {
       html += `<span class="lab">${t('an.lines')}</span>`;
       for (const n of [1, 2, 3]) {
         const off = n > pick.max;
-        html += `<button type="button" class="engn${n === on ? ' on' : ''}" data-lines="${n}" aria-pressed="${n === on}"${off ? ` disabled title="${t('an.noOtherLines')}"` : ''}>${n}</button>`;
+        html += `<button type="button" class="engn${n === on ? ' on' : ''}" data-lines="${n}" aria-pressed="${n === on}"${off ? ` disabled${pick.worse || n > facts.legal ? ` title="${escapeAttr(otherLines)}"` : ''}` : ''}>${n}</button>`;
       }
     }
     html += `<label class="engtoggle"><input type="checkbox" id="an-arrows"${prefs.arrows ? ' checked' : ''}> <span>${t('an.arrows')}</span></label>`;
   }
   html += '</div>';
+  // the marker's explanation (a tooltip does not exist on a touch screen): over the lines, so nothing moves
+  if (analysisVolatileOpen) html += `<p class="engvolnote" id="an-volnote" role="note">${t('an.volatileTitle')}</p>`;
   panel.innerHTML = html;
   panel.hidden = false;
   panel.classList.toggle('open', analysisExpanded);
@@ -16500,6 +16560,7 @@ function renderEngine() {
   analysisSyncArrows(arrows, better ? [better] : prefs.arrows && !block && !selection ? pick.arrows : null, st.config.size);
 }
 
+let analysisVolatileOpen = null; // the position whose "volatile" explanation is open, or null
 let analysisLinesShown = []; // the lines in the panel (notation), for a click on one of their moves
 
 /**
@@ -16689,7 +16750,11 @@ function renderDrawings() {
 function onEngineClick(e) {
   const b = e.target.closest('button, input');
   if (!b || !analysisView) return;
-  if (b.id === 'an-run') {
+  if (b.id === 'an-volatile') {
+    analysisVolatileOpen = analysisVolatileOpen ? null : analysisPositionKey(session.state);
+    renderEngine();
+    byId('an-volatile')?.focus();
+  } else if (b.id === 'an-run') {
     const lines = analysisPrefs().lines;
     const key = `${analysisPositionKey(session.state)}#${lines}`;
     if (analysisRun) {

@@ -278,3 +278,29 @@ test('engine settings: on with three lines on a desktop, off with one line on a 
   assert.deepEqual(analysisSettings({ analysis: { engine: 'yes', lines: 7 } }, { touch: false }), { engine: true, lines: 3, arrows: true });
   assert.deepEqual(analysisSettings({ analysis: { engine: false, lines: null } }, { touch: false }), { engine: false, lines: 3, arrows: true });
 });
+
+// ---- A table kept from position to position (tester report, December 2026; ANALYSIS.md, "Tempo fights") ----
+test('a tempo fight: a kept table made two depths return one stored score; the board starts every position with an empty one', () => {
+  // puzzle 0b36af71f7 after 1b4-d3 +b3 2d3-b3 2d3-b4 (White to move): about -100 at even depths, +100 at odd ones
+  const p = JSON.parse(fs.readFileSync(new URL('../puzzles/classic.json', import.meta.url), 'utf8')).puzzles.find((x) => x.id === '0b36af71f7');
+  let s = newGame({ ...p.config, mode: 'basic' });
+  const states = [];
+  for (const m of `${p.moves} 1b4-d3 +b3 2d3-b3 2d3-b4`.split(' ')) states.push((s = applyMove(s, m)));
+  const search = (st, depth, o) => {
+    const a = new AnalysisSearch(st, { lines: 1, ...o });
+    while (!a.done && a.depth < depth) a.step(() => 0, Infinity, a.depth + 1);
+    return a;
+  };
+  const last = states[states.length - 1];
+  const fresh = search(last, 4, {});
+  const depths = (a) => a.history.map((h) => h.score);
+  assert.ok(Math.abs(depths(fresh)[3] - depths(fresh)[2]) > 40, `${depths(fresh)}: the zig-zag`);
+  // the position before, one table for both, as the board did until December 2026
+  const table = new Map();
+  search(states[states.length - 2], 6, { table });
+  const old = search(last, 4, { table });
+  assert.equal(depths(old)[3], depths(old)[2], 'the same stored score for both depths (what the tester saw)');
+  const job = new AnalysisJob(last, { lines: 1, table });
+  while (job.search.depth < 4) job.search.step(() => 0, Infinity, job.search.depth + 1);
+  assert.deepEqual(depths(job.search), depths(fresh), 'the board: as with a fresh table');
+});

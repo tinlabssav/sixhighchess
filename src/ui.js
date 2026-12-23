@@ -1291,8 +1291,12 @@ function renderEngine() {
   const facts = block ? { legal: 0, kingMoves: [] } : analysisPositionFacts(st);
   const pick = analysisScreen(data, { turn: st.turn, wanted: prefs.lines, legal: facts.legal, kingMoves: facts.kingMoves, posKey: analysisPositionKey(st) });
   const shownLines = pick.lines;
+  // why fewer than three lines are on offer: the rest is much worse, or there really is no other legal move
+  const otherLines = t(pick.worse ? 'an.othersWorse' : 'an.noOtherLines');
   const running = Boolean(analysisRun) && analysisRun.posKey === analysisPositionKey(st);
   const red = pick.red;
+  const volatile = !block && red !== null && pick.volatile;
+  if (!volatile || analysisVolatileOpen !== analysisPositionKey(st)) analysisVolatileOpen = null;
 
   // the estimate bar beside the board (desktop) and in the strip (phones): Red from below, as on the board
   bar.hidden = red === null;
@@ -1322,6 +1326,8 @@ function renderEngine() {
       `<div class="engest" role="img" aria-label="${t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) })}">` +
       `<span class="pr">${analysisPct(red)} %</span><span class="hbar"><i style="width:${(red * 100).toFixed(1)}%"></i></span><span class="pw">${analysisPct(1 - red)} %</span>` +
       `<small class="muted">${t('an.estimate')}</small></div>`;
+    // beside the row, not in it: the row is one picture for a screen reader, the marker is a button of its own
+    if (volatile) html += `<button type="button" id="an-volatile" class="engvol" title="${escapeAttr(t('an.volatileTitle'))}" aria-expanded="${Boolean(analysisVolatileOpen)}">${t('an.volatile')}</button>`;
   } else if (running) {
     html += `<p class="engmsg thinking" id="an-thinking">${t('an.thinking')}</p>`;
   }
@@ -1336,7 +1342,8 @@ function renderEngine() {
       html += '</li>';
     });
     // why 2 or 3 lines are not offered here: in the first free line row (the rows are there anyway)
-    if (facts.legal > 1 && pick.max < 3 && shownLines.length < 3) html += `<li class="enote muted" id="an-nolines">${t('an.noOtherLines')}</li>`;
+    // ("no other lines" only when every legal move is on the screen)
+    if (shownLines.length && shownLines.length < 3 && (pick.worse || shownLines.length >= facts.legal)) html += `<li class="enote muted" id="an-nolines">${otherLines}</li>`;
   }
   html += '</ol><div class="engopts">';
   if (!block) {
@@ -1347,12 +1354,14 @@ function renderEngine() {
       html += `<span class="lab">${t('an.lines')}</span>`;
       for (const n of [1, 2, 3]) {
         const off = n > pick.max;
-        html += `<button type="button" class="engn${n === on ? ' on' : ''}" data-lines="${n}" aria-pressed="${n === on}"${off ? ` disabled title="${t('an.noOtherLines')}"` : ''}>${n}</button>`;
+        html += `<button type="button" class="engn${n === on ? ' on' : ''}" data-lines="${n}" aria-pressed="${n === on}"${off ? ` disabled${pick.worse || n > facts.legal ? ` title="${escapeAttr(otherLines)}"` : ''}` : ''}>${n}</button>`;
       }
     }
     html += `<label class="engtoggle"><input type="checkbox" id="an-arrows"${prefs.arrows ? ' checked' : ''}> <span>${t('an.arrows')}</span></label>`;
   }
   html += '</div>';
+  // the marker's explanation (a tooltip does not exist on a touch screen): over the lines, so nothing moves
+  if (analysisVolatileOpen) html += `<p class="engvolnote" id="an-volnote" role="note">${t('an.volatileTitle')}</p>`;
   panel.innerHTML = html;
   panel.hidden = false;
   panel.classList.toggle('open', analysisExpanded);
@@ -1362,6 +1371,7 @@ function renderEngine() {
   analysisSyncArrows(arrows, better ? [better] : prefs.arrows && !block && !selection ? pick.arrows : null, st.config.size);
 }
 
+let analysisVolatileOpen = null; // the position whose "volatile" explanation is open, or null
 let analysisLinesShown = []; // the lines in the panel (notation), for a click on one of their moves
 
 /**
@@ -1551,7 +1561,11 @@ function renderDrawings() {
 function onEngineClick(e) {
   const b = e.target.closest('button, input');
   if (!b || !analysisView) return;
-  if (b.id === 'an-run') {
+  if (b.id === 'an-volatile') {
+    analysisVolatileOpen = analysisVolatileOpen ? null : analysisPositionKey(session.state);
+    renderEngine();
+    byId('an-volatile')?.focus();
+  } else if (b.id === 'an-run') {
     const lines = analysisPrefs().lines;
     const key = `${analysisPositionKey(session.state)}#${lines}`;
     if (analysisRun) {

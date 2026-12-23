@@ -507,6 +507,7 @@ involved.
   holds the thresholds (ANALYSIS.md, "What is shown while the engine works"). `analysisScreen` turns a result into the
   bar, the label, the lines and the arrows, the only source of all four; `analysisCarry` gives the first result after
   playing a move of a shown line. `npm run analysis:consistency` checks all of this on stored games.
+  `analysisVolatile`: the "volatile" marker (ANALYSIS.md, "Tempo fights").
 - `src/bot-worker.js`: messages `analyse` / `analysisStop` / `analysisPause` / `analysisResume` in, `analysis`
   (snapshots) out. The job runs in 50 ms slices (`setTimeout(0)` between them), so a stop or a new position is read
   within one slice; a snapshot goes out when the lines change (a new depth, a proof), otherwise every 400 ms (for
