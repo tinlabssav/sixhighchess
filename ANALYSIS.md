@@ -98,6 +98,33 @@ Tester feedback (December 2026). Drawings are green, the engine's arrows gold; b
   tasks (main-thread work of 50 ms or more) at full speed, with the CPU slowed 4 times, or as a phone with the CPU
   slowed 6 times; a 16 ms timer was at most 6, 30 and 46 ms late.
 
+## Data flow: what produces each number (before the consistency fix)
+Mapped in December 2026 after two tester reports ("99 % in one place, a forced King for the other side in another" and
+"playing the best move changes the evaluation at once"). This table describes the code **as it was then**; "How the
+numbers are produced" says how it works now.
+
+| On the screen | Produced by | Depth / budget | Updated |
+|---|---|---|---|
+| Bar and "64 % / 36 %" row | `analysisRedChance`: the proof if there is one (0 or 100 %), else the curve at `estimateScore`, the mean of the best scores of the last two finished depths; a King found by the search counts as 99 % / 1 % | the search's depth | with the smoothed snapshot |
+| A line's percentage | `analysisLineEval`: the curve at the line's own score, moved by the same amount as line 1; or "White: King in n" when the **search** found a King. It never looked at the proof, except on the proof's own line | the search's depth | with the smoothed snapshot |
+| Arrows | the first moves of the lines shown | – | with the smoothed snapshot (fade 0.35 s) |
+| Label "Red can force a King in n moves" / "Every move here lets White force a King within n moves" | `AnalysisProof` (the solver) | n = 1..6; 4 million positions (touch: 1.5 million); 35 % of every 50 ms slice | once, at once (a proof is never delayed) |
+| Depth and speed | the newest snapshot | – | at least every 0.4 s, never smoothed |
+
+- **Two separate engines, one time budget.** The search (heuristic, depth 1, 2, 3, ...) and the solver (exhaustive,
+  n = 1, 2, ...) run side by side in the worker and know nothing of each other. A snapshot carries both; the page put
+  them together when drawing.
+- **Which proofs existed:** (1) the side to move forces a King within n of its own moves; (2) the side to move is lost:
+  every move lets the opponent force a King within n moves. Order: win 1, loss 1, win 2, loss 2, ... up to n = 6, one
+  shared budget (above), the first answer ends the analysis. **There was no proof about a single displayed line**: a
+  line whose first move allows a forced King showed the search's estimate as long as some other move held.
+- **Smoothing** (`AnalysisSmoother`, below) keeps or replaces a whole snapshot, so bar, lines, arrows and label always
+  came from the same moment. It cannot by itself make them contradict each other; the drawing code could.
+- **Stale results:** each job has an id and the position's key; an answer with another id is dropped, and a result is
+  filed under the key of the job's position, not of the position on the screen.
+- **Playing a move** starts from nothing for the new position (depth 1, solver n = 1); only the search's table is kept.
+  What was proved before the move was forgotten.
+
 ## What is shown while the engine works
 Tester feedback (December 2026): the arrows jumped around in the first seconds. In open positions the search's best
 move often changes at every depth (recorded on 8 positions 8 plies before shipped puzzles: 21 changes in 6 s, 18 of
