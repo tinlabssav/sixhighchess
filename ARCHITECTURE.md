@@ -514,8 +514,8 @@ involved.
   the speed shown), and at the end.
 - `src/ui.js`: `analysisView` while the board is shown; `openAnalysis`, `analyzeCurrent`, `analyzePuzzle`;
   `analysisEngineSync()` after every render starts, keeps or stops the job for the position shown;
-  `renderDrawings()` draws the person's own arrows and circles (`#andraw`, kept per position in
-  `analysisDrawings`; right button or the pencil, `analysisDrawPointer`);
+  `renderDrawings()` draws the person's own arrows and circles (`#andraw`, on every board but Puzzle Rush; kept per
+  position in `drawings`; right button or the pencil `#drawtools`, `onDrawPointer`; `drawingsSync` drops them on a move);
   `renderEngine()` draws the panel (`#enginepanel`), the estimate bar (`#evalbar`) and the arrows (`#anarrows`, an
   SVG over the board with the board's coordinates). Settings: `settings.analysis` holds only the user's choices
   (`analysisSettings` in `src/storage.js` adds the device defaults).

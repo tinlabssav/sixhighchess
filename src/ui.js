@@ -375,7 +375,7 @@ function renderRules() {
     `<table class="pieces"><tr><th>${t('rules.th.height')}</th><th>${t('rules.th.moves')}</th><th>${t('rules.th.where')}</th></tr>${rows}</table>` +
     `<p>${t('rules.split')}</p><p>${t('rules.ko')}</p>` +
     `<h3>${t('rules.h.marathon')}</h3><p>${t('rules.marathon')}</p>` +
-    `<h3>${t('rules.h.controls')}</h3><p class="keys">${t(touchFirst() ? 'rules.controlsTouch' : 'rules.controls')}</p>` +
+    `<h3>${t('rules.h.controls')}</h3><p class="keys">${t(touchFirst() ? 'rules.controlsTouch' : 'rules.controls')}</p><p>${t('rules.draw')}</p>` +
     `<p class="credit">${t('rules.credit')}</p>`;
 }
 
@@ -1001,9 +1001,6 @@ function analysisToPuzzles() {
 function leaveAnalysis() {
   if (!analysisView) return;
   analysisView = null;
-  analysisDrawings.clear();
-  analysisDrawMode = false;
-  analysisDrawStart = null;
   analysisEngineStop(true); // also ends a review in the worker
   analysisStoppedKey = null;
   analysisExpanded = false;
@@ -1088,8 +1085,7 @@ function renderAnalysisActions(el) {
         : ''
       : `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>`) +
     (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '') +
-    exportButtons() +
-    analysisDrawButtons();
+    exportButtons();
 }
 
 /**
@@ -1456,77 +1452,103 @@ function analysisArrowSvg(text, i, n) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Analysis board, the person's own drawings (tester feedback): arrows and circles in green, over the engine's (gold)
-// arrows, kept per position for as long as the board is open (stepping away and back keeps them), never exported.
-// Mouse: drag with the right button from one square to another for an arrow, right click a square for a circle;
-// drawing the same again removes it. Touch: the pencil in the toolbar turns drawing on (moves are off meanwhile):
-// drag for an arrow, tap for a circle. "Clear drawings" removes those of the position shown.
+// The person's own drawings (tester feedback): arrows and circles on every board (games, puzzles, analysis, replays; not
+// the front page and not Puzzle Rush), in colours of their own (violet, with Shift or Alt cyan), over the engine's gold
+// arrows. Mouse: drag with the right button from one square to another for an arrow, right click a square for a circle;
+// the same again removes it. Touch: the pencil above the board turns drawing on (moves are off meanwhile): drag for an
+// arrow, tap for a circle. A left click or a tap on the board (pencil off) and "Clear drawings" remove those shown.
+// Drawings belong to the position they were made on. A move in a game or a puzzle drops them all; on the analysis board
+// they stay with their position while the board is open. They live in this variable only: never stored, exported or sent.
 // ------------------------------------------------------------------------------------------------
 
-const analysisDrawings = new Map(); // position key -> {arrows: Set of 'c3>d4', circles: Set of 'c3'}
-let analysisDrawMode = false; // the pencil is on
-let analysisDrawStart = null; // {sq, id}: a drawing gesture started on this square (pointer id)
+const drawings = new Map(); // position key -> {arrows: Map 'c3>d4' -> colour, circles: Map 'c3' -> colour}; colour 1 or 2
+let drawMode = false; // the pencil is on
+let drawStart = null; // {sq, id, colour}: a drawing gesture started on this square (pointer id)
+let drawSession = null; // the session the drawings belong to
+let drawPly = ''; // its newest move, when it is not the analysis board: another one drops the drawings
 
-const ICON_PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>';
-const ICON_CLEARDRAW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h9"/><path d="M11 8l4 4-4 4"/><path d="M17 5l3 3M20 5l-3 3"/></svg>';
+/** A board that can be drawn on is shown. */
+const drawBoard = () => Boolean(session && session.state && !homeView && !rushView);
+/** The drawings of the position shown, or undefined. */
+const drawingsShown = () => (drawBoard() ? drawings.get(analysisPositionKey(session.state)) : undefined);
 
-/** The pencil and "Clear drawings" for the analysis board's toolbar (at least 44 px each on phones). */
-function analysisDrawButtons() {
-  const here = analysisDrawings.get(analysisPositionKey(session.state));
-  const any = Boolean(here && (here.arrows.size || here.circles.size));
-  return (
-    `<button type="button" class="andrawbtn${analysisDrawMode ? ' on' : ''}" id="btn-anpen" aria-pressed="${analysisDrawMode}" title="${t('an.draw')}" aria-label="${t('an.draw')}">${ICON_PEN}</button>` +
-    `<button type="button" class="andrawbtn" id="btn-anclear"${any ? '' : ' disabled'} title="${t('an.clearDraw')}" aria-label="${t('an.clearDraw')}">${ICON_CLEARDRAW}</button>`
-  );
+/** Called on every render: another game, or a move in a game or puzzle (by anyone, also a take-back), drops the drawings. */
+function drawingsSync() {
+  const n = session.moves ? session.moves.length : 0;
+  const ply = analysisView ? '' : `${n}:${n ? session.moves[n - 1].notation : ''}`;
+  if (session !== drawSession) drawMode = false;
+  else if (ply === drawPly) return;
+  drawSession = session;
+  drawPly = ply;
+  drawStart = null;
+  drawings.clear();
+}
+
+/** Removes the drawings of the position shown. True if there were any. */
+function clearDrawings() {
+  if (!drawingsShown()) return false;
+  drawings.delete(analysisPositionKey(session.state));
+  renderDrawings();
+  return true;
+}
+
+/** The pencil: drawing on or off. */
+function toggleDrawMode() {
+  drawMode = !drawMode && drawBoard();
+  drawStart = null;
+  if (drawMode) selection = null;
+  render();
 }
 
 /** The board square under a point of the screen, or null. */
-function analysisSquareAt(x, y) {
+function drawSquareAt(x, y) {
   const el = document.elementFromPoint(x, y);
   const cell = el && el.closest ? el.closest('#board .cell') : null;
   return cell ? cell.dataset.sq : null;
 }
 
 /** pointerdown on the board and pointerup anywhere: a drawing gesture (right button, or the pencil). */
-function analysisDrawPointer(e) {
-  if (!analysisView || !session.state) return;
+function onDrawPointer(e) {
+  if (!drawBoard() || puzzleIntroPlaying()) return;
   if (e.type === 'pointerdown') {
-    const pen = analysisDrawMode && e.button === 0;
+    const pen = drawMode && e.button === 0;
     if (e.button !== 2 && !pen) return;
-    const sq = analysisSquareAt(e.clientX, e.clientY);
+    const sq = drawSquareAt(e.clientX, e.clientY);
     if (!sq) return;
-    analysisDrawStart = { sq, id: e.pointerId };
+    drawStart = { sq, id: e.pointerId, colour: e.shiftKey || e.altKey ? 2 : 1 };
     if (pen) e.preventDefault();
     return;
   }
-  const start = analysisDrawStart;
+  const start = drawStart;
   if (!start || e.pointerId !== start.id) return;
-  analysisDrawStart = null;
-  const sq = analysisSquareAt(e.clientX, e.clientY);
-  if (sq) analysisToggleDrawing(start.sq, sq);
+  drawStart = null;
+  const sq = drawSquareAt(e.clientX, e.clientY);
+  if (sq) toggleDrawing(start.sq, sq, start.colour);
 }
 
-/** Draws an arrow from `from` to `to` (a circle when they are the same square), or removes it if it is there. */
-function analysisToggleDrawing(from, to) {
+/** Draws an arrow from `from` to `to` (a circle when they are the same square), or removes it if it is there in this colour. */
+function toggleDrawing(from, to, colour = 1) {
   const key = analysisPositionKey(session.state);
-  let d = analysisDrawings.get(key);
-  if (!d) {
-    d = { arrows: new Set(), circles: new Set() };
-    analysisDrawings.set(key, d);
-  }
+  const d = drawings.get(key) || { arrows: new Map(), circles: new Map() };
   const set = from === to ? d.circles : d.arrows;
   const item = from === to ? from : `${from}>${to}`;
-  if (set.has(item)) set.delete(item);
-  else set.add(item);
-  if (!d.arrows.size && !d.circles.size) analysisDrawings.delete(key);
-  render();
+  if (set.get(item) === colour) set.delete(item);
+  else set.set(item, colour);
+  if (d.arrows.size || d.circles.size) drawings.set(key, d);
+  else drawings.delete(key);
+  renderDrawings();
 }
 
-/** The person's drawings for the position shown (#andraw, over the board, under nothing that takes clicks). */
+/** The drawings of the position shown (#andraw, over the board, takes no clicks), and the pencil and Clear buttons. */
 function renderDrawings() {
   const layer = byId('andraw');
-  byId('board').classList.toggle('drawing', Boolean(analysisView && analysisDrawMode));
-  const d = analysisView && session.state ? analysisDrawings.get(analysisPositionKey(session.state)) : null;
+  const can = drawBoard();
+  const d = drawingsShown();
+  byId('board').classList.toggle('drawing', can && drawMode);
+  byId('drawtools').hidden = !can;
+  byId('btn-anpen').classList.toggle('on', drawMode);
+  byId('btn-anpen').setAttribute('aria-pressed', String(drawMode));
+  byId('btn-anclear').disabled = !d;
   if (!d) {
     layer.innerHTML = '';
     return;
@@ -1537,14 +1559,16 @@ function renderDrawings() {
     const k = squareIndex(sq, n);
     return { x: (k % n) * CELL + CELL / 2, y: (n - 1 - Math.floor(k / n)) * CELL + CELL / 2 };
   };
+  const head = (c) =>
+    `<marker id="anuhead${c}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill: var(--mk-draw${c === 2 ? '-2' : ''})"/></marker>`;
   let svg =
-    `<svg viewBox="0 0 ${S} ${S}"><defs><marker id="anuhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill: var(--mk-draw)"/></marker>` +
+    `<svg viewBox="0 0 ${S} ${S}"><defs>${head(1)}${head(2)}` +
     `<marker id="anuheadh" viewBox="-2 -2 14 14" refX="5" refY="5" markerWidth="2.8" markerHeight="2.8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill: var(--mk-halo); stroke: var(--mk-halo); stroke-width: 2.4; stroke-linejoin: round"/></marker></defs>`;
-  for (const sq of d.circles) {
+  for (const [sq, colour] of d.circles) {
     const c = centre(sq);
-    svg += `<circle class="uhalo" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/><circle class="ucircle" data-sq="${sq}" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/>`;
+    svg += `<circle class="uhalo" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/><circle class="ucircle c${colour}" data-sq="${sq}" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/>`;
   }
-  for (const item of d.arrows) {
+  for (const [item, colour] of d.arrows) {
     const [from, to] = item.split('>');
     const a = centre(from);
     const b = centre(to);
@@ -1552,7 +1576,7 @@ function renderDrawings() {
     const ux = (b.x - a.x) / len;
     const uy = (b.y - a.y) / len;
     const ends = `x1="${a.x + ux * 14}" y1="${a.y + uy * 14}" x2="${b.x - ux * 26}" y2="${b.y - uy * 26}"`;
-    svg += `<line class="uhalo" ${ends} marker-end="url(#anuheadh)"/><line class="uarrow" data-move="${item}" ${ends} marker-end="url(#anuhead)"/>`;
+    svg += `<line class="uhalo" ${ends} marker-end="url(#anuheadh)"/><line class="uarrow c${colour}" data-move="${item}" ${ends} marker-end="url(#anuhead${colour})"/>`;
   }
   layer.innerHTML = svg + '</svg>';
 }
@@ -4260,6 +4284,7 @@ function render() {
   renderEngine();
   renderReview();
   renderReviewBadge();
+  drawingsSync();
   renderDrawings();
   renderRushBar();
   if (!session.state) {
@@ -5261,6 +5286,7 @@ function renderTitle() {
 
 function defaultHint() {
   const st = session.state;
+  if (drawMode && drawBoard()) return t('an.drawHint');
   if (rushView) return rushView.result ? '' : t('rush.hint');
   if (puzzleView) {
     if (session.viewing) return t('hint.viewing');
@@ -5269,7 +5295,6 @@ function defaultHint() {
     if (session.phase === 'solved' || session.phase === 'shown') return t('pz.hintDone');
   }
   if (replayView) return t('hint.replay');
-  if (analysisView && analysisDrawMode) return t('an.drawHint');
   if (analysisView && !st.result && !selection) return touchFirst() ? t('an.hintTouch') : `${t('an.hint')} ${t('an.hintDraw')}`;
   if (st.result) return t('hint.over');
   if ((session.timed || online || vsBot()) && session.viewing) return t('hint.viewing');
@@ -5332,7 +5357,8 @@ function submitMove(move) {
 function onBoardClick(e) {
   const cellEl = e.target.closest('.cell');
   if (!cellEl || !session || homeView) return;
-  if (analysisView && analysisDrawMode) return; // drawing: taps draw (analysisDrawPointer), they do not move
+  if (drawMode && drawBoard()) return; // drawing: taps draw (onDrawPointer), they do not move
+  const cleared = clearDrawings(); // a click or tap anywhere on the board removes the person's drawings
   const st = session.state;
   if (st.result) return;
   if ((session.timed || online || vsBot() || puzzleView || rushView) && session.viewing) {
@@ -5385,7 +5411,8 @@ function onBoardClick(e) {
     render();
     return;
   }
-  submitMove({ type: 'place', to: sq });
+  // an empty square: with drawings on the board this click only cleared them, so clearing never places a disk by accident
+  if (!cleared) submitMove({ type: 'place', to: sq });
 }
 
 function onBoardHover(e) {
@@ -5515,10 +5542,12 @@ function bindEvents() {
   const board = byId('board');
   board.addEventListener('pointerdown', (e) => (lastPointer = e.pointerType || 'mouse'));
   board.addEventListener('click', onBoardClick);
-  board.addEventListener('pointerdown', analysisDrawPointer);
-  window.addEventListener('pointerup', analysisDrawPointer);
-  window.addEventListener('pointercancel', () => (analysisDrawStart = null));
-  board.addEventListener('contextmenu', (e) => analysisView && e.preventDefault()); // the right button draws there
+  board.addEventListener('pointerdown', onDrawPointer);
+  window.addEventListener('pointerup', onDrawPointer);
+  window.addEventListener('pointercancel', () => (drawStart = null));
+  board.addEventListener('contextmenu', (e) => drawBoard() && e.preventDefault()); // the right button draws there
+  byId('btn-anpen').addEventListener('click', toggleDrawMode);
+  byId('btn-anclear').addEventListener('click', clearDrawings);
   // phones: the menu button (Lobby, Settings, Rules), the Moves sheet and the disk stepper
   byId('btn-menu').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -5710,14 +5739,6 @@ function bindEvents() {
     else if (b.id === 'btn-andelete') session.deleteVariation();
     else if (b.id === 'btn-angame') session.backToGameLine();
     else if (b.id === 'btn-anpuzzles') analysisToPuzzles();
-    else if (b.id === 'btn-anpen') {
-      analysisDrawMode = !analysisDrawMode;
-      if (analysisDrawMode) selection = null;
-      render();
-    } else if (b.id === 'btn-anclear') {
-      analysisDrawings.delete(analysisPositionKey(session.state));
-      render();
-    }
     else if (b.id === 'btn-report') openReport();
     else if (b.id === 'btn-delgame-open') openDeleteGame();
     else if (b.id === 'btn-abort') {

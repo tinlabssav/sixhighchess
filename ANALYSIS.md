@@ -41,17 +41,27 @@ a game against the computer the moves are labelled "You" and "Computer". A posit
 position with no legal move") shows "No legal moves in this position"; stepping back works.
 
 ## Your own arrows and circles
-Tester feedback (December 2026). Drawings are green, the engine's arrows gold; both are shown together.
+Tester feedback (December 2026). First on the analysis board only; since the fourth batch on every board: local, online
+and computer games, puzzles with the daily, analysis and replays. Not on the front page and not in Puzzle Rush. Drawings
+are violet, the engine's arrows gold; both are shown together.
 - Mouse: drag with the right button from one square to another for an arrow; right click a square for a circle.
-  Drawing the same arrow or circle again removes it. The right button never makes a move (the context menu is off on
-  the board of the analysis board only).
-- Touch: the pencil in the toolbar (the control bar under the board on phones, under the move list on a desktop) turns
-  drawing on: drag between squares for an arrow, tap a square for a circle; moves are off while it is on, and the hint
-  line says so. Tap the pencil again to play moves. It works with a mouse too (left button).
-- **Clear drawings** (next to the pencil) removes the drawings of the position shown.
-- Drawings belong to a position (the same key as the engine's cache) and stay while the board is open: stepping away
-  and back shows them again. They are never exported and go when the board is left.
-- Touch targets: the pencil and Clear drawings are 44 x 44 px on phones. `scripts/e2e-layout.cjs` check `draw`.
+  Drawing the same arrow or circle again removes it. With **Shift** (or Alt) held the drawing is cyan. Firefox opens its
+  own menu on Shift + right click whatever a page says; use Alt there. The right button never makes a move. The browser's
+  menu is switched off on the board only.
+- Touch: the pencil at the right end of the status line above the board, in the same place on every board, turns drawing
+  on: drag between squares for an arrow, tap a square for a circle; moves are off while it is on, and the hint line says
+  so. Tap the pencil again to play moves. It works with a mouse too (left button).
+- **Clear drawings** (next to the pencil), and a left click or a tap anywhere on the board with the pencil off, remove the
+  drawings of the position shown. The click still does what it does (it selects a tower, or plays to a marked one), with
+  one exception: on an empty square it only clears and places no disk, so nobody plays a move by clearing. The next click
+  places the disk.
+- In a game or a puzzle a move by anyone, or a take-back, drops all drawings. On the analysis board drawings belong to a
+  position (the same key as the engine's cache) and stay while the board is open: stepping away and back shows them again.
+- They are kept in one variable of the page (`drawings` in `src/ui.js`): never stored, exported or sent to the server or
+  the opponent. `test/analysis-guard.test.js` checks the code, `npm run test:e2e:testers` the network messages.
+- Colours: `--mk-draw` (violet) and `--mk-draw-2` (cyan), each over a dark halo; at least 3:1 on both square colours and
+  both disk colours, and a hue no other marker has (`test/marker-contrast.test.js`).
+- Touch targets: the pencil and Clear drawings are 44 x 44 px on touch screens; they use the gaps around the status line.
 
 ## Engine
 - Search: the computer player's own search and evaluation (`Searcher` and `evaluate` in `src/bot.js`), iterative

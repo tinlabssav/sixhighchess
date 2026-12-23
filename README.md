@@ -194,8 +194,8 @@ returns to the puzzle as you left it. Any legal move starts a variation; the mov
 **Make main line**, **Delete from here** and **Back to the game** sit under the list. Variations are not saved (Copy
 game and Download game save the game itself). In Classic games the engine shows up to three lines with an estimated
 winning chance, "can force a King in N moves" when it proves one, and arrows on the board; click a move in a line to
-play the line up to it. Draw your own arrows and circles (green): right-drag and right click with a mouse, or the
-pencil button on a touch screen. **Review game** (Classic, not from a puzzle) goes over the whole game in the browser
+play the line up to it. Your own arrows and circles (see Controls)
+work here too, one set per position. **Review game** (Classic, not from a puzzle) goes over the whole game in the browser
 and marks inaccuracies (?!), mistakes (?), blunders (??) and proven forced Kings that were allowed or missed (a
 crown), with a graph, a summary per side, Previous / Next mistake, Show better move and Show the line; the **?**
 button explains the marks. On a wide screen the review has its own column left of the board; on a phone or a narrower
@@ -303,6 +303,11 @@ On a touch screen: tap an empty square to place a disk, tap a tower to pick it a
 board choose how many of its top disks move ("2 / 4": the top 2 of 4; **+** always means one more, whatever the arrow
 key setting). Tap a highlighted tower to move; **Put down** or tapping the tower again cancels. Rules → Controls shows
 this text on touch screens.
+
+**Your own arrows and circles**, on every board except Puzzle Rush: drag with the right mouse button from square to
+square for an arrow, right click a square for a circle, the same again removes it, Shift (or Alt) gives a second colour.
+On a touch screen switch on the pencil above the board, then drag or tap. A click or tap on the board clears them, and
+so does any move in a game or puzzle. They stay on your screen: nothing is stored or sent.
 
 ### Playing on a phone
 Below 700 px width (and on phones held sideways) the page switches to a phone layout: a compact header with a menu

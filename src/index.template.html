@@ -48,12 +48,19 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
       <div id="netbar" class="netbar" role="status" aria-live="polite" hidden></div>
       <!-- Puzzle Rush (PUZZLES.md): time left, score and strikes; fixed widths, so nothing moves when the clock ticks -->
       <div id="rushbar" class="rushbar" role="group" data-i18n-aria="rush.aria" hidden></div>
-      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <div class="statusrow">
+        <div id="status" class="status" role="status" aria-live="polite"></div>
+        <!-- own arrows and circles (ANALYSIS.md): the pencil (for touch) and Clear drawings, in one place on every board -->
+        <div id="drawtools" class="drawtools" hidden>
+          <button type="button" id="btn-anpen" class="drawbtn" aria-pressed="false" data-i18n-title="an.draw"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
+          <button type="button" id="btn-anclear" class="drawbtn" data-i18n-title="an.clearDraw" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19l-5-5 9.5-9.5 6 6L11 19z"/><path d="M9 9l6 6M9 19h11"/></svg></button>
+        </div>
+      </div>
       <div class="boardwrap">
         <div id="board"></div>
         <!-- analysis board (ANALYSIS.md): the engine's arrows over the board, and the estimate bar beside it -->
         <div id="anarrows" class="anarrows" aria-hidden="true"></div>
-        <!-- the person's own arrows and circles (green), over the engine's -->
+        <!-- the person's own arrows and circles, over the engine's -->
         <div id="andraw" class="anarrows andraw" aria-hidden="true"></div>
         <!-- the game review's badge on the destination square of a marked move -->
         <div id="anreview" class="anarrows anreview" aria-hidden="true"></div>

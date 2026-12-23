@@ -80,7 +80,8 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
   --mk-arrow-1: 1;
   --mk-arrow-2: 0.9;
   --mk-arrow-3: 0.8;
-  --mk-draw: #63e397; /* your own arrows and circles */
+  --mk-draw: #dda3ff; /* your own arrows and circles (violet: no other marker has this hue) */
+  --mk-draw-2: #4fe3ff; /* the same, drawn with Shift or Alt */
   --mk-draw-opacity: 0.95;
   /* game review marks (analysis board): always shown with their symbol (?! ? ?? and a crown), never colour alone;
      test/marker-contrast.test.js checks 3:1 on every background they are drawn on */
@@ -158,6 +159,16 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .status { width: 100%; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-height: 28px; font-size: 17px; }
 .status strong { font: 600 18px var(--body); }
 .status .evt { color: var(--muted); font-size: 14px; }
+/* the status line and, at its right end, the pencil and Clear drawings. On touch screens the buttons are 44 x 44 px: they
+   use the gaps above and below the row (negative margins), so they cost the board no height. */
+.statusrow { display: flex; align-items: center; gap: 10px; width: 100%; }
+.statusrow .status { flex: 1; width: auto; min-width: 0; }
+.drawtools { flex: none; display: flex; gap: 4px; }
+.drawbtn { display: grid; place-items: center; width: 32px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--muted); cursor: pointer; }
+.drawbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.drawbtn:hover:not(:disabled) { color: var(--ink); border-color: var(--muted); }
+.drawbtn.on { color: var(--mk-draw); background: #2a1d33; border-color: var(--mk-draw); }
+@media (pointer: coarse) { .drawbtn { width: 44px; height: 44px; min-height: 44px; margin: -8px 0; } }
 .chip { align-self: center; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--white-edge); }
 .chip.r { background: var(--red); border-color: #6f1b25; }
 .chip.w { background: var(--white); }
@@ -430,15 +441,14 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .anarrow.enter, .anarrow.gone { opacity: 0; }
 .anarrow .ancount circle { fill: #1a1a1a; stroke: var(--mk-arrow); stroke-width: 3; }
 .anarrow .ancount text { fill: #fff; font: 700 17px var(--body); text-anchor: middle; dominant-baseline: central; }
-/* the person's own drawings (analysis board): green, so they never look like the engine's gold arrows */
+/* the person's own drawings, on every board: violet or cyan, so they never look like the engine's gold arrows */
 .andraw .uarrow { stroke: var(--mk-draw); stroke-width: 10; stroke-linecap: round; opacity: var(--mk-draw-opacity); }
 .andraw .ucircle { fill: none; stroke: var(--mk-draw); stroke-width: 6; opacity: var(--mk-draw-opacity); }
 .andraw .uhalo { stroke: var(--mk-halo); fill: none; stroke-linecap: round; opacity: var(--mk-draw-opacity); }
 .andraw line.uhalo { stroke-width: 15; }
 .andraw circle.uhalo { stroke-width: 11; }
+.andraw .uarrow.c2, .andraw .ucircle.c2 { stroke: var(--mk-draw-2); }
 #board.drawing { touch-action: none; cursor: crosshair; }
-.mactions .andrawbtn.on { color: #3fbf6f; background: #16281c; box-shadow: inset 0 0 0 1px #3fbf6f; }
-.mactions .andrawbtn:disabled { opacity: 0.4; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .evalbar .evfill, .engest .hbar i, .anarrow { transition: none; } }
 
 /* analysis board, game review (ANALYSIS.md, "Game review"): fixed rows (head, graph, the mark of the move shown, its
@@ -779,7 +789,7 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .wordmark a:hover { color: #fff; }
 .wordmark a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .app:not(.home) .homepanel { display: none; }
-.app.home .pside, .app.home .movespanel, .app.home #status, .app.home #hint { display: none; }
+.app.home .pside, .app.home .movespanel, .app.home .statusrow, .app.home #hint { display: none; }
 .app.home #board { pointer-events: none; }
 .homepanel { display: flex; flex-direction: column; gap: 10px; }
 .homebox {
@@ -925,7 +935,9 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   /* one column: status, top player, board, stepper, bottom player, control bar, hint */
   .stage { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .boardcol, .rightcol { display: contents; }
-  #netbar, #status { order: 0; }
+  #netbar, .statusrow { order: 0; }
+  .statusrow { min-height: 32px; }
+  .drawbtn { width: 44px; height: 44px; margin: -6px 0; }
   #side-top { order: 1; }
   .boardwrap { order: 2; }
   .stepbar { order: 3; }
@@ -933,7 +945,10 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .movespanel { order: 5; }
   #hint { order: 6; }
   .homepanel { order: 1; }
-  .boardwrap { justify-self: center; min-width: 0; width: min(100%, max(220px, calc(100vh - 296px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 296px))); }
+  .boardwrap { justify-self: center; min-width: 0; width: min(100%, max(220px, calc(100vh - 304px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 304px))); }
+  /* Puzzle Rush has no drawing buttons: its row and its board keep their sizes */
+  .app.rush .statusrow { min-height: 0; }
+  .app.rush .boardwrap { width: min(100%, max(220px, calc(100vh - 296px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 296px))); }
   .status { min-height: 24px; font-size: 16px; line-height: 1.3; }
   .status strong { font-size: 16px; }
   .status .evt { font-size: 14px; }
@@ -1017,7 +1032,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .pvm { min-height: 44px; min-width: 44px; padding: 0 6px; font-size: 14px; vertical-align: top; }
   .engn { min-width: 44px; min-height: 44px; }
   /* the rows around the board, the review strip (48 px and a gap) included, so the step buttons stay on the first screen */
-  .app.analysis .boardwrap { width: min(100%, max(220px, calc(100vh - 434px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 434px))); }
+  .app.analysis .boardwrap { width: min(100%, max(220px, calc(100vh - 442px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 442px))); }
   .atree .mv { min-height: 44px; padding: 0 8px; font-size: 15px; }
   .atree { line-height: 2.4; }
   .mactions .anact { min-height: 44px; }
@@ -1242,12 +1257,19 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
       <div id="netbar" class="netbar" role="status" aria-live="polite" hidden></div>
       <!-- Puzzle Rush (PUZZLES.md): time left, score and strikes; fixed widths, so nothing moves when the clock ticks -->
       <div id="rushbar" class="rushbar" role="group" data-i18n-aria="rush.aria" hidden></div>
-      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <div class="statusrow">
+        <div id="status" class="status" role="status" aria-live="polite"></div>
+        <!-- own arrows and circles (ANALYSIS.md): the pencil (for touch) and Clear drawings, in one place on every board -->
+        <div id="drawtools" class="drawtools" hidden>
+          <button type="button" id="btn-anpen" class="drawbtn" aria-pressed="false" data-i18n-title="an.draw"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
+          <button type="button" id="btn-anclear" class="drawbtn" data-i18n-title="an.clearDraw" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19l-5-5 9.5-9.5 6 6L11 19z"/><path d="M9 9l6 6M9 19h11"/></svg></button>
+        </div>
+      </div>
       <div class="boardwrap">
         <div id="board"></div>
         <!-- analysis board (ANALYSIS.md): the engine's arrows over the board, and the estimate bar beside it -->
         <div id="anarrows" class="anarrows" aria-hidden="true"></div>
-        <!-- the person's own arrows and circles (green), over the engine's -->
+        <!-- the person's own arrows and circles, over the engine's -->
         <div id="andraw" class="anarrows andraw" aria-hidden="true"></div>
         <!-- the game review's badge on the destination square of a marked move -->
         <div id="anreview" class="anarrows anreview" aria-hidden="true"></div>
@@ -3084,6 +3106,7 @@ const STRINGS = {
     'hint.defaultTouch': 'Tap an empty square to place a disk, or a tower to move it.',
     'hint.selectedTouch': 'Tap a highlighted tower to move. − and + under the board change how many disks move.',
     'rules.controlsTouch': 'Tap an empty square to place a disk. Tap a tower to pick it up whole; the <b>−</b> and <b>+</b> buttons under the board choose how many of its top disks move (2 / 4: the top 2 of 4). Tap a highlighted tower to move there. <b>Put down</b>, or tapping the tower again, cancels. The <b>Moves</b> button under the board opens the whole game: tap a move to see it, and Copy or Download the game there; the arrows next to it step back and forward.',
+    'rules.draw': '<b>Your own arrows and circles:</b> drag with the right mouse button from one square to another for an arrow, right-click a square for a circle; the same again removes it, and <code>Shift</code> gives a second colour. On a touch screen turn on the pencil above the board, then drag or tap; moves are off until you turn it off. A click or tap on the board clears the drawings, and so does a move in a game or puzzle. Nobody else sees them.',
     'hint.over': 'Game over. Use the move list to look back through the game.',
     'hint.noDisks.r': 'Red has no disks left in reserve and must move a tower.',
     'hint.noDisks.w': 'White has no disks left in reserve and must move a tower.',
@@ -3776,6 +3799,7 @@ const STRINGS = {
     'hint.defaultTouch': 'Koppints egy üres mezőre korong lerakásához, vagy egy toronyra a mozgatásához.',
     'hint.selectedTouch': 'Koppints egy kiemelt toronyra a lépéshez. A tábla alatti − és + gombbal változtathatod, hány korong mozog.',
     'rules.controlsTouch': 'Koppints egy üres mezőre korong lerakásához. Egy toronyra koppintva az egészet felveszed; a tábla alatti <b>−</b> és <b>+</b> gomb választja ki, hány felső korongja mozogjon (2 / 4: a 4-ből a felső 2). Koppints egy kiemelt toronyra a lépéshez. A <b>Letesz</b> gomb, vagy ha újra a toronyra koppintasz, visszavonja a kijelölést. A tábla alatti <b>Lépések</b> gomb megnyitja az egész játszmát: koppints egy lépésre a megtekintéséhez, és ott másolhatod vagy letöltheted a játszmát; a mellette lévő nyilakkal előre-hátra léphetsz.',
+    'rules.draw': '<b>Saját nyilak és körök:</b> nyílhoz húzd az egeret a jobb gombbal egyik mezőről a másikra, körhöz kattints jobb gombbal egy mezőre; ugyanez még egyszer törli, a <code>Shift</code> pedig egy második színt ad. Érintőképernyőn kapcsold be a tábla fölötti ceruzát, majd húzd az ujjad vagy koppints; amíg be van kapcsolva, nem lehet lépni. A táblára kattintva vagy koppintva a rajzok törlődnek, és játszmában vagy feladványban egy lépés is törli őket. Rajtad kívül senki sem látja őket.',
     'hint.over': 'Vége a játéknak. A lépéslistával visszanézheted a játszmát.',
     'hint.noDisks.r': 'Pirosnak elfogyott a tartalék korongja, tornyot kell mozgatnia.',
     'hint.noDisks.w': 'Fehérnek elfogyott a tartalék korongja, tornyot kell mozgatnia.',
@@ -4468,6 +4492,7 @@ const STRINGS = {
     'hint.defaultTouch': 'Tippe auf ein leeres Feld, um eine Scheibe zu setzen, oder auf einen Stapel, um ihn zu bewegen.',
     'hint.selectedTouch': 'Tippe auf einen markierten Stapel, um zu ziehen. − und + unter dem Brett ändern, wie viele Scheiben mitgehen.',
     'rules.controlsTouch': 'Tippe auf ein leeres Feld, um eine Scheibe zu setzen. Tippe auf einen Stapel, um ihn ganz aufzunehmen; <b>−</b> und <b>+</b> unter dem Brett wählen, wie viele seiner oberen Scheiben ziehen (2 / 4: die oberen 2 von 4). Tippe auf einen markierten Stapel, um dorthin zu ziehen. <b>Absetzen</b> oder ein erneuter Tipp auf den Stapel bricht ab. Die Schaltfläche <b>Züge</b> unter dem Brett öffnet die ganze Partie: Tippe auf einen Zug, um ihn anzusehen; dort kannst du die Partie auch kopieren oder herunterladen. Die Pfeile daneben gehen vor und zurück.',
+    'rules.draw': '<b>Eigene Pfeile und Kreise:</b> Ziehe mit der rechten Maustaste von einem Feld zum anderen für einen Pfeil, Rechtsklick auf ein Feld für einen Kreis; dasselbe noch einmal entfernt es, <code>Shift</code> gibt eine zweite Farbe. Auf einem Touchscreen schalte den Stift über dem Brett ein und ziehe oder tippe; Züge sind aus, bis du ihn ausschaltest. Ein Klick oder Tipp auf das Brett löscht die Zeichnungen, ebenso ein Zug in einer Partie oder einem Rätsel. Niemand sonst sieht sie.',
     'hint.over': 'Spiel beendet. Mit der Zugliste kannst du die Partie durchgehen.',
     'hint.noDisks.r': 'Rot hat keine Scheiben mehr im Vorrat und muss einen Stapel bewegen.',
     'hint.noDisks.w': 'Weiß hat keine Scheiben mehr im Vorrat und muss einen Stapel bewegen.',
@@ -5160,6 +5185,7 @@ const STRINGS = {
     'hint.defaultTouch': 'Touchez une case vide pour poser un disque, ou une pile pour la déplacer.',
     'hint.selectedTouch': 'Touchez une pile en surbrillance pour jouer. − et + sous le plateau changent le nombre de disques déplacés.',
     'rules.controlsTouch': 'Touchez une case vide pour poser un disque. Touchez une pile pour la prendre entière ; les boutons <b>−</b> et <b>+</b> sous le plateau choisissent combien de ses disques du dessus se déplacent (2 / 4 : les 2 du dessus sur 4). Touchez une pile en surbrillance pour y aller. <b>Reposer</b>, ou toucher de nouveau la pile, annule. Le bouton <b>Coups</b> sous le plateau ouvre toute la partie : touchez un coup pour le voir, et copiez ou téléchargez la partie depuis là ; les flèches à côté avancent et reculent.',
+    'rules.draw': '<b>Vos propres flèches et cercles :</b> faites glisser avec le bouton droit d’une case à une autre pour une flèche, clic droit sur une case pour un cercle ; la même chose une seconde fois l’efface, et <code>Maj</code> donne une seconde couleur. Sur un écran tactile, activez le crayon au-dessus du plateau, puis glissez ou touchez ; les coups sont désactivés tant qu’il est activé. Un clic ou une touche sur le plateau efface les dessins, tout comme un coup dans une partie ou un problème. Personne d’autre ne les voit.',
     'hint.over': 'Partie terminée. Utilisez la liste des coups pour revoir la partie.',
     'hint.noDisks.r': 'Rouge n\'a plus de disques en réserve et doit déplacer une pile.',
     'hint.noDisks.w': 'Blanc n\'a plus de disques en réserve et doit déplacer une pile.',
@@ -5852,6 +5878,7 @@ const STRINGS = {
     'hint.defaultTouch': 'Коснитесь пустой клетки, чтобы поставить диск, или башни, чтобы переместить её.',
     'hint.selectedTouch': 'Коснитесь подсвеченной башни, чтобы сходить. Кнопки − и + под доской меняют число перемещаемых дисков.',
     'rules.controlsTouch': 'Коснитесь пустой клетки, чтобы поставить диск. Коснитесь башни, чтобы взять её целиком; кнопки <b>−</b> и <b>+</b> под доской выбирают, сколько верхних дисков переместить (2 / 4: верхние 2 из 4). Коснитесь подсвеченной башни, чтобы сходить туда. <b>Положить</b> или повторное касание башни отменяет выбор. Кнопка <b>Ходы</b> под доской открывает всю партию: коснитесь хода, чтобы увидеть его, там же можно скопировать или скачать партию; стрелки рядом листают ходы назад и вперёд.',
+    'rules.draw': '<b>Свои стрелки и круги:</b> проведите правой кнопкой мыши от клетки к клетке для стрелки, щёлкните правой кнопкой по клетке для круга; повтор удаляет, а <code>Shift</code> даёт второй цвет. На сенсорном экране включите карандаш над доской и проведите или коснитесь; пока он включён, ходить нельзя. Нажатие на доску стирает рисунки, как и ход в партии или задаче. Кроме вас, их никто не видит.',
     'hint.over': 'Игра окончена. Список ходов позволяет просмотреть партию.',
     'hint.noDisks.r': 'У красных закончились диски в запасе, нужно ходить башней.',
     'hint.noDisks.w': 'У белых закончились диски в запасе, нужно ходить башней.',
@@ -6544,6 +6571,7 @@ const STRINGS = {
     'hint.defaultTouch': 'Toca una casilla vacía para colocar un disco, o una pila para moverla.',
     'hint.selectedTouch': 'Toca una pila resaltada para mover. − y + bajo el tablero cambian cuántos discos se mueven.',
     'rules.controlsTouch': 'Toca una casilla vacía para colocar un disco. Toca una pila para tomarla entera; los botones <b>−</b> y <b>+</b> bajo el tablero eligen cuántos de sus discos de arriba se mueven (2 / 4: los 2 de arriba de 4). Toca una pila resaltada para mover allí. <b>Soltar</b>, o tocar la pila otra vez, cancela. El botón <b>Jugadas</b> bajo el tablero abre toda la partida: toca una jugada para verla, y copia o descarga la partida desde allí; las flechas de al lado avanzan y retroceden.',
+    'rules.draw': '<b>Tus propias flechas y círculos:</b> arrastra con el botón derecho de una casilla a otra para una flecha, clic derecho en una casilla para un círculo; repetirlo lo borra, y <code>Mayús</code> da un segundo color. En una pantalla táctil activa el lápiz sobre el tablero y arrastra o toca; no se puede jugar mientras esté activado. Un clic o toque en el tablero borra los dibujos, igual que una jugada en una partida o un problema. Nadie más los ve.',
     'hint.over': 'Fin de la partida. Usa la lista de jugadas para repasarla.',
     'hint.noDisks.r': 'Las rojas no tienen discos en reserva y deben mover una pila.',
     'hint.noDisks.w': 'Las blancas no tienen discos en reserva y deben mover una pila.',
@@ -15614,7 +15642,7 @@ function renderRules() {
     `<table class="pieces"><tr><th>${t('rules.th.height')}</th><th>${t('rules.th.moves')}</th><th>${t('rules.th.where')}</th></tr>${rows}</table>` +
     `<p>${t('rules.split')}</p><p>${t('rules.ko')}</p>` +
     `<h3>${t('rules.h.marathon')}</h3><p>${t('rules.marathon')}</p>` +
-    `<h3>${t('rules.h.controls')}</h3><p class="keys">${t(touchFirst() ? 'rules.controlsTouch' : 'rules.controls')}</p>` +
+    `<h3>${t('rules.h.controls')}</h3><p class="keys">${t(touchFirst() ? 'rules.controlsTouch' : 'rules.controls')}</p><p>${t('rules.draw')}</p>` +
     `<p class="credit">${t('rules.credit')}</p>`;
 }
 
@@ -16240,9 +16268,6 @@ function analysisToPuzzles() {
 function leaveAnalysis() {
   if (!analysisView) return;
   analysisView = null;
-  analysisDrawings.clear();
-  analysisDrawMode = false;
-  analysisDrawStart = null;
   analysisEngineStop(true); // also ends a review in the worker
   analysisStoppedKey = null;
   analysisExpanded = false;
@@ -16327,8 +16352,7 @@ function renderAnalysisActions(el) {
         : ''
       : `<button type="button" class="anact" id="btn-angame"${onGame ? ' disabled' : ''}>${t('an.backToGame')}</button>`) +
     (canPlayOn() ? `<button type="button" class="playon" id="btn-playon">${t('btn.playOn')}</button>` : '') +
-    exportButtons() +
-    analysisDrawButtons();
+    exportButtons();
 }
 
 /**
@@ -16695,77 +16719,103 @@ function analysisArrowSvg(text, i, n) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Analysis board, the person's own drawings (tester feedback): arrows and circles in green, over the engine's (gold)
-// arrows, kept per position for as long as the board is open (stepping away and back keeps them), never exported.
-// Mouse: drag with the right button from one square to another for an arrow, right click a square for a circle;
-// drawing the same again removes it. Touch: the pencil in the toolbar turns drawing on (moves are off meanwhile):
-// drag for an arrow, tap for a circle. "Clear drawings" removes those of the position shown.
+// The person's own drawings (tester feedback): arrows and circles on every board (games, puzzles, analysis, replays; not
+// the front page and not Puzzle Rush), in colours of their own (violet, with Shift or Alt cyan), over the engine's gold
+// arrows. Mouse: drag with the right button from one square to another for an arrow, right click a square for a circle;
+// the same again removes it. Touch: the pencil above the board turns drawing on (moves are off meanwhile): drag for an
+// arrow, tap for a circle. A left click or a tap on the board (pencil off) and "Clear drawings" remove those shown.
+// Drawings belong to the position they were made on. A move in a game or a puzzle drops them all; on the analysis board
+// they stay with their position while the board is open. They live in this variable only: never stored, exported or sent.
 // ------------------------------------------------------------------------------------------------
 
-const analysisDrawings = new Map(); // position key -> {arrows: Set of 'c3>d4', circles: Set of 'c3'}
-let analysisDrawMode = false; // the pencil is on
-let analysisDrawStart = null; // {sq, id}: a drawing gesture started on this square (pointer id)
+const drawings = new Map(); // position key -> {arrows: Map 'c3>d4' -> colour, circles: Map 'c3' -> colour}; colour 1 or 2
+let drawMode = false; // the pencil is on
+let drawStart = null; // {sq, id, colour}: a drawing gesture started on this square (pointer id)
+let drawSession = null; // the session the drawings belong to
+let drawPly = ''; // its newest move, when it is not the analysis board: another one drops the drawings
 
-const ICON_PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>';
-const ICON_CLEARDRAW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h9"/><path d="M11 8l4 4-4 4"/><path d="M17 5l3 3M20 5l-3 3"/></svg>';
+/** A board that can be drawn on is shown. */
+const drawBoard = () => Boolean(session && session.state && !homeView && !rushView);
+/** The drawings of the position shown, or undefined. */
+const drawingsShown = () => (drawBoard() ? drawings.get(analysisPositionKey(session.state)) : undefined);
 
-/** The pencil and "Clear drawings" for the analysis board's toolbar (at least 44 px each on phones). */
-function analysisDrawButtons() {
-  const here = analysisDrawings.get(analysisPositionKey(session.state));
-  const any = Boolean(here && (here.arrows.size || here.circles.size));
-  return (
-    `<button type="button" class="andrawbtn${analysisDrawMode ? ' on' : ''}" id="btn-anpen" aria-pressed="${analysisDrawMode}" title="${t('an.draw')}" aria-label="${t('an.draw')}">${ICON_PEN}</button>` +
-    `<button type="button" class="andrawbtn" id="btn-anclear"${any ? '' : ' disabled'} title="${t('an.clearDraw')}" aria-label="${t('an.clearDraw')}">${ICON_CLEARDRAW}</button>`
-  );
+/** Called on every render: another game, or a move in a game or puzzle (by anyone, also a take-back), drops the drawings. */
+function drawingsSync() {
+  const n = session.moves ? session.moves.length : 0;
+  const ply = analysisView ? '' : `${n}:${n ? session.moves[n - 1].notation : ''}`;
+  if (session !== drawSession) drawMode = false;
+  else if (ply === drawPly) return;
+  drawSession = session;
+  drawPly = ply;
+  drawStart = null;
+  drawings.clear();
+}
+
+/** Removes the drawings of the position shown. True if there were any. */
+function clearDrawings() {
+  if (!drawingsShown()) return false;
+  drawings.delete(analysisPositionKey(session.state));
+  renderDrawings();
+  return true;
+}
+
+/** The pencil: drawing on or off. */
+function toggleDrawMode() {
+  drawMode = !drawMode && drawBoard();
+  drawStart = null;
+  if (drawMode) selection = null;
+  render();
 }
 
 /** The board square under a point of the screen, or null. */
-function analysisSquareAt(x, y) {
+function drawSquareAt(x, y) {
   const el = document.elementFromPoint(x, y);
   const cell = el && el.closest ? el.closest('#board .cell') : null;
   return cell ? cell.dataset.sq : null;
 }
 
 /** pointerdown on the board and pointerup anywhere: a drawing gesture (right button, or the pencil). */
-function analysisDrawPointer(e) {
-  if (!analysisView || !session.state) return;
+function onDrawPointer(e) {
+  if (!drawBoard() || puzzleIntroPlaying()) return;
   if (e.type === 'pointerdown') {
-    const pen = analysisDrawMode && e.button === 0;
+    const pen = drawMode && e.button === 0;
     if (e.button !== 2 && !pen) return;
-    const sq = analysisSquareAt(e.clientX, e.clientY);
+    const sq = drawSquareAt(e.clientX, e.clientY);
     if (!sq) return;
-    analysisDrawStart = { sq, id: e.pointerId };
+    drawStart = { sq, id: e.pointerId, colour: e.shiftKey || e.altKey ? 2 : 1 };
     if (pen) e.preventDefault();
     return;
   }
-  const start = analysisDrawStart;
+  const start = drawStart;
   if (!start || e.pointerId !== start.id) return;
-  analysisDrawStart = null;
-  const sq = analysisSquareAt(e.clientX, e.clientY);
-  if (sq) analysisToggleDrawing(start.sq, sq);
+  drawStart = null;
+  const sq = drawSquareAt(e.clientX, e.clientY);
+  if (sq) toggleDrawing(start.sq, sq, start.colour);
 }
 
-/** Draws an arrow from `from` to `to` (a circle when they are the same square), or removes it if it is there. */
-function analysisToggleDrawing(from, to) {
+/** Draws an arrow from `from` to `to` (a circle when they are the same square), or removes it if it is there in this colour. */
+function toggleDrawing(from, to, colour = 1) {
   const key = analysisPositionKey(session.state);
-  let d = analysisDrawings.get(key);
-  if (!d) {
-    d = { arrows: new Set(), circles: new Set() };
-    analysisDrawings.set(key, d);
-  }
+  const d = drawings.get(key) || { arrows: new Map(), circles: new Map() };
   const set = from === to ? d.circles : d.arrows;
   const item = from === to ? from : `${from}>${to}`;
-  if (set.has(item)) set.delete(item);
-  else set.add(item);
-  if (!d.arrows.size && !d.circles.size) analysisDrawings.delete(key);
-  render();
+  if (set.get(item) === colour) set.delete(item);
+  else set.set(item, colour);
+  if (d.arrows.size || d.circles.size) drawings.set(key, d);
+  else drawings.delete(key);
+  renderDrawings();
 }
 
-/** The person's drawings for the position shown (#andraw, over the board, under nothing that takes clicks). */
+/** The drawings of the position shown (#andraw, over the board, takes no clicks), and the pencil and Clear buttons. */
 function renderDrawings() {
   const layer = byId('andraw');
-  byId('board').classList.toggle('drawing', Boolean(analysisView && analysisDrawMode));
-  const d = analysisView && session.state ? analysisDrawings.get(analysisPositionKey(session.state)) : null;
+  const can = drawBoard();
+  const d = drawingsShown();
+  byId('board').classList.toggle('drawing', can && drawMode);
+  byId('drawtools').hidden = !can;
+  byId('btn-anpen').classList.toggle('on', drawMode);
+  byId('btn-anpen').setAttribute('aria-pressed', String(drawMode));
+  byId('btn-anclear').disabled = !d;
   if (!d) {
     layer.innerHTML = '';
     return;
@@ -16776,14 +16826,16 @@ function renderDrawings() {
     const k = squareIndex(sq, n);
     return { x: (k % n) * CELL + CELL / 2, y: (n - 1 - Math.floor(k / n)) * CELL + CELL / 2 };
   };
+  const head = (c) =>
+    `<marker id="anuhead${c}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill: var(--mk-draw${c === 2 ? '-2' : ''})"/></marker>`;
   let svg =
-    `<svg viewBox="0 0 ${S} ${S}"><defs><marker id="anuhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill: var(--mk-draw)"/></marker>` +
+    `<svg viewBox="0 0 ${S} ${S}"><defs>${head(1)}${head(2)}` +
     `<marker id="anuheadh" viewBox="-2 -2 14 14" refX="5" refY="5" markerWidth="2.8" markerHeight="2.8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill: var(--mk-halo); stroke: var(--mk-halo); stroke-width: 2.4; stroke-linejoin: round"/></marker></defs>`;
-  for (const sq of d.circles) {
+  for (const [sq, colour] of d.circles) {
     const c = centre(sq);
-    svg += `<circle class="uhalo" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/><circle class="ucircle" data-sq="${sq}" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/>`;
+    svg += `<circle class="uhalo" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/><circle class="ucircle c${colour}" data-sq="${sq}" cx="${c.x}" cy="${c.y}" r="${CELL * 0.43}"/>`;
   }
-  for (const item of d.arrows) {
+  for (const [item, colour] of d.arrows) {
     const [from, to] = item.split('>');
     const a = centre(from);
     const b = centre(to);
@@ -16791,7 +16843,7 @@ function renderDrawings() {
     const ux = (b.x - a.x) / len;
     const uy = (b.y - a.y) / len;
     const ends = `x1="${a.x + ux * 14}" y1="${a.y + uy * 14}" x2="${b.x - ux * 26}" y2="${b.y - uy * 26}"`;
-    svg += `<line class="uhalo" ${ends} marker-end="url(#anuheadh)"/><line class="uarrow" data-move="${item}" ${ends} marker-end="url(#anuhead)"/>`;
+    svg += `<line class="uhalo" ${ends} marker-end="url(#anuheadh)"/><line class="uarrow c${colour}" data-move="${item}" ${ends} marker-end="url(#anuhead${colour})"/>`;
   }
   layer.innerHTML = svg + '</svg>';
 }
@@ -19499,6 +19551,7 @@ function render() {
   renderEngine();
   renderReview();
   renderReviewBadge();
+  drawingsSync();
   renderDrawings();
   renderRushBar();
   if (!session.state) {
@@ -20500,6 +20553,7 @@ function renderTitle() {
 
 function defaultHint() {
   const st = session.state;
+  if (drawMode && drawBoard()) return t('an.drawHint');
   if (rushView) return rushView.result ? '' : t('rush.hint');
   if (puzzleView) {
     if (session.viewing) return t('hint.viewing');
@@ -20508,7 +20562,6 @@ function defaultHint() {
     if (session.phase === 'solved' || session.phase === 'shown') return t('pz.hintDone');
   }
   if (replayView) return t('hint.replay');
-  if (analysisView && analysisDrawMode) return t('an.drawHint');
   if (analysisView && !st.result && !selection) return touchFirst() ? t('an.hintTouch') : `${t('an.hint')} ${t('an.hintDraw')}`;
   if (st.result) return t('hint.over');
   if ((session.timed || online || vsBot()) && session.viewing) return t('hint.viewing');
@@ -20571,7 +20624,8 @@ function submitMove(move) {
 function onBoardClick(e) {
   const cellEl = e.target.closest('.cell');
   if (!cellEl || !session || homeView) return;
-  if (analysisView && analysisDrawMode) return; // drawing: taps draw (analysisDrawPointer), they do not move
+  if (drawMode && drawBoard()) return; // drawing: taps draw (onDrawPointer), they do not move
+  const cleared = clearDrawings(); // a click or tap anywhere on the board removes the person's drawings
   const st = session.state;
   if (st.result) return;
   if ((session.timed || online || vsBot() || puzzleView || rushView) && session.viewing) {
@@ -20624,7 +20678,8 @@ function onBoardClick(e) {
     render();
     return;
   }
-  submitMove({ type: 'place', to: sq });
+  // an empty square: with drawings on the board this click only cleared them, so clearing never places a disk by accident
+  if (!cleared) submitMove({ type: 'place', to: sq });
 }
 
 function onBoardHover(e) {
@@ -20754,10 +20809,12 @@ function bindEvents() {
   const board = byId('board');
   board.addEventListener('pointerdown', (e) => (lastPointer = e.pointerType || 'mouse'));
   board.addEventListener('click', onBoardClick);
-  board.addEventListener('pointerdown', analysisDrawPointer);
-  window.addEventListener('pointerup', analysisDrawPointer);
-  window.addEventListener('pointercancel', () => (analysisDrawStart = null));
-  board.addEventListener('contextmenu', (e) => analysisView && e.preventDefault()); // the right button draws there
+  board.addEventListener('pointerdown', onDrawPointer);
+  window.addEventListener('pointerup', onDrawPointer);
+  window.addEventListener('pointercancel', () => (drawStart = null));
+  board.addEventListener('contextmenu', (e) => drawBoard() && e.preventDefault()); // the right button draws there
+  byId('btn-anpen').addEventListener('click', toggleDrawMode);
+  byId('btn-anclear').addEventListener('click', clearDrawings);
   // phones: the menu button (Lobby, Settings, Rules), the Moves sheet and the disk stepper
   byId('btn-menu').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -20949,14 +21006,6 @@ function bindEvents() {
     else if (b.id === 'btn-andelete') session.deleteVariation();
     else if (b.id === 'btn-angame') session.backToGameLine();
     else if (b.id === 'btn-anpuzzles') analysisToPuzzles();
-    else if (b.id === 'btn-anpen') {
-      analysisDrawMode = !analysisDrawMode;
-      if (analysisDrawMode) selection = null;
-      render();
-    } else if (b.id === 'btn-anclear') {
-      analysisDrawings.delete(analysisPositionKey(session.state));
-      render();
-    }
     else if (b.id === 'btn-report') openReport();
     else if (b.id === 'btn-delgame-open') openDeleteGame();
     else if (b.id === 'btn-abort') {

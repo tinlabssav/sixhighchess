@@ -3,6 +3,7 @@
 // Not part of `npm test` (needs browsers). Serves dist/ itself with a small stand-in for /api/daily: no Worker needed.
 //   node build.mjs && npm run test:e2e:testers
 //   ENGINES=chromium,webkit   some engines (default: all three; a missing one is skipped and said so)
+//   ONLINE=http://localhost:8787   also the online check, against a running local server (npm run dev:e2e)
 //   ENGINES_REQUIRED=1        fail instead of skipping      ONLY=daily,draw,select,playon      PROJECTS=desktop,phone
 // Projects: a laptop (1366 x 768) and an iPhone (Playwright's iPhone 14 profile at 390 x 844; Firefox has no mobile mode
 // and gets the size and touch only). WebKit with that profile is the closest there is here to Safari on an iPhone.
@@ -164,6 +165,214 @@ checks.daily = async ({ open, press, square }) => {
   }
   return 'opens solved, practice changes nothing, the server record, no spoilers';
 };
+
+// 2. Own arrows and circles on every board but Puzzle Rush: with the mouse and with the pencil, removed by the same again,
+//    by Clear drawings, by a click or tap, and by a move; per position in the analysis; nothing moves and nothing is sent.
+const GAME = ['Turrifex game record', 'Format: 1', 'Mode: Classic', 'Win points: 6', 'Board: 5x5', 'First move: Red', 'Repetition draw: yes', 'Time control: none',
+  'Red: -', 'White: -', 'Result: Unfinished', 'Reason: -', 'Date: -', '', '1. +e3 +a2', '2. +d2 +c5', '3. +c2 +d3', '4. e3-d3 1d3-d2', '5. d2-d3 +d2', '6. c2-d2 1d2-d3', '7. +e3 +d5', '8. +e4'].join('\n');
+async function loadGame(page) {
+  await page.goto(`${BASE}/`);
+  await page.evaluate(() => document.querySelector('[data-home="local"]').click());
+  await page.evaluate(() => document.getElementById('btn-loadgame').click());
+  await page.fill('#loadText', GAME);
+  await page.evaluate(() => document.getElementById('btn-load').click());
+  await page.waitForSelector('.app.analysis');
+  await page.evaluate(() => document.getElementById('nav-last').click());
+  await page.evaluate(() => (document.getElementById('notice').textContent = '')); // "Game loaded." floats over a phone's screen
+}
+const startLocal = async (page, press) => {
+  await page.goto(`${BASE}/`);
+  await press(page, '[data-home="local"]');
+  await press(page, '#btn-start');
+};
+const drawn = (page) =>
+  page.evaluate(() => [...document.querySelectorAll('#andraw .uarrow, #andraw .ucircle')].map((e) => (e.dataset.move || e.dataset.sq) + (e.classList.contains('c2') ? '*' : '')).sort().join(' '));
+const centre = async (page, sq) => {
+  const [x, y, w, h] = await box(page, `.cell[data-sq="${sq}"] rect.sq`);
+  return [x + w / 2, y + h / 2];
+};
+/** A drawing gesture: the right mouse button; on a touch screen the finger, with the pencil on. */
+async function draw(page, phone, from, to = from, shift = false) {
+  const [a, b] = [await centre(page, from), await centre(page, to)];
+  if (!phone) {
+    if (shift) await page.keyboard.down('Shift');
+    await page.mouse.move(...a);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(...b, { steps: 3 });
+    await page.mouse.up({ button: 'right' });
+    if (shift) await page.keyboard.up('Shift');
+  } else if (from === to) await page.touchscreen.tap(...a);
+  else {
+    // Playwright has no touch drag in every engine: the pointer events a finger makes
+    await page.evaluate(([p, q]) => {
+      const send = (type, [x, y]) => document.elementFromPoint(x, y).dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', button: 0, isPrimary: true }));
+      send('pointerdown', p);
+      send('pointerup', q);
+    }, [a, b]);
+  }
+}
+checks.draw = async ({ open, press, square, phone, engine }) => {
+  const pencil = async (page, on) => {
+    if (phone && (await page.getAttribute('#btn-anpen', 'aria-pressed')) !== String(on)) await press(page, '#btn-anpen');
+  };
+  const frame = ['.boardwrap', '#btn-anpen', '#btn-anclear', '#mactions'];
+  const both = async (page) => {
+    await pencil(page, true);
+    await draw(page, phone, 'a5', 'c4');
+    await draw(page, phone, 'e1');
+    await pencil(page, false);
+    assert.equal(await drawn(page), 'a5>c4 e1');
+  };
+  // a local game
+  const page = await open();
+  await startLocal(page, press);
+  const same = await still(page, frame);
+  assert.ok(await page.isDisabled('#btn-anclear'));
+  await both(page);
+  await same('drawings appeared');
+  assert.deepEqual(await moves(page), [], 'drawing never moves');
+  // the browser menu: off on the board, on elsewhere
+  const menu = (sel) => page.evaluate((s) => document.querySelector(s).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), sel);
+  assert.equal(await menu('.cell[data-sq="c3"] rect.sq'), false);
+  assert.equal(await menu('#side-top'), true);
+  // the same again removes it
+  await pencil(page, true);
+  if (phone) {
+    assert.match(await text(page, '#hint'), /^Drawing:/);
+    for (const b of ['#btn-anpen', '#btn-anclear']) {
+      const [, , w, h] = await box(page, b);
+      assert.ok(w >= 44 && h >= 44, `${b} ${w}x${h}`);
+    }
+  }
+  await draw(page, phone, 'a5', 'c4');
+  assert.equal(await drawn(page), 'e1');
+  await pencil(page, false);
+  if (!phone && engine !== 'firefox') {
+    // Shift: the second colour (Firefox keeps Shift + right click for its own menu; Alt works there)
+    await draw(page, phone, 'b2', 'b4', true);
+    assert.equal(await drawn(page), 'b2>b4* e1');
+  }
+  await press(page, '#btn-anclear');
+  assert.equal(await drawn(page), '', 'Clear drawings');
+  await same('drawings cleared');
+  // a click or tap on the board clears them; on an empty square it places no disk, the next one does
+  await both(page);
+  await square(page, 'c3');
+  assert.equal(await drawn(page), '', 'click clears');
+  assert.deepEqual(await moves(page), [], 'the clearing click placed a disk');
+  await square(page, 'c3');
+  assert.deepEqual(await moves(page), ['+c3']);
+  // on a tower it clears and selects; a move clears
+  await square(page, 'c4');
+  await both(page);
+  await square(page, 'c3');
+  assert.equal(await drawn(page), '');
+  assert.equal(await count(page, '.disk.sel'), 1, 'the click also selected the tower');
+  await pencil(page, true); // also puts the tower down
+  await draw(page, phone, 'a1', 'a3');
+  await pencil(page, false);
+  await page.keyboard.press('u'); // a take-back changes the position too
+  assert.equal(await drawn(page), '', 'a take-back clears');
+  // against the computer: its move clears them (Red moves first; the person plays White)
+  const bot = await open();
+  await bot.goto(`${BASE}/`);
+  await press(bot, '[data-home="computer"]');
+  await bot.evaluate(() => [...document.querySelectorAll('input[name="color"][value="r"], input[name="botLevel"][value="beginner"]')].forEach((e) => e.click()));
+  await press(bot, '#btn-start');
+  await square(bot, 'c3');
+  await both(bot); // while the computer thinks
+  await bot.waitForFunction(() => document.querySelectorAll('#moves .mv').length === 2);
+  assert.equal(await drawn(bot), '', "the computer's move clears");
+  await both(bot);
+  assert.equal(await count(bot, '#moves .mv'), 2);
+  // a puzzle (the daily): drawing sends nothing; the opponent's reply clears
+  const pz = await open();
+  await pz.goto(`${BASE}/daily`);
+  await pz.waitForSelector('.app.puzzle');
+  await pz.waitForTimeout(300);
+  const requests = [];
+  pz.on('request', (r) => requests.push(r.url()));
+  const samePz = await still(pz, frame);
+  await both(pz);
+  await samePz('drawings on a puzzle');
+  await pz.waitForTimeout(200);
+  assert.deepEqual(requests, [], 'a request while drawing');
+  assert.ok(!(await pz.evaluate(() => JSON.stringify({ ...localStorage }))).includes('a5>c4'), 'drawings stored');
+  // the analysis: per position, with the engine's arrows; a click clears those shown only
+  const an = await open();
+  await loadGame(an);
+  const sameAn = await still(an, ['.boardwrap', '#nav-prev', '#nav-next', '#btn-anpen']);
+  await both(an);
+  await press(an, '#nav-prev');
+  assert.equal(await drawn(an), '');
+  await pencil(an, true);
+  await draw(an, phone, 'b1');
+  await pencil(an, false);
+  await press(an, '#nav-next');
+  assert.equal(await drawn(an), 'a5>c4 e1', 'kept with its position');
+  await square(an, 'a4');
+  assert.equal(await drawn(an), '');
+  await press(an, '#nav-prev');
+  assert.equal(await drawn(an), 'b1', 'the other position keeps its own');
+  await sameAn('drawings in the analysis');
+  // Puzzle Rush and the front page: untouched
+  const rush = await open();
+  await rush.goto(`${BASE}/#rush`);
+  await rush.waitForSelector('.app.rush');
+  assert.ok(await rush.$eval('#drawtools', (e) => e.hidden), 'no pencil in Puzzle Rush');
+  await rush.waitForFunction(() => document.querySelector('#rushcover').hidden, null, { timeout: 9000 });
+  if (!phone) await draw(rush, phone, 'a5', 'c4');
+  assert.equal(await drawn(rush), '');
+  return 'local, computer, puzzle, analysis; toggle, clear, click, move; nothing moves or is sent; not in Rush';
+};
+
+// 2b. Online (needs ONLINE): drawings of the players and of a spectator stay on their own board, in no message; the
+//     opponent's move clears them; no way to the analysis board or Play on from here while the game is live.
+if (process.env.ONLINE) {
+  checks.online = async ({ open, press, square, phone }) => {
+    const frames = [];
+    const people = [];
+    for (let i = 0; i < 3; i++) {
+      const page = await open();
+      page.on('websocket', (ws) => ws.on('framesent', (f) => frames.push(String(f.payload))));
+      people.push(page);
+    }
+    const [A, B, C] = people;
+    await A.goto(`${process.env.ONLINE}/`);
+    await press(A, '[data-home="classic"]');
+    await A.evaluate(() => document.querySelectorAll('input[name="color"][value="r"], input[name="who"][value="link"]').forEach((e) => e.click()));
+    await press(A, '#btn-start');
+    await A.waitForURL(/\/g\//);
+    for (const p of [B, C]) {
+      await p.goto(A.url());
+      await p.waitForFunction(() => /You (play White|are watching)/.test(document.querySelector('#netbar').textContent));
+    }
+    await A.waitForSelector('#banner', { state: 'hidden' });
+    const pencil = async (page, on) => phone && (await page.getAttribute('#btn-anpen', 'aria-pressed')) !== String(on) && press(page, '#btn-anpen');
+    await A.waitForTimeout(300);
+    const before = frames.filter((f) => !/ping/.test(f)).length;
+    for (const p of people) {
+      await pencil(p, true);
+      await draw(p, phone, 'a5', 'c4');
+      await draw(p, phone, 'e1');
+      await pencil(p, false);
+      assert.equal(await drawn(p), 'a5>c4 e1');
+      if (p === A) await press(p, '#btn-anclear');
+    }
+    await A.waitForTimeout(400);
+    assert.equal(await drawn(A), '', "the others' drawings are not on my board");
+    assert.equal(frames.filter((f) => !/ping/.test(f)).length, before, `a message was sent while drawing: ${frames}`);
+    await square(A, 'c3');
+    for (const p of [B, C]) {
+      await p.waitForFunction(() => document.querySelectorAll('#moves .mv').length === 1);
+      assert.equal(await drawn(p), '', 'a move clears');
+      assert.equal(await count(p, '#btn-analyze, #bn-analyze, #btn-playon'), 0);
+    }
+    assert.ok(frames.some((f) => /\+?c3/.test(f)), 'the recorder sees the messages');
+    assert.ok(!frames.some((f) => /arrow|circle|draw|a5/i.test(f)), 'a message mentions the drawings');
+    return 'players and spectator: own board only, nothing sent, a move clears';
+  };
+}
 
 let BASE = '';
 async function main() {

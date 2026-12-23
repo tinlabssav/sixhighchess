@@ -77,3 +77,14 @@ test('the game review runs only on the analysis board, for Classic, never from a
   // the marks are never exported: the export takes the record as loaded on the analysis board
   assert.ok(!/analysisReview/.test(body('currentRecord')), 'the export does not read the review');
 });
+
+test('the drawings (own arrows and circles) stay in the page: no code that sends, stores or exports knows them', () => {
+  const src = new URL('../src/', import.meta.url);
+  // only the page and its CSS and texts know them at all: not the session, online, protocol or record code
+  for (const f of fs.readdirSync(src).filter((x) => x.endsWith('.js') && x !== 'ui.js' && x !== 'i18n.js')) {
+    assert.ok(!/drawings|drawMode|toggleDrawing/.test(fs.readFileSync(new URL(f, src), 'utf8')), `${f} knows the drawings`);
+  }
+  const block = ui.slice(ui.indexOf('const drawings = new Map()'), ui.indexOf('/** A click in the engine panel. */'));
+  assert.ok(block.length > 2000);
+  assert.ok(!/fetch\(|\.send\(|postMessage|setItem|Post\(|submit\(/.test(block), 'the drawing code sends or stores nothing');
+});
