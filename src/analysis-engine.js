@@ -125,8 +125,8 @@ export class AnalysisSearcher extends Searcher {
 export class AnalysisSearch {
   /**
    * @param state  engine state (the position to analyse, with its game history: Ko and repetition count)
-   * @param o      {lines: 1..3, ttMax, table, weights, keptTable: the table comes from or goes to other positions
-   *               (the analysis board, the game review): use AnalysisSearcher}
+   * @param o      {lines: 1..3, ttMax, table, weights, keptTable: the table is kept from one position to the next
+   *               at growing depths (the live engine of the analysis board): use AnalysisSearcher}
    */
   constructor(state, { lines = 3, ttMax = 300000, table = null, weights = null, keptTable = false } = {}) {
     this.root = searchRoot(state);

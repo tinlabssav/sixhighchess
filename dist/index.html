@@ -10028,8 +10028,8 @@ class AnalysisSearcher extends Searcher {
 class AnalysisSearch {
   /**
    * @param state  engine state (the position to analyse, with its game history: Ko and repetition count)
-   * @param o      {lines: 1..3, ttMax, table, weights, keptTable: the table comes from or goes to other positions
-   *               (the analysis board, the game review): use AnalysisSearcher}
+   * @param o      {lines: 1..3, ttMax, table, weights, keptTable: the table is kept from one position to the next
+   *               at growing depths (the live engine of the analysis board): use AnalysisSearcher}
    */
   constructor(state, { lines = 3, ttMax = 300000, table = null, weights = null, keptTable = false } = {}) {
     this.root = searchRoot(state);
@@ -10645,7 +10645,7 @@ class AnalysisReviewJob {
       }
       if (this.table.size > this.ttMax) this.table.clear();
       const p0 = now();
-      const search = new AnalysisSearch(st, { lines: this.lines, ttMax: this.ttMax, table: this.table, keptTable: true });
+      const search = new AnalysisSearch(st, { lines: this.lines, ttMax: this.ttMax, table: this.table });
       // the safety limit is the only deadline: past it the search stops short of the review depth
       search.step(now, p0 + this.positionMs, this.depth);
       const searched = search.done || search.depth >= this.depth;

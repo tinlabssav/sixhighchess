@@ -97,7 +97,7 @@ export class AnalysisReviewJob {
       }
       if (this.table.size > this.ttMax) this.table.clear();
       const p0 = now();
-      const search = new AnalysisSearch(st, { lines: this.lines, ttMax: this.ttMax, table: this.table, keptTable: true });
+      const search = new AnalysisSearch(st, { lines: this.lines, ttMax: this.ttMax, table: this.table });
       // the safety limit is the only deadline: past it the search stops short of the review depth
       search.step(now, p0 + this.positionMs, this.depth);
       const searched = search.done || search.depth >= this.depth;

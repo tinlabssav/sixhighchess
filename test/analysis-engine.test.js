@@ -304,6 +304,6 @@ test('kept table: a result one ply too deep does not stand in for a depth, so th
   assert.equal(depths(old)[3], depths(old)[2], 'the bot\'s table rule: the same stored score for both depths (what the tester saw)');
   const now = run(true);
   for (let d = 2; d <= 4; d++) assert.ok((depths(now)[d - 1] - depths(now)[d - 2]) * (d % 2 ? 1 : -1) > 0, `${depths(now)}: odd above even`);
-  // the board and the review use it
+  // the live engine of the board uses it
   assert.equal(new AnalysisJob(last).search.searcher.constructor.name, 'AnalysisSearcher');
 });

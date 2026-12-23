@@ -156,9 +156,11 @@ after the best move (+a4) Red 80 % at depth 8. Three waiting moves (+a4, +b5, +c
    bot's rule takes any stored score at least as deep as asked, so after looking at neighbouring positions "depth 5",
    "6", "7" and "8" all returned the same stored deeper score, and the mean was the mean of one number with itself: 88 % at
    every depth. `AnalysisSearcher` (`src/analysis-engine.js`) now takes a stored score only if it is deeper by an even
-   number of plies or a King. The same steps now show White 58 % before +a4 and 57-58 % after it. Used by the board and
-   the game review (`keptTable: true`); not by the bot, nor by the Defend puzzle rules or the calibration, which search
-   with a fresh table and keep their exact numbers.
+   number of plies or a King. The same steps now show White 58 % before +a4 and 57-58 % after it. Used by the
+   board's live engine only (`keptTable: true`): not by the bot, nor by the Defend puzzle rules or the calibration
+   (fresh tables), nor by the game review. The review stops at depth 5 in every position, so its table hardly ever holds
+   a deeper result; tried on it, the rule changed one mark of the browser test's game (move 27, a drop of 30 points
+   instead of 50) away from what a fresh table gives, which is how the review's thresholds were measured.
 
 **Measured** with `node scripts/analysis-tempo.mjs --positions 300 --depth 5 --nodes 2000000` (full tables:
 `docs/analysis-tempo.txt`; 255 positions of stored games, one per game; "jump": more than 15 points of chance between a
