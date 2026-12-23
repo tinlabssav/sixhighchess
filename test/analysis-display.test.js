@@ -229,7 +229,7 @@ test('cache: asking for more lines replaces a deeper result with fewer lines', (
 });
 
 // ---- "The other moves are much worse" and the "volatile" marker (tester report, December 2026: a tempo fight) ----
-import { analysisVolatile, ANALYSIS_VOLATILE_POINTS } from '../src/analysis-display.js';
+import { analysisVolatile, ANALYSIS_VOLATILE_POINTS, analysisScreen, analysisCarry } from '../src/analysis-display.js';
 import { analysisWinChance as winChance } from '../src/analysis-engine.js';
 
 test('lines: `worse` says that other legal moves exist but are left out', () => {
@@ -247,7 +247,7 @@ test('lines: `worse` says that other legal moves exist but are left out', () => 
 });
 
 test('volatile: the last two depths differ by more than the threshold; never with a proof or a King', () => {
-  const h = (a, b, da = 8) => ({ history: [{ depth: da, move: '+a1', score: a }, { depth: 9, move: '+a1', score: b }], proof: null });
+  const h = (a, b, da = 8) => ({ history: [{ depth: da, move: '+a1', score: a }, { depth: 9, move: '+a1', score: b }], proof: null, estimateScore: (a + b) / 2 });
   assert.equal(analysisVolatile(h(-147, 219)), true, "the tester's position: 21 % at depth 8, 88 % at depth 9");
   assert.equal(analysisVolatile(h(-20, 30)), false);
   // exactly at the threshold: not yet; the sign does not matter
@@ -263,4 +263,21 @@ test('volatile: the last two depths differ by more than the threshold; never wit
   assert.equal(analysisVolatile(h(-147, 219, 7)), false, 'not neighbouring depths');
   assert.equal(analysisVolatile({ history: [{ depth: 1, move: '+a1', score: 300 }] }), false);
   assert.equal(analysisVolatile(null), false);
+  assert.equal(analysisVolatile({ ...h(-147, 219), estimateScore: 219 }), false, 'the number shown is not their mean (a line was refuted)');
+});
+
+test('volatile: carried over with the evaluation after playing a line, and part of the one screen object', () => {
+  const data = { depth: 9, elapsedMs: 5000, linesAsked: 1, refuted: [], proof: null, estimateScore: 36, history: [{ depth: 8, move: '+a4', score: -147 }, { depth: 9, move: '+a4', score: 219 }], lines: [L('+a4', 219, ['+d4', 'a4-b4'])] };
+  const o = { turn: 'w', wanted: 1, legal: 30 };
+  assert.equal(analysisScreen(data, o).volatile, true);
+  const next = analysisCarry(data, '+a4');
+  const after = analysisScreen(next, { ...o, turn: 'r' });
+  assert.equal(after.volatile, true);
+  assert.ok(Math.abs(after.red - analysisScreen(data, o).red) < 1e-9, 'the same number, 58 % for White, with the same marker');
+  assert.equal(analysisScreen(analysisCarry({ ...data, history: [{ ...data.history[0], score: 30 }, { ...data.history[1], score: 42 }] }, '+a4'), o).volatile, false);
+});
+
+test('lines: `worse` is not said when every move loses by proof', () => {
+  const loss = { depth: 2, lines: [L('+a1', -20)], linesAsked: 3, refuted: [], proof: { kind: 'loss', n: 2, side: 'w', line: ['+a1', '+b1'] } };
+  assert.equal(analysisLinesToShow(loss, { wanted: 3, legal: 30 }).worse, false);
 });

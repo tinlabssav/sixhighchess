@@ -496,14 +496,18 @@ involved.
 - `src/analysis-engine.js` (pure, time passed in as a function): `AnalysisSearch` (the computer player's `Searcher`
   and evaluation from `src/bot.js`, iterative deepening with up to three exact lines, resumable in time slices),
   `AnalysisProof` (`src/solver.js`: a forced King for the side to move within N moves, or a forced King for the
-  opponent against every move, N = 1..6), `AnalysisJob` (both in one time budget), `AnalysisCache`, and the estimate
-  curve `analysisWinChance`. `src/bot.js` only gained exports (`Searcher`, `MATE`, ...) and a table size parameter;
+  opponent against every move, N = 1..6; the same after each displayed line's first move), `AnalysisJob` (both in one
+  time budget; its `snapshot()` is the one result object, with the search's id and the position's key),
+  `AnalysisMemory` (the proofs found, kept while the board is open; the search table is not), `analysisAccept` (drops
+  an answer of another search or position), `AnalysisCache`, and the estimate curve `analysisWinChance`. `src/bot.js`
+  only gained exports (`Searcher`, `MATE`, ...) and a table size parameter;
   `test/fixtures/bot-levels-2026-12.json` checks that every playing level still chooses the same moves.
-  `AnalysisSearcher` is the same search with a stricter table rule, for a table kept from position to position.
 - `src/analysis-display.js` (pure): `AnalysisSmoother`, what the page shows of a running analysis (shown only once it
   has settled, then the best move changes only after two depths in a row or when clearly better); `ANALYSIS_STABLE`
-  holds the thresholds (ANALYSIS.md, "What is shown while the engine works"). `analysisVolatile`: the "volatile" marker
-  (ANALYSIS.md, "Tempo fights").
+  holds the thresholds (ANALYSIS.md, "What is shown while the engine works"). `analysisScreen` turns a result into the
+  bar, the label, the lines and the arrows, the only source of all four; `analysisCarry` gives the first result after
+  playing a move of a shown line. `npm run analysis:consistency` checks all of this on stored games.
+  `analysisVolatile`: the "volatile" marker (ANALYSIS.md, "Tempo fights").
 - `src/bot-worker.js`: messages `analyse` / `analysisStop` / `analysisPause` / `analysisResume` in, `analysis`
   (snapshots) out. The job runs in 50 ms slices (`setTimeout(0)` between them), so a stop or a new position is read
   within one slice; a snapshot goes out when the lines change (a new depth, a proof), otherwise every 400 ms (for
@@ -521,7 +525,7 @@ involved.
   positions one by one, each in one piece, with a table kept between them; `analysisClassifyReview` turns the records
   into marks: proven "allowed" / "missed" first, the already-lost rule, the best move and close top lines never
   labelled; `analysisReviewCounts`, `analysisReviewStep`). Worker messages `review` / `reviewStop` in,
-  `reviewPosition` (in order) / `reviewDone` / `reviewError` out; a review starts a fresh analysis table and replaces
+  `reviewPosition` (in order) / `reviewDone` / `reviewError` out; a review has its own search table and replaces
   any analysis. In `src/ui.js`: `analysisReview` (the state while the board is open), `analysisReviewBlock()` (why
   this board cannot be reviewed: a translation key, or null), `renderReview()` (the panel `#reviewpanel`, a direct
   child of `.stage`: the title row with the legend and, as a sheet, a close button; Review game, progress and Cancel or
@@ -535,7 +539,7 @@ involved.
   `scripts/analysis-review-check.mjs` compares the review's rates with the threshold study on stored self-play games.
 - Tests: `test/analysis-tree.test.js`, `test/analysis-engine.test.js` (playing levels unchanged, lines legal, shipped
   puzzles found and proved, proofs, cancellation, cache, settings), `test/analysis-guard.test.js` (the guard in the
-  page code), `test/analysis-review.test.js` (the classifier with fixed fake evaluations, the review job and its worker
+  page code), `test/analysis-consistency.test.js` (bar, label and lines agree; proofs win; stale answers; colours swapped), `test/analysis-review.test.js` (the classifier with fixed fake evaluations, the review job and its worker
   messages), and the browser tests (`scripts/e2e-layout.cjs` check `review`).
 
 ## Phone interface (December 2026, milestone 10)

@@ -7,7 +7,8 @@
 //   lost     plain, and a leaf whose side to move cannot stop a King is a lost position, not a penalty of 160 / 450
 //   extend   plain, and a leaf whose side to move faces a King threat is searched one ply further (every answer)
 // "kept" runs do what a person does on the board: the position before, the parent, the child, one table for all three,
-// all to --depth and compared one ply below it: with the bot's table rule (as before December 2026) and AnalysisSearcher.
+// all to --depth and compared one ply below it: with the bot's table rule (as before December 2026) and
+// with a stricter one. The page now starts every position with an empty table: that is "Mean of two depths", fresh.
 // The experiments live here only: neither the page nor the computer player uses them.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -105,11 +106,40 @@ class ExtendSearcher extends Searcher {
   }
 }
 
+/**
+ * The bot's search, but a stored score counts only if it is deeper by an even number of plies, or is a King. Tried
+ * against the jumps of a kept table; the board now starts every position with an empty table instead, which is simpler.
+ */
+class EvenTableSearcher extends Searcher {
+  constructor(table, now, deadline, weights, ttMax) {
+    super(table, now, deadline, weights, ttMax);
+    this.asked = 0; // the depth of the node being looked up (search() reads the table before it goes deeper)
+    this.tt = {
+      get: (key) => {
+        const e = table.get(key);
+        if (!e || e.depth <= this.asked || (e.depth - this.asked) % 2 === 0 || Math.abs(e.score) > MATE_NEAR) return e;
+        return { depth: -1, score: 0, flag: e.flag, move: e.move };
+      },
+      set: (key, e) => table.set(key, e),
+      clear: () => table.clear(),
+      get size() {
+        return table.size;
+      },
+    };
+  }
+
+  search(node, depth, alpha, beta, ply) {
+    this.asked = depth;
+    return super.search(node, depth, alpha, beta, ply);
+  }
+}
+
 const SEARCHERS = { plain: Searcher, lost: LostLeafSearcher, extend: ExtendSearcher };
 
 /** Searches to `depth`; the best score of every depth (side to move), or null if the node limit came first. */
 function run(state, depth, maxNodes, { kind = 'plain', table = new Map(), keptTable = false } = {}) {
-  const s = new AnalysisSearch(state, { lines: 1, ttMax: 300000, table, keptTable });
+  const s = new AnalysisSearch(state, { lines: 1, ttMax: 300000, table });
+  if (keptTable) s.searcher = new EvenTableSearcher(table, () => 0, Infinity, defaultWeights('basic'), 300000);
   if (kind !== 'plain') s.searcher = new SEARCHERS[kind](table, () => 0, Infinity, defaultWeights('basic'), 300000);
   const scores = [null];
   const t0 = performance.now();

@@ -280,7 +280,7 @@ test('engine settings: on with three lines on a desktop, off with one line on a 
 });
 
 // ---- A table kept from position to position (tester report, December 2026; ANALYSIS.md, "Tempo fights") ----
-test('kept table: a result one ply too deep does not stand in for a depth, so the mean still has an odd and an even depth', () => {
+test('a tempo fight: a kept table made two depths return one stored score; the board starts every position with an empty one', () => {
   // puzzle 0b36af71f7 after 1b4-d3 +b3 2d3-b3 2d3-b4 (White to move): about -100 at even depths, +100 at odd ones
   const p = JSON.parse(fs.readFileSync(new URL('../puzzles/classic.json', import.meta.url), 'utf8')).puzzles.find((x) => x.id === '0b36af71f7');
   let s = newGame({ ...p.config, mode: 'basic' });
@@ -295,15 +295,12 @@ test('kept table: a result one ply too deep does not stand in for a depth, so th
   const fresh = search(last, 4, {});
   const depths = (a) => a.history.map((h) => h.score);
   assert.ok(Math.abs(depths(fresh)[3] - depths(fresh)[2]) > 40, `${depths(fresh)}: the zig-zag`);
-  const run = (keptTable) => {
-    const table = new Map();
-    search(states[states.length - 2], 6, { table, keptTable });
-    return search(last, 4, { table, keptTable });
-  };
-  const old = run(false);
-  assert.equal(depths(old)[3], depths(old)[2], 'the bot\'s table rule: the same stored score for both depths (what the tester saw)');
-  const now = run(true);
-  for (let d = 2; d <= 4; d++) assert.ok((depths(now)[d - 1] - depths(now)[d - 2]) * (d % 2 ? 1 : -1) > 0, `${depths(now)}: odd above even`);
-  // the live engine of the board uses it
-  assert.equal(new AnalysisJob(last).search.searcher.constructor.name, 'AnalysisSearcher');
+  // the position before, one table for both, as the board did until December 2026
+  const table = new Map();
+  search(states[states.length - 2], 6, { table });
+  const old = search(last, 4, { table });
+  assert.equal(depths(old)[3], depths(old)[2], 'the same stored score for both depths (what the tester saw)');
+  const job = new AnalysisJob(last, { lines: 1, table });
+  while (job.search.depth < 4) job.search.step(() => 0, Infinity, job.search.depth + 1);
+  assert.deepEqual(depths(job.search), depths(fresh), 'the board: as with a fresh table');
 });
