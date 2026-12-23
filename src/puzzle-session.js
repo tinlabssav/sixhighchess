@@ -36,6 +36,7 @@ export class PuzzleSession {
     this.revealed = false;
     this.wrongMove = null; // {played, move}: the moves before the wrong move and the wrong move (notation)
     this.refutation = null; // phase 'refuted': {kind, move?} (puzzles.js puzzleRefutation), or {kind: 'none'}
+    this.finished = null; // showFinished: {firstTry}, the puzzle opened in its finished state (the solved daily puzzle)
     this.intro = null; // the opening animation: null (not playing), 'before' (earlier position shown) or 'move'
     this._introState = undefined;
     this._subs = new Set();
@@ -142,6 +143,7 @@ export class PuzzleSession {
    * which the page used to show from the start, so it does not count against the first try.
    */
   get firstTry() {
+    if (this.finished) return this.finished.firstTry;
     return this.solved && this.attempts === 0 && this.hintLevel < 2 && !this.revealed;
   }
 
@@ -254,6 +256,31 @@ export class PuzzleSession {
     this.wrongMove = null;
     this.refutation = null;
     this._emit();
+  }
+
+  /**
+   * Opens the puzzle in its finished state (the daily puzzle, already solved or its solution seen): the stored solution
+   * is on the board and in the move list, at its last position, and nothing is left to play. `solved`: the phase is
+   * 'solved', else 'shown' (the solution was shown). False, changing nothing, if the solution does not play through.
+   */
+  showFinished({ solved = true, firstTry = false } = {}) {
+    const play = new PuzzlePlay(this.puzzle);
+    const states = [play.start];
+    while (!play.solved && !play.state.result) {
+      const yours = play.state.turn === this.side;
+      const notation = yours ? play.lineMove() || play.solutionMove() : null;
+      if (yours ? !notation || !play.check(notation).ok : play.reply() === null) return false;
+      states.push(play.state);
+    }
+    this.play = play;
+    this.states = states;
+    this.index = states.length - 1;
+    this.intro = null;
+    this.finished = { firstTry: Boolean(solved && firstTry) };
+    this.revealed = !solved;
+    this.phase = solved ? 'solved' : 'shown';
+    this._emit();
+    return true;
   }
 
   /** Plays the defender's reply (best defence: the main line's, or the solver's off it). */

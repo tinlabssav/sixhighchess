@@ -276,6 +276,21 @@ export function dailySolved(pr, day, { firstTry }) {
   return r;
 }
 
+/**
+ * The server knows a solve of `day` by this browser's token (`me` of its stats: {firstTry, ms}) that the browser's own
+ * record lacks (the record was lost, the token was not): the record is made from it. Never over a finished day.
+ * Returns true when the record changed.
+ */
+export function dailyAdopt(pr, day, me) {
+  if (!me || typeof me !== 'object' || !Number.isFinite(me.ms) || me.ms < 0 || dailyFinished(pr.days[day])) return false;
+  const r = dailyRecord(pr, day);
+  r.solved = true;
+  r.firstTry = me.firstTry === true;
+  r.ms = me.ms;
+  r.sent = true;
+  return true;
+}
+
 /** The state shown on the card: 'new' (never opened), 'started', 'solved', 'first' (solved on the first try) or 'shown'. */
 export function dailyStatus(pr, day) {
   const r = pr.days[day];

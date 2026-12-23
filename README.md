@@ -140,7 +140,8 @@ The first box on the front page, **Daily puzzle**, shows today's number (Daily #
 solved it (on the first try, and in what time), your streak of days in a row and the time until the next one (at
 midnight UTC, the same puzzle for everybody). It opens the puzzle with a "Daily" label and unlimited attempts. After the
 solve: **Share result** (a line like "Turrifex Daily #12: solved on the first try in 0:42, streak 7" and the link,
-no moves) and, on the site, how many solved it and the fastest first-try solvers. The address `/daily` opens it
+no moves) and, on the site, how many solved it and the fastest first-try solvers. Opened again that day it shows the solved state (the solution on the
+board, your result, the leaderboard, the countdown); **Try again** is practice and changes nothing. The address `/daily` opens it
 directly (`#daily` in the offline file), and pasting the site link into a chat shows a preview card.
 `npm run daily:schedule` extends the schedule; `npm run check:launch` warns when fewer than 60 days are left
 (PUZZLES.md "Daily puzzle").

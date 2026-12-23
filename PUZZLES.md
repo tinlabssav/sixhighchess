@@ -454,6 +454,21 @@ motion) to the winning move, on the monotonic clock, paused while the tab is hid
 first finish of the day counts. "First try": no wrong move, no second hint and no Show solution before the solve.
 Solved after Show solution counts as not solved.
 
+**Opening it again** (December 2026, fourth batch). Once the day is finished in this browser, the daily puzzle opens in its
+finished state instead of at the start (`PuzzleSession.showFinished`): the stored solution line on the board at its last
+position and in the move list, the result bar (solved, first try or not, the time, the streak, the countdown to the next
+puzzle), the fastest solvers with the own row highlighted, Share result, Try again and Analyze this position. The same after
+Show solution, as "Solution shown". The line shown is the stored solution, also when the player won another way.
+- **Try again** is practice (the panel says so): the board goes back to the puzzle position; the recorded result, the
+  streak and the day's leaderboard stay, and nothing of it is sent as a daily result (`puzzleView.practice`).
+- Somebody who has not finished the day sees neither the solution nor the leaderboard.
+- The state comes from `turrifex.daily.v1`. If that record is missing but the browser still has its puzzle token, the page
+  asks `POST /api/daily/stats` once and takes over the browser's own result (`dailyAdopt`: first try and time; at most
+  1.5 s of waiting).
+- **Cleared browser data** removes the token too. The server cannot recognise the browser then: the puzzle opens as new,
+  the streak is 0, and a solve counts as another player's (the old entry stays on the day's list, not highlighted).
+- Ordinary puzzles still open at their start position even when they were solved before (only Next skips solved ones).
+
 **Streak** (browser only, `turrifex.daily.v1`): consecutive UTC days with the daily solved. Today unsolved does not
 break it until the day ends; a missed day resets it. The day comes from the server's clock (above), so changing the
 phone's clock or time zone neither breaks nor fakes it. Records older than 400 days are dropped; a streak running
