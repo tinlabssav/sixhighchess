@@ -424,7 +424,7 @@ const FAKE_WORKER = () => {
   };
   window.__feed = (data) => {
     const job = window.__jobs[window.__jobs.length - 1];
-    if (job && window.__worker && window.__worker.onmessage) window.__worker.onmessage({ data: { type: 'analysis', id: job.id, data } });
+    if (job && window.__worker && window.__worker.onmessage) window.__worker.onmessage({ data: { type: 'analysis', id: job.id, data: { id: job.id, ...data } } });
   };
 };
 
@@ -529,6 +529,62 @@ checks.engine = async ({ newPage, project, tag }) => {
     }
   }
   return 'board and step buttons unchanged by engine results of every size, a proof, the engine switched off and on, and (phone) height changes';
+};
+
+// 5b. The bar, the label, the lines and the arrows always agree (tester feedback, December 2026: "99 %" in one place, a
+// forced King for the other side in another): a refuted line goes down at once, a proof wins everywhere, and a late
+// answer about another position is not drawn.
+checks.agree = async ({ newPage, tag }) => {
+  const page = await newPage({ init: FAKE_WORKER });
+  await page.addInitScript(() => {
+    if (!/^https?:$/.test(location.protocol)) return;
+    const s = JSON.parse(localStorage.getItem('turrifex.settings.v1') || '{}');
+    s.analysis = { engine: true, lines: 3, arrows: true };
+    localStorage.setItem('turrifex.settings.v1', JSON.stringify(s));
+  });
+  await openLoadedGame(page);
+  const seen = () =>
+    page.evaluate(() => ({
+      bar: document.getElementById('evalbar').firstChild.style.height,
+      row: (document.querySelector('#enginepanel .engest .pr') || {}).textContent || null,
+      label: (document.getElementById('an-proof') || {}).textContent || null,
+      lines: [...document.querySelectorAll('#enginepanel .eline')].map((l) => `${l.querySelector('.pvm').textContent}|${l.querySelector('.eev').textContent}`),
+      why: [...document.querySelectorAll('#enginepanel .eline.lost')].map((l) => l.title),
+      arrows: [...document.querySelectorAll('#anarrows .anarrow:not(.gone)')].map((g) => g.dataset.move),
+    }));
+  const feed = async (d) => {
+    await page.evaluate((x) => window.__feed(x), d);
+    await page.waitForTimeout(60);
+    return seen();
+  };
+  // White to move; the first line looks won for White (99 %)
+  const first = { ...snapshot({ score: 700 }), refuted: [] };
+  let s = await feed(first);
+  assert.equal(s.row, '1 %', `${tag}: Red has 1 %`);
+  assert.equal(s.lines[0].split('|')[1], '99 %');
+  // its first move is proved to allow Red a King: at once at the end, the bar follows line 2
+  s = await feed({ ...first, estimateScore: null, refuted: [{ notation: first.lines[0].notation, n: 4, was: 700, pv: first.lines[0].pv }], lines: [{ ...first.lines[1], score: 40 }, { ...first.lines[2], score: 10 }] });
+  assert.deepEqual(s.lines.map((l) => l.split('|')[1]), ['59 %', '52 %', 'Red: King in 4'], `${tag}: ${s.lines}`);
+  assert.equal(s.row, '41 %');
+  assert.deepEqual(s.why, ['This move allows Red to force a King in 4 moves']);
+  assert.equal(s.arrows.length, 2, `${tag}: no arrow for the refuted move`);
+  // the whole position is proved lost while the search still gives White 99 %
+  s = await feed({ ...first, proof: { kind: 'loss', n: 5, side: 'r', line: first.lines[1].pv }, stopped: 'proof' });
+  assert.equal(parseFloat(s.bar), 100);
+  assert.match(s.label, /Every move here lets Red force a King within 5 moves/);
+  assert.ok(s.lines.length === 3 && s.lines.every((l) => l.endsWith('Red: King in 5')), `${tag}: ${s.lines}`);
+  // step back, and an answer of the old search arrives late: nothing of it is drawn
+  await page.evaluate(() => document.getElementById('nav-prev').click());
+  await page.waitForTimeout(80);
+  await page.evaluate((d) => {
+    const old = window.__jobs[window.__jobs.length - 2];
+    window.__worker.onmessage({ data: { type: 'analysis', id: old.id, data: d } });
+    window.__feed({ ...d, posKey: 'another position' });
+  }, first);
+  await page.waitForTimeout(80);
+  s = await seen();
+  assert.deepEqual([s.label, s.row, s.lines], [null, null, []], `${tag}: nothing of another position`);
+  return 'a refuted line goes down with its reason, a proof wins in the bar, the label and every line, late answers are dropped';
 };
 
 // 8. The engine's arrows and percentages wait until the analysis has settled ("Thinking…" meanwhile), and alternating

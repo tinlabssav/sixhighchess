@@ -7,8 +7,8 @@ import { GAME_PATH, OnlineConnection, onlineAvailable, newToken, tokenFor, remem
 import { ReplaySession } from './replay-session.js';
 import { AnalysisSession } from './analysis-session.js';
 import { analysisAllowed, analysisPositionKey } from './analysis-tree.js';
-import { AnalysisCache, ANALYSIS_LIMITS, analysisWinChance, analysisKingDistance } from './analysis-engine.js';
-import { AnalysisSmoother, ANALYSIS_STABLE, analysisLinesToShow } from './analysis-display.js';
+import { AnalysisCache, ANALYSIS_LIMITS, analysisAccept } from './analysis-engine.js';
+import { AnalysisSmoother, ANALYSIS_STABLE, analysisScreen, analysisCarry } from './analysis-display.js';
 import { ANALYSIS_REVIEW } from './analysis-review-constants.js';
 import { analysisClassifyReview, analysisReviewCounts, analysisReviewStep, analysisReviewProven } from './analysis-review.js';
 import { exportGameText, parseGameText, gameRecordFrom, gameRecordOfSession, gameRecordDate, gameTextFileName, GAME_TEXT_MAX_LENGTH } from './game-record.js';
@@ -1160,9 +1160,19 @@ function analysisShown() {
 // shows its analysis again at once.
 const analysisSmoothers = new Map();
 
+/** The first result after playing a move of a line that was on the screen (analysisCarry), or null. */
+function analysisCarriedOver() {
+  const { nodes, current } = session.tree;
+  const parent = nodes[nodes[current].parent];
+  const before = parent && analysisSmoothers.get(`${analysisPositionKey(parent.state)}#${analysisPrefs().lines}`);
+  const posKey = analysisPositionKey(session.state);
+  const carried = before ? analysisCarry(before.shown, session.state.last.notation, { posKey }) : null;
+  return carried && analysisCache.put(posKey, carried);
+}
+
 /** The analysis to show for the position on screen: {live (the newest snapshot), shown (settled, or null)}. */
 function analysisDisplayed() {
-  const live = analysisShown();
+  const live = analysisShown() || analysisCarriedOver();
   const key = `${analysisPositionKey(session.state)}#${analysisPrefs().lines}`;
   let sm = analysisSmoothers.get(key);
   if (!sm) {
@@ -1210,6 +1220,7 @@ function analysisEngineSync() {
   worker.postMessage({
     type: 'analyse',
     id: analysisRun.id,
+    posKey,
     state: session.state,
     lines,
     timeMs: lim.timeMs,
@@ -1229,7 +1240,7 @@ function analysisEngineStop(free) {
 /** A message of the worker about the analysis. */
 function onAnalysisAnswer(msg) {
   const run = analysisRun;
-  if (!run || msg.id !== run.id) return; // an old job's last report
+  if (!analysisAccept(run, msg)) return; // an old search's last report, or one about another position
   if (msg.type === 'analysisError') {
     analysisRun = null;
     return;
@@ -1237,6 +1248,13 @@ function onAnalysisAnswer(msg) {
   const data = { ...msg.data, linesAsked: run.lines };
   analysisCache.put(run.posKey, data);
   if (data.stopped) analysisRun = null;
+  // a forced King for the side to move here refutes the move that led here: the result kept for the position before
+  // learns it, so stepping back never shows that move as good again
+  const node = analysisView && data.proof && data.proof.kind === 'win' ? session.tree.nodes[session.tree.current] : null;
+  if (node && node.parent >= 0 && analysisPositionKey(node.state) === run.posKey) {
+    const move = node.state.last.notation;
+    analysisCache.refute(analysisPositionKey(session.tree.nodes[node.parent].state), move, data.proof.n, [move].concat(data.proof.line));
+  }
   if (analysisView) renderEngine();
 }
 
@@ -1248,31 +1266,8 @@ function analysisVisibility() {
 /** A chance (0..1) as a whole percentage, "64". */
 const analysisPct = (p) => `${Math.round(p * 100)}`;
 
-/** Red's estimated winning chance (0..1) from an analysis, or null. A proof counts as certain. */
-function analysisRedChance(data, turn) {
-  if (!data) return null;
-  if (data.proof) return data.proof.side === 'r' ? 1 : 0;
-  if (!data.lines.length) return null;
-  const p = analysisWinChance(analysisEstimateOf(data, data.lines[0].score));
-  return turn === 'r' ? p : 1 - p;
-}
-
-/**
- * The score a line's estimate uses: its search score moved by the same amount as the best line's
- * (AnalysisSearch.estimateScore: the mean of the last two depths), so line 1 agrees with the bar.
- */
-function analysisEstimateOf(data, score) {
-  const best = data.lines.length ? data.lines[0].score : score;
-  if (typeof data.estimateScore !== 'number' || analysisKingDistance(score) || analysisKingDistance(best)) return score;
-  return score + (data.estimateScore - best);
-}
-
-/** The text of a line's evaluation: "Red: King in 3" for a forced King, else the side to move's chance. */
-function analysisLineEval(data, score, turn) {
-  const n = analysisKingDistance(score);
-  if (n) return { text: t('an.kingFor.' + (score > 0 ? turn : otherColor(turn)), { n: Math.abs(n) }), side: score > 0 ? turn : otherColor(turn) };
-  return { text: `${analysisPct(analysisWinChance(analysisEstimateOf(data, score)))} %`, side: turn };
-}
+/** The text of a line's evaluation (analysisScreen's `ev`): "Red: King in 3", else the side to move's chance. */
+const analysisEvalText = (ev) => (ev.kind === 'king' ? t('an.kingFor.' + ev.side, { n: ev.n }) : `${analysisPct(ev.p)} %`);
 
 /** Draws the engine panel, the estimate bar and the arrows. */
 function renderEngine() {
@@ -1294,10 +1289,10 @@ function renderEngine() {
   // the lines worth showing (src/analysis-display.js): different moves only, only winning moves when there is a forced
   // King, never more than the legal moves; `max` is what the Lines choice can offer here
   const facts = block ? { legal: 0, kingMoves: [] } : analysisPositionFacts(st);
-  const pick = analysisLinesToShow(data, { wanted: prefs.lines, legal: facts.legal, kingMoves: facts.kingMoves, chance: (score) => analysisWinChance(analysisEstimateOf(data, score)) });
+  const pick = analysisScreen(data, { turn: st.turn, wanted: prefs.lines, legal: facts.legal, kingMoves: facts.kingMoves, posKey: analysisPositionKey(st) });
   const shownLines = pick.lines;
   const running = Boolean(analysisRun) && analysisRun.posKey === analysisPositionKey(st);
-  const red = analysisRedChance(data, st.turn);
+  const red = pick.red;
 
   // the estimate bar beside the board (desktop) and in the strip (phones): Red from below, as on the board
   bar.hidden = red === null;
@@ -1317,10 +1312,10 @@ function renderEngine() {
   if (!block) html += `<button type="button" id="an-expand" class="engexpand" aria-expanded="${analysisExpanded}" title="${t('an.expand')}" aria-label="${t('an.expand')}">${analysisExpanded ? '▴' : '▾'}</button>`;
   html += '</div><div class="engrow">';
   if (block) html += `<p class="engmsg" id="an-block">${t(block)}</p>`;
-  else if (data && data.proof) {
+  else if (pick.label) {
     // a proof says what is certain instead of an estimate
-    const key = data.proof.kind === 'win' ? 'an.forceWin.' : 'an.allLose.';
-    const text = t(key + data.proof.side, { n: data.proof.n });
+    const key = pick.label.kind === 'win' ? 'an.forceWin.' : 'an.allLose.';
+    const text = t(key + pick.label.side, { n: pick.label.n });
     html += `<p class="engproof" id="an-proof" title="${escapeAttr(text)}">${text}</p>`;
   } else if (red !== null) {
     html +=
@@ -1333,8 +1328,8 @@ function renderEngine() {
   html += `</div><ol class="englines" title="${t('an.lineTitle')}">`;
   if (!block) {
     shownLines.forEach((l, i) => {
-      const ev = l.proof ? { text: t('an.kingFor.' + data.proof.side, { n: data.proof.n }), side: data.proof.side } : analysisLineEval(data, l.score, st.turn);
-      html += `<li class="eline l${i + 1}"><span class="eev ${ev.side}">${ev.text}</span>`;
+      const why = l.ev.refuted ? t('an.lineLost.' + l.ev.side, { n: l.ev.n }) : '';
+      html += `<li class="eline l${i + 1}${why ? ' lost' : ''}"${why ? ` title="${escapeAttr(why)}" aria-label="${escapeAttr(why)}"` : ''}><span class="eev ${l.ev.side}">${analysisEvalText(l.ev)}</span>`;
       l.pv.slice(0, ANALYSIS_LIMITS.pvMoves).forEach((m, j) => {
         html += `<button type="button" class="pvm" data-line="${i}" data-i="${j}">${showNotation(m)}</button>`;
       });
@@ -1364,7 +1359,7 @@ function renderEngine() {
   analysisLinesShown = shownLines.map((l) => l.pv.slice(0, ANALYSIS_LIMITS.pvMoves));
   // "Show better move" (game review): that move alone, in the engine's arrow colour, in the position it was asked for
   const better = analysisReviewArrow && analysisReviewArrow.posKey === analysisPositionKey(st) && !selection ? analysisReviewArrow.move : null;
-  analysisSyncArrows(arrows, better ? [better] : prefs.arrows && !block && !selection ? shownLines.map((l) => l.pv[0]) : null, st.config.size);
+  analysisSyncArrows(arrows, better ? [better] : prefs.arrows && !block && !selection ? pick.arrows : null, st.config.size);
 }
 
 let analysisLinesShown = []; // the lines in the panel (notation), for a click on one of their moves

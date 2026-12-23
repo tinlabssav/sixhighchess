@@ -1,5 +1,5 @@
 import { MATE, MATE_NEAR } from './bot.js';
-import { analysisWinChance } from './analysis-engine.js';
+import { analysisWinChance, analysisKingDistance, ANALYSIS_CHANCE_CLAMP } from './analysis-engine.js';
 
 /**
  * What the analysis board shows of a running analysis (tester feedback, December 2026: the arrows jumped around in the
@@ -10,7 +10,8 @@ import { analysisWinChance } from './analysis-engine.js';
  * settles (the best move keeps alternating), it is shown after `maxWaitMs` anyway. A proof or a finished search is
  * shown at once. After that the best move shown changes only when another move has been best in two finished
  * iterations in a row, or is clearly better (a forced King, or a score at least `clearlyBetter` higher than the shown
- * move's score at the same depth); until then the last accepted snapshot stays on screen.
+ * move's score at the same depth), or a shown move has been proved to lose; until then the last accepted snapshot stays
+ * on screen. Always a whole snapshot: bar, label, lines and arrows can never come from different moments.
  *
  * Every top-level name starts with `analysis` / `Analysis` / `ANALYSIS_` (the page shares one script scope).
  */
@@ -25,7 +26,14 @@ export const ANALYSIS_STABLE = Object.freeze({
 export function analysisBestMove(data) {
   if (!data) return null;
   if (data.proof && data.proof.kind === 'win' && data.proof.line && data.proof.line.length) return data.proof.line[0];
-  return data.lines && data.lines.length ? data.lines[0].notation : null;
+  if (!data.lines || !data.lines.length) return null;
+  const refuted = analysisRefuted(data);
+  return (data.lines.find((l) => !refuted.has(l.notation)) || data.lines[0]).notation;
+}
+
+/** The root moves proved to allow the opponent a forced King: notation -> {n, pv, was}. */
+export function analysisRefuted(data) {
+  return new Map(((data && data.refuted) || []).map((r) => [r.notation, r]));
 }
 
 /** The last two finished iterations had the same best move (from the snapshot's `history`). */
@@ -35,6 +43,30 @@ function analysisTwoDepthsAgree(data, move = null) {
   const a = h[h.length - 1];
   const b = h[h.length - 2];
   return a.depth === b.depth + 1 && a.move === b.move && (move === null || a.move === move);
+}
+
+/**
+ * The result to start with after playing the first move of a line on the screen: what the search already knows about
+ * the new position, seen from the other side. The line's search looked `depth - 1` plies beyond the move, so its score
+ * is a better first number than the first shallow depths of a new search, which made the evaluation jump at once
+ * (tester feedback, December 2026). AnalysisCache.put keeps it until the new search is as deep, or has taken as long as
+ * the old one had. Null when the line has no evaluation to carry (proofs are carried by AnalysisMemory).
+ * @param data  the result on the screen before the move
+ * @param move  the move played (notation)
+ */
+export function analysisCarry(data, move, { posKey = null } = {}) {
+  if (!data || data.proof || data.depth < 3 || analysisRefuted(data).has(move)) return null;
+  const line = data.lines.find((l) => l.notation === move);
+  if (!line || line.lost || line.won || line.pv.length < 2) return null;
+  // a King found by the search is one ply nearer after the move
+  const score = -(Math.abs(line.score) > MATE_NEAR ? line.score + Math.sign(line.score) : line.score);
+  return {
+    posKey, depth: data.depth - 1, nodes: 0, nps: 0, elapsedMs: 0, history: [], refuted: [], proof: null, stopped: null, noMoves: false, linesAsked: 1,
+    lines: [{ code: null, notation: line.pv[1], score, pv: line.pv.slice(1) }],
+    estimateScore: Math.abs(score) > MATE_NEAR ? score : -analysisEstimateOf(data, line.score),
+    carried: true,
+    carryMs: Math.max(data.elapsedMs, ANALYSIS_STABLE.touch.maxWaitMs),
+  };
 }
 
 export class AnalysisSmoother {
@@ -56,7 +88,7 @@ export class AnalysisSmoother {
   update(data) {
     this.last = data;
     if (!data) return this.shown;
-    const final = Boolean(data.proof) || Boolean(data.stopped) || Boolean(data.noMoves);
+    const final = Boolean(data.carried) || Boolean(data.proof) || Boolean(data.stopped) || Boolean(data.noMoves);
     if (final) {
       this.shown = data;
       return this.shown;
@@ -69,6 +101,13 @@ export class AnalysisSmoother {
       if (settled || waited) this.shown = data;
       return this.shown;
     }
+    // the smoothing never keeps a move on the screen as playable that is proved to lose
+    const old = analysisRefuted(this.shown);
+    const now = analysisRefuted(data);
+    if (this.shown.lines.some((l) => now.has(l.notation) && !old.has(l.notation))) {
+      this.shown = data;
+      return this.shown;
+    }
     const held = analysisBestMove(this.shown);
     const best = analysisBestMove(data);
     if (best === held || this.switchAllowed(data, held, best)) this.shown = data;
@@ -78,7 +117,7 @@ export class AnalysisSmoother {
   /** May the shown best move `held` give way to `best` (the best move of `data`)? */
   switchAllowed(data, held, best) {
     if (analysisTwoDepthsAgree(data, best)) return true;
-    const top = data.lines[0].score;
+    const top = (data.lines.find((l) => l.notation === best) || data.lines[0]).score;
     if (top > MATE_NEAR) return true; // a King found for the side to move
     const old = data.lines.find((l) => l.notation === held); // the shown move's exact score at this depth, if searched
     return Boolean(old) && top - old.score >= this.clearlyBetter;
@@ -91,7 +130,8 @@ export class AnalysisSmoother {
  * is a forced King for the side to move (found by the search or proved), only other forced Kings. Otherwise a further
  * line is shown only if it is not a forced King for the opponent (unless every line is) and its estimated chance is at
  * least `minChance`, or its score is at most `nearBest` points below the best line's (so that in a lost position the
- * best defences can still be compared).
+ * best defences can still be compared). A move that looked good to the search but is proved to allow a forced King goes
+ * to the end of the list, if there is room, and says so.
  */
 export const ANALYSIS_LINE_RULE = Object.freeze({ minChance: 0.1, nearBest: 150 });
 
@@ -114,23 +154,95 @@ export function analysisLinesToShow(data, { wanted = 3, legal = 3, kingMoves = [
     return { lines: data ? lines.slice(0, wanted) : [], max: Math.max(1, Math.min(cap, kingMoves.length)) };
   }
   if (!data) return { lines: [], max: cap };
-  const proofWin = data.proof && data.proof.kind === 'win';
-  const all = (proofWin ? [{ proof: true, score: data.lines[0] ? data.lines[0].score : 0, pv: data.proof.line }] : []).concat(data.lines);
+  const proof = data.proof || null;
+  const refuted = analysisRefuted(data);
+  const first = proof && proof.line && proof.line.length ? [{ proof: true, score: data.lines[0] ? data.lines[0].score : 0, pv: proof.line }] : [];
   const seen = new Set();
-  const distinct = all.filter((l) => l.pv && l.pv.length && !seen.has(l.pv[0]) && seen.add(l.pv[0]));
+  const distinct = first.concat(data.lines).filter((l) => l.pv && l.pv.length && !seen.has(l.pv[0]) && seen.add(l.pv[0]));
   if (!distinct.length) return { lines: [], max: cap };
-  const best = distinct[0];
-  const win = (l) => l.proof || l.score > MATE_NEAR;
-  const lost = (l) => !l.proof && l.score < -MATE_NEAR;
+  const lostIn = (l) => l.lost || (refuted.has(l.pv[0]) ? refuted.get(l.pv[0]).n : 0);
+  const win = (l) => l.proof || l.won || l.score > MATE_NEAR;
+  const lost = (l) => l.score < -MATE_NEAR;
   let keep;
-  if (win(best)) keep = distinct.filter(win);
-  else {
-    const allLost = lost(best) || (data.proof && data.proof.kind === 'loss');
-    keep = distinct.filter((l, i) => i === 0 || allLost || (!lost(l) && (chance(l.score) >= ANALYSIS_LINE_RULE.minChance || l.score >= best.score - ANALYSIS_LINE_RULE.nearBest)));
+  if (proof && proof.kind === 'loss') {
+    // every move loses: the longest defence first
+    const left = (l) => (l.proof ? Infinity : lostIn(l) || proof.n);
+    keep = distinct.map((l) => (l.proof ? l : { ...l, lost: Math.min(proof.n, lostIn(l) || proof.n) })).sort((a, b) => (left(a) === left(b) ? 0 : left(b) - left(a)));
+  } else if (proof) {
+    // a forced King: the proved line, then only other forced Kings; none can be faster than the proof
+    const won = (l) => l.won || analysisKingDistance(l.score);
+    keep = distinct.filter((l) => l.proof || (!lostIn(l) && win(l) && won(l) >= proof.n)).sort((a, b) => (b.proof ? 1 : 0) - (a.proof ? 1 : 0) || won(a) - won(b));
+  } else {
+    const open = distinct.filter((l) => !lostIn(l));
+    const best = open[0];
+    if (best && win(best)) keep = open.filter(win);
+    else if (best) keep = open.filter((l, i) => i === 0 || lost(best) || (!lost(l) && (chance(l.score) >= ANALYSIS_LINE_RULE.minChance || l.score >= best.score - ANALYSIS_LINE_RULE.nearBest)));
+    else keep = [];
+    if (!best || !win(best)) {
+      // proved to lose: at the end, the longest resistance first, unless the search had given them up anyway
+      const surprise = [...refuted.values()].filter((r) => !best || (typeof r.was === 'number' && r.was > -MATE_NEAR && chance(r.was) >= ANALYSIS_LINE_RULE.minChance));
+      keep = keep.concat(surprise.sort((a, b) => b.n - a.n).map((r) => ({ score: -(MATE - 2 * r.n), pv: r.pv, lost: r.n })));
+    }
   }
   keep = keep.slice(0, cap);
   // fewer lines than were searched for: the others are not worth showing, so asking for more cannot show more
   const searched = Math.min(cap, data.linesAsked || 1);
   const max = keep.length < searched ? Math.max(1, keep.length) : cap;
   return { lines: keep.slice(0, wanted), max };
+}
+
+/**
+ * The score a line's estimate uses: its search score moved by the same amount as the best line's
+ * (AnalysisSearch.estimateScore: the mean of the last two depths), so line 1 agrees with the bar.
+ */
+export function analysisEstimateOf(data, score) {
+  const best = data.lines.length ? data.lines[0].score : score;
+  if (typeof data.estimateScore !== 'number' || analysisKingDistance(score) || analysisKingDistance(best)) return score;
+  return score + (data.estimateScore - best);
+}
+
+/**
+ * A line's evaluation: {kind: 'king', side, n, proved} for a forced King (proved by the solver, or only found by the
+ * search), else {kind: 'chance', side: the side to move, p}. `refuted`: this move is proved to allow the King, while
+ * other moves do not.
+ */
+function analysisLineEval(data, l, turn) {
+  const opp = turn === 'r' ? 'w' : 'r';
+  if (l.proof) return { kind: 'king', side: data.proof.side, n: data.proof.n, proved: true };
+  if (l.lost) return { kind: 'king', side: opp, n: l.lost, proved: true, ...(data.proof ? {} : { refuted: true }) };
+  if (l.won) return { kind: 'king', side: turn, n: l.won, proved: true };
+  const n = analysisKingDistance(l.score);
+  if (n) return { kind: 'king', side: n > 0 ? turn : opp, n: Math.abs(n), proved: false };
+  return { kind: 'chance', side: turn, p: analysisWinChance(analysisEstimateOf(data, l.score)) };
+}
+
+/** Red's chance that goes with a line's evaluation: certain only when proved. */
+function analysisEvalRed(ev) {
+  const p = ev.kind === 'chance' ? ev.p : ev.proved ? 1 : 1 - ANALYSIS_CHANCE_CLAMP;
+  return ev.side === 'r' ? p : 1 - p;
+}
+
+/**
+ * Everything the page shows of one result object (AnalysisJob.snapshot, settled; or null: nothing yet), as plain data.
+ * src/ui.js only draws it; scripts/analysis-consistency.mjs checks it. A proof wins everywhere: with a proof of the
+ * position the bar is 0 or 100 % and every line says who gets the King; otherwise the bar is the evaluation of the
+ * best line that is not refuted, the very number line 1 shows.
+ * @param o  {turn, wanted, legal, kingMoves} (see analysisLinesToShow), posKey: the position on the screen (a result of
+ *           another position is not shown)
+ * @returns  {red: Red's chance (0..1) or null, label: null | {kind: 'win'|'loss', side, n}, lines: [{pv, ev}],
+ *            arrows: first moves (not of refuted lines), max}
+ */
+export function analysisScreen(data, { turn, wanted = 3, legal = 3, kingMoves = [], posKey = null }) {
+  const d = data && posKey && data.posKey && data.posKey !== posKey ? null : data;
+  const pick = analysisLinesToShow(d, { wanted, legal, kingMoves, chance: (score) => analysisWinChance(analysisEstimateOf(d, score)) });
+  const lines = pick.lines.map((l) => ({ pv: l.pv, ev: analysisLineEval(d, l, turn) }));
+  const label = d && d.proof ? { kind: d.proof.kind, side: d.proof.side, n: d.proof.n } : null;
+  const best = lines.find((l) => !l.ev.refuted);
+  return {
+    red: label ? (label.side === 'r' ? 1 : 0) : best ? analysisEvalRed(best.ev) : null,
+    label,
+    lines,
+    arrows: lines.filter((l) => !l.ev.refuted).map((l) => l.pv[0]),
+    max: pick.max,
+  };
 }

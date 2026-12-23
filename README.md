@@ -51,6 +51,7 @@ src/analysis-review.js   analysis board: game review, the review job and the cla
 src/analysis-review-constants.js  the game review's thresholds and limits, in one place
 src/result-view.js       how a game's end is shown: RESULT_DELAY_MS, the pause before the result card (pure)
 scripts/analysis-calibrate.mjs  fits the estimate curve on the stored self-play games (npm run analysis:calibrate)
+scripts/analysis-consistency.mjs  checks that the analysis board's numbers and proofs agree (npm run analysis:consistency)
 scripts/analysis-perf.cjs       measures how responsive the page stays while the engine analyses
 scripts/analysis-review-check.mjs  the game review's rates on stored self-play games, against the threshold study
 puzzles/classic.json     the shipped puzzles (npm run puzzles:build); puzzles/blocklist.json: ids to leave out
