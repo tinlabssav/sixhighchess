@@ -1,6 +1,6 @@
 // Consistency harness for the analysis board (ANALYSIS.md, "Consistency harness"). Not part of npm test.
 //   npm run analysis:consistency [-- --positions 360 --depth 5 --ui-ms 3000 --threads 4 --out result.json --label after
-//                                   --parts fixed,page --reuse earlier.json (measure one part, take the other from a file)
+//                                   --parts fixed,mirror,page --reuse earlier.json (measure some parts, take the others from a file)
 //                                   --compare docs/calibration/analysis-consistency-before.json --doc docs/analysis-consistency.md]
 // It runs the page's own code (AnalysisJob, AnalysisCache, AnalysisSmoother, analysisScreen) on positions of the stored
 // self-play games (data/selfplay, each game checked by replaying it) and measures:
@@ -233,11 +233,12 @@ function mirrorCheck(state, d) {
     max: sc.max,
   });
   const norm = (sc) => JSON.stringify(sc, (k, v) => (typeof v === 'number' ? Math.round(v * 1e9) / 1e9 : v));
-  const at = (s) => visit(s, newMemory(), { ms: d }).screen;
+  // the newest result, not the settled one: after such a short time nothing would be on the screen yet
+  const at = (s) => analysisScreen(visit(s, newMemory(), { ms: d }).data, { ...facts(s), wanted: 3 });
   const a = at(state);
   const b = at(mirrorState(state));
   let ok = norm(swap(a)) === norm(b);
-  if (ok && a.lines.length) {
+  if (ok && a.lines.length && a.red !== null) {
     const c = applyMove(state, a.lines[0].pv[0]);
     if (!c.result && legalMoves(c).length) ok = norm(swap(at(c))) === norm(at(applyMove(mirrorState(state), a.lines[0].pv[0])));
   }
@@ -247,8 +248,8 @@ function mirrorCheck(state, d) {
 export function checkPosition({ id, group, state }, o) {
   const r = { id, group, turn: state.turn, phase: phaseOf(state), position: serializePosition(state) };
   if (o.parts.includes('fixed')) r.fixed = fixedDepth(state, o.depth, o.search || {});
+  if (o.parts.includes('mirror')) r.mirror = mirrorCheck(state, 300);
   if (!o.parts.includes('page')) return r;
-  r.mirror = mirrorCheck(state, 300);
 
   // as the page: 3 s on the position, then the best line's first move, then 3 s there
   const memory = newMemory();
@@ -460,7 +461,7 @@ if (!isMainThread) {
     const i = process.argv.indexOf(`--${name}`);
     return i < 0 ? def : typeof def === 'number' ? Number(process.argv[i + 1]) : process.argv[i + 1];
   };
-  const options = { depth: arg('depth', 5), uiMs: arg('ui-ms', 3000), truthNodes: arg('truth-nodes', 150000), refNodes: arg('ref-nodes', 60000), search: JSON.parse(arg('search', '{}')), parts: arg('parts', 'fixed,page').split(',') };
+  const options = { depth: arg('depth', 5), uiMs: arg('ui-ms', 3000), truthNodes: arg('truth-nodes', 150000), refNodes: arg('ref-nodes', 60000), search: JSON.parse(arg('search', '{}')), parts: arg('parts', 'fixed,mirror,page').split(',') };
   const positions = samplePositions(arg('positions', 360));
   const rows = new Array(positions.length);
   const t0 = Date.now();
@@ -488,11 +489,11 @@ if (!isMainThread) {
       rows[i] = { ...old.get(r.id), ...r };
     });
   }
-  if (!rows[0].fixed || !rows[0].ui) {
+  if (!rows[0].fixed || !rows[0].ui || rows[0].mirror === undefined) {
     const done = rows.filter((r) => r.fixed && r.fixed.same);
     const jumps = done.filter((r) => Math.abs(r.fixed.same.pct) > JUMP_POINTS).length;
     if (arg('out', '')) fs.writeFileSync(arg('out', ''), JSON.stringify({ options, rows }) + '\n');
-    console.log(`${done.length} positions, ${jumps} jumps, ${Math.round(rows.reduce((a, r) => a + (r.fixed ? r.fixed.ms : 0), 0) / rows.length)} ms each (one part only: use --reuse for a full report)`);
+    console.log(`${done.length} positions, ${jumps} jumps, ${rows.filter((r) => r.mirror === false).length} mirror differences, ${Math.round(rows.reduce((a, r) => a + (r.fixed ? r.fixed.ms : 0), 0) / rows.length)} ms each (one part only: use --reuse for a full report)`);
     process.exit(0);
   }
   const result = { label: arg('label', 'now'), options, summary: summarize(rows, stalenessCheck(g)), rows };

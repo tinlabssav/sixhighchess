@@ -98,6 +98,41 @@ Tester feedback (December 2026). Drawings are green, the engine's arrows gold; b
   tasks (main-thread work of 50 ms or more) at full speed, with the CPU slowed 4 times, or as a phone with the CPU
   slowed 6 times; a 16 ms timer was at most 6, 30 and 46 ms late.
 
+## How the numbers are produced
+Since December 2026 (consistency fix). **One result object** per position and search (`AnalysisJob.snapshot()`): the
+number of the search and the position it belongs to, the score, the lines, every refuted move, and the proof if there is
+one. `analysisScreen` (`src/analysis-display.js`, pure) turns it into everything on the screen at once: the bar, the
+label, the lines with their evaluations, and the arrows. `src/ui.js` only draws that. So they cannot disagree, and the
+consistency harness and the tests check the same function the page uses.
+
+**A proof always wins over the estimate, everywhere at once:**
+1. *The position is proved* (forced King for the side to move, or every move loses): the bar is 100 or 0 %, the label
+   says it, and every line says "King in n" for the proved side. A percentage is never shown next to a proof. When every
+   move loses, the longest defence comes first; when the side to move wins, the proved line comes first, then only other
+   forced Kings, none faster than the proof (the proof has excluded faster ones).
+2. *A line's first move is proved to allow a forced King* (**new**): after each finished depth from depth 2 on, the
+   first move of every line on the screen is given to the solver: "can the opponent force a King within n moves after
+   it?", n = 1, 2, ... up to 6, always as far as the question about the whole position has got (win n, **lines n**, loss
+   n). Same budget as before (4 million positions, touch 1.5 million, 35 % of the time), plus 25 % of it for lines that
+   appear only after it is spent. A refuted move leaves the running: the search repeats its last depth without it, the
+   lines are sorted again, and the bar follows the best line that is left. If there is room the refuted line stays at
+   the end as "White: King in n" (its title says "This move allows White to force a King in n moves"), without an
+   arrow. Moves the search itself already saw losing are not listed.
+3. *No proof:* the bar is the chance of line 1, the very same number (99 % at most). A King that only the search has
+   found is shown as "King in n" with 99 % in the bar; the solver confirms it a moment later.
+
+**Proofs are remembered** (`AnalysisMemory`, in the worker, while the board is open): a proof also holds for the
+positions along its line, so after playing a move of a proved line the proof is there at once instead of an estimate;
+and a forced King found after a move refutes that move in the position before (stepping back shows it).
+
+**Smoothing** still delays an ordinary change of the best move, but it holds or replaces a whole result object, and it
+never holds a result whose line has been refuted meanwhile.
+
+**Stale results:** every result carries its search number and its position. `analysisAccept` takes only an answer of the
+search the page is waiting for, about its position; `analysisScreen` refuses a result of another position a second time.
+
+The game review is not affected: it asks the solver only the two questions about whole positions, with its own limits.
+
 ## Consistency harness
 `npm run analysis:consistency` (scripts/analysis-consistency.mjs; not part of `npm test`; result:
 [docs/analysis-consistency.md](docs/analysis-consistency.md)). It runs the page's own code on positions of the stored
@@ -105,9 +140,9 @@ self-play games (every phase, both colours, some close to the end so that proofs
 counts searched positions, so it can be repeated exactly. It compares the evaluation before and after the best move
 (at a fixed depth, and as the page shows it), looks for contradictions between bar, label and lines at every moment,
 checks the proofs with the independent reference solver, delivers answers late and out of order, and swaps the colours.
-`--parts fixed` or `--parts page` with `--reuse earlier.json` measures one half again.
+`--parts fixed`, `mirror` or `page` with `--reuse earlier.json` measures one part again.
 
-## Data flow: what produces each number (before the consistency fix)
+## Data flow: what produced each number before the consistency fix
 Mapped in December 2026 after two tester reports ("99 % in one place, a forced King for the other side in another" and
 "playing the best move changes the evaluation at once"). This table describes the code **as it was then**; "How the
 numbers are produced" says how it works now.

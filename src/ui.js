@@ -7,7 +7,7 @@ import { GAME_PATH, OnlineConnection, onlineAvailable, newToken, tokenFor, remem
 import { ReplaySession } from './replay-session.js';
 import { AnalysisSession } from './analysis-session.js';
 import { analysisAllowed, analysisPositionKey } from './analysis-tree.js';
-import { AnalysisCache, ANALYSIS_LIMITS } from './analysis-engine.js';
+import { AnalysisCache, ANALYSIS_LIMITS, analysisAccept } from './analysis-engine.js';
 import { AnalysisSmoother, ANALYSIS_STABLE, analysisScreen } from './analysis-display.js';
 import { ANALYSIS_REVIEW } from './analysis-review-constants.js';
 import { analysisClassifyReview, analysisReviewCounts, analysisReviewStep, analysisReviewProven } from './analysis-review.js';
@@ -1210,6 +1210,7 @@ function analysisEngineSync() {
   worker.postMessage({
     type: 'analyse',
     id: analysisRun.id,
+    posKey,
     state: session.state,
     lines,
     timeMs: lim.timeMs,
@@ -1229,7 +1230,7 @@ function analysisEngineStop(free) {
 /** A message of the worker about the analysis. */
 function onAnalysisAnswer(msg) {
   const run = analysisRun;
-  if (!run || msg.id !== run.id) return; // an old job's last report
+  if (!analysisAccept(run, msg)) return; // an old search's last report, or one about another position
   if (msg.type === 'analysisError') {
     analysisRun = null;
     return;
@@ -1237,6 +1238,13 @@ function onAnalysisAnswer(msg) {
   const data = { ...msg.data, linesAsked: run.lines };
   analysisCache.put(run.posKey, data);
   if (data.stopped) analysisRun = null;
+  // a forced King for the side to move here refutes the move that led here: the result kept for the position before
+  // learns it, so stepping back never shows that move as good again
+  const node = analysisView && data.proof && data.proof.kind === 'win' ? session.tree.nodes[session.tree.current] : null;
+  if (node && node.parent >= 0 && analysisPositionKey(node.state) === run.posKey) {
+    const move = node.state.last.notation;
+    analysisCache.refute(analysisPositionKey(session.tree.nodes[node.parent].state), move, data.proof.n, [move].concat(data.proof.line));
+  }
   if (analysisView) renderEngine();
 }
 
@@ -1271,7 +1279,7 @@ function renderEngine() {
   // the lines worth showing (src/analysis-display.js): different moves only, only winning moves when there is a forced
   // King, never more than the legal moves; `max` is what the Lines choice can offer here
   const facts = block ? { legal: 0, kingMoves: [] } : analysisPositionFacts(st);
-  const pick = analysisScreen(data, { turn: st.turn, wanted: prefs.lines, legal: facts.legal, kingMoves: facts.kingMoves });
+  const pick = analysisScreen(data, { turn: st.turn, wanted: prefs.lines, legal: facts.legal, kingMoves: facts.kingMoves, posKey: analysisPositionKey(st) });
   const shownLines = pick.lines;
   const running = Boolean(analysisRun) && analysisRun.posKey === analysisPositionKey(st);
   const red = pick.red;
@@ -1310,7 +1318,8 @@ function renderEngine() {
   html += `</div><ol class="englines" title="${t('an.lineTitle')}">`;
   if (!block) {
     shownLines.forEach((l, i) => {
-      html += `<li class="eline l${i + 1}"><span class="eev ${l.ev.side}">${analysisEvalText(l.ev)}</span>`;
+      const why = l.ev.refuted ? t('an.lineLost.' + l.ev.side, { n: l.ev.n }) : '';
+      html += `<li class="eline l${i + 1}${why ? ' lost' : ''}"${why ? ` title="${escapeAttr(why)}" aria-label="${escapeAttr(why)}"` : ''}><span class="eev ${l.ev.side}">${analysisEvalText(l.ev)}</span>`;
       l.pv.slice(0, ANALYSIS_LIMITS.pvMoves).forEach((m, j) => {
         html += `<button type="button" class="pvm" data-line="${i}" data-i="${j}">${showNotation(m)}</button>`;
       });
@@ -1340,7 +1349,7 @@ function renderEngine() {
   analysisLinesShown = shownLines.map((l) => l.pv.slice(0, ANALYSIS_LIMITS.pvMoves));
   // "Show better move" (game review): that move alone, in the engine's arrow colour, in the position it was asked for
   const better = analysisReviewArrow && analysisReviewArrow.posKey === analysisPositionKey(st) && !selection ? analysisReviewArrow.move : null;
-  analysisSyncArrows(arrows, better ? [better] : prefs.arrows && !block && !selection ? shownLines.map((l) => l.pv[0]) : null, st.config.size);
+  analysisSyncArrows(arrows, better ? [better] : prefs.arrows && !block && !selection ? pick.arrows : null, st.config.size);
 }
 
 let analysisLinesShown = []; // the lines in the panel (notation), for a click on one of their moves

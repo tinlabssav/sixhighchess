@@ -1,6 +1,6 @@
 import { chooseMove, createTable } from './bot.js';
 import { puzzleRefutation } from './puzzles.js';
-import { AnalysisJob } from './analysis-engine.js';
+import { AnalysisJob, AnalysisMemory } from './analysis-engine.js';
 import { AnalysisReviewJob } from './analysis-review.js';
 
 /**
@@ -18,8 +18,8 @@ import { AnalysisReviewJob } from './analysis-review.js';
  *
  * The analysis board (ANALYSIS.md) runs its engine here too, in time slices, so a stop or a new position is read
  * between two slices (about 50 ms):
- * Messages in:  {type: 'analyse', id, state, lines, timeMs, ttMax, proofNodes, proofTableMax}  (replaces any analysis)
- *               {type: 'analysisStop', free}  (free: also drop the analysis table, when the analysis board is left)
+ * Messages in:  {type: 'analyse', id, posKey, state, lines, timeMs, ttMax, proofNodes, proofTableMax}  (replaces any analysis)
+ *               {type: 'analysisStop', free}  (free: also drop the table and the proofs, when the analysis board is left)
  *               {type: 'analysisPause'} | {type: 'analysisResume'}  (the page's tab was hidden / shown again)
  * Message out:  {type: 'analysis', id, data}  (AnalysisJob.snapshot(): at each new depth, a proof, the end, and
  *               about every 0.4 s for the speed), never after a stop.
@@ -35,21 +35,23 @@ let table = createTable();
 
 const ANALYSIS_SLICE_MS = 50;
 const ANALYSIS_REPORT_MS = 400;
-let analysisTable = null; // the search's table, kept while the analysis board is open (positions repeat when stepping)
+let analysisMemory = null; // the search's table and the proofs, kept while the analysis board is open
 let analysisJob = null; // {id, job, paused, timer, lastReport}
 let reviewJob = null; // {id, job, paused, timer, post}
 
 function analysisStart(msg, post) {
   analysisStop(false);
   reviewStop();
-  if (!analysisTable || msg.freshTable) analysisTable = new Map();
+  if (!analysisMemory) analysisMemory = new AnalysisMemory();
   const job = new AnalysisJob(msg.state, {
     lines: msg.lines,
     timeMs: msg.timeMs,
     ttMax: msg.ttMax,
     proofNodes: msg.proofNodes,
     proofTableMax: msg.proofTableMax,
-    table: analysisTable,
+    memory: analysisMemory,
+    id: msg.id,
+    posKey: msg.posKey,
   });
   analysisJob = { id: msg.id, job, paused: false, timer: 0, lastReport: 0, post };
   analysisSchedule();
@@ -88,14 +90,15 @@ function analysisSlice(a) {
 function analysisStop(free) {
   if (analysisJob && analysisJob.timer) clearTimeout(analysisJob.timer);
   analysisJob = null;
-  if (free) analysisTable = null;
+  if (free) analysisMemory = null;
 }
 
 function reviewStart(msg, post) {
   analysisStop(false);
   reviewStop();
-  analysisTable = new Map(); // a fresh table: the same game always gives the same marks (it is kept afterwards)
-  const job = new AnalysisReviewJob(msg.states, { proofNodes: msg.proofNodes, ttMax: msg.ttMax, positionMs: msg.positionMs, table: analysisTable });
+  if (!analysisMemory) analysisMemory = new AnalysisMemory();
+  analysisMemory.table = new Map(); // a fresh table: the same game always gives the same marks (it is kept afterwards)
+  const job = new AnalysisReviewJob(msg.states, { proofNodes: msg.proofNodes, ttMax: msg.ttMax, positionMs: msg.positionMs, table: analysisMemory.table });
   reviewJob = { id: msg.id, job, paused: false, timer: 0, post };
   reviewSchedule();
 }
