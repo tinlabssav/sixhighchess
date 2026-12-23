@@ -89,17 +89,51 @@ export function analysisTablePv(table, node, max) {
   return out;
 }
 
+/**
+ * The bot's search with a stricter use of the table, for a table that is kept from one position to the next (tester
+ * report, December 2026; ANALYSIS.md, "Tempo fights"). The bot takes any stored result that is at least as deep as
+ * asked. In a tempo fight the score depends on whether the search ends after an odd or an even number of plies, so an
+ * answer one ply deeper is an answer to another question: "depth 5" and "depth 6" both returned the stored result
+ * of depth 7, and the mean of two neighbouring depths (estimateScore) was the mean of one number with itself. Here a
+ * stored score counts only if it is deeper by an even number of plies, or is a King found (true at any depth); the
+ * stored move is always used for the move order. src/bot.js is not touched.
+ */
+export class AnalysisSearcher extends Searcher {
+  constructor(table, now, deadline, weights, ttMax) {
+    super(table, now, deadline, weights, ttMax);
+    this.asked = 0; // the depth of the node being looked up (search() reads the table before it goes deeper)
+    this.tt = {
+      get: (key) => {
+        const e = table.get(key);
+        if (!e || e.depth <= this.asked || (e.depth - this.asked) % 2 === 0 || Math.abs(e.score) > MATE_NEAR) return e;
+        return { depth: -1, score: 0, flag: e.flag, move: e.move };
+      },
+      set: (key, e) => table.set(key, e),
+      clear: () => table.clear(),
+      get size() {
+        return table.size;
+      },
+    };
+  }
+
+  search(node, depth, alpha, beta, ply) {
+    this.asked = depth;
+    return super.search(node, depth, alpha, beta, ply);
+  }
+}
+
 export class AnalysisSearch {
   /**
    * @param state  engine state (the position to analyse, with its game history: Ko and repetition count)
-   * @param o      {lines: 1..3, ttMax, table, weights}
+   * @param o      {lines: 1..3, ttMax, table, weights, keptTable: the table comes from or goes to other positions
+   *               (the analysis board, the game review): use AnalysisSearcher}
    */
-  constructor(state, { lines = 3, ttMax = 300000, table = null, weights = null } = {}) {
+  constructor(state, { lines = 3, ttMax = 300000, table = null, weights = null, keptTable = false } = {}) {
     this.root = searchRoot(state);
     this.rootMoves = this.root.result ? [] : searchMoves(this.root);
     this.k = Math.max(1, Math.min(lines, this.rootMoves.length || 1));
     this.table = table || new Map();
-    this.searcher = new Searcher(this.table, () => 0, Infinity, weights || defaultWeights(state.config.mode), ttMax);
+    this.searcher = new (keptTable ? AnalysisSearcher : Searcher)(this.table, () => 0, Infinity, weights || defaultWeights(state.config.mode), ttMax);
     this.depth = 0; // the last finished iteration
     this.lines = []; // its lines: [{code, notation, score, pv: [{code, notation}]}], best first
     this.iter = null;
@@ -323,7 +357,7 @@ export class AnalysisJob {
     this.timeMs = lim.timeMs;
     this.linesAsked = lim.lines;
     this.classic = state.config.mode === 'basic';
-    this.search = new AnalysisSearch(state, { lines: lim.lines, ttMax: lim.ttMax, table: o.table || null });
+    this.search = new AnalysisSearch(state, { lines: lim.lines, ttMax: lim.ttMax, table: o.table || null, keptTable: true });
     this.proof = new AnalysisProof(state, { maxNodes: lim.proofNodes, tableMax: lim.proofTableMax });
     this.elapsed = 0;
     this.stopped = null; // null while running, else 'limit' | 'proof' | 'done'
