@@ -468,6 +468,165 @@ checks.select = async ({ open, press, square, phone }) => {
   return `${sq}, ${h} disks: ${phone ? 'taps go round, the number on the square, the stepper agrees, the move takes that many' : 'disk, square and keys as before'}`;
 };
 
+// 4. "Play on from here" on the analysis board: against the computer, from the position shown (a variation too), from a
+//    finished game, an import and a puzzle; the Ko rule holds; Back to analysis (button, browser Back) restores the board.
+const KO_GAME = GAME.slice(0, GAME.indexOf('1. ')) + '1. +b1 +b3\n2. +b5 +b4\n3. b4-b5 1b5-b3';
+async function loadText(page, value) {
+  await page.goto(`${BASE}/`);
+  await page.evaluate(() => document.querySelector('[data-home="local"]').click());
+  await page.evaluate(() => document.getElementById('btn-loadgame').click());
+  await page.fill('#loadText', value);
+  await page.evaluate(() => document.getElementById('btn-load').click());
+  await page.waitForSelector('.app.analysis');
+}
+checks.playon = async ({ open, press, square, phone }) => {
+  const page = await open();
+  const screen = () =>
+    page.evaluate(() => ({
+      cur: (document.querySelector('#moves .cur') || { textContent: '' }).textContent.trim(),
+      list: document.getElementById('moves').textContent,
+      board: [...document.querySelectorAll('#board .cell.tower')].map((c) => c.dataset.sq + c.querySelector('.badge').dataset.h).join(' '),
+    }));
+  const visible = async (sel) => {
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    assert.ok(await inView(page, sel), `${sel} is on the first screen: ${await box(page, sel)}`);
+    const [, , w, h] = await box(page, sel);
+    if (phone) assert.ok(h >= 44 && w >= 44, `${sel} ${w}x${h}`);
+  };
+  const start = async ({ color = null, level = null, side }) => {
+    await visible('#btn-playon');
+    await press(page, '#btn-playon');
+    await page.waitForSelector('#playon:not([hidden])');
+    assert.equal(await page.$eval('input[name="playonColor"]:checked', (e) => e.value), side, 'the side to move is chosen');
+    for (const [name, value] of [['playonColor', color], ['playonLevel', level]]) if (value) await press(page, `label:has(input[name="${name}"][value="${value}"])`);
+    await press(page, '#btn-playon-start');
+    await page.waitForSelector('.app:not(.analysis)');
+    assert.ok(await page.$eval('#playon', (e) => e.hidden));
+    assert.equal(await count(page, '.clock'), 0, 'no clock');
+    await visible('#btn-toanalysis');
+  };
+  const mv = async (from, to, n) => {
+    await square(page, from);
+    if (to) {
+      if (n) await page.keyboard.press(String(n));
+      await square(page, to);
+    }
+  };
+
+  // an import, in a variation: at the end of the game Red may not undo White's move (Ko)
+  await loadText(page, KO_GAME);
+  await visible('#btn-playon');
+  await page.evaluate(() => document.getElementById('nav-last').click());
+  await mv('a1');
+  await mv('e1'); // a variation of two moves: Red to move again, and now b3-b5 is allowed; so go back one position first
+  const same = await still(page, ['.boardwrap', '#btn-playon', '#nav-prev', '#nav-next']);
+  await page.evaluate(() => document.getElementById('nav-prev').click());
+  await page.evaluate(() => document.getElementById('nav-prev').click());
+  await same('stepping');
+  const before = await screen();
+  await start({ side: 'r', level: 'beginner' });
+  assert.deepEqual(await moves(page), ['+b1', '+b3', '+b5', '+b4', 'b4-b5', '1b5-b3']);
+  await mv('b3');
+  await page.keyboard.press('1');
+  assert.equal(await count(page, '.cell[data-sq="b5"] .kotgt'), 1, 'the Ko rule sees the moves before the game');
+  assert.equal(await count(page, '.cell[data-sq="b5"] .tgt'), 0);
+  await page.keyboard.press('Escape');
+  await mv('a5');
+  await page.waitForFunction(() => document.querySelectorAll('#moves .mv').length === 8); // and the computer's answer
+  await press(page, '#btn-toanalysis');
+  await page.waitForSelector('.app.analysis');
+  assert.deepEqual(await screen(), before, 'the board as it was left, the variation too');
+  // Forward: the game again; Back: the board again, without a question
+  await page.goForward();
+  await page.waitForSelector('.app:not(.analysis)');
+  assert.equal((await moves(page)).length, 8);
+  await page.goBack();
+  await page.waitForSelector('.app.analysis');
+  assert.deepEqual(await screen(), before);
+
+  // from inside the variation, the other colour: the computer moves first
+  await page.evaluate(() => document.getElementById('nav-next').click());
+  await page.evaluate(() => document.getElementById('nav-next').click());
+  assert.match((await screen()).cur, /\+e1/);
+  await start({ side: 'r', color: 'w', level: 'easy' });
+  assert.deepEqual((await moves(page)).slice(0, 8), ['+b1', '+b3', '+b5', '+b4', 'b4-b5', '1b5-b3', '+a1', '+e1']);
+  await page.waitForFunction(() => document.querySelectorAll('#moves .mv').length === 9);
+  await press(page, '#btn-toanalysis');
+  await page.waitForSelector('.app.analysis');
+  // two players on this screen, as before
+  await press(page, '#btn-playon');
+  await press(page, '#btn-playon-two');
+  await mv('c1');
+  await mv('d1');
+  assert.equal((await moves(page)).length, 10);
+  await press(page, '#btn-toanalysis');
+  await page.waitForSelector('.app.analysis');
+
+  // a finished game (resigned): Analyze, a step, play on, Back to analysis, and Back to the finished game
+  await startLocal(page, press);
+  for (const s of ['a1', 'b2', 'c3']) await mv(s);
+  await press(page, '#btn-resign');
+  await press(page, '[data-resign="w"]');
+  await press(page, '#bn-analyze');
+  await page.waitForSelector('.app.analysis');
+  await page.evaluate(() => document.getElementById('nav-next').click());
+  const fin = await screen();
+  await start({ side: 'w', level: 'beginner' });
+  assert.deepEqual(await moves(page), ['+a1']);
+  await mv('e5');
+  await page.waitForFunction(() => document.querySelectorAll('#moves .mv').length === 3);
+  // that game over: the result card has Back to analysis too, and Analyze and Back keep it
+  await press(page, '#btn-resign');
+  await press(page, '[data-resign="w"]');
+  await page.waitForSelector('#bn-toanalysis');
+  await press(page, '#bn-analyze');
+  await page.waitForSelector('.app.analysis');
+  await page.goBack();
+  await page.waitForSelector('#bn-toanalysis');
+  await press(page, '#bn-toanalysis');
+  await page.waitForSelector('.app.analysis');
+  assert.deepEqual(await screen(), fin);
+  await page.goBack();
+  await page.waitForSelector('.app:not(.analysis)');
+  assert.deepEqual(await moves(page), ['+a1', '+b2', '+c3'], 'the finished game');
+
+  // a puzzle's position, in a variation: the source game stays hidden, the numbering goes on
+  await page.goto(`${BASE}/#puzzle/${PUZZLE}`);
+  await page.waitForSelector('.app.puzzle');
+  await press(page, '[data-pz="show"], #btn-pzshow, [data-pz="solution"]').catch(() => {});
+  await page.waitForSelector('[data-pz="analyze"]', { state: 'attached', timeout: 15000 });
+  await page.evaluate(() => document.querySelector('[data-pz="analyze"]').click());
+  await page.waitForSelector('.app.analysis');
+  await visible('#btn-anpuzzles');
+  const free = await page.evaluate(() => document.querySelector('#board .cell.empty.actionable').dataset.sq);
+  await mv(free);
+  const pz = await screen();
+  await start({ side: 'w', level: 'easy' });
+  const shown = await page.evaluate(() => document.getElementById('moves').textContent);
+  assert.match(shown.replace(/\s/g, ''), new RegExp(`^\\d+\\+${free}$`), `only the moves since the puzzle position: ${shown}`);
+  assert.equal(await count(page, '#btn-copygame, #btn-download'), 0, 'a game from a puzzle is not exported');
+  await press(page, '#btn-resign');
+  await press(page, '[data-resign="w"]');
+  assert.equal(await count(page, '#bn-review'), 0);
+  await press(page, '#bn-analyze');
+  await page.waitForSelector('.app.analysis');
+  assert.equal(await count(page, '#moves .mv:not(.aroot)'), 1, 'the source moves stay hidden on its analysis board');
+  await page.goBack();
+  await press(page, '#bn-toanalysis');
+  await page.waitForSelector('.app.analysis');
+  assert.deepEqual(await screen(), pz);
+  await press(page, '#btn-anpuzzles');
+  await page.waitForSelector('.app.puzzle:not(.analysis)');
+
+  // a Marathon game: the two-player game only, as before
+  await loadText(page, GAME.slice(0, GAME.indexOf('1. ')).replace('Mode: Classic', 'Mode: Marathon') + '1. +c3 +c4');
+  if (phone) await press(page, '#moves-toggle');
+  await press(page, '#btn-playon');
+  assert.ok(await page.$eval('#playon', (e) => e.hidden));
+  await page.waitForSelector('.app:not(.analysis)');
+  return 'import, variation, finished game, puzzle: right position and side, Ko, hidden moves, Back to analysis (button, Back, Forward)';
+};
+
 let BASE = '';
 async function main() {
   const server = await serve();

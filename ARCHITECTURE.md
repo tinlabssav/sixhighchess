@@ -276,8 +276,8 @@ Pure modules, no Cloudflare or Node imports, no timers: everything is tested und
   is set while a `ReplaySession` is shown. Copy game / Download game (a `Blob`, works offline) on result cards, replays
   and in the move panel (local games always, online games once they are over). Load game is in the New game window
   (paste or choose a `.txt` file, at most 400 000 bytes read); errors are translated and shown as text, the current game
-  is untouched. "Play on from here" (loaded games only) starts an untimed `LocalSession` with the moves up to the
-  shown position.
+  is untouched. "Play on from here" (the analysis board, ANALYSIS.md) starts an untimed `BotSession` (or a two-player
+  `LocalSession`) with the moves up to the shown position (session options `before`, hidden, and `moves`, listed).
 - Tests: `test/replay-server.test.js` (retention with fake time for every case, the record, the route, deleted and
   unknown ids, `GAME_FINISHED`, old stored records, wake-up), `test/game-record.test.js` (every way a saved game can
   end replays to the server's final state and result; Classic and Marathon round trips; take-backs; malformed and

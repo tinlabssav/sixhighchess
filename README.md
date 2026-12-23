@@ -243,7 +243,9 @@ Finished games (milestone 7):
   see the same, plus **Offer rematch** while that is still possible. Nobody can find a game without its link.
 - **Copy game** / **Download game** (on the result card, in a replay, and as icons in the move panel of local games)
   give the game as plain text (FORMAT.md). **Play Local Game → Load game from text or file** reads such a text back (paste it or choose the
-  file) and shows it as a replay, offline too; **Play on from here** continues it as an untimed game on one screen.
+  file) and shows it on the analysis board, offline too. **Play on from here** on the analysis board (any Classic game or
+  puzzle position, a variation too) starts a game without a clock from the position shown, against the computer (you
+  choose colour and level) or for two on one screen; **Back to analysis** returns to the board as you left it.
 
 #### Testing online play on your computer
 1. `npm install` (once), then `npm run dev`. Wait for "Ready on http://localhost:8787".

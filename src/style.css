@@ -667,7 +667,8 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .filebtn:hover, .filebtn:focus-within { border-color: var(--muted); }
 .filebtn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .netbar .info { color: var(--muted); }
-.mactions .playon { color: var(--ink); border: 1px solid var(--line); padding: 4px 10px; }
+.mactions .playon, .mactions .toanalysis { color: var(--ink); border: 1px solid var(--line); padding: 4px 10px; }
+.mactions .playon.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
 
 /* Milestone 9: Report and Delete this game */
 button.danger { background: var(--bad); color: #1a0705; border: 1px solid var(--bad); border-radius: var(--r); padding: 6px 14px; font-weight: 600; cursor: pointer; }
@@ -969,7 +970,17 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .mactions svg { width: 22px; height: 22px; }
   .mactions .ask { padding: 0 6px; color: var(--ink); }
   .movespanel:not(.open) #btn-copygame, .movespanel:not(.open) #btn-download { display: none; }
-  .movespanel:not(.open) .anact, .app.analysis .movespanel:not(.open) #btn-playon { display: none; }
+  .movespanel:not(.open) .anact { display: none; }
+  /* Play on from here and Back to puzzles / Back to analysis: always within reach, in a bar that keeps its height */
+  .movespanel:not(.open) .playon, .movespanel:not(.open) #btn-anpuzzles, .movespanel:not(.open) .toanalysis { height: 44px; padding: 0 6px; line-height: 1.15; text-align: center; min-width: 0; }
+  .movespanel:not(.open) .playon, .movespanel:not(.open) #btn-anpuzzles { flex: 1 1 100%; }
+  .movespanel:not(.open) .toanalysis { flex: 1 1 0; }
+  .movespanel:not(.open) .mactions:has(.toanalysis) { flex-wrap: nowrap; }
+  .movespanel:not(.open) .mactions:has(.toanalysis) button:not(.toanalysis) { flex: none; padding: 0; width: 44px; }
+  .movespanel:not(.open) .mactions:has(#btn-anpuzzles) { gap: 4px 0; height: 96px; align-content: center; }
+  /* a puzzle's position has no review: its strip gives its place to the second button (the Moves sheet is unchanged) */
+  .app.analysis:has(#btn-anpuzzles) .reviewstrip { display: none; }
+  .app.analysis:has(#btn-anpuzzles) .stepbar { min-height: 98px; } /* it takes the bar's place while a tower is in hand */
   .movespanel:not(.open) .anact#btn-anpuzzles { display: inline-flex; align-items: center; justify-content: center; } /* always within reach */
   .app.analysis .movespanel.open #moves { min-height: 160px; }
   /* the engine strip under the board: the estimate and the best line; the expand button shows the rest */
@@ -1007,6 +1018,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .mactions .anact { min-height: 44px; }
   .movespanel.asking:not(.open) .mnav { display: none; }
   .movespanel.asking .mactions { border-left: 0; justify-content: center; }
+
+  @media (max-width: 379.98px) { .movespanel:not(.open) .playon, .movespanel:not(.open) #btn-anpuzzles, .movespanel:not(.open) .toanalysis { font-size: 13px; } }
 
   /* the Moves sheet: the whole move list, all four arrows and every action of the game */
   .sheetback:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 8; background: rgba(0, 0, 0, 0.55); }

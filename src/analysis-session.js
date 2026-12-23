@@ -23,6 +23,7 @@ export class AnalysisSession {
    */
   constructor(record, { at = null, source = 'imported', hidden = 0 } = {}) {
     this.tree = new AnalysisTree(record.config, record.moves, at, { hidden });
+    this.hiddenMoves = record.moves.slice(0, hidden); // for "Play on from here" only: never listed, shown or exported
     this.record = hidden ? { ...record, moves: record.moves.slice(hidden) } : record;
     this.names = { r: (record.names && record.names.r) || null, w: (record.names && record.names.w) || null };
     this.timeControl = record.timeControl || null;

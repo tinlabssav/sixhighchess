@@ -26,15 +26,22 @@ import { Clock } from './clock.js';
 export class LocalSession {
   /**
    * @param config   engine config
-   * @param options  { clock: {baseMs, incMs} | null, now: () => ms }
+   * @param options  { clock: {baseMs, incMs} | null, now: () => ms,
+   *                   before: notations of moves that are history only ("Play on from here" from a puzzle's position):
+   *                           states[0] is the position after them, with their Ko and repetition history in its engine
+   *                           state; they are never listed, stepped to or exported,
+   *                   moves:  notations of moves already on the board when the game starts, listed as usual }
    */
   constructor(config = {}, options = {}) {
-    this.states = [newGame(config)];
-    this.index = 0;
+    this.before = (options.before || []).slice();
+    this.states = [this.before.reduce((s, m) => applyMove(s, m), newGame(config))];
+    for (const m of options.moves || []) this.states.push(applyMove(this.states[this.states.length - 1], m));
+    this.index = this.states.length - 1;
+    this.base = this.index; // moves already there at the start: none of them is this game's own
     this._subs = new Set();
     this._now = options.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
     this.clock = options.clock ? new Clock(options.clock, this._now()) : null;
-    this._snaps = this.clock ? [this.clock.snapshot(this._now())] : [];
+    this._snaps = this.clock ? this.states.map(() => this.clock.snapshot(this._now())) : [];
     this._ended = null; // state with an externally decided result (timeout, resignation) for the newest position
   }
 

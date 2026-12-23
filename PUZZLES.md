@@ -363,6 +363,8 @@ again starts afresh, so the card shows once more after the next solve. **Analyze
 board on the puzzle position only (ANALYSIS.md, "From a puzzle"): no solution and nothing of the source game. There,
 **Back to puzzles** (and the browser's Back button) returns to the same puzzle screen as it was: the result bar (the
 card is not shown again), the progress and the moves, without the opening animation. Review mode (`?review`) behaves the same.
+On that board **Play on from here** starts a game against the computer from the puzzle position or a variation; the source
+game stays hidden (ANALYSIS.md).
 
 A move is checked with the shared solver: any move that still wins within the moves left is right (with the
 uniqueness rule above that is the main line's move except at the last step), and off the main line the defender's
@@ -467,6 +469,7 @@ Show solution, as "Solution shown". The line shown is the stored solution, also 
   1.5 s of waiting).
 - **Cleared browser data** removes the token too. The server cannot recognise the browser then: the puzzle opens as new,
   the streak is 0, and a solve counts as another player's (the old entry stays on the day's list, not highlighted).
+- Own arrows and circles work on puzzles too, not in Puzzle Rush (ANALYSIS.md); a move clears them.
 - Ordinary puzzles still open at their start position even when they were solved before (only Next skips solved ones).
 
 **Streak** (browser only, `turrifex.daily.v1`): consecutive UTC days with the daily solved. Today unsolved does not

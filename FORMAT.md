@@ -74,8 +74,8 @@ nothing changes:
   `left` and `abandoned` at least two moves, `aborted` and `notStarted` fewer than two (`IMPORT_RESULT`: often a file
   that was cut off).
 
-A loaded game opens as a local, read-only replay (it works offline, in the single-file page too). "Play on from here"
-starts an untimed game on the same screen (hot-seat) from the position shown, with the moves up to there.
+A loaded game opens on the analysis board (it works offline, in the single-file page too). "Play on from here" starts an
+untimed game from the position shown, with the moves up to there: against the computer or for two players on one screen.
 
 ## Versions
 - 1 (milestone 7): this description.

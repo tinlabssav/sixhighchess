@@ -25,11 +25,34 @@ Code: ARCHITECTURE.md, "Analysis board and engine analysis".
   are disabled), and neither the solution nor anything of the game the puzzle came from is shown. The game up to the
   position is kept only as the root's engine state (`AnalysisTree` option `hidden`), because Ko and the repetition
   draw depend on it: legal moves and the engine use it (a move that only the Ko rule forbids is refused and never
-  analysed). Copy game, Download game, Back to the game and Play on from here are not offered there (a puzzle's game
-  is not shared this way, and Play on would start a game with it). Imported games, replays and finished games still
+  analysed). Copy game, Download game and Back to the game are not offered there (a puzzle's game is not shared this
+  way); Play on from here is, since December 2026 (below). Imported games, replays and finished games still
   show the whole game. **Back to puzzles** (December 2026, second batch; also the browser's Back button) returns to
   the puzzle screen it came from as it was (result bar, progress, moves): `analyzePuzzle` keeps the puzzle's session
   and `puzzleView` in `analysisView.prev` (`kind: 'puzzle'`) and `analysisBackToPuzzle` puts them back.
+
+## Play on from here (against the computer)
+Tester request (December 2026). Before it, the button was on the analysis board of finished games, replays and loaded games
+(not of puzzles), always started a two-player game on one screen, and on a phone was hidden in the Moves sheet.
+- **Where:** first in the actions of every Classic analysis board (finished local, computer and online games, replays,
+  loaded games, puzzles), on the first screen of a 1366 x 768 laptop and a 390 x 844 phone. It is always there; where the
+  position shown is the end of a game (a King, a draw, no legal moves) it is disabled. Nothing changes for running
+  games: they have no analysis board.
+- **The window** asks for the colour (the side to move is chosen) and the level (as last chosen in Play against
+  Computer). No clock. **Two players on this screen** is the old way; it is not offered from a puzzle. In Marathon the
+  button starts that two-player game at once, as before.
+- **The game** starts at the position shown, inside a variation too, with the moves from the board's root listed before it.
+  Every earlier move is in its history, so Ko and the repetition draw behave as if the game had been played there. From a
+  puzzle the source game's moves are history only (`LocalSession` option `before`): never listed, stepped to, copied or
+  downloaded, and when that game is analysed the board starts at the puzzle position again, without Review game.
+  Taking back stops at the position the game started from.
+- **Back to analysis** (control bar and result card; also the browser's Back) returns to the board as it was left:
+  position, variations, a finished review, own drawings. No question is asked, because the browser's Forward button
+  returns to the game; it is gone when another game or screen is opened, or the page is reloaded.
+- On a phone a puzzle's analysis board has two buttons in the control bar (Play on from here, Back to puzzles). The
+  Review game strip, which only said that a puzzle cannot be reviewed, is not shown there to make room.
+- Code: `playOn`, `startPlayOn`, `playOnStash`, `playOnBack`, `playOnResume` in `src/ui.js`. Tests: `test/play-on.test.js`,
+  `npm run test:e2e:testers` (`playon`).
 
 ## Variation tree
 `AnalysisTree` keeps every position reached (as an engine state, so Ko and repetition are exact). The game line (the
