@@ -582,6 +582,55 @@ checks.settle = async ({ newPage, project, tag }) => {
   return 'arrows and percentages only after settling ("Thinking…" before), no flicker on alternating best moves';
 };
 
+// 9b. The "volatile" marker: the last two depths far apart; its explanation as a tooltip and on a tap; the number stays;
+// the board and the panel do not move; in every language it fits beside the number.
+checks.volatile = async ({ newPage, project, tag }) => {
+  const open = async (language) => {
+    const p = await newPage({ init: FAKE_WORKER });
+    await p.addInitScript((l) => {
+      if (!/^https?:$/.test(location.protocol)) return;
+      const s = JSON.parse(localStorage.getItem('turrifex.settings.v1') || '{}');
+      localStorage.setItem('turrifex.settings.v1', JSON.stringify({ ...s, language: l, analysis: { engine: true, lines: 1, arrows: true } }));
+    }, language);
+    await openLoadedGame(p);
+    return p;
+  };
+  const page = await open('en');
+  const feed = (a, b, depth = 9) =>
+    page.evaluate((d) => window.__feed(d), { ...snapshot({ depth, score: (a + b) / 2 }), history: [{ depth: depth - 1, move: '+c2', score: a }, { depth, move: '+c2', score: b }] });
+  await feed(-20, 30, 7);
+  await page.waitForSelector('#enginepanel .engest');
+  assert.equal(await page.$('#an-volatile'), null, `${tag}: calm`);
+  // measured from the top of the page: a tap may scroll it
+  const places = () => page.evaluate(() => ['#enginepanel', '.cell'].map((q) => document.querySelector(q).getBoundingClientRect()).map((r) => [r.x, r.y + scrollY, r.width, r.height].map(Math.round)));
+  const before = await places();
+  await feed(-147, 219);
+  await page.waitForSelector('#an-volatile');
+  assert.match(await page.textContent('#enginepanel .engest .pr'), /^\d+ %$/, `${tag}: the number is still there`);
+  assert.match(await page.getAttribute('#an-volatile', 'title'), /depends on the search depth/);
+  const press = () => (project.touch ? page.tap('#an-volatile') : page.click('#an-volatile'));
+  await press();
+  assert.match(await page.textContent('#an-volnote'), /tempo fights/);
+  const note = await box(page, '#an-volnote');
+  assert.ok(note.x >= 0 && note.x + note.w <= project.viewport.width && note.bottom <= project.viewport.height, `${tag}: the explanation is on the screen`);
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `volatile-${tag.replace(/\W/g, '-')}.png`) });
+  assert.deepEqual(await places(), before, `${tag}: nothing moved`);
+  await press();
+  assert.equal(await page.$('#an-volnote'), null);
+  for (const lang of ['hu', 'de', 'fr', 'ru', 'es']) {
+    const other = await open(lang);
+    await other.evaluate((d) => window.__feed(d), { ...snapshot({ depth: 9, score: 36 }), history: [{ depth: 8, move: '+c2', score: -147 }, { depth: 9, move: '+c2', score: 219 }] });
+    await other.waitForSelector('#an-volatile');
+    const fit = await other.evaluate(() => {
+      const v = document.getElementById('an-volatile');
+      return { left: v.getBoundingClientRect().left, est: document.querySelector('#enginepanel .engest small').getBoundingClientRect().right, right: v.getBoundingClientRect().right, panel: document.getElementById('enginepanel').getBoundingClientRect().right, bar: document.querySelector('#enginepanel .hbar').getBoundingClientRect().width };
+    });
+    assert.ok(fit.est <= fit.left && fit.right <= fit.panel && fit.bar >= 30, `${tag}/${lang}: ${JSON.stringify(fit)}`);
+    await other.close();
+  }
+  return 'shown when the last two depths are far apart, with its explanation on a tap, nothing moves, fits in six languages';
+};
+
 // 10. "Analyze this position" after a puzzle shows only the puzzle position: the move list starts there (labelled
 // "Puzzle position"), stepping back stops there, no solution and nothing of the game appear, Copy and Download are not
 // offered, and a move that only the Ko rule (the hidden history) forbids is refused and not given to the engine as a
@@ -699,7 +748,7 @@ checks.lines = async ({ newPage, project, tag }) => {
   o = await offered();
   assert.deepEqual(o.buttons, ['on', 'off', 'off'], `${tag}: King in one ${JSON.stringify(o)}`);
   assert.equal(o.lines.length, 1, `${tag}: King in one shows ${o.lines.length} lines`);
-  assert.equal(o.note, 'No other lines in this position');
+  assert.equal(o.note, 'The other moves are much worse'); // other legal moves exist, but only one builds the King
   // stepping back and forward updates what is offered
   await press('#nav-prev');
   await page.waitForFunction(() => document.querySelectorAll('#enginepanel [data-lines]:not(:disabled)').length === 3, null, { timeout: 20000 });
@@ -717,6 +766,7 @@ checks.lines = async ({ newPage, project, tag }) => {
   o = await offered();
   assert.ok(o.lines.length <= 2 && new Set(o.lines).size === o.lines.length, `${tag}: two legal moves ${JSON.stringify(o)}`);
   assert.equal(o.buttons[2], 'off', `${tag}: 3 lines offered with two legal moves`);
+  assert.equal(o.note, o.lines.length === 2 ? 'No other lines in this position' : 'The other moves are much worse', `${tag}: two legal moves ${JSON.stringify(o)}`);
   await openLoadedGame(page, gameText(ONE_MOVE));
   await page.waitForTimeout(300);
   o = await offered();

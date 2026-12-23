@@ -333,7 +333,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
    below, White from above, as the players sit), and the best moves as arrows over the board */
 /* Fixed rows, so the panel never changes height while the engine works (tester feedback): head, status row, lines (room
    for three, each one row, cut off at the end), options. Nothing outside the panel moves when its content changes. */
-.enginepanel { --eng-head: 32px; --eng-row: 24px; --eng-line: 26px; --eng-opts: 32px; display: grid; gap: 6px; padding: 10px 12px; align-content: start;
+.enginepanel { position: relative; --eng-head: 32px; --eng-row: 24px; --eng-line: 26px; --eng-opts: 32px; display: grid; gap: 6px; padding: 10px 12px; align-content: start;
   grid-template-rows: var(--eng-head) var(--eng-row) calc(3 * var(--eng-line) + 2 * 4px) var(--eng-opts); }
 .enginepanel > * { min-width: 0; overflow: hidden; }
 .enginepanel[hidden] { display: none; }
@@ -353,6 +353,8 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .engest .hbar i { display: block; height: 100%; background: var(--red); transition: width 0.6s ease-out; }
 .engest .pr { color: #ff8a93; }
 .engest small { font: 12px var(--body); }
+.engvol { position: relative; flex: none !important; margin-left: 8px; padding: 1px 7px; border: 1px dashed var(--accent); border-radius: var(--r); background: transparent; color: var(--accent); font: 12px var(--body); white-space: nowrap; cursor: pointer; }
+.engvolnote { position: absolute; left: 12px; right: 12px; top: calc(var(--eng-head) + var(--eng-row) + 24px); z-index: 2; margin: 0; padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--accent); border-radius: var(--r); font-size: 13px; line-height: 1.4; }
 .engproof { margin: 0; padding: 2px 8px; background: #2a2410; border-left: 3px solid var(--accent); font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .englines { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: var(--eng-line); gap: 4px; align-content: start; }
 .eline { display: block; height: var(--eng-line); line-height: var(--eng-line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--line); }
@@ -968,6 +970,10 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .app.analysis #hint { order: 8; }
   .engtoggle { min-height: 44px; }
   .engrun { min-height: 44px; }
+  .enginepanel > .engrow { overflow: visible; }
+  .engvol { min-height: 0; min-width: 0; }
+  .engvol::after { content: ''; position: absolute; inset: -4px -8px -20px -20px; } /* touch target, away from the expand button above */
+  .engvolnote { top: auto; bottom: calc(100% + 4px); font-size: 14px; } /* the panel is at the bottom of the screen: open upwards */
   .engexpand { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); cursor: pointer; }
   .enginepanel:not(.open) .eline:not(.l1), .enginepanel:not(.open) .engopts, .enginepanel:not(.open) .enote { display: none; }
   .enginepanel:not(.open) .eline { border-top: 0; }

@@ -227,3 +227,40 @@ test('cache: asking for more lines replaces a deeper result with fewer lines', (
   assert.equal(c.put('k', three), three, 'before: the one-line result stayed until the new search was deeper');
   assert.equal(c.put('k', { depth: 2, lines: [L('+a1', 20)], linesAsked: 1 }).linesAsked, 3, 'fewer lines and shallower: kept');
 });
+
+// ---- "The other moves are much worse" and the "volatile" marker (tester report, December 2026: a tempo fight) ----
+import { analysisVolatile, ANALYSIS_VOLATILE_POINTS } from '../src/analysis-display.js';
+import { analysisWinChance as winChance } from '../src/analysis-engine.js';
+
+test('lines: `worse` says that other legal moves exist but are left out', () => {
+  const far = { depth: 8, lines: [L('+a1', 60), L('+b2', -400), L('+c3', -500)], linesAsked: 3 };
+  assert.equal(analysisLinesToShow(far, { wanted: 3, legal: 30 }).worse, true);
+  assert.equal(analysisLinesToShow(far, { wanted: 1, legal: 30 }).worse, true, 'also when one line is asked for');
+  const king = { depth: 1, lines: [L('c5-d5#', MATE - 1)], proof: null, linesAsked: 3 };
+  assert.equal(analysisLinesToShow(king, { wanted: 3, legal: 30, kingMoves: ['c5-d5#'] }).worse, true, 'a King at once: the others are worse');
+  assert.equal(analysisLinesToShow(king, { wanted: 3, legal: 1, kingMoves: ['c5-d5#'] }).worse, false, 'the only legal move');
+  const two = { depth: 8, lines: [L('+a1', 20), L('+b2', 10)], linesAsked: 3 };
+  assert.equal(analysisLinesToShow(two, { wanted: 3, legal: 2 }).worse, false, 'both legal moves are shown');
+  assert.equal(analysisLinesToShow({ ...two, lines: [L('+a1', 20), L('+b2', -900)] }, { wanted: 3, legal: 2 }).worse, true);
+  assert.equal(analysisLinesToShow({ depth: 8, lines: [L('+a1', 20)], linesAsked: 1 }, { wanted: 1, legal: 30 }).worse, false, 'one line searched: nothing is known about the others');
+  assert.equal(analysisLinesToShow(null, { wanted: 3, legal: 30 }).worse, false);
+});
+
+test('volatile: the last two depths differ by more than the threshold; never with a proof or a King', () => {
+  const h = (a, b, da = 8) => ({ history: [{ depth: da, move: '+a1', score: a }, { depth: 9, move: '+a1', score: b }], proof: null });
+  assert.equal(analysisVolatile(h(-147, 219)), true, "the tester's position: 21 % at depth 8, 88 % at depth 9");
+  assert.equal(analysisVolatile(h(-20, 30)), false);
+  // exactly at the threshold: not yet; the sign does not matter
+  const at = (points) => Math.log((0.5 + points / 200) / (0.5 - points / 200)) / 0.0091;
+  for (const [d, want] of [[-0.5, false], [0.5, true]]) {
+    const s = at(ANALYSIS_VOLATILE_POINTS + d);
+    assert.ok(Math.abs(100 * (winChance(s) - winChance(-s)) - ANALYSIS_VOLATILE_POINTS - d) < 0.01);
+    assert.equal(analysisVolatile(h(-s, s)), want);
+    assert.equal(analysisVolatile(h(s, -s)), want);
+  }
+  assert.equal(analysisVolatile({ ...h(-147, 219), proof: { kind: 'win' } }), false);
+  assert.equal(analysisVolatile(h(-147, MATE - 5)), false, 'a King found by the search');
+  assert.equal(analysisVolatile(h(-147, 219, 7)), false, 'not neighbouring depths');
+  assert.equal(analysisVolatile({ history: [{ depth: 1, move: '+a1', score: 300 }] }), false);
+  assert.equal(analysisVolatile(null), false);
+});
