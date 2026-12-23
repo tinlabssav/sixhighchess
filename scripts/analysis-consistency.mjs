@@ -16,12 +16,13 @@ import { legalMoves, applyMove, serializePosition, searchApply, searchMoves } fr
 import { MATE_NEAR, evaluate, defaultWeights } from '../src/bot.js';
 import { Solver, SolverError, solverKingSign } from '../src/solver.js';
 import * as E from '../src/analysis-engine.js';
-import { AnalysisSmoother, ANALYSIS_STABLE, analysisScreen } from '../src/analysis-display.js';
+import * as D from '../src/analysis-display.js';
 import { analysisPositionKey } from '../src/analysis-tree.js';
 import { readStore, storeFiles, verifyStoredGame } from './game-store.mjs';
 import { ReferenceSolver, ReferenceStuck, ReferenceBudget } from './puzzle-reference.mjs';
 import { isMain } from './is-main.mjs';
 
+const { AnalysisSmoother, ANALYSIS_STABLE, analysisScreen } = D;
 const { AnalysisSearch, AnalysisJob, AnalysisCache, analysisWinChance, ANALYSIS_LIMITS } = E;
 export const JUMP_POINTS = 15; // a jump: more than this many percentage points
 /** Searched positions per millisecond of the simulated clock (measured in Node 22 on the development machine). */
@@ -87,7 +88,7 @@ const facts = (state) => {
 const newMemory = () => (E.AnalysisMemory ? new E.AnalysisMemory() : { table: new Map() });
 
 /** One visit of a position on a desktop: the job, cache, smoother and screen of the page, for `ms` of searching. */
-export function visit(state, memory, { ms, lines = 3, onScreen = () => {} }) {
+export function visit(state, memory, { ms, lines = 3, before = null, onScreen = () => {} }) {
   const lim = ANALYSIS_LIMITS.desktop;
   const job = new AnalysisJob(state, { ...lim, lines, table: memory.table, memory });
   const now = () => job.search.nodes / SEARCH_RATE + (job.proof.nodes + (job.lineProof ? job.lineProof.nodes : 0)) / PROOF_RATE;
@@ -98,18 +99,29 @@ export function visit(state, memory, { ms, lines = 3, onScreen = () => {} }) {
   let first = null;
   let data = null;
   let reported = 0;
+  let shown = null;
+  if (before && D.analysisCarry && !state.result) {
+    // the page starts with what the line just played already said about this position
+    const carried = D.analysisCarry(before.shown, before.move);
+    if (carried) {
+      shown = smoother.update(cache.put('p', carried));
+      screen = analysisScreen(shown, { ...f, wanted: lines });
+      first = { red: screen.red, depth: shown.depth, ms: 0 };
+      onScreen(screen, shown);
+    }
+  }
   while (!job.stopped && job.elapsed < ms) {
     // the worker reports at every change, and every 0.4 s for the speed shown (src/bot-worker.js)
     if (!job.run(now, 50) && job.elapsed - reported < 400) continue;
     reported = job.elapsed;
     data = cache.put('p', { ...job.snapshot(), linesAsked: lines });
-    const shown = smoother.update(data);
+    shown = smoother.update(data);
     screen = analysisScreen(shown, { ...f, wanted: lines });
     if (screen.red !== null && !first) first = { red: screen.red, depth: shown.depth, ms: Math.round(job.elapsed) };
     onScreen(screen, shown);
   }
   // the simulated visit ends: what is on the screen now (after a longer visit than the smoother's longest wait)
-  return { screen, first, data, depth: data ? data.depth : 0, stopped: job.stopped, ms: Math.round(job.elapsed) };
+  return { screen, first, data, shown, depth: data ? data.depth : 0, stopped: job.stopped, ms: Math.round(job.elapsed) };
 }
 
 /** Contradictions inside one screen: bar, label and lines (list of codes, empty when they agree). */
@@ -277,7 +289,7 @@ export function checkPosition({ id, group, state }, o) {
   if (a.screen.lines.length && a.screen.red !== null) {
     const next = applyMove(state, a.screen.lines[0].pv[0]);
     if (!next.result && legalMoves(next).length) {
-      const b = visit(next, memory, { ms: o.uiMs, onScreen: look(next.turn, 'b') });
+      const b = visit(next, memory, { ms: o.uiMs, before: { shown: a.shown, move: a.screen.lines[0].pv[0] }, onScreen: look(next.turn, 'b') });
       const mover = (red) => (red === null ? null : (state.turn === 'r' ? red : 1 - red) * 100);
       r.play = {
         move: a.screen.lines[0].pv[0], p0: mover(a.screen.red), first: b.first && mover(b.first.red), firstDepth: b.first && b.first.depth, firstMs: b.first && b.first.ms,

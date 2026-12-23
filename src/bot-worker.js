@@ -19,13 +19,13 @@ import { AnalysisReviewJob } from './analysis-review.js';
  * The analysis board (ANALYSIS.md) runs its engine here too, in time slices, so a stop or a new position is read
  * between two slices (about 50 ms):
  * Messages in:  {type: 'analyse', id, posKey, state, lines, timeMs, ttMax, proofNodes, proofTableMax}  (replaces any analysis)
- *               {type: 'analysisStop', free}  (free: also drop the table and the proofs, when the analysis board is left)
+ *               {type: 'analysisStop', free}  (free: also drop the proofs, when the analysis board is left)
  *               {type: 'analysisPause'} | {type: 'analysisResume'}  (the page's tab was hidden / shown again)
  * Message out:  {type: 'analysis', id, data}  (AnalysisJob.snapshot(): at each new depth, a proof, the end, and
  *               about every 0.4 s for the speed), never after a stop.
  *
  * The game review (ANALYSIS.md, "Game review") runs here too, one position after the other, in the same slices; it
- * replaces any analysis (the page does not start one while the review runs) and shares the analysis table:
+ * replaces any analysis (the page does not start one while the review runs) and has a table of its own:
  * Messages in:  {type: 'review', id, states, proofNodes, ttMax, positionMs}  |  {type: 'reviewStop'}
  *               (analysisPause / analysisResume pause it as well)
  * Messages out: {type: 'reviewPosition', id, i, total, pos}  (src/analysis-review.js analysisReviewPosition, in order)
@@ -35,7 +35,7 @@ let table = createTable();
 
 const ANALYSIS_SLICE_MS = 50;
 const ANALYSIS_REPORT_MS = 400;
-let analysisMemory = null; // the search's table and the proofs, kept while the analysis board is open
+let analysisMemory = null; // the proofs found, kept while the analysis board is open
 let analysisJob = null; // {id, job, paused, timer, lastReport}
 let reviewJob = null; // {id, job, paused, timer, post}
 
@@ -96,9 +96,8 @@ function analysisStop(free) {
 function reviewStart(msg, post) {
   analysisStop(false);
   reviewStop();
-  if (!analysisMemory) analysisMemory = new AnalysisMemory();
-  analysisMemory.table = new Map(); // a fresh table: the same game always gives the same marks (it is kept afterwards)
-  const job = new AnalysisReviewJob(msg.states, { proofNodes: msg.proofNodes, ttMax: msg.ttMax, positionMs: msg.positionMs, table: analysisMemory.table });
+  // a table of its own, empty: the same game always gives the same marks
+  const job = new AnalysisReviewJob(msg.states, { proofNodes: msg.proofNodes, ttMax: msg.ttMax, positionMs: msg.positionMs, table: new Map() });
   reviewJob = { id: msg.id, job, paused: false, timer: 0, post };
   reviewSchedule();
 }

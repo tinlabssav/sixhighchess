@@ -8,7 +8,7 @@ import { ReplaySession } from './replay-session.js';
 import { AnalysisSession } from './analysis-session.js';
 import { analysisAllowed, analysisPositionKey } from './analysis-tree.js';
 import { AnalysisCache, ANALYSIS_LIMITS, analysisAccept } from './analysis-engine.js';
-import { AnalysisSmoother, ANALYSIS_STABLE, analysisScreen } from './analysis-display.js';
+import { AnalysisSmoother, ANALYSIS_STABLE, analysisScreen, analysisCarry } from './analysis-display.js';
 import { ANALYSIS_REVIEW } from './analysis-review-constants.js';
 import { analysisClassifyReview, analysisReviewCounts, analysisReviewStep, analysisReviewProven } from './analysis-review.js';
 import { exportGameText, parseGameText, gameRecordFrom, gameRecordOfSession, gameRecordDate, gameTextFileName, GAME_TEXT_MAX_LENGTH } from './game-record.js';
@@ -1160,9 +1160,19 @@ function analysisShown() {
 // shows its analysis again at once.
 const analysisSmoothers = new Map();
 
+/** The first result after playing a move of a line that was on the screen (analysisCarry), or null. */
+function analysisCarriedOver() {
+  const { nodes, current } = session.tree;
+  const parent = nodes[nodes[current].parent];
+  const before = parent && analysisSmoothers.get(`${analysisPositionKey(parent.state)}#${analysisPrefs().lines}`);
+  const posKey = analysisPositionKey(session.state);
+  const carried = before ? analysisCarry(before.shown, session.state.last.notation, { posKey }) : null;
+  return carried && analysisCache.put(posKey, carried);
+}
+
 /** The analysis to show for the position on screen: {live (the newest snapshot), shown (settled, or null)}. */
 function analysisDisplayed() {
-  const live = analysisShown();
+  const live = analysisShown() || analysisCarriedOver();
   const key = `${analysisPositionKey(session.state)}#${analysisPrefs().lines}`;
   let sm = analysisSmoothers.get(key);
   if (!sm) {

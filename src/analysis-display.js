@@ -45,6 +45,30 @@ function analysisTwoDepthsAgree(data, move = null) {
   return a.depth === b.depth + 1 && a.move === b.move && (move === null || a.move === move);
 }
 
+/**
+ * The result to start with after playing the first move of a line on the screen: what the search already knows about
+ * the new position, seen from the other side. The line's search looked `depth - 1` plies beyond the move, so its score
+ * is a better first number than the first shallow depths of a new search, which made the evaluation jump at once
+ * (tester feedback, December 2026). AnalysisCache.put keeps it until the new search is as deep, or has taken as long as
+ * the old one had. Null when the line has no evaluation to carry (proofs are carried by AnalysisMemory).
+ * @param data  the result on the screen before the move
+ * @param move  the move played (notation)
+ */
+export function analysisCarry(data, move, { posKey = null } = {}) {
+  if (!data || data.proof || data.depth < 3 || analysisRefuted(data).has(move)) return null;
+  const line = data.lines.find((l) => l.notation === move);
+  if (!line || line.lost || line.won || line.pv.length < 2) return null;
+  // a King found by the search is one ply nearer after the move
+  const score = -(Math.abs(line.score) > MATE_NEAR ? line.score + Math.sign(line.score) : line.score);
+  return {
+    posKey, depth: data.depth - 1, nodes: 0, nps: 0, elapsedMs: 0, history: [], refuted: [], proof: null, stopped: null, noMoves: false, linesAsked: 1,
+    lines: [{ code: null, notation: line.pv[1], score, pv: line.pv.slice(1) }],
+    estimateScore: Math.abs(score) > MATE_NEAR ? score : -analysisEstimateOf(data, line.score),
+    carried: true,
+    carryMs: Math.max(data.elapsedMs, ANALYSIS_STABLE.touch.maxWaitMs),
+  };
+}
+
 export class AnalysisSmoother {
   /** @param o {minDepth, minMs, maxWaitMs} (ANALYSIS_STABLE.desktop or .touch), clearlyBetter */
   constructor(o = ANALYSIS_STABLE.desktop) {
@@ -64,7 +88,7 @@ export class AnalysisSmoother {
   update(data) {
     this.last = data;
     if (!data) return this.shown;
-    const final = Boolean(data.proof) || Boolean(data.stopped) || Boolean(data.noMoves);
+    const final = Boolean(data.carried) || Boolean(data.proof) || Boolean(data.stopped) || Boolean(data.noMoves);
     if (final) {
       this.shown = data;
       return this.shown;

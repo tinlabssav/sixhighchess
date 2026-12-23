@@ -19,7 +19,7 @@ import { analysisPositionKey } from './analysis-tree.js';
  *  - AnalysisJob: both together, with the safety time limit. A line the proof refutes goes back to the search, which
  *    takes the move out of the running and looks for a better one (AnalysisSearch.refute). Its snapshot() is the one
  *    result object the page draws everything from (src/analysis-display.js, analysisScreen).
- *  - AnalysisMemory: what is kept from position to position while the board is open: the search's table and every proof.
+ *  - AnalysisMemory: what is kept from position to position while the board is open: every proof found.
  *
  * Every top-level name starts with `analysis` / `Analysis` / `ANALYSIS_` (the page shares one script scope).
  */
@@ -139,8 +139,10 @@ export class AnalysisSearch {
   /**
    * The proof search has shown that the root move `code` allows the opponent a forced King within n moves (`line`: the
    * proved line after it, [{code, notation}]). From now on the move counts as lost and is not searched. If it is one of
-   * the lines, the lines are sorted again at once and the last iteration is repeated without it, because the other
-   * moves were only compared with it (the table makes that quick).
+   * the lines, the lines are sorted again at once: the lines left have exact scores and stay the best of the others.
+   * Only when none is left (one line asked for, or all of them refuted) is the last iteration repeated without them,
+   * with an empty table: it may already hold results of the next depth, which the repeated one would take for its own
+   * (AnalysisJob has the same problem from position to position).
    */
   refute(code, n, line = []) {
     if (this.refuted.has(code)) return;
@@ -153,9 +155,15 @@ export class AnalysisSearch {
     this.lines = this.lines.map((l) => (l.code === code ? this.lostLine(code) : l)).sort((a, b) => b.score - a.score);
     this.prev.set(code, AnalysisSearch.lostScore(n));
     if (this.refuted.size >= this.rootMoves.length) return;
+    this.done = false;
+    if (this.lines.some((l) => !l.lost)) {
+      const h = this.history[this.history.length - 1];
+      if (h) this.history[this.history.length - 1] = { ...h, move: this.lines[0].notation, score: this.lines[0].score };
+      return;
+    }
     this.iter = null;
     this.repeat = true;
-    this.done = false;
+    this.table.clear();
   }
 
   lostLine(code) {
@@ -465,15 +473,14 @@ export class AnalysisProof {
 }
 
 /**
- * What is kept from one position to the next while the analysis board is open (in the worker): the search's table, and
- * every proof found, by position. A proof holds for the positions along its line as well, and a forced King found for
+ * What is kept from one position to the next while the analysis board is open (in the worker): every proof found, by
+ * position (the search's table is not kept: see AnalysisJob). A proof holds for the positions along its line as well, and a forced King found for
  * the side to move refutes the move that led there: so playing the move of a proved line, or stepping back from a
  * refuted one, shows the proof at once instead of an estimate.
  */
 export class AnalysisMemory {
   constructor(max = 2000) {
     this.max = max;
-    this.table = new Map();
     this.proofs = new Map(); // analysisPositionKey -> {kind, n, side, line: [{code, notation}]}
   }
 
@@ -514,7 +521,11 @@ export class AnalysisJob {
     this.linesAsked = lim.lines;
     this.classic = state.config.mode === 'basic';
     this.memory = o.memory || new AnalysisMemory();
-    this.search = new AnalysisSearch(state, { lines: lim.lines, ttMax: lim.ttMax, table: this.memory.table });
+    // An empty table for every position. The table of the position before already holds results one ply deeper than the
+    // iterations here ask for, and the search takes them as they are: two neighbouring depths then came from the same
+    // depth, their mean no longer cancelled the odd/even swing (estimateScore), and the evaluation jumped after a move
+    // (ANALYSIS.md, "Jumps after playing the best move").
+    this.search = new AnalysisSearch(state, { lines: lim.lines, ttMax: lim.ttMax });
     this.proof = new AnalysisProof(state, { maxNodes: lim.proofNodes, tableMax: lim.proofTableMax });
     const known = this.classic ? this.memory.get(state) : null;
     if (known) this.proof.adopt(known);
@@ -646,6 +657,17 @@ export class AnalysisCache {
   /** Keeps `data` (an AnalysisJob snapshot, with `lines` asked for) for `key` if it is better; returns what is kept. */
   put(key, data) {
     const old = this.map.get(key);
+    if (old && old.carried && !data.carried) {
+      // the evaluation carried over from the position before (analysisCarry) stays until the search here has looked as
+      // far, or as long; the speed shown is the search's own
+      if (!data.proof && !data.stopped && !data.noMoves && data.depth < old.depth && data.elapsedMs < old.carryMs) {
+        this.map.set(key, { ...old, nps: data.nps, nodes: data.nodes });
+        return this.map.get(key);
+      }
+      this.map.delete(key);
+      this.map.set(key, data);
+      return data;
+    }
     // more lines asked for than the kept result has: the new result, even if shallower (otherwise a deeper one-line
     // result would hide the extra lines until the new search got deeper still, which it often never did)
     const more = Boolean(old) && (data.linesAsked || 1) > (old.linesAsked || 1);
