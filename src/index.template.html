@@ -48,12 +48,19 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
       <div id="netbar" class="netbar" role="status" aria-live="polite" hidden></div>
       <!-- Puzzle Rush (PUZZLES.md): time left, score and strikes; fixed widths, so nothing moves when the clock ticks -->
       <div id="rushbar" class="rushbar" role="group" data-i18n-aria="rush.aria" hidden></div>
-      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <div class="statusrow">
+        <div id="status" class="status" role="status" aria-live="polite"></div>
+        <!-- own arrows and circles (ANALYSIS.md): the pencil (for touch) and Clear drawings, in one place on every board -->
+        <div id="drawtools" class="drawtools" hidden>
+          <button type="button" id="btn-anpen" class="drawbtn" aria-pressed="false" data-i18n-title="an.draw"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
+          <button type="button" id="btn-anclear" class="drawbtn" data-i18n-title="an.clearDraw" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19l-5-5 9.5-9.5 6 6L11 19z"/><path d="M9 9l6 6M9 19h11"/></svg></button>
+        </div>
+      </div>
       <div class="boardwrap">
         <div id="board"></div>
         <!-- analysis board (ANALYSIS.md): the engine's arrows over the board, and the estimate bar beside it -->
         <div id="anarrows" class="anarrows" aria-hidden="true"></div>
-        <!-- the person's own arrows and circles (green), over the engine's -->
+        <!-- the person's own arrows and circles, over the engine's -->
         <div id="andraw" class="anarrows andraw" aria-hidden="true"></div>
         <!-- the game review's badge on the destination square of a marked move -->
         <div id="anreview" class="anarrows anreview" aria-hidden="true"></div>
@@ -218,6 +225,29 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
     <textarea id="loadText" class="loadtext" rows="9" spellcheck="false" autocomplete="off" dir="ltr" data-i18n-title="load.label"></textarea>
     <p id="load-error" class="ngerror" role="alert"></p>
     <div class="row"><label class="filebtn"><input type="file" id="loadFile" accept=".txt,text/plain"><span data-i18n="btn.chooseFile">Choose a file…</span></label><button type="button" class="primary" id="btn-load" data-i18n="btn.loadGame">Load game</button></div>
+  </div>
+</div>
+
+<!-- "Play on from here" on the analysis board (Classic) -->
+<div id="playon" class="overlay" hidden>
+  <div class="card ngcard" role="dialog" aria-labelledby="playon-title" aria-describedby="playon-text">
+    <div class="cardhead"><h2 id="playon-title" data-i18n="btn.playOn">Play on from here</h2><button type="button" id="playon-close" class="xbtn" data-i18n-title="btn.close">&#x2715;</button></div>
+    <p id="playon-text" class="muted small"><span data-i18n="playon.text"></span> <b id="playon-turn"></b></p>
+    <div class="ngbody">
+      <div class="ngrow"><span class="nglabel" id="lbl-pocolor" data-i18n="ng.color">Your colour</span>
+        <div class="ngctl"><div class="seg" role="radiogroup" aria-labelledby="lbl-pocolor">
+          <label><input type="radio" name="playonColor" value="r" checked><span data-i18n="color.r">Red</span></label>
+          <label><input type="radio" name="playonColor" value="w"><span data-i18n="color.w">White</span></label>
+        </div></div></div>
+      <div class="ngrow"><span class="nglabel" id="lbl-polevel" data-i18n="ng.level">Level</span>
+        <div class="ngctl"><div class="seg" role="radiogroup" aria-labelledby="lbl-polevel">
+          <label><input type="radio" name="playonLevel" value="beginner"><span data-i18n="bot.level.beginner">Beginner</span></label>
+          <label><input type="radio" name="playonLevel" value="easy" checked><span data-i18n="bot.level.easy">Easy</span></label>
+          <label><input type="radio" name="playonLevel" value="medium"><span data-i18n="bot.level.medium">Medium</span></label>
+          <label><input type="radio" name="playonLevel" value="hard"><span data-i18n="bot.level.hard">Hard</span></label>
+        </div></div></div>
+    </div>
+    <div class="row"><button type="button" class="linkbtn quiet" id="btn-playon-two" data-i18n="playon.two">Two players on this screen</button><button type="button" class="primary" id="btn-playon-start" data-i18n="btn.start" data-autofocus>Start game</button></div>
   </div>
 </div>
 

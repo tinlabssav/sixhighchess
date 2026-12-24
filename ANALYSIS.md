@@ -25,11 +25,34 @@ Code: ARCHITECTURE.md, "Analysis board and engine analysis".
   are disabled), and neither the solution nor anything of the game the puzzle came from is shown. The game up to the
   position is kept only as the root's engine state (`AnalysisTree` option `hidden`), because Ko and the repetition
   draw depend on it: legal moves and the engine use it (a move that only the Ko rule forbids is refused and never
-  analysed). Copy game, Download game, Back to the game and Play on from here are not offered there (a puzzle's game
-  is not shared this way, and Play on would start a game with it). Imported games, replays and finished games still
+  analysed). Copy game, Download game and Back to the game are not offered there (a puzzle's game is not shared this
+  way); Play on from here is, since December 2026 (below). Imported games, replays and finished games still
   show the whole game. **Back to puzzles** (December 2026, second batch; also the browser's Back button) returns to
   the puzzle screen it came from as it was (result bar, progress, moves): `analyzePuzzle` keeps the puzzle's session
   and `puzzleView` in `analysisView.prev` (`kind: 'puzzle'`) and `analysisBackToPuzzle` puts them back.
+
+## Play on from here (against the computer)
+Tester request (December 2026). Before it, the button was on the analysis board of finished games, replays and loaded games
+(not of puzzles), always started a two-player game on one screen, and on a phone was hidden in the Moves sheet.
+- **Where:** first in the actions of every Classic analysis board (finished local, computer and online games, replays,
+  loaded games, puzzles), on the first screen of a 1366 x 768 laptop and a 390 x 844 phone. It is always there; where the
+  position shown is the end of a game (a King, a draw, no legal moves) it is disabled. Nothing changes for running
+  games: they have no analysis board.
+- **The window** asks for the colour (the side to move is chosen) and the level (as last chosen in Play against
+  Computer). No clock. **Two players on this screen** is the old way; it is not offered from a puzzle. In Marathon the
+  button starts that two-player game at once, as before.
+- **The game** starts at the position shown, inside a variation too, with the moves from the board's root listed before it.
+  Every earlier move is in its history, so Ko and the repetition draw behave as if the game had been played there. From a
+  puzzle the source game's moves are history only (`LocalSession` option `before`): never listed, stepped to, copied or
+  downloaded, and when that game is analysed the board starts at the puzzle position again, without Review game.
+  Taking back stops at the position the game started from.
+- **Back to analysis** (control bar and result card; also the browser's Back) returns to the board as it was left:
+  position, variations, a finished review, own drawings. No question is asked, because the browser's Forward button
+  returns to the game; it is gone when another game or screen is opened, or the page is reloaded.
+- On a phone a puzzle's analysis board has two buttons in the control bar (Play on from here, Back to puzzles). The
+  Review game strip, which only said that a puzzle cannot be reviewed, is not shown there to make room.
+- Code: `playOn`, `startPlayOn`, `playOnStash`, `playOnBack`, `playOnResume` in `src/ui.js`. Tests: `test/play-on.test.js`,
+  `npm run test:e2e:testers` (`playon`).
 
 ## Variation tree
 `AnalysisTree` keeps every position reached (as an engine state, so Ko and repetition are exact). The game line (the
@@ -41,17 +64,27 @@ a game against the computer the moves are labelled "You" and "Computer". A posit
 position with no legal move") shows "No legal moves in this position"; stepping back works.
 
 ## Your own arrows and circles
-Tester feedback (December 2026). Drawings are green, the engine's arrows gold; both are shown together.
+Tester feedback (December 2026). First on the analysis board only; since the fourth batch on every board: local, online
+and computer games, puzzles with the daily, analysis and replays. Not on the front page and not in Puzzle Rush. Drawings
+are violet, the engine's arrows gold; both are shown together.
 - Mouse: drag with the right button from one square to another for an arrow; right click a square for a circle.
-  Drawing the same arrow or circle again removes it. The right button never makes a move (the context menu is off on
-  the board of the analysis board only).
-- Touch: the pencil in the toolbar (the control bar under the board on phones, under the move list on a desktop) turns
-  drawing on: drag between squares for an arrow, tap a square for a circle; moves are off while it is on, and the hint
-  line says so. Tap the pencil again to play moves. It works with a mouse too (left button).
-- **Clear drawings** (next to the pencil) removes the drawings of the position shown.
-- Drawings belong to a position (the same key as the engine's cache) and stay while the board is open: stepping away
-  and back shows them again. They are never exported and go when the board is left.
-- Touch targets: the pencil and Clear drawings are 44 x 44 px on phones. `scripts/e2e-layout.cjs` check `draw`.
+  Drawing the same arrow or circle again removes it. With **Shift** (or Alt) held the drawing is cyan. Firefox opens its
+  own menu on Shift + right click whatever a page says; use Alt there. The right button never makes a move. The browser's
+  menu is switched off on the board only.
+- Touch: the pencil at the right end of the status line above the board, in the same place on every board, turns drawing
+  on: drag between squares for an arrow, tap a square for a circle; moves are off while it is on, and the hint line says
+  so. Tap the pencil again to play moves. It works with a mouse too (left button).
+- **Clear drawings** (next to the pencil), and a left click or a tap anywhere on the board with the pencil off, remove the
+  drawings of the position shown. The click still does what it does (it selects a tower, or plays to a marked one), with
+  one exception: on an empty square it only clears and places no disk, so nobody plays a move by clearing. The next click
+  places the disk.
+- In a game or a puzzle a move by anyone, or a take-back, drops all drawings. On the analysis board drawings belong to a
+  position (the same key as the engine's cache) and stay while the board is open: stepping away and back shows them again.
+- They are kept in one variable of the page (`drawings` in `src/ui.js`): never stored, exported or sent to the server or
+  the opponent. `test/analysis-guard.test.js` checks the code, `npm run test:e2e:testers` the network messages.
+- Colours: `--mk-draw` (violet) and `--mk-draw-2` (cyan), each over a dark halo; at least 3:1 on both square colours and
+  both disk colours, and a hue no other marker has (`test/marker-contrast.test.js`).
+- Touch targets: the pencil and Clear drawings are 44 x 44 px on touch screens; they use the gaps around the status line.
 
 ## Engine
 - Search: the computer player's own search and evaluation (`Searcher` and `evaluate` in `src/bot.js`), iterative

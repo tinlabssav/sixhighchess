@@ -69,6 +69,7 @@ const MARKERS = {
   'engine arrow, second line': ['--mk-arrow', '--mk-arrow-2'],
   'engine arrow, third line': ['--mk-arrow', '--mk-arrow-3'],
   'your own arrows and circles': ['--mk-draw', '--mk-draw-opacity'],
+  'your own, second colour (Shift)': ['--mk-draw-2', '--mk-draw-opacity'],
 };
 
 test('every board marker reaches 3:1 against both square colours and both disk colours', () => {
@@ -97,6 +98,25 @@ test('every marker draws its dark halo (the CSS uses the variables, the page dra
   for (const [coreVar] of Object.values(MARKERS)) assert.ok(css.split(`var(${coreVar})`).length > 1, `${coreVar} is not used`);
   assert.ok(/\.mkh\s*\{[^}]*stroke:\s*var\(--mk-halo\)/.test(css), 'halo shapes do not use --mk-halo');
   assert.ok(/class="ahalo"/.test(ui) && /class="uhalo/.test(ui), 'arrows without a halo');
+});
+
+/** The hue of a colour in degrees. */
+const hue = ([r, g, b]) => {
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+};
+
+test('your own drawings have a hue no other marker has', () => {
+  for (const mine of ['--mk-draw', '--mk-draw-2']) {
+    for (const [name, [other]] of Object.entries(MARKERS)) {
+      if (other === mine) continue;
+      const d = Math.abs(hue(hex(cssVar(mine))) - hue(hex(cssVar(other))));
+      // the puzzle hint's pale blue ring is the nearest to the second colour; its frame is square and dashed
+      assert.ok(Math.min(d, 360 - d) >= (other === '--mk-hint' ? 15 : 30), `${mine} is too close to ${name}`);
+    }
+  }
 });
 
 // Game review (ANALYSIS.md, "Game review"): the marks' colours (always with their symbol) on every background they are

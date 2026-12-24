@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DAILY_KEEP_DAYS, DAILY_STORAGE_KEY, DailyStopwatch, dailyAddDays, dailyAddTime, dailyDay, dailyKeepBest, dailyProgress, dailyRecord, dailyShown,
+  DAILY_KEEP_DAYS, DAILY_STORAGE_KEY, DailyStopwatch, dailyAddDays, dailyAddTime, dailyAdopt, dailyDay, dailyKeepBest, dailyProgress, dailyRecord, dailyShown,
   dailySolved, dailySpoil, dailyStatus, dailyStreak, dailyTimeText,
 } from '../src/daily.js';
 
@@ -127,4 +127,21 @@ test('a streak longer than the days kept: at most DAILY_KEEP_DAYS days stored, t
   dailyRecord(gap, dailyAddDays('2027-01-01', 1)); // opened, not solved
   solveOn(gap, days.slice(2));
   assert.equal(dailyStreak(gap, last).current, DAILY_KEEP_DAYS + 18);
+});
+
+test("the server's record of this browser fills in a lost one, and never changes a finished day", () => {
+  const d = '2027-01-04';
+  const pr = dailyProgress(null);
+  assert.equal(dailyAdopt(pr, d, null), false); // the server knows no solve
+  assert.deepEqual(pr.days, {});
+  assert.equal(dailyAdopt(pr, d, { firstTry: true, ms: 30000, rank: 2 }), true);
+  assert.equal(dailyStatus(pr, d), 'first');
+  assert.equal(pr.days[d].ms, 30000);
+  assert.equal(pr.days[d].sent, true); // never sent again
+  assert.equal(dailyAdopt(pr, d, { firstTry: false, ms: 1, rank: null }), false);
+  assert.equal(pr.days[d].ms, 30000);
+  const shown = dailyProgress(null);
+  dailyShown(shown, d);
+  assert.equal(dailyAdopt(shown, d, { firstTry: true, ms: 30000 }), false);
+  assert.equal(dailyStatus(shown, d), 'shown');
 });

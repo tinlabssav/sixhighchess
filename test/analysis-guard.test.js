@@ -52,7 +52,7 @@ test('the engine runs only on the analysis board, and a running online game cann
   assert.equal(posts.length, 1);
   assert.ok(body('analysisEngineSync').includes("type: 'analyse'"), 'posted only by analysisEngineSync');
   assert.match(body('analysisEngineSync'), /const want = !block &&/);
-  assert.match(ui, /const canExport = \(\) => Boolean\(session && session\.state && \(!online \|\| session\.finalState\.result\) && !analysisFromPuzzle\(\)\);/);
+  assert.match(ui, /const canExport = \(\) => Boolean\(session && session\.state && \(!online \|\| session\.finalState\.result\) && !analysisFromPuzzle\(\) && !gameFromPuzzle\(\)\);/);
   // the analysis board opened from a puzzle never exports (the puzzle's game is not shared this way)
   assert.match(ui, /const analysisFromPuzzle = \(\) => Boolean\(analysisView && analysisView\.source === 'puzzle'\);/);
   assert.match(body('renderEngine'), /if \(!analysisView\) \{\n    panel\.hidden = true;/);
@@ -76,4 +76,15 @@ test('the game review runs only on the analysis board, for Classic, never from a
   assert.match(body('renderReviewStrip'), /const r = block \? null : analysisReview;/);
   // the marks are never exported: the export takes the record as loaded on the analysis board
   assert.ok(!/analysisReview/.test(body('currentRecord')), 'the export does not read the review');
+});
+
+test('the drawings (own arrows and circles) stay in the page: no code that sends, stores or exports knows them', () => {
+  const src = new URL('../src/', import.meta.url);
+  // only the page and its CSS and texts know them at all: not the session, online, protocol or record code
+  for (const f of fs.readdirSync(src).filter((x) => x.endsWith('.js') && x !== 'ui.js' && x !== 'i18n.js')) {
+    assert.ok(!/drawings|drawMode|toggleDrawing/.test(fs.readFileSync(new URL(f, src), 'utf8')), `${f} knows the drawings`);
+  }
+  const block = ui.slice(ui.indexOf('const drawings = new Map()'), ui.indexOf('/** A click in the engine panel. */'));
+  assert.ok(block.length > 2000);
+  assert.ok(!/fetch\(|\.send\(|postMessage|setItem|Post\(|submit\(/.test(block), 'the drawing code sends or stores nothing');
 });

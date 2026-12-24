@@ -14,7 +14,7 @@ import { BOT_LEVEL_IDS } from './bot.js';
 export class BotSession extends LocalSession {
   /**
    * @param config   engine config
-   * @param options  { clock, now, human: 'r' | 'w', level: one of BOT_LEVEL_IDS }
+   * @param options  { clock, now, before, moves (LocalSession), human: 'r' | 'w', level: one of BOT_LEVEL_IDS }
    */
   constructor(config = {}, options = {}) {
     super(config, options);
@@ -57,9 +57,9 @@ export class BotSession extends LocalSession {
     return super.submit(move);
   }
 
-  /** Index of the state just before the human's last move, or -1 if the human has not moved. */
+  /** Index of the state just before the human's last move in this game, or -1 if the human has not moved. */
   _takeBackTarget() {
-    for (let i = this.states.length - 1; i >= 1; i--) {
+    for (let i = this.states.length - 1; i > this.base; i--) {
       if (this.states[i].last.player === this.human) return i - 1;
     }
     return -1;

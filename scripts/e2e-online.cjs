@@ -1061,6 +1061,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'e2e-local-admin-token-not-a-secr
   await F.click('#nav-first');
   await F.click('#nav-next');
   await F.click('#mactions #btn-playon');
+  await F.click('#btn-playon-two');
   assert.equal(await moves(F), '+c3');
   assert.equal(await F.$$eval('.clock', (els) => els.length), 0);
   assert.equal(await F.isHidden('#netbar'), true);

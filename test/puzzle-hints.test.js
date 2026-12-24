@@ -68,3 +68,24 @@ test('the progress keeps the most hint steps used per puzzle, and cleans what it
   assert.deepEqual(back.hints, { a000000001: 2, a000000002: 0, a000000003: 3 });
   assert.deepEqual(PUZZLE_HINT_STEPS, { none: 0, goal: 1, tower: 2, solution: 3 });
 });
+
+test('a finished puzzle opens at the end of its solution (the solved daily puzzle), win and defend', () => {
+  const defend = file.puzzles.find((p) => p.type === 'defend');
+  const long = file.puzzles.filter((p) => p.type === 'win').sort((a, b) => b.n - a.n)[0];
+  for (const p of [winP, long, defend]) {
+    const s = new PuzzleSession(p);
+    assert.equal(s.showFinished({ solved: true, firstTry: true }), true);
+    assert.equal(s.phase, 'solved');
+    assert.equal(s.firstTry, true);
+    assert.equal(s.viewing, false);
+    assert.deepEqual(s.moves.map((m) => m.notation), p.line.slice(0, s.moves.length));
+    assert.equal(s.canMove(p.side), false);
+    s.goto(0); // stepping back works
+    assert.equal(s.index, 0);
+    const shown = new PuzzleSession(p);
+    shown.showFinished({ solved: false, firstTry: true });
+    assert.equal(shown.phase, 'shown');
+    assert.equal(shown.firstTry, false);
+    assert.equal(shown.revealMore, false);
+  }
+});

@@ -45,7 +45,8 @@
   --mk-arrow-1: 1;
   --mk-arrow-2: 0.9;
   --mk-arrow-3: 0.8;
-  --mk-draw: #63e397; /* your own arrows and circles */
+  --mk-draw: #dda3ff; /* your own arrows and circles (violet: no other marker has this hue) */
+  --mk-draw-2: #4fe3ff; /* the same, drawn with Shift or Alt */
   --mk-draw-opacity: 0.95;
   /* game review marks (analysis board): always shown with their symbol (?! ? ?? and a crown), never colour alone;
      test/marker-contrast.test.js checks 3:1 on every background they are drawn on */
@@ -123,6 +124,16 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .status { width: 100%; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-height: 28px; font-size: 17px; }
 .status strong { font: 600 18px var(--body); }
 .status .evt { color: var(--muted); font-size: 14px; }
+/* the status line and, at its right end, the pencil and Clear drawings. On touch screens the buttons are 44 x 44 px: they
+   use the gaps above and below the row (negative margins), so they cost the board no height. */
+.statusrow { display: flex; align-items: center; gap: 10px; width: 100%; }
+.statusrow .status { flex: 1; width: auto; min-width: 0; }
+.drawtools { flex: none; display: flex; gap: 4px; }
+.drawbtn { display: grid; place-items: center; width: 32px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--muted); cursor: pointer; }
+.drawbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.drawbtn:hover:not(:disabled) { color: var(--ink); border-color: var(--muted); }
+.drawbtn.on { color: var(--mk-draw); background: #2a1d33; border-color: var(--mk-draw); }
+@media (pointer: coarse) { .drawbtn { width: 44px; height: 44px; min-height: 44px; margin: -8px 0; } }
 .chip { align-self: center; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--white-edge); }
 .chip.r { background: var(--red); border-color: #6f1b25; }
 .chip.w { background: var(--white); }
@@ -133,7 +144,7 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
    small viewport height (svh: the height with the browser's bars shown), else vh. */
 .boardwrap { position: relative; width: min(100%, calc(100vh - 200px), 760px); width: min(100%, calc(var(--stable-h, 100svh) - 200px), 760px); min-width: 300px; aspect-ratio: 1; }
 #board { width: 100%; height: 100%; }
-.board { overflow: visible; display: block; width: 100%; height: 100%; border-radius: var(--r); user-select: none; outline: 1px solid #000; box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.9); }
+.board { overflow: visible; display: block; width: 100%; height: 100%; border-radius: var(--r); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; outline: 1px solid #000; box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.9); }
 .sq { fill: rgba(0, 0, 0, 0); stroke: rgba(0, 0, 0, 0.3); stroke-width: 1; }
 .cell.actionable { cursor: pointer; }
 .cell.actionable:hover .sq { fill: rgba(255, 255, 255, 0.13); }
@@ -162,6 +173,10 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .badge text { fill: #fff; font: 700 12px var(--body); text-anchor: middle; dominant-baseline: central; }
 /* Settings, Tower badge, "Chess piece": the piece's silhouette in the same circle (test/tower-badge.test.js: 3:1) */
 .badge .bpiece { fill: #fff; }
+/* touch: how many disks of the tower in hand move ("2 / 4") */
+.selcount { pointer-events: none; }
+.selcount rect { fill: #14110d; stroke: #fff; stroke-width: 1.5; }
+.selcount text { fill: #fff; font: 700 18px var(--body); text-anchor: middle; dominant-baseline: central; }
 .rpiece { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
 .rpiece .bpiece { fill: currentColor; }
 .kinglabel { pointer-events: none; }
@@ -395,15 +410,14 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .anarrow.enter, .anarrow.gone { opacity: 0; }
 .anarrow .ancount circle { fill: #1a1a1a; stroke: var(--mk-arrow); stroke-width: 3; }
 .anarrow .ancount text { fill: #fff; font: 700 17px var(--body); text-anchor: middle; dominant-baseline: central; }
-/* the person's own drawings (analysis board): green, so they never look like the engine's gold arrows */
+/* the person's own drawings, on every board: violet or cyan, so they never look like the engine's gold arrows */
 .andraw .uarrow { stroke: var(--mk-draw); stroke-width: 10; stroke-linecap: round; opacity: var(--mk-draw-opacity); }
 .andraw .ucircle { fill: none; stroke: var(--mk-draw); stroke-width: 6; opacity: var(--mk-draw-opacity); }
 .andraw .uhalo { stroke: var(--mk-halo); fill: none; stroke-linecap: round; opacity: var(--mk-draw-opacity); }
 .andraw line.uhalo { stroke-width: 15; }
 .andraw circle.uhalo { stroke-width: 11; }
+.andraw .uarrow.c2, .andraw .ucircle.c2 { stroke: var(--mk-draw-2); }
 #board.drawing { touch-action: none; cursor: crosshair; }
-.mactions .andrawbtn.on { color: #3fbf6f; background: #16281c; box-shadow: inset 0 0 0 1px #3fbf6f; }
-.mactions .andrawbtn:disabled { opacity: 0.4; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .evalbar .evfill, .engest .hbar i, .anarrow { transition: none; } }
 
 /* analysis board, game review (ANALYSIS.md, "Game review"): fixed rows (head, graph, the mark of the move shown, its
@@ -653,7 +667,8 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .filebtn:hover, .filebtn:focus-within { border-color: var(--muted); }
 .filebtn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .netbar .info { color: var(--muted); }
-.mactions .playon { color: var(--ink); border: 1px solid var(--line); padding: 4px 10px; }
+.mactions .playon, .mactions .toanalysis { color: var(--ink); border: 1px solid var(--line); padding: 4px 10px; }
+.mactions .playon.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
 
 /* Milestone 9: Report and Delete this game */
 button.danger { background: var(--bad); color: #1a0705; border: 1px solid var(--bad); border-radius: var(--r); padding: 6px 14px; font-weight: 600; cursor: pointer; }
@@ -744,7 +759,7 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .wordmark a:hover { color: #fff; }
 .wordmark a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .app:not(.home) .homepanel { display: none; }
-.app.home .pside, .app.home .movespanel, .app.home #status, .app.home #hint { display: none; }
+.app.home .pside, .app.home .movespanel, .app.home .statusrow, .app.home #hint { display: none; }
 .app.home #board { pointer-events: none; }
 .homepanel { display: flex; flex-direction: column; gap: 10px; }
 .homebox {
@@ -811,6 +826,8 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .rbtext { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .rbtext strong { font: 600 16px var(--body); }
 .rbsub { color: var(--muted); font-size: 14px; }
+.dlnext { font-variant-numeric: tabular-nums; } /* the countdown ticks without moving anything */
+.dltop li.me { background: #3a3220; color: #fff; font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); border-radius: var(--r); padding: 1px 6px; }
 .rbbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .rbbtns button { border: 1px solid var(--line); background: var(--panel-2); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }
 .rbbtns button:hover { border-color: var(--muted); }
@@ -888,7 +905,9 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   /* one column: status, top player, board, stepper, bottom player, control bar, hint */
   .stage { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .boardcol, .rightcol { display: contents; }
-  #netbar, #status { order: 0; }
+  #netbar, .statusrow { order: 0; }
+  .statusrow { min-height: 32px; }
+  .drawbtn { width: 44px; height: 44px; margin: -6px 0; }
   #side-top { order: 1; }
   .boardwrap { order: 2; }
   .stepbar { order: 3; }
@@ -896,7 +915,10 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .movespanel { order: 5; }
   #hint { order: 6; }
   .homepanel { order: 1; }
-  .boardwrap { justify-self: center; min-width: 0; width: min(100%, max(220px, calc(100vh - 296px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 296px))); }
+  .boardwrap { justify-self: center; min-width: 0; width: min(100%, max(220px, calc(100vh - 304px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 304px))); }
+  /* Puzzle Rush has no drawing buttons: its row and its board keep their sizes */
+  .app.rush .statusrow { min-height: 0; }
+  .app.rush .boardwrap { width: min(100%, max(220px, calc(100vh - 296px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 296px))); }
   .status { min-height: 24px; font-size: 16px; line-height: 1.3; }
   .status strong { font-size: 16px; }
   .status .evt { font-size: 14px; }
@@ -948,7 +970,17 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .mactions svg { width: 22px; height: 22px; }
   .mactions .ask { padding: 0 6px; color: var(--ink); }
   .movespanel:not(.open) #btn-copygame, .movespanel:not(.open) #btn-download { display: none; }
-  .movespanel:not(.open) .anact, .app.analysis .movespanel:not(.open) #btn-playon { display: none; }
+  .movespanel:not(.open) .anact { display: none; }
+  /* Play on from here and Back to puzzles / Back to analysis: always within reach, in a bar that keeps its height */
+  .movespanel:not(.open) .playon, .movespanel:not(.open) #btn-anpuzzles, .movespanel:not(.open) .toanalysis { height: 44px; padding: 0 6px; line-height: 1.15; text-align: center; min-width: 0; }
+  .movespanel:not(.open) .playon, .movespanel:not(.open) #btn-anpuzzles { flex: 1 1 100%; }
+  .movespanel:not(.open) .toanalysis { flex: 1 1 0; }
+  .movespanel:not(.open) .mactions:has(.toanalysis) { flex-wrap: nowrap; }
+  .movespanel:not(.open) .mactions:has(.toanalysis) button:not(.toanalysis) { flex: none; padding: 0; width: 44px; }
+  .movespanel:not(.open) .mactions:has(#btn-anpuzzles) { gap: 4px 0; height: 96px; align-content: center; }
+  /* a puzzle's position has no review: its strip gives its place to the second button (the Moves sheet is unchanged) */
+  .app.analysis:has(#btn-anpuzzles) .reviewstrip { display: none; }
+  .app.analysis:has(#btn-anpuzzles) .stepbar { min-height: 98px; } /* it takes the bar's place while a tower is in hand */
   .movespanel:not(.open) .anact#btn-anpuzzles { display: inline-flex; align-items: center; justify-content: center; } /* always within reach */
   .app.analysis .movespanel.open #moves { min-height: 160px; }
   /* the engine strip under the board: the estimate and the best line; the expand button shows the rest */
@@ -980,12 +1012,14 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .pvm { min-height: 44px; min-width: 44px; padding: 0 6px; font-size: 14px; vertical-align: top; }
   .engn { min-width: 44px; min-height: 44px; }
   /* the rows around the board, the review strip (48 px and a gap) included, so the step buttons stay on the first screen */
-  .app.analysis .boardwrap { width: min(100%, max(220px, calc(100vh - 434px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 434px))); }
+  .app.analysis .boardwrap { width: min(100%, max(220px, calc(100vh - 442px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 442px))); }
   .atree .mv { min-height: 44px; padding: 0 8px; font-size: 15px; }
   .atree { line-height: 2.4; }
   .mactions .anact { min-height: 44px; }
   .movespanel.asking:not(.open) .mnav { display: none; }
   .movespanel.asking .mactions { border-left: 0; justify-content: center; }
+
+  @media (max-width: 379.98px) { .movespanel:not(.open) .playon, .movespanel:not(.open) #btn-anpuzzles, .movespanel:not(.open) .toanalysis { font-size: 13px; } }
 
   /* the Moves sheet: the whole move list, all four arrows and every action of the game */
   .sheetback:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 8; background: rgba(0, 0, 0, 0.55); }

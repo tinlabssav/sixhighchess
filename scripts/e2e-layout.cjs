@@ -709,7 +709,8 @@ checks.puzzleRoot = async ({ newPage, project, tag }) => {
   assert.ok((await page.isDisabled('#nav-prev')) && (await page.isDisabled('#nav-first')), `${tag}: stepping back from the root`);
   // the solution (1c5-d3 +b1 c5-d5#) and the game's last moves (+d3 2b2-d1) appear nowhere on the page
   for (const m of ['1c5-d3', 'c5-d5', '2b2-d1', 'a2-d5', '1d5-c5']) assert.ok(!(await text()).includes(m), `${tag}: "${m}" is on the page`);
-  assert.equal(await page.$$eval('#btn-copygame, #btn-download, #bn-copygame, #bn-download, #btn-playon', (x) => x.length), 0, `${tag}: Copy, Download or Play on offered`);
+  assert.equal(await page.$$eval('#btn-copygame, #btn-download, #bn-copygame, #bn-download', (x) => x.length), 0, `${tag}: Copy or Download offered`);
+  assert.equal(await page.$$eval('#btn-playon', (x) => x.length), 1, `${tag}: Play on from here (against the computer) is offered`);
   // the engine gets the position with its history (Ko, repetition)
   const job = await page.evaluate(() => window.__jobs[window.__jobs.length - 1]);
   if (project.name === 'desktop') assert.ok(job, `${tag}: the engine did not start`);

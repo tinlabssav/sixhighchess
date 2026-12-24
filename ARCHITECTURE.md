@@ -276,8 +276,8 @@ Pure modules, no Cloudflare or Node imports, no timers: everything is tested und
   is set while a `ReplaySession` is shown. Copy game / Download game (a `Blob`, works offline) on result cards, replays
   and in the move panel (local games always, online games once they are over). Load game is in the New game window
   (paste or choose a `.txt` file, at most 400 000 bytes read); errors are translated and shown as text, the current game
-  is untouched. "Play on from here" (loaded games only) starts an untimed `LocalSession` with the moves up to the
-  shown position.
+  is untouched. "Play on from here" (the analysis board, ANALYSIS.md) starts an untimed `BotSession` (or a two-player
+  `LocalSession`) with the moves up to the shown position (session options `before`, hidden, and `moves`, listed).
 - Tests: `test/replay-server.test.js` (retention with fake time for every case, the record, the route, deleted and
   unknown ids, `GAME_FINISHED`, old stored records, wake-up), `test/game-record.test.js` (every way a saved game can
   end replays to the server's final state and result; Classic and Marathon round trips; take-backs; malformed and
@@ -514,8 +514,8 @@ involved.
   the speed shown), and at the end.
 - `src/ui.js`: `analysisView` while the board is shown; `openAnalysis`, `analyzeCurrent`, `analyzePuzzle`;
   `analysisEngineSync()` after every render starts, keeps or stops the job for the position shown;
-  `renderDrawings()` draws the person's own arrows and circles (`#andraw`, kept per position in
-  `analysisDrawings`; right button or the pencil, `analysisDrawPointer`);
+  `renderDrawings()` draws the person's own arrows and circles (`#andraw`, on every board but Puzzle Rush; kept per
+  position in `drawings`; right button or the pencil `#drawtools`, `onDrawPointer`; `drawingsSync` drops them on a move);
   `renderEngine()` draws the panel (`#enginepanel`), the estimate bar (`#evalbar`) and the arrows (`#anarrows`, an
   SVG over the board with the board's coordinates). Settings: `settings.analysis` holds only the user's choices
   (`analysisSettings` in `src/storage.js` adds the device defaults).
@@ -559,8 +559,13 @@ bot, clock, server and protocol did not.
   backdrop (`#sheetback`). Overlays (windows, result card) are bottom sheets with a sticky title row, the body scrolls.
 - Stepper (`#stepbar`): − / count / + / Put down under the board, shown below 1100 px and on coarse pointers whenever a
   tower is selected; it calls the same `setCount` as the keys. In portrait phones it replaces the control bar while a
-  tower is selected (`.app.selecting`). A touch tap on a tower takes the whole tower (the disk tapped is ignored, fingers
-  are too wide for it); tapping the selected tower again puts it down. `touchFirst()` (`pointer: coarse`) picks the
+  tower is selected (`.app.selecting`). A touch tap on a tower takes the whole tower, whichever disk it
+  hits; more taps on it go 1, 2, ... whole, 1 (`nextCount`), and a single disk is put down by the second tap. While the
+  last press on the board was a touch (`lastPointer`), the count is also drawn on the square (`.selcount`, inside the
+  board's picture, so nothing moves). Before December 2026 the second tap put the tower down, and the stepper was the only
+  way to a part of a tower: testers did not find it. Tapping a disk itself is not offered: a disk shows about 7 px of its
+  height on a phone and stays below 28 px on any tablet. A mouse or a pen still picks by the disk clicked.
+  `touchFirst()` (`pointer: coarse`) picks the
   touch texts for the hint line and Rules → Controls.
 - Header: `#btn-menu` shows Lobby, Settings and Rules as a dropdown (`.top.menuopen`); Esc and an outside tap close it.
 - Home button (`#btn-gohome`): a 44 x 44 px tap target centred on the title's capital letters, not on its line box: the

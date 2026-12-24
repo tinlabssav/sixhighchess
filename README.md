@@ -140,7 +140,8 @@ The first box on the front page, **Daily puzzle**, shows today's number (Daily #
 solved it (on the first try, and in what time), your streak of days in a row and the time until the next one (at
 midnight UTC, the same puzzle for everybody). It opens the puzzle with a "Daily" label and unlimited attempts. After the
 solve: **Share result** (a line like "Turrifex Daily #12: solved on the first try in 0:42, streak 7" and the link,
-no moves) and, on the site, how many solved it and the fastest first-try solvers. The address `/daily` opens it
+no moves) and, on the site, how many solved it and the fastest first-try solvers. Opened again that day it shows the solved state (the solution on the
+board, your result, the leaderboard, the countdown); **Try again** is practice and changes nothing. The address `/daily` opens it
 directly (`#daily` in the offline file), and pasting the site link into a chat shows a preview card.
 `npm run daily:schedule` extends the schedule; `npm run check:launch` warns when fewer than 60 days are left
 (PUZZLES.md "Daily puzzle").
@@ -193,8 +194,8 @@ returns to the puzzle as you left it. Any legal move starts a variation; the mov
 **Make main line**, **Delete from here** and **Back to the game** sit under the list. Variations are not saved (Copy
 game and Download game save the game itself). In Classic games the engine shows up to three lines with an estimated
 winning chance, "can force a King in N moves" when it proves one, and arrows on the board; click a move in a line to
-play the line up to it. Draw your own arrows and circles (green): right-drag and right click with a mouse, or the
-pencil button on a touch screen. **Review game** (Classic, not from a puzzle) goes over the whole game in the browser
+play the line up to it. Your own arrows and circles (see Controls)
+work here too, one set per position. **Review game** (Classic, not from a puzzle) goes over the whole game in the browser
 and marks inaccuracies (?!), mistakes (?), blunders (??) and proven forced Kings that were allowed or missed (a
 crown), with a graph, a summary per side, Previous / Next mistake, Show better move and Show the line; the **?**
 button explains the marks. On a wide screen the review has its own column left of the board; on a phone or a narrower
@@ -242,7 +243,9 @@ Finished games (milestone 7):
   see the same, plus **Offer rematch** while that is still possible. Nobody can find a game without its link.
 - **Copy game** / **Download game** (on the result card, in a replay, and as icons in the move panel of local games)
   give the game as plain text (FORMAT.md). **Play Local Game → Load game from text or file** reads such a text back (paste it or choose the
-  file) and shows it as a replay, offline too; **Play on from here** continues it as an untimed game on one screen.
+  file) and shows it on the analysis board, offline too. **Play on from here** on the analysis board (any Classic game or
+  puzzle position, a variation too) starts a game without a clock from the position shown, against the computer (you
+  choose colour and level) or for two on one screen; **Back to analysis** returns to the board as you left it.
 
 #### Testing online play on your computer
 1. `npm install` (once), then `npm run dev`. Wait for "Ready on http://localhost:8787".
@@ -298,10 +301,16 @@ Click an empty square to place a disk. Click a tower to pick it up, or one of it
 above it (keys `1`-`9` also set the number). Click a highlighted tower to move. `Esc` cancels, `U` undo, `R` redo,
 `N` front page, arrow keys step through the game, `?` rules.
 
-On a touch screen: tap an empty square to place a disk, tap a tower to pick it all up, then **−** and **+** under the
-board choose how many of its top disks move ("2 / 4": the top 2 of 4; **+** always means one more, whatever the arrow
-key setting). Tap a highlighted tower to move; **Put down** or tapping the tower again cancels. Rules → Controls shows
-this text on touch screens.
+On a touch screen: tap an empty square to place a disk, tap a tower to pick it all up. Tap the same tower again to take
+only its top disk, again for the top 2, and so on up to the whole tower and round again; the number shows on the square
+("2 / 4": the top 2 of 4). **−** and **+** under the board do the same (**+** always means one more, whatever the arrow
+key setting). Tap a highlighted tower to move; **Put down**, or a tap on an empty square that is not highlighted, cancels.
+Rules → Controls shows this text on touch screens.
+
+**Your own arrows and circles**, on every board except Puzzle Rush: drag with the right mouse button from square to
+square for an arrow, right click a square for a circle, the same again removes it, Shift (or Alt) gives a second colour.
+On a touch screen switch on the pencil above the board, then drag or tap. A click or tap on the board clears them, and
+so does any move in a game or puzzle. They stay on your screen: nothing is stored or sent.
 
 ### Playing on a phone
 Below 700 px width (and on phones held sideways) the page switches to a phone layout: a compact header with a menu
