@@ -280,7 +280,18 @@ checks.draw = async ({ open, press, square, phone, engine }) => {
   await bot.evaluate(() => [...document.querySelectorAll('input[name="color"][value="r"], input[name="botLevel"][value="beginner"]')].forEach((e) => e.click()));
   await press(bot, '#btn-start');
   await square(bot, 'c3');
-  await both(bot); // while the computer thinks
+  // while the computer thinks: drawn and read back in one step, so its answer cannot come in between
+  const thinking = await bot.evaluate(() => {
+    const send = (type, sq) => {
+      const r = document.querySelector(`.cell[data-sq="${sq}"] rect.sq`).getBoundingClientRect();
+      const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+      document.elementFromPoint(x, y).dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 9, pointerType: 'mouse', button: 2 }));
+    };
+    send('pointerdown', 'a5');
+    send('pointerup', 'c4');
+    return [document.querySelectorAll('#moves .mv').length, document.querySelectorAll('#andraw .uarrow').length];
+  });
+  assert.deepEqual(thinking, [1, 1], 'an arrow while the computer thinks');
   await bot.waitForFunction(() => document.querySelectorAll('#moves .mv').length === 2);
   assert.equal(await drawn(bot), '', "the computer's move clears");
   await both(bot);
