@@ -1207,3 +1207,16 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 .rushcard .rushbox.ok { color: var(--good); border-color: var(--good); }
 .rushcard .rushbox.bad { color: var(--bad); border-color: var(--bad); }
 .rushcard .rushbox:focus-visible { outline: 3px solid var(--mk-hint); outline-offset: 1px; }
+/* Puzzle Rush start screen: the two modes */
+.rushcard .rushmode { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-height: 64px; margin: 0 0 10px; padding: 10px 12px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2); color: var(--ink); cursor: pointer; }
+.rushcard .rushmode:hover { border-color: var(--accent); }
+.rushcard .rushmode b { font-size: 18px; }
+.rushcard .rushmode small { font-size: 14px; color: var(--muted); }
+.rushcard .rushmode .rushhomebest { color: var(--good); }
+.rushcard .rushmodeline { margin: 0; }
+/* Survival's top bar: room for "999:59" and 4 digits, so nothing moves in a long run */
+.rushbar.survival .rbtime .rnum { min-width: 6ch; }
+.rushbar.survival .rbscore .rnum { min-width: 3ch; }
+@media (max-width: 379.98px) {
+  .rushbar.survival .rbstrikes .rnum { display: none; } /* the marks say it (and the words for screen readers) */
+}

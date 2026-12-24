@@ -1242,6 +1242,19 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 .rushcard .rushbox.ok { color: var(--good); border-color: var(--good); }
 .rushcard .rushbox.bad { color: var(--bad); border-color: var(--bad); }
 .rushcard .rushbox:focus-visible { outline: 3px solid var(--mk-hint); outline-offset: 1px; }
+/* Puzzle Rush start screen: the two modes */
+.rushcard .rushmode { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-height: 64px; margin: 0 0 10px; padding: 10px 12px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2); color: var(--ink); cursor: pointer; }
+.rushcard .rushmode:hover { border-color: var(--accent); }
+.rushcard .rushmode b { font-size: 18px; }
+.rushcard .rushmode small { font-size: 14px; color: var(--muted); }
+.rushcard .rushmode .rushhomebest { color: var(--good); }
+.rushcard .rushmodeline { margin: 0; }
+/* Survival's top bar: room for "999:59" and 4 digits, so nothing moves in a long run */
+.rushbar.survival .rbtime .rnum { min-width: 6ch; }
+.rushbar.survival .rbscore .rnum { min-width: 3ch; }
+@media (max-width: 379.98px) {
+  .rushbar.survival .rbstrikes .rnum { display: none; } /* the marks say it (and the words for screen readers) */
+}
 
 </style>
 </head>
@@ -3388,12 +3401,20 @@ const STRINGS = {
     'rush.boxBad': 'Puzzle {n}: missed. Open it',
     'rush.allPuzzles': 'All puzzles',
     'rush.open': 'Puzzle Rush',
-    'rush.openSub': '3 minutes, 3 strikes',
+    'rush.openSub': '3 minutes or Survival',
     'rush.bestShort': 'Best: {n}',
-    'rush.last': 'Last run: {n}',
+    'rush.last': 'Last run ({mode}): {n}',
     'rush.noLast': 'No finished rush in this browser yet.',
     'rush.back': 'Back to rush results',
-    'home.rush.sub': 'Quick puzzles against the clock.',
+    'rush.choose': 'Choose a mode',
+    'rush.mode.time': '3 minutes',
+    'rush.mode.survival': 'Survival',
+    'rush.timeSub': 'Quick puzzles against the clock, 3 strikes',
+    'rush.survivalSub': 'No time limit, the run ends after 3 strikes',
+    'rush.elapsed': 'Time played',
+    'rush.over.cleared': 'You cleared the whole pool!',
+    'rush.share.textSurvival': 'Turrifex Puzzle Rush, Survival: {n} solved, {p}% accuracy',
+    'home.rush.sub': 'Against the clock, or Survival with 3 strikes.',
   },
 
   hu: {
@@ -4085,12 +4106,20 @@ const STRINGS = {
     'rush.boxBad': '{n}. feladvány: elrontva. Megnyitás',
     'rush.allPuzzles': 'Összes feladvány',
     'rush.open': 'Feladványroham',
-    'rush.openSub': '3 perc, 3 hiba',
+    'rush.openSub': '3 perc vagy Túlélő mód',
     'rush.bestShort': 'Legjobb: {n}',
-    'rush.last': 'Utolsó roham: {n}',
+    'rush.last': 'Utolsó roham ({mode}): {n}',
     'rush.noLast': 'Ebben a böngészőben még nincs befejezett roham.',
     'rush.back': 'Vissza a roham eredményéhez',
-    'home.rush.sub': 'Gyors feladványok időre.',
+    'rush.choose': 'Válassz módot',
+    'rush.mode.time': '3 perc',
+    'rush.mode.survival': 'Túlélő mód',
+    'rush.timeSub': 'Gyors feladványok időre, 3 hibáig',
+    'rush.survivalSub': 'Nincs időkorlát, a 3. hibánál vége',
+    'rush.elapsed': 'Eltelt idő',
+    'rush.over.cleared': 'Az összes feladványon túl vagy!',
+    'rush.share.textSurvival': 'Turrifex Feladványroham, Túlélő mód: {n} megoldás, {p}% pontosság',
+    'home.rush.sub': 'Időre, vagy Túlélő módban 3 hibáig.',
   },
 
   de: {
@@ -4782,12 +4811,20 @@ const STRINGS = {
     'rush.boxBad': 'Aufgabe {n}: verpasst. Öffnen',
     'rush.allPuzzles': 'Alle Rätsel',
     'rush.open': 'Rätsel-Sprint',
-    'rush.openSub': '3 Minuten, 3 Fehler',
+    'rush.openSub': '3 Minuten oder Überleben',
     'rush.bestShort': 'Bestwert: {n}',
-    'rush.last': 'Letzter Lauf: {n}',
+    'rush.last': 'Letzter Lauf ({mode}): {n}',
     'rush.noLast': 'In diesem Browser gibt es noch keinen beendeten Lauf.',
     'rush.back': 'Zurück zum Sprint-Ergebnis',
-    'home.rush.sub': 'Schnelle Rätsel gegen die Uhr.',
+    'rush.choose': 'Wähle einen Modus',
+    'rush.mode.time': '3 Minuten',
+    'rush.mode.survival': 'Überleben',
+    'rush.timeSub': 'Schnelle Rätsel gegen die Uhr, 3 Fehler',
+    'rush.survivalSub': 'Kein Zeitlimit, nach 3 Fehlern ist Schluss',
+    'rush.elapsed': 'Gespielte Zeit',
+    'rush.over.cleared': 'Du hast alle Rätsel durchgespielt!',
+    'rush.share.textSurvival': 'Turrifex Rätsel-Sprint, Überleben: {n} gelöst, {p} % Genauigkeit',
+    'home.rush.sub': 'Gegen die Uhr oder Überleben mit 3 Fehlern.',
   },
 
   fr: {
@@ -5479,12 +5516,20 @@ const STRINGS = {
     'rush.boxBad': 'Problème {n} : manqué. L’ouvrir',
     'rush.allPuzzles': 'Tous les problèmes',
     'rush.open': 'Course aux problèmes',
-    'rush.openSub': '3 minutes, 3 erreurs',
+    'rush.openSub': '3 minutes ou Survie',
     'rush.bestShort': 'Record : {n}',
-    'rush.last': 'Dernière partie : {n}',
+    'rush.last': 'Dernière partie ({mode}) : {n}',
     'rush.noLast': 'Aucune course terminée dans ce navigateur pour l’instant.',
     'rush.back': 'Retour aux résultats de la course',
-    'home.rush.sub': 'Des problèmes rapides contre la montre.',
+    'rush.choose': 'Choisissez un mode',
+    'rush.mode.time': '3 minutes',
+    'rush.mode.survival': 'Survie',
+    'rush.timeSub': 'Des problèmes rapides contre la montre, 3 erreurs',
+    'rush.survivalSub': 'Sans limite de temps, fin à la 3e erreur',
+    'rush.elapsed': 'Temps joué',
+    'rush.over.cleared': 'Vous êtes venu à bout de tous les problèmes !',
+    'rush.share.textSurvival': 'Turrifex, Course aux problèmes, Survie : {n} résolus, {p} % de précision',
+    'home.rush.sub': 'Contre la montre, ou Survie avec 3 erreurs.',
   },
 
   ru: {
@@ -6176,12 +6221,20 @@ const STRINGS = {
     'rush.boxBad': 'Задача {n}: ошибка. Открыть',
     'rush.allPuzzles': 'Все задачи',
     'rush.open': 'Штурм задач',
-    'rush.openSub': '3 минуты, 3 ошибки',
+    'rush.openSub': '3 минуты или Выживание',
     'rush.bestShort': 'Рекорд: {n}',
-    'rush.last': 'Последний штурм: {n}',
+    'rush.last': 'Последний штурм ({mode}): {n}',
     'rush.noLast': 'В этом браузере ещё нет завершённых штурмов.',
     'rush.back': 'Назад к результатам штурма',
-    'home.rush.sub': 'Быстрые задачи на время.',
+    'rush.choose': 'Выберите режим',
+    'rush.mode.time': '3 минуты',
+    'rush.mode.survival': 'Выживание',
+    'rush.timeSub': 'Быстрые задачи на время, 3 ошибки',
+    'rush.survivalSub': 'Без ограничения времени, до 3-й ошибки',
+    'rush.elapsed': 'Прошло времени',
+    'rush.over.cleared': 'Вы прошли все задачи!',
+    'rush.share.textSurvival': 'Turrifex, «Штурм задач», Выживание: решено {n}, точность {p}%',
+    'home.rush.sub': 'На время или Выживание до 3 ошибок.',
   },
 
   es: {
@@ -6873,12 +6926,20 @@ const STRINGS = {
     'rush.boxBad': 'Problema {n}: fallado. Abrirlo',
     'rush.allPuzzles': 'Todos los problemas',
     'rush.open': 'Contrarreloj de problemas',
-    'rush.openSub': '3 minutos, 3 fallos',
+    'rush.openSub': '3 minutos o Supervivencia',
     'rush.bestShort': 'Mejor: {n}',
-    'rush.last': 'Última partida: {n}',
+    'rush.last': 'Última partida ({mode}): {n}',
     'rush.noLast': 'Aún no hay ninguna contrarreloj terminada en este navegador.',
     'rush.back': 'Resultados de la contrarreloj',
-    'home.rush.sub': 'Problemas rápidos contra reloj.',
+    'rush.choose': 'Elige un modo',
+    'rush.mode.time': '3 minutos',
+    'rush.mode.survival': 'Supervivencia',
+    'rush.timeSub': 'Problemas rápidos contra reloj, 3 fallos',
+    'rush.survivalSub': 'Sin límite de tiempo, termina al tercer fallo',
+    'rush.elapsed': 'Tiempo jugado',
+    'rush.over.cleared': '¡Has completado todos los problemas!',
+    'rush.share.textSurvival': 'Turrifex, Contrarreloj de problemas, Supervivencia: {n} resueltos, {p} % de precisión',
+    'home.rush.sub': 'Contra reloj, o Supervivencia con 3 fallos.',
   },
 };
 
@@ -13242,9 +13303,15 @@ class RushRun {
     return n ? this.score / n : 1;
   }
 
+  /** The run's mode: 'time' (3 minutes) or 'survival'. */
+  get mode() {
+    return this.rules.mode || 'time';
+  }
+
   /** The result of an ended run, for the end screen, the personal best and the share text. */
   result() {
     return {
+      mode: this.mode,
       score: this.score,
       strikes: this.strikes,
       answered: this.scored.length,
@@ -13293,48 +13360,67 @@ function rushClockText(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** A time that counts up (Survival): "0:07", "83:20" (whole seconds, rounded down, minutes without a limit). */
+function rushElapsedText(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 // ---------------------------------------------------------------------------------------------
 // The personal best (in the browser only) and the share text
 // ---------------------------------------------------------------------------------------------
 
 /**
- * The browser's Puzzle Rush record (localStorage, one key; the Privacy Policy lists it): {v: 1, best: {score, accuracy,
- * day} | null, runs, last?}. best is the highest score (a tie keeps the earlier one); runs counts the runs that ended;
- * last is the last run that ended, for the end screen's own address (#rush/results). Nothing of it is sent anywhere.
+ * The browser's Puzzle Rush record (localStorage, one key; the Privacy Policy lists it): {v: 2, best: {time, survival},
+ * runs: {time, survival}, last?}. Each best is {score, accuracy, day} | null: the highest score of that mode (a tie
+ * keeps the earlier one); runs counts the runs of each mode that ended; last is the last run that ended, of either mode,
+ * for the end screen's own address (#rush/results). Nothing of it is sent anywhere.
  */
-const RUSH_STORAGE_KEY = 'turrifex.rush.v1';
+const RUSH_STORAGE_KEY = 'turrifex.rush.v2';
 
-/** A clean record from whatever was stored (anything unusable gives an empty record). */
+/**
+ * The key before Survival: {v: 1, best, runs, last?}, all of the 3-minute mode. Read only while there is no version 2
+ * yet, and never changed, so the old best is not lost whatever happens on the way.
+ */
+const RUSH_STORAGE_KEY_V1 = 'turrifex.rush.v1';
+
+/** A clean record from whatever was stored, of version 2 or 1 (anything unusable gives an empty record). */
 function rushRecord(raw) {
-  const out = { v: 1, best: null, runs: 0 };
-  if (!raw || typeof raw !== 'object' || raw.v !== 1) return out;
-  const b = raw.best;
-  if (b && Number.isInteger(b.score) && b.score > 0 && b.score < 10_000) {
-    const acc = Number(b.accuracy);
-    out.best = { score: b.score, accuracy: Number.isFinite(acc) ? Math.max(0, Math.min(1, acc)) : 0, day: typeof b.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.day) ? b.day : null };
+  const out = { v: 2, best: { time: null, survival: null }, runs: { time: 0, survival: 0 } };
+  if (!raw || typeof raw !== 'object' || (raw.v !== 1 && raw.v !== 2)) return out;
+  for (const mode of raw.v === 1 ? ['time'] : Object.keys(RUSH_MODES)) {
+    const b = raw.v === 1 ? raw.best : raw.best && raw.best[mode];
+    const runs = raw.v === 1 ? raw.runs : raw.runs && raw.runs[mode];
+    if (b && Number.isInteger(b.score) && b.score > 0 && b.score < 10_000) {
+      const acc = Number(b.accuracy);
+      out.best[mode] = { score: b.score, accuracy: Number.isFinite(acc) ? Math.max(0, Math.min(1, acc)) : 0, day: typeof b.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.day) ? b.day : null };
+    }
+    if (Number.isInteger(runs) && runs > 0) out.runs[mode] = Math.min(runs, 1e9);
   }
-  if (Number.isInteger(raw.runs) && raw.runs > 0) out.runs = Math.min(raw.runs, 1e9);
   const last = rushLast(raw.last);
   if (last) out.last = last;
   return out;
 }
 
 /**
- * A clean stored last run, or null if it is not usable: what RushRun.result() gave ({score, strikes, answered, accuracy,
- * puzzles: [{id, band, right}], reason, ms}) and `best` (it was a new personal best when it ended).
+ * A clean stored last run, or null if it is not usable: what RushRun.result() gave ({mode, score, strikes, answered,
+ * accuracy, puzzles: [{id, band, right}], reason, ms}) and `best` (it was a new personal best when it ended). A run
+ * stored before Survival has no mode: it is a 3-minute one.
  */
 function rushLast(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.puzzles) || raw.puzzles.length > 10_000) return null;
   const count = (n) => Number.isInteger(n) && n >= 0 && n <= raw.puzzles.length;
   if (!count(raw.score) || !count(raw.strikes) || !count(raw.answered) || raw.score > raw.answered) return null;
   if (!['time', 'strikes', 'pool'].includes(raw.reason)) return null;
+  const mode = raw.mode === undefined ? 'time' : raw.mode;
+  if (!Object.hasOwn(RUSH_MODES, mode)) return null;
   const puzzles = [];
   for (const p of raw.puzzles) {
     if (!p || !/^[0-9a-f]{10}$/.test(p.id) || !['warmup', 'easy', 'medium', 'hard'].includes(p.band)) return null;
     puzzles.push({ id: String(p.id), band: p.band, right: p.right === true });
   }
-  const ms = Number.isFinite(raw.ms) ? Math.max(0, Math.min(RUSH_RULES.durationMs, raw.ms)) : 0;
-  return { score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, reason: raw.reason, ms, best: raw.best === true };
+  const ms = Number.isFinite(raw.ms) ? Math.max(0, Math.min(RUSH_MODES[mode].durationMs, raw.ms)) : 0;
+  return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, reason: raw.reason, ms, best: raw.best === true };
 }
 
 /** Keeps an ended run (RushRun.result()) as the last run; best: it is a new personal best. Changes `rec`. */
@@ -13344,7 +13430,7 @@ function rushKeepLast(rec, result, best) {
 
 /** An ended RushRun with a stored last run's numbers (rushLast), so the page draws its end screen as after the run. */
 function rushEndedRun(last) {
-  const run = new RushRun({ pool: {}, seed: 0 });
+  const run = new RushRun({ pool: {}, seed: 0, rules: RUSH_MODES[last.mode] });
   run.phase = 'over';
   run.startedAt = 0; // the clock reads endedAt only for a run that has started
   run.score = last.score;
@@ -13356,14 +13442,15 @@ function rushEndedRun(last) {
 }
 
 /**
- * Counts an ended run and keeps it as the best if its score is higher. Changes `rec`. Returns {best: true} when this
- * run is a new personal best, and the best before it (null if none).
+ * Counts an ended run and keeps it as the best of its mode if its score is higher. Changes `rec`. Returns {best: true}
+ * when this run is a new personal best, and the best of the mode before it (null if none).
  */
 function rushKeepBest(rec, result, day) {
-  const before = rec.best ? { ...rec.best } : null;
-  rec.runs += 1;
+  const mode = result.mode;
+  const before = rec.best[mode] ? { ...rec.best[mode] } : null;
+  rec.runs[mode] += 1;
   const better = result.score > 0 && (!before || result.score > before.score);
-  if (better) rec.best = { score: result.score, accuracy: result.accuracy, day: day || null };
+  if (better) rec.best[mode] = { score: result.score, accuracy: result.accuracy, day: day || null };
   return { best: better, before };
 }
 
@@ -13388,11 +13475,12 @@ function rushPercent(accuracy) {
 }
 
 /**
- * The text of "Share result": the score, the time and the accuracy, never a puzzle or a move. tr is the page's t().
- * "Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy" and the address on its own line (none offline).
+ * The text of "Share result": the score, the mode and the accuracy, never a puzzle or a move. tr is the page's t().
+ * "Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy" or "Turrifex Puzzle Rush, Survival: 30 solved, 90%
+ * accuracy", and the address on its own line (none offline).
  */
-function rushShareText(tr, { score, accuracy, url }) {
-  const text = tr('rush.share.text', { n: score, p: rushPercent(accuracy) });
+function rushShareText(tr, { mode = 'time', score, accuracy, url }) {
+  const text = tr(mode === 'survival' ? 'rush.share.textSurvival' : 'rush.share.text', { n: score, p: rushPercent(accuracy) });
   return url ? `${text}\n${url}` : text;
 }
 
@@ -15978,7 +16066,7 @@ function entryKind(st) {
   if (st && st.s) return st.s;
   if (GAME_PATH.test(location.pathname) && onlineAvailable()) return 'game';
   if (PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles' || dailyAddress()) return 'puzzle';
-  if (location.hash === RUSH_HASH || location.hash === RUSH_RESULTS_HASH) return 'rush';
+  if (rushAddress()) return 'rush';
   return 'home';
 }
 
@@ -15990,7 +16078,7 @@ function navUrl() {
   if (k === 'puzzle' && puzzleView.daily) return onlineAvailable() ? '/daily' : `${navBase()}${DAILY_HASH}`;
   if (k === 'puzzle' && puzzleView.fromRush) return `${location.pathname}${rushSearch(location.search, true)}#puzzle/${session.puzzle.id}`;
   if (k === 'puzzle') return `${navBase()}#puzzle/${session.puzzle.id}`;
-  if (k === 'rush') return `${navBase()}${rushView.result ? RUSH_RESULTS_HASH : RUSH_HASH}`;
+  if (k === 'rush') return `${navBase()}${rushView.result ? RUSH_RESULTS_HASH : rushChoosing() ? RUSH_HASH : RUSH_RUN_HASH[rushView.run.mode]}`;
   if (k === 'game') return `/g/${online ? online.id : replayView.id}`;
   return navBase();
 }
@@ -16063,8 +16151,8 @@ function navOverlayClosed() {
 }
 
 /**
- * The rush on screen has ended: its history entry gets the end screen's address (#rush/results) instead of #rush, which
- * would start a new rush after a reload. While a window is open over it, this waits until the window is closed.
+ * The rush on screen has ended: its history entry gets the end screen's address (#rush/results) instead of the run's,
+ * which would start a new rush after a reload. While a window is open over it, this waits until the window is closed.
  */
 function navRushEnded() {
   const now = history.state || {};
@@ -16119,10 +16207,13 @@ function onPopState() {
       if (!puzzleView || !puzzleView.daily) openDaily();
     } else if (!puzzleView || puzzleView.daily || (m && session.puzzle.id !== m[1])) openPuzzles(m ? m[1] : null, { fromRush: puzzleFromRushAddress() });
   } else if (kind === 'rush') {
-    if (location.hash === RUSH_RESULTS_HASH) {
+    const at = rushAddress();
+    if (at === 'results') {
       if (!rushView || !rushView.result) openRushResults(); // Back to the results of a rush: the stored last run
+    } else if (at === 'start') {
+      if (!rushChoosing()) openRushStart(); // Back to the start screen, or #rush typed
     } else if (rushView && rushView.result && st.s) navRushEnded(); // Back closed a window the rush had ended under
-    else if (!rushView || rushView.result) openRush(); // Forward to a rush that is gone, or #rush typed: a new one
+    else if (!rushView || rushView.result || rushChoosing() || rushView.run.mode !== at) openRush(at); // Forward to a rush that is gone, or its address typed
   } else if (toAnalysis) playOnBack(); // Back from a game played on from the analysis board
   else if (kind === 'local' && analysisView && analysisView.played && st.play === analysisView.played.playId) playOnResume(); // and Forward to it
   else if (kind === 'local' && analysisView && analysisView.prev && analysisView.prev.kind === 'local') {
@@ -18623,7 +18714,7 @@ function renderPuzzlePanel() {
       // below the board, so the board stays where it is). On a page opened from the results, the way back instead.
       (rushBack || `<div class="pzdailyrow pzrushrow"><button type="button" data-rush="open">${t('rush.open')}</button>` +
       `<span class="muted small">${escapeAttr(rushBestLine())}</span></div>` +
-      (rushRecordGet().last ? `<div class="pzlastrun"><button type="button" class="linkbtn" data-rush="results">${t('rush.last', { n: rushRecordGet().last.score })}</button></div>` : ''));
+      (rushRecordGet().last ? `<div class="pzlastrun"><button type="button" class="linkbtn" data-rush="results">${t('rush.last', { n: rushRecordGet().last.score, mode: rushModeName(rushRecordGet().last.mode) })}</button></div>` : ''));
   top.innerHTML =
     `<div class="nameline"><span class="disc"></span><b>${puzzleHeadline(p)}</b></div>` + you + dailyRow +
     (daily ? '' : `<div class="seg pzbands" role="radiogroup" aria-label="${escapeAttr(t('pz.band'))}">${bands}</div>`) +
@@ -19298,12 +19389,20 @@ async function deletePuzzleResults() {
 // rules, the order of the puzzles and the clock are in src/rush.js (pure, time passed in); this part draws them. The
 // puzzle on the board is a normal PuzzleSession (its move check is the shared solver's), with no hint, no skip, no
 // pause and no opening animation. The clock is the monotonic clock (performance.now), so it runs on while the tab is
-// hidden. #rush is its address (also offline), #rush/results that of the end screen: it shows the last run stored in
-// this browser, so a reload, Back or a link leads to the results again.
+// hidden. #rush is the start screen (the choice of the mode; also offline), #rush/3min and #rush/survival a run, and
+// #rush/results the end screen: it shows the last run stored in this browser, so a reload, Back or a link leads to the
+// results again. The second mode, Survival, has no time limit and uses every puzzle (PUZZLES.md, "Survival").
 // ------------------------------------------------------------------------------------------------
 
 const RUSH_HASH = '#rush';
 const RUSH_RESULTS_HASH = '#rush/results';
+const RUSH_RUN_HASH = { time: '#rush/3min', survival: '#rush/survival' };
+/** What the address says about Puzzle Rush: 'start', 'results', 'time' or 'survival' (a run), or null. */
+function rushAddress() {
+  if (location.hash === RUSH_HASH) return 'start';
+  if (location.hash === RUSH_RESULTS_HASH) return 'results';
+  return Object.keys(RUSH_RUN_HASH).find((mode) => location.hash === RUSH_RUN_HASH[mode]) || null;
+}
 const RUSH_REPLY_MS = 200; // the defender's reply in a win in 2 comes after this pause (a normal puzzle: PUZZLE_REPLY_MS)
 const RUSH_NEXT_MS = 250; // after a solve, the next puzzle comes after this pause (the move is seen landing)
 const RUSH_TICK_MS = 200; // how often the top bar's clock is brought up to date
@@ -19312,30 +19411,49 @@ const rushNow = () => (typeof performance !== 'undefined' && performance.now ? p
 // Puzzle Rush is on screen; result: the run's result once it has ended (the end screen)
 let rushView = null;
 
-/** Opens Puzzle Rush: every band is loaded first (a rush ramps through all three), then the 3-2-1 countdown starts. */
-async function openRush() {
+/** The start screen is shown (its run is only a placeholder that never starts). */
+const rushChoosing = () => Boolean(rushView && rushView.run.phase === 'idle');
+
+/** Opens the start screen (#rush): the choice of the mode, over an empty board. The puzzles start loading meanwhile. */
+function openRushStart() {
+  puzzleLoadAll();
+  leaveOnline(); // also ends a rush still on screen
+  closeOverlays();
+  rushView = { run: new RushRun({ pool: {}, seed: 0 }), timer: 0, tick: 0, line: null, result: null, best: null };
+  setNotice('');
+  resignOpen = false;
+  abortOpen = false;
+  rushShow({ id: '', type: 'defend', side: 'r', m: 2, line: ['+a1'], moves: '', config: { ...plainConfig(), size: 5 } });
+  navGo();
+}
+
+/** Starts a run of `mode`: every band is loaded first (a rush ramps through all three), then the 3-2-1 countdown (3 minutes only). */
+async function openRush(mode) {
   const wait = puzzleLoadAll();
   if (wait) {
     if (homeView) setNotice(t('pz.loading'), true);
     else byId('status').innerHTML = `<strong>${t('pz.loading')}</strong>`;
+    const ticket = openTicket;
     await wait;
+    if (ticket !== openTicket) return; // another screen was opened meanwhile
   }
-  const pool = rushPool(puzzlesKnown());
+  const pool = rushModePool(mode, puzzlesKnown());
   if (!pool.easy.length && !pool.medium.length && !pool.hard.length) {
     setNotice(t('pz.none'));
     return;
   }
   leaveOnline(); // also ends a rush still on screen
   closeOverlays();
-  const run = new RushRun({ pool, warmup: rushWarmupEmbedded(), seed: rushSeed() });
+  const run = new RushRun({ pool, warmup: rushWarmupEmbedded(), seed: rushSeed(), rules: RUSH_MODES[mode] });
   run.start(rushNow());
+  run.tick(rushNow()); // without a countdown the run begins at once
   rushView = { run, timer: 0, tick: 0, line: null, result: null, best: null };
   rushView.tick = setInterval(rushTick, RUSH_TICK_MS);
   setNotice('');
   resignOpen = false;
   abortOpen = false;
   if (run.phase === 'over') return rushFinish();
-  rushShow(run.upcoming); // drawn under the countdown's cover; no move until the clock starts
+  rushShow(run.upcoming || run.current()); // drawn under the countdown's cover; no move until the clock starts
   navGo();
 }
 
@@ -19478,11 +19596,18 @@ function renderRushBar() {
   if (!rushView) return;
   const run = rushView.run;
   const max = run.rules.strikes;
+  if (rushChoosing()) {
+    bar.innerHTML = `<b>${t('rush.title')}</b>`; // the start screen: the bar keeps its place, so the board does not move when the run starts
+    return;
+  }
+  const up = run.mode === 'survival'; // no time limit: the time played, as information
+  const label = t(up ? 'rush.elapsed' : 'rush.time');
+  bar.classList.toggle('survival', up);
   let icons = '';
   for (let i = 0; i < max; i++) icons += `<span class="rkx${i < run.strikes ? ' on' : ''}" aria-hidden="true">${i < run.strikes ? '\u2717' : ''}</span>`;
   bar.innerHTML =
-    `<span class="rbtime" title="${escapeAttr(t('rush.time'))}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>` +
-    `<span class="sr">${t('rush.time')}</span><b id="rush-time" class="rnum">${rushClockText(run.timeLeft(rushNow()))}</b></span>` +
+    `<span class="rbtime" title="${escapeAttr(label)}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>` +
+    `<span class="sr">${label}</span><b id="rush-time" class="rnum"></b></span>` +
     `<span class="rbscore"><span class="rlbl">${t('rush.score')}</span><b class="rnum">${run.score}</b></span>` +
     `<span class="rbstrikes" role="img" aria-label="${escapeAttr(t('rush.strikesAria', { n: run.strikes, max }))}">` +
     `<span class="rlbl" aria-hidden="true">${t('rush.strikes')}</span>${icons}<b class="rnum" aria-hidden="true">${run.strikes}/${max}</b></span>`;
@@ -19497,7 +19622,7 @@ function rushBarTime() {
   const left = run.timeLeft(now);
   const el = byId('rush-time');
   if (el) {
-    const text = rushClockText(left);
+    const text = run.mode === 'survival' ? rushElapsedText(run.elapsed(now)) : rushClockText(left);
     if (el.textContent !== text) el.textContent = text;
     el.parentElement.classList.toggle('low', run.phase === 'play' && left <= 10_000);
   }
@@ -19511,6 +19636,12 @@ function renderRushPanel() {
   const top = byId('side-top');
   const bottom = byId('side-bottom');
   const v = rushView;
+  if (rushChoosing()) {
+    top.className = 'pside';
+    bottom.className = 'pside';
+    top.innerHTML = bottom.innerHTML = '';
+    return;
+  }
   const p = session.puzzle;
   const counting = v.run.phase === 'countdown';
   const you = counting ? '' : `<p class="pzyou ${p.side}"><span class="disc"></span><b>${t('pz.youPlay.' + p.side)}</b></p>` + rushLineHtml();
@@ -19518,7 +19649,7 @@ function renderRushPanel() {
   const number = v.run.answers.length + (v.result ? 0 : 1);
   top.innerHTML =
     `<div class="nameline"><span class="disc"></span><b>${counting ? t('rush.ready') : puzzleTaskText(p)}</b></div>` + you +
-    `<p class="pzprog muted small"><span>${t('rush.title')}</span>` +
+    `<p class="pzprog muted small"><span>${t('rush.title')} · ${rushModeName(v.run.mode)}</span>` +
     (counting || v.result ? '' : `<span>${t('rush.puzzle', { n: number, band: t('pz.band.' + (p.band === 'warmup' ? PUZZLE_BEGINNER : p.band)) })}</span>`) + `</p>`;
   const hands = counting
     ? ''
@@ -19544,7 +19675,8 @@ function renderRushStatus() {
   const v = rushView;
   const p = session.puzzle;
   let html;
-  if (v.result) html = `<strong>${t('rush.over.' + v.result.reason)}</strong>`;
+  if (rushChoosing()) html = `<strong>${t('rush.choose')}</strong>`;
+  else if (v.result) html = `<strong>${rushOverText(v.result)}</strong>`;
   else if (v.run.phase === 'countdown') html = `<strong>${t('rush.ready')}</strong>`;
   else if (v.line && v.line.kind === 'bad' && !rushPlaying()) html = `<span class="chip ${p.side}"></span><strong class="pzrefuted">${rushLineText()}</strong>`;
   else html = `<span class="chip ${p.side}"></span><strong>${puzzleTaskText(p)}</strong>`;
@@ -19553,13 +19685,32 @@ function renderRushStatus() {
 
 const rushLineText = () => t('rush.bad', { move: rushView.line.move ? escapeAttr(showNotation(rushView.line.move)) : '' });
 
-/** The end screen, over the board. */
+const rushModeName = (mode) => t('rush.mode.' + mode);
+
+/** Why the run ended; in Survival "no more puzzles" means that the player has been through every one there is. */
+const rushOverText = (r) => t(r.mode === 'survival' && r.reason === 'pool' ? 'rush.over.cleared' : 'rush.over.' + r.reason);
+
+/** The start screen: the two modes, each with its rule and its personal best. */
+function rushStartHtml() {
+  const rec = rushRecordGet();
+  const mode = (m) =>
+    `<button type="button" class="rushmode" data-rush="run" data-mode="${m}"><b>${rushModeName(m)}</b><small>${t(m === 'survival' ? 'rush.survivalSub' : 'rush.timeSub')}</small>` +
+    (rec.best[m] ? `<small class="rushhomebest">${t('rush.bestShort', { n: rec.best[m].score })}</small>` : '') + `</button>`;
+  return `<div class="bcard rushcard rushstart"><h2>${t('rush.title')}</h2><p>${t('rush.choose')}</p>${Object.keys(RUSH_MODES).map(mode).join('')}` +
+    `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
+}
+
+/** The end screen, over the board; before a run, the start screen. */
 function renderRushBanner() {
   const el = byId('banner');
   byId('resultbar').hidden = true;
   document.querySelector('.app').classList.remove('pzover');
   const r = rushView.result;
-  el.hidden = !r;
+  el.hidden = !r && !rushChoosing();
+  if (rushChoosing()) {
+    el.innerHTML = rushStartHtml();
+    return;
+  }
   if (!r) {
     el.innerHTML = '';
     return;
@@ -19567,10 +19718,10 @@ function renderRushBanner() {
   const rec = rushRecordGet();
   const isNew = rushView.best && rushView.best.best;
   // the best before this run when it was beaten ("New personal best!"), else the best (perhaps this run's own score)
-  const best = isNew ? null : rec.best ? rec.best.score : r.score;
+  const best = isNew ? null : rec.best[r.mode] ? rec.best[r.mode].score : r.score;
   const acc = r.answered ? t('rush.accuracyValue', { p: rushPercent(r.accuracy), n: r.score, total: r.answered }) : '–';
   el.innerHTML =
-    `<div class="bcard rushcard"><h2>${t('rush.over.' + r.reason)}</h2>` +
+    `<div class="bcard rushcard"><h2>${rushOverText(r)}</h2><p class="rushmodeline">${rushModeName(r.mode)}</p>` +
     `<p class="rushscore"><b class="rnum">${r.score}</b><span>${t('rush.solved', { n: r.score })}</span></p>` +
     (isNew ? `<p class="rushbest"><span aria-hidden="true">\u2605 </span>${t('rush.newBest')}</p>` : '') +
     `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd></dl>` +
@@ -19606,7 +19757,9 @@ const rushPuzzleUrl = (id) => new URL(`${location.pathname}${rushSearch('', true
 
 function onRushClick(b) {
   const what = b.dataset.rush;
-  if (what === 'again' || what === 'open') openRush();
+  if (what === 'open') openRushStart();
+  else if (what === 'run') openRush(b.dataset.mode);
+  else if (what === 'again') openRush(rushView.run.mode);
   else if (what === 'share') shareResultText(rushShareGet());
   else if (what === 'puzzles') openPuzzles();
   else if (what === 'results') {
@@ -19627,7 +19780,7 @@ function rushRecordGet() {
   let text = null;
   try {
     const st = browserStorage();
-    text = st ? st.getItem(RUSH_STORAGE_KEY) : null;
+    text = st ? st.getItem(RUSH_STORAGE_KEY) || st.getItem(RUSH_STORAGE_KEY_V1) : null; // version 1: before Survival
   } catch (e) {
     text = null;
   }
@@ -19656,17 +19809,20 @@ function rushRecordSave() {
   }
 }
 
-/** "3 minutes, 3 strikes" and the personal best, if any (the Puzzles screen and the front page box). */
-function rushBestLine() {
-  const b = rushRecordGet().best;
-  return b ? `${t('rush.openSub')} · ${t('rush.bestShort', { n: b.score })}` : t('rush.openSub');
+/** The personal best of each mode that has one: "Best: 12 (3 minutes) · 30 (Survival)", or ''. */
+function rushBestText() {
+  const { best } = rushRecordGet();
+  const list = Object.keys(best).filter((m) => best[m]).map((m) => `${best[m].score} (${rushModeName(m)})`);
+  return list.length ? t('rush.bestShort', { n: list.join(' · ') }) : '';
 }
 
-/** The front page box: the personal best, if any. */
+/** Beside the Puzzle Rush button on the Puzzles screen: the personal bests, or what there is to choose from. */
+const rushBestLine = () => rushBestText() || t('rush.openSub');
+
+/** The front page box: the personal bests, if any. */
 function renderRushHome() {
   const el = byId('rush-homebest');
-  const b = rushRecordGet().best;
-  const text = b ? t('rush.bestShort', { n: b.score }) : '';
+  const text = rushBestText();
   if (el.textContent !== text) el.textContent = text;
 }
 
@@ -19674,7 +19830,7 @@ function renderRushHome() {
 function rushShareGet() {
   const r = rushView && rushView.result;
   if (!r) return null;
-  return rushShareText(t, { score: r.score, accuracy: r.accuracy, url: /^https?:$/.test(location.protocol) ? `${location.origin}/${RUSH_HASH}` : '' });
+  return rushShareText(t, { mode: r.mode, score: r.score, accuracy: r.accuracy, url: /^https?:$/.test(location.protocol) ? `${location.origin}/${RUSH_HASH}` : '' });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -19737,7 +19893,7 @@ function showOnlineButtons() {
 function onHomeBox(id) {
   if (id === 'daily') openDaily();
   else if (id === 'puzzles') openPuzzles();
-  else if (id === 'rush') openRush();
+  else if (id === 'rush') openRushStart();
   else openNewGame(id);
 }
 
@@ -19903,7 +20059,7 @@ function setMenu(open) {
 
 let wakeLock = null; // the WakeLockSentinel, or a promise of it while it is asked for
 function wakeLockWanted() {
-  if (rushView && session && document.visibilityState === 'visible') return !rushView.result; // Puzzle Rush: the screen stays on during a run
+  if (rushView && session && document.visibilityState === 'visible') return !rushView.result && !rushChoosing(); // Puzzle Rush: the screen stays on during a run
   if (!session || !session.state || homeView || replayView || puzzleView || document.visibilityState !== 'visible') return false;
   if (session.finalState && session.finalState.result) return false;
   if (online) return session.ready && (session.localPlayer === 'r' || session.localPlayer === 'w');
@@ -20807,7 +20963,7 @@ function renderTitle() {
 function defaultHint() {
   const st = session.state;
   if (drawMode && drawBoard()) return t('an.drawHint');
-  if (rushView) return rushView.result ? '' : t('rush.hint');
+  if (rushView) return rushView.result || rushChoosing() ? '' : t('rush.hint');
   if (puzzleView) {
     if (session.viewing) return t('hint.viewing');
     if (session.phase === 'reply' || session.phase === 'wrong') return t('pz.replying');
@@ -21447,7 +21603,7 @@ function boot(data) {
   showOnlineButtons();
   const m = GAME_PATH.exec(location.pathname);
   // opened through a link to something (a game or its replay, a puzzle, the admin page): no "Your name" window
-  const deepLink = Boolean((m && onlineAvailable()) || (isAdminPath(location.pathname) && onlineAvailable()) || PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles' || dailyAddress() || location.hash === RUSH_HASH || location.hash === RUSH_RESULTS_HASH);
+  const deepLink = Boolean((m && onlineAvailable()) || (isAdminPath(location.pathname) && onlineAvailable()) || PUZZLE_HASH.test(location.hash) || location.hash === '#puzzles' || dailyAddress() || rushAddress());
   setInterval(() => (homeView ? renderDailyCard() : renderDailyNext()), 1000); // the countdown on the daily puzzle card
   dailySync(); // the server's day (on the site)
   const restoring = Boolean(data && data.config && Array.isArray(data.moves));
@@ -21462,12 +21618,11 @@ function boot(data) {
     startGame(plainConfig());
     const pm = PUZZLE_HASH.exec(location.hash);
     openPuzzles(pm ? pm[1] : null, { fromRush: puzzleFromRushAddress() });
-  } else if (location.hash === RUSH_HASH) {
+  } else if (rushAddress()) {
     startGame(plainConfig());
-    openRush(); // #rush: Puzzle Rush (its countdown starts at once)
-  } else if (location.hash === RUSH_RESULTS_HASH) {
-    startGame(plainConfig());
-    openRushResults(); // #rush/results: the end screen of the last run
+    if (rushAddress() === 'start') openRushStart(); // #rush: the choice of the mode
+    else if (rushAddress() === 'results') openRushResults(); // #rush/results: the end screen of the last run
+    else openRush(rushAddress()); // #rush/3min (its countdown starts at once), #rush/survival
   } else if (restoring) {
     startGame(data.config, data);
   } else {

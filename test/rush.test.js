@@ -192,7 +192,7 @@ test('strikes: a wrong move is a strike, the third ends the run; the numbers of 
   assert.equal(run.next(8000), null);
   const r = run.result();
   const { puzzles, ...rest } = r;
-  assert.deepEqual(rest, { score: 4, strikes: 3, answered: 7, accuracy: 4 / 7, reason: 'strikes', ms: 7000 });
+  assert.deepEqual(rest, { mode: 'time', score: 4, strikes: 3, answered: 7, accuracy: 4 / 7, reason: 'strikes', ms: 7000 });
   assert.deepEqual(puzzles.map((p) => p.right), answers, 'every puzzle of the run, in order, for the end screen boxes');
   assert.deepEqual(puzzles.map((p) => p.id), run.answers.map((a) => a.id));
   assert.equal(rushPercent(r.accuracy), 57);
@@ -209,17 +209,19 @@ test('strikes: a wrong move is a strike, the third ends the run; the numbers of 
 });
 
 test('the personal best: versioned key, a clean record from anything stored, only a higher score replaces it', () => {
-  assert.equal(RUSH_STORAGE_KEY, 'turrifex.rush.v1');
-  for (const raw of [null, 'x', 5, {}, { v: 2, best: { score: 9 } }, { v: 1, best: { score: -1 } }, { v: 1, best: { score: 1.5 } }]) {
-    assert.deepEqual(rushRecord(raw), { v: 1, best: null, runs: 0 }, JSON.stringify(raw));
+  assert.equal(RUSH_STORAGE_KEY, 'turrifex.rush.v2');
+  const none = { v: 2, best: { time: null, survival: null }, runs: { time: 0, survival: 0 } };
+  for (const raw of [null, 'x', 5, {}, { v: 3, best: { time: { score: 9 } } }, { v: 2, best: { score: 9 } }, { v: 2, best: 4, runs: 'x' }, { v: 1, best: { score: -1 } }, { v: 1, best: { score: 1.5 } }]) {
+    assert.deepEqual(rushRecord(raw), none, JSON.stringify(raw));
   }
-  assert.deepEqual(rushRecord({ v: 1, best: { score: 12, accuracy: 3, day: 'bad' }, runs: 4 }), { v: 1, best: { score: 12, accuracy: 1, day: null }, runs: 4 });
+  assert.deepEqual(rushRecord({ v: 1, best: { score: 12, accuracy: 3, day: 'bad' }, runs: 4 }), { v: 2, best: { time: { score: 12, accuracy: 1, day: null }, survival: null }, runs: { time: 4, survival: 0 } });
   const rec = rushRecord(null);
-  assert.deepEqual(rushKeepBest(rec, { score: 0, accuracy: 0 }, '2027-01-01'), { best: false, before: null }, 'a score of 0 is no best');
-  assert.deepEqual(rushKeepBest(rec, { score: 8, accuracy: 0.8 }, '2027-01-01'), { best: true, before: null });
-  assert.deepEqual(rushKeepBest(rec, { score: 8, accuracy: 1 }, '2027-01-02'), { best: false, before: { score: 8, accuracy: 0.8, day: '2027-01-01' } }, 'a tie keeps the first');
-  assert.deepEqual(rushKeepBest(rec, { score: 11, accuracy: 0.9 }, '2027-01-03').best, true);
-  assert.deepEqual(rec, { v: 1, best: { score: 11, accuracy: 0.9, day: '2027-01-03' }, runs: 4 });
+  assert.deepEqual(rushKeepBest(rec, { mode: 'time', score: 0, accuracy: 0 }, '2027-01-01'), { best: false, before: null }, 'a score of 0 is no best');
+  assert.deepEqual(rushKeepBest(rec, { mode: 'time', score: 8, accuracy: 0.8 }, '2027-01-01'), { best: true, before: null });
+  assert.deepEqual(rushKeepBest(rec, { mode: 'time', score: 8, accuracy: 1 }, '2027-01-02'), { best: false, before: { score: 8, accuracy: 0.8, day: '2027-01-01' } }, 'a tie keeps the first');
+  assert.deepEqual(rushKeepBest(rec, { mode: 'time', score: 11, accuracy: 0.9 }, '2027-01-03').best, true);
+  assert.deepEqual(rushKeepBest(rec, { mode: 'survival', score: 5, accuracy: 0.6 }, '2027-01-04'), { best: true, before: null }, 'Survival has a best of its own');
+  assert.deepEqual(rec, { v: 2, best: { time: { score: 11, accuracy: 0.9, day: '2027-01-03' }, survival: { score: 5, accuracy: 0.6, day: '2027-01-04' } }, runs: { time: 4, survival: 1 } });
   assert.deepEqual(rushRecord(JSON.parse(JSON.stringify(rec))), rec, 'survives a round trip through storage');
 });
 
@@ -227,9 +229,12 @@ test('share text: score, 3 minutes and accuracy, the link on its own line, no pu
   const en = (k, v) => t(k, v, 'en');
   assert.equal(rushShareText(en, { score: 12, accuracy: 0.86, url: 'https://example.test/#rush' }), 'Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy\nhttps://example.test/#rush');
   assert.equal(rushShareText(en, { score: 0, accuracy: 0, url: '' }), 'Turrifex Puzzle Rush: 0 solved in 3 minutes, 0% accuracy');
+  assert.equal(rushShareText(en, { mode: 'survival', score: 30, accuracy: 0.9, url: '' }), 'Turrifex Puzzle Rush, Survival: 30 solved, 90% accuracy');
   const moveLike = /\b[a-f][1-6]\b|[+#]|\d-[a-f]/;
   assert.equal(langs.length, 6);
   for (const lang of langs) {
+    const long = rushShareText((k, v) => t(k, v, lang), { mode: 'survival', score: 17, accuracy: 0.85, url: '' });
+    assert.ok(/^Turrifex/.test(long) && long.includes('17') && long.includes('85') && long.includes(t('rush.mode.survival', {}, lang)) && !/[{}]/.test(long) && !moveLike.test(long), `${lang}: ${long}`);
     const text = rushShareText((k, v) => t(k, v, lang), { score: 17, accuracy: 0.85, url: '' });
     assert.match(text, /^Turrifex/, lang);
     assert.ok(text.includes('17') && text.includes('85') && text.includes('3'), `${lang}: ${text}`);
@@ -239,7 +244,7 @@ test('share text: score, 3 minutes and accuracy, the link on its own line, no pu
 
 test('six-language parity of every Puzzle Rush text (and none left in English by mistake)', () => {
   const keys = Object.keys(STRINGS.en).filter((k) => k.startsWith('rush.') || k === 'home.rush.sub');
-  const same = new Set(['fr/rush.score', 'fr/rush.ok']); // the same words in French
+  const same = new Set(['fr/rush.score', 'fr/rush.ok', 'fr/rush.mode.time']); // the same words in French
   assert.ok(keys.length >= 25, `${keys.length} keys`);
   for (const lang of langs) {
     for (const k of keys) {
@@ -394,8 +399,8 @@ test('WARMUP_COUNTS_IN_RUSH_SCORE: true by default; both values give one consist
   const recOff = rushRecord(null);
   rushKeepBest(recOn, on.r, '2026-12-21');
   rushKeepBest(recOff, off.r, '2026-12-21');
-  assert.equal(recOn.best.score, 6);
-  assert.equal(recOff.best.score, 4);
+  assert.equal(recOn.best.time.score, 6);
+  assert.equal(recOff.best.time.score, 4);
   // both lists of puzzles hold the warm-ups (the end screen links them all)
   assert.deepEqual(on.r.puzzles.map((p) => p.id), off.r.puzzles.map((p) => p.id));
   assert.equal(off.r.puzzles.filter((p) => p.band === 'warmup').length, 3);
@@ -407,7 +412,7 @@ test('the end screen and the share text use only the run result (no score of the
   assert.match(card, /r\.score/);
   assert.doesNotMatch(card, /run\.score|answers\.length/);
   const share = /function rushShareGet[\s\S]*?\n}/.exec(ui)[0];
-  assert.match(share, /score: r\.score, accuracy: r\.accuracy/);
+  assert.match(share, /mode: r\.mode, score: r\.score, accuracy: r\.accuracy/);
 });
 
 // ---- the last run (#rush/results) and the mark of puzzles opened from it (?from=rush) ----
@@ -441,9 +446,10 @@ test('the last run: kept with the record, and its end screen has the same number
 test('the last run: anything unusable in the storage is no last run, and the best is still read', () => {
   const good = { score: 1, strikes: 1, answered: 2, accuracy: 0.5, reason: 'time', ms: 180000, best: false, puzzles: [{ id: '0123456789', band: 'warmup', right: true }, { id: 'abcdef0123', band: 'easy', right: false }] };
   const best = { score: 4, accuracy: 1, day: null };
-  assert.deepEqual(rushRecord({ v: 1, best, runs: 2, last: good }).last, good);
-  const bad = [null, 5, {}, { ...good, score: 3 }, { ...good, score: -1 }, { ...good, reason: '<b>' }, { ...good, puzzles: 'x' }, { ...good, puzzles: [null, null] }, { ...good, puzzles: [{ id: '"><img>', band: 'easy' }, good.puzzles[1]] }, { ...good, puzzles: [{ ...good.puzzles[0], band: 'x' }, good.puzzles[1]] }];
-  for (const last of bad) assert.deepEqual(rushRecord({ v: 1, best, runs: 2, last }), { v: 1, best, runs: 2 }, JSON.stringify(last));
+  assert.deepEqual(rushRecord({ v: 1, best, runs: 2, last: good }).last, { mode: 'time', ...good }, 'a run stored before Survival is a 3-minute one');
+  assert.equal(rushRecord({ v: 2, last: { ...good, mode: 'survival', reason: 'strikes', ms: 5e6 } }).last.ms, 5e6, 'no time limit in Survival');
+  const bad = [null, 5, {}, { ...good, mode: 'x' }, { ...good, mode: 'toString' }, { ...good, score: 3 }, { ...good, score: -1 }, { ...good, reason: '<b>' }, { ...good, puzzles: 'x' }, { ...good, puzzles: [null, null] }, { ...good, puzzles: [{ id: '"><img>', band: 'easy' }, good.puzzles[1]] }, { ...good, puzzles: [{ ...good.puzzles[0], band: 'x' }, good.puzzles[1]] }];
+  for (const last of bad) assert.deepEqual(rushRecord({ v: 1, best, runs: 2, last }), { v: 2, best: { time: best, survival: null }, runs: { time: 2, survival: 0 } }, JSON.stringify(last));
 });
 
 test('from=rush: found, added and removed in the query, everything else stays as it is', () => {

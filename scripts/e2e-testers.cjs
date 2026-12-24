@@ -328,7 +328,7 @@ checks.draw = async ({ open, press, square, phone, engine }) => {
   await sameAn('drawings in the analysis');
   // Puzzle Rush and the front page: untouched
   const rush = await open();
-  await rush.goto(`${BASE}/#rush`);
+  await rush.goto(`${BASE}/#rush/3min`);
   await rush.waitForSelector('.app.rush');
   assert.ok(await rush.$eval('#drawtools', (e) => e.hidden), 'no pencil in Puzzle Rush');
   await rush.waitForFunction(() => document.querySelector('#rushcover').hidden, null, { timeout: 9000 });

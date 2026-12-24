@@ -335,9 +335,15 @@ export class RushRun {
     return n ? this.score / n : 1;
   }
 
+  /** The run's mode: 'time' (3 minutes) or 'survival'. */
+  get mode() {
+    return this.rules.mode || 'time';
+  }
+
   /** The result of an ended run, for the end screen, the personal best and the share text. */
   result() {
     return {
+      mode: this.mode,
       score: this.score,
       strikes: this.strikes,
       answered: this.scored.length,
@@ -386,48 +392,67 @@ export function rushClockText(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** A time that counts up (Survival): "0:07", "83:20" (whole seconds, rounded down, minutes without a limit). */
+export function rushElapsedText(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 // ---------------------------------------------------------------------------------------------
 // The personal best (in the browser only) and the share text
 // ---------------------------------------------------------------------------------------------
 
 /**
- * The browser's Puzzle Rush record (localStorage, one key; the Privacy Policy lists it): {v: 1, best: {score, accuracy,
- * day} | null, runs, last?}. best is the highest score (a tie keeps the earlier one); runs counts the runs that ended;
- * last is the last run that ended, for the end screen's own address (#rush/results). Nothing of it is sent anywhere.
+ * The browser's Puzzle Rush record (localStorage, one key; the Privacy Policy lists it): {v: 2, best: {time, survival},
+ * runs: {time, survival}, last?}. Each best is {score, accuracy, day} | null: the highest score of that mode (a tie
+ * keeps the earlier one); runs counts the runs of each mode that ended; last is the last run that ended, of either mode,
+ * for the end screen's own address (#rush/results). Nothing of it is sent anywhere.
  */
-export const RUSH_STORAGE_KEY = 'turrifex.rush.v1';
+export const RUSH_STORAGE_KEY = 'turrifex.rush.v2';
 
-/** A clean record from whatever was stored (anything unusable gives an empty record). */
+/**
+ * The key before Survival: {v: 1, best, runs, last?}, all of the 3-minute mode. Read only while there is no version 2
+ * yet, and never changed, so the old best is not lost whatever happens on the way.
+ */
+export const RUSH_STORAGE_KEY_V1 = 'turrifex.rush.v1';
+
+/** A clean record from whatever was stored, of version 2 or 1 (anything unusable gives an empty record). */
 export function rushRecord(raw) {
-  const out = { v: 1, best: null, runs: 0 };
-  if (!raw || typeof raw !== 'object' || raw.v !== 1) return out;
-  const b = raw.best;
-  if (b && Number.isInteger(b.score) && b.score > 0 && b.score < 10_000) {
-    const acc = Number(b.accuracy);
-    out.best = { score: b.score, accuracy: Number.isFinite(acc) ? Math.max(0, Math.min(1, acc)) : 0, day: typeof b.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.day) ? b.day : null };
+  const out = { v: 2, best: { time: null, survival: null }, runs: { time: 0, survival: 0 } };
+  if (!raw || typeof raw !== 'object' || (raw.v !== 1 && raw.v !== 2)) return out;
+  for (const mode of raw.v === 1 ? ['time'] : Object.keys(RUSH_MODES)) {
+    const b = raw.v === 1 ? raw.best : raw.best && raw.best[mode];
+    const runs = raw.v === 1 ? raw.runs : raw.runs && raw.runs[mode];
+    if (b && Number.isInteger(b.score) && b.score > 0 && b.score < 10_000) {
+      const acc = Number(b.accuracy);
+      out.best[mode] = { score: b.score, accuracy: Number.isFinite(acc) ? Math.max(0, Math.min(1, acc)) : 0, day: typeof b.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.day) ? b.day : null };
+    }
+    if (Number.isInteger(runs) && runs > 0) out.runs[mode] = Math.min(runs, 1e9);
   }
-  if (Number.isInteger(raw.runs) && raw.runs > 0) out.runs = Math.min(raw.runs, 1e9);
   const last = rushLast(raw.last);
   if (last) out.last = last;
   return out;
 }
 
 /**
- * A clean stored last run, or null if it is not usable: what RushRun.result() gave ({score, strikes, answered, accuracy,
- * puzzles: [{id, band, right}], reason, ms}) and `best` (it was a new personal best when it ended).
+ * A clean stored last run, or null if it is not usable: what RushRun.result() gave ({mode, score, strikes, answered,
+ * accuracy, puzzles: [{id, band, right}], reason, ms}) and `best` (it was a new personal best when it ended). A run
+ * stored before Survival has no mode: it is a 3-minute one.
  */
 export function rushLast(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.puzzles) || raw.puzzles.length > 10_000) return null;
   const count = (n) => Number.isInteger(n) && n >= 0 && n <= raw.puzzles.length;
   if (!count(raw.score) || !count(raw.strikes) || !count(raw.answered) || raw.score > raw.answered) return null;
   if (!['time', 'strikes', 'pool'].includes(raw.reason)) return null;
+  const mode = raw.mode === undefined ? 'time' : raw.mode;
+  if (!Object.hasOwn(RUSH_MODES, mode)) return null;
   const puzzles = [];
   for (const p of raw.puzzles) {
     if (!p || !/^[0-9a-f]{10}$/.test(p.id) || !['warmup', 'easy', 'medium', 'hard'].includes(p.band)) return null;
     puzzles.push({ id: String(p.id), band: p.band, right: p.right === true });
   }
-  const ms = Number.isFinite(raw.ms) ? Math.max(0, Math.min(RUSH_RULES.durationMs, raw.ms)) : 0;
-  return { score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, reason: raw.reason, ms, best: raw.best === true };
+  const ms = Number.isFinite(raw.ms) ? Math.max(0, Math.min(RUSH_MODES[mode].durationMs, raw.ms)) : 0;
+  return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, reason: raw.reason, ms, best: raw.best === true };
 }
 
 /** Keeps an ended run (RushRun.result()) as the last run; best: it is a new personal best. Changes `rec`. */
@@ -437,7 +462,7 @@ export function rushKeepLast(rec, result, best) {
 
 /** An ended RushRun with a stored last run's numbers (rushLast), so the page draws its end screen as after the run. */
 export function rushEndedRun(last) {
-  const run = new RushRun({ pool: {}, seed: 0 });
+  const run = new RushRun({ pool: {}, seed: 0, rules: RUSH_MODES[last.mode] });
   run.phase = 'over';
   run.startedAt = 0; // the clock reads endedAt only for a run that has started
   run.score = last.score;
@@ -449,14 +474,15 @@ export function rushEndedRun(last) {
 }
 
 /**
- * Counts an ended run and keeps it as the best if its score is higher. Changes `rec`. Returns {best: true} when this
- * run is a new personal best, and the best before it (null if none).
+ * Counts an ended run and keeps it as the best of its mode if its score is higher. Changes `rec`. Returns {best: true}
+ * when this run is a new personal best, and the best of the mode before it (null if none).
  */
 export function rushKeepBest(rec, result, day) {
-  const before = rec.best ? { ...rec.best } : null;
-  rec.runs += 1;
+  const mode = result.mode;
+  const before = rec.best[mode] ? { ...rec.best[mode] } : null;
+  rec.runs[mode] += 1;
   const better = result.score > 0 && (!before || result.score > before.score);
-  if (better) rec.best = { score: result.score, accuracy: result.accuracy, day: day || null };
+  if (better) rec.best[mode] = { score: result.score, accuracy: result.accuracy, day: day || null };
   return { best: better, before };
 }
 
@@ -481,10 +507,11 @@ export function rushPercent(accuracy) {
 }
 
 /**
- * The text of "Share result": the score, the time and the accuracy, never a puzzle or a move. tr is the page's t().
- * "Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy" and the address on its own line (none offline).
+ * The text of "Share result": the score, the mode and the accuracy, never a puzzle or a move. tr is the page's t().
+ * "Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy" or "Turrifex Puzzle Rush, Survival: 30 solved, 90%
+ * accuracy", and the address on its own line (none offline).
  */
-export function rushShareText(tr, { score, accuracy, url }) {
-  const text = tr('rush.share.text', { n: score, p: rushPercent(accuracy) });
+export function rushShareText(tr, { mode = 'time', score, accuracy, url }) {
+  const text = tr(mode === 'survival' ? 'rush.share.textSurvival' : 'rush.share.text', { n: score, p: rushPercent(accuracy) });
   return url ? `${text}\n${url}` : text;
 }
