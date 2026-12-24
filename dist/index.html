@@ -12912,7 +12912,9 @@ class PuzzleSession {
  * The shared, pure part: which puzzles a run may use, the order they come in, the clock and the strikes, the score, the
  * personal best and the share text. No DOM, no timers, no storage: the time is always passed in as a number (ms, a
  * monotonic clock), so a server can replay a run. The page puts every source file into one scope, so every top-level
- * name here starts with `rush` or `RUSH_`.
+ * name here starts with `rush` or `RUSH_` (except the two constants of Survival, STRIKE_REVEAL_MS and LONG_PUZZLE_WEIGHT).
+ *
+ * Two modes: "time" (3 minutes, RUSH_RULES) and "survival" (no time limit, RUSH_SURVIVAL_RULES). Both are a RushRun.
  */
 
 /**
@@ -12934,16 +12936,31 @@ function rushEligible(p) {
  * gives the same pool on the page and on a server, whatever order the puzzles were loaded in.
  * @returns {{easy: object[], medium: object[], hard: object[]}}
  */
-function rushPool(puzzles) {
+function rushPool(puzzles, eligible = rushEligible) {
   const pool = { easy: [], medium: [], hard: [] };
   const seen = new Set();
   for (const p of puzzles || []) {
-    if (!rushEligible(p) || !pool[p.band] || seen.has(p.id)) continue;
+    if (!eligible(p) || !pool[p.band] || seen.has(p.id)) continue;
     seen.add(p.id);
     pool[p.band].push(p);
   }
   for (const band of Object.keys(pool)) pool[band].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return pool;
+}
+
+/** The player's own moves in puzzle p's solution (a Win: n; a Defend: every other move of its line). */
+function rushOwnMoves(p) {
+  return p.type === 'win' ? p.n : Math.ceil(p.line.length / 2);
+}
+
+/** Survival has no clock, so it uses every proved puzzle, whatever its length. */
+function rushSurvivalEligible(p) {
+  return Boolean(p && typeof p.id === 'string' && Array.isArray(p.line) && p.line.length > 0 && (p.type === 'defend' || (p.type === 'win' && Number.isInteger(p.n) && p.n >= 1)));
+}
+
+/** A long puzzle: a Win with 3 or more own moves, or a Defend puzzle with more than one (the shipped file has none of these). */
+function rushIsLong(p) {
+  return rushOwnMoves(p) > (p.type === 'win' ? RUSH_MAX_WIN_N : 1);
 }
 
 /** How many puzzles of each band, and of each type, a pool has: {easy: {win, defend, total}, ...}. */
@@ -12978,6 +12995,38 @@ const RUSH_RULES = Object.freeze({
   /** Whether a solved warm-up scores (src/warmup.js WARMUP_COUNTS_IN_RUSH_SCORE): the score and the accuracy follow it. */
   warmupsScore: WARMUP_COUNTS_IN_RUSH_SCORE,
 });
+
+/** Survival: how long the right move is shown after a wrong one, before the next puzzle comes (a click, tap or key skips it). */
+const STRIKE_REVEAL_MS = 1500;
+
+/**
+ * Survival: the weight of a long puzzle (rushIsLong) against 1 for a short one, each time the next puzzle of a band is
+ * drawn. So with as many long as short ones left, a long one comes 1.5 times as often.
+ */
+const LONG_PUZZLE_WEIGHT = 1.5;
+
+/** The rules of a Survival run: no time limit (the clock counts up, as information), no countdown, 3 strikes. */
+const RUSH_SURVIVAL_RULES = Object.freeze({
+  mode: 'survival',
+  durationMs: Infinity,
+  strikes: 3,
+  countdownMs: 0,
+  revealMs: STRIKE_REVEAL_MS,
+  /** The ramp (correct answers after the warm-ups, as in the 3-minute mode): Easy until the 10th, Medium until the 25th, then Hard. */
+  mediumFrom: 10,
+  hardFrom: 25,
+  warmups: WARMUP_COUNT,
+  warmupsScore: WARMUP_COUNTS_IN_RUSH_SCORE,
+  longWeight: LONG_PUZZLE_WEIGHT,
+});
+
+/** The modes, in the order of the start screen, and their rules. */
+const RUSH_MODES = Object.freeze({ time: RUSH_RULES, survival: RUSH_SURVIVAL_RULES });
+
+/** The puzzles a mode draws from. */
+function rushModePool(mode, puzzles) {
+  return rushPool(puzzles, mode === 'survival' ? rushSurvivalEligible : rushEligible);
+}
 
 /**
  * The band of the next puzzle, by the number of correct answers so far: 0-4 Easy (the first five), 5-13 Medium, from
@@ -13014,19 +13063,44 @@ function rushRandom(seed) {
  * The order a run takes each band's puzzles in: the band's pool (ordered by id) shuffled by the seed (Fisher-Yates,
  * one generator per band so the bands do not depend on each other). A run walks through it from the front, so no puzzle
  * comes twice, and the sequence depends only on the seed and on how many answers were correct when each puzzle came.
+ * longWeight (Survival): the bands are drawn with rushWeightedOrder instead; the warm-ups are not.
  */
-function rushOrder(pool, seed) {
+function rushOrder(pool, seed, longWeight = 0) {
   const out = {};
   // the warm-ups have a generator of their own (salt 4), so the bands' orders are the same with or without them
   ['easy', 'medium', 'hard', 'warmup'].forEach((band, i) => {
     const list = (pool[band] || []).slice();
     const rand = rushRandom((seed + Math.imul(i + 1, 0x9e3779b9)) >>> 0);
+    if (longWeight && band !== 'warmup') {
+      out[band] = rushWeightedOrder(list, rand, longWeight);
+      return;
+    }
     for (let k = list.length - 1; k > 0; k--) {
       const j = Math.floor(rand() * (k + 1));
       [list[k], list[j]] = [list[j], list[k]];
     }
     out[band] = list;
   });
+  return out;
+}
+
+/**
+ * A weighted draw without replacement: at every step each long puzzle left has the weight `weight` and each short one
+ * 1. First the kind is drawn by its total weight, then one puzzle of that kind, which is the same as drawing one by
+ * weight. Only +, * and < on numbers (no logarithm or power), so every machine gives the same order.
+ */
+function rushWeightedOrder(list, rand, weight) {
+  const long = list.filter(rushIsLong);
+  const short = list.filter((p) => !rushIsLong(p));
+  const out = [];
+  while (long.length || short.length) {
+    const heavy = long.length * weight;
+    const from = rand() * (heavy + short.length) < heavy ? long : short;
+    const j = Math.floor(rand() * from.length);
+    out.push(from[j]);
+    from[j] = from[from.length - 1];
+    from.pop();
+  }
   return out;
 }
 
@@ -13059,7 +13133,7 @@ class RushRun {
   constructor({ pool, warmup = [], seed, rules = RUSH_RULES }) {
     this.rules = rules;
     this.seed = seed >>> 0;
-    this.order = rushOrder({ ...pool, warmup: rushWarmupPool(warmup) }, this.seed);
+    this.order = rushOrder({ ...pool, warmup: rushWarmupPool(warmup) }, this.seed, rules.longWeight);
     this.taken = { easy: 0, medium: 0, hard: 0, warmup: 0 }; // how many of each band's order have been handed out
     this.warmupRight = 0; // warm-ups answered correctly: never in the ramp; in the score only if rules.warmupsScore
     this.rampRight = 0; // the other puzzles answered correctly: they move the ramp
