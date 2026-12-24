@@ -77,6 +77,7 @@ scripts/e2e-mobile.cjs   browser test of the phone interface (npm run test:e2e:m
 scripts/mobile-shots.cjs contact sheets of the phone screens: docs/mobile/contact-<language>.jpg
 scripts/e2e-layout.cjs   layout, keyboard and clarity checks in Chromium, Firefox and WebKit (npm run test:e2e:layout)
 scripts/e2e-rush.cjs     browser test of Puzzle Rush: countdown, top bar, strikes, end screen, phones (npm run test:e2e:rush)
+scripts/e2e-survival.cjs  browser test of the Survival mode: strikes, reload, two tabs, long runs, end of the pool, phones (npm run test:e2e:survival)
 scripts/e2e-rush-results.cjs  browser test of the Rush results in Chromium, Firefox and WebKit: boxes open new tabs, reload, Back (npm run test:e2e:rush-results)
 scripts/e2e-beginner.cjs browser test of the Beginner band: first visit, band selector on phones, no server call (npm run test:e2e:beginner)
 server/reports.js        milestone 9: the rules for a report and for deleting a game (pure)
@@ -166,7 +167,8 @@ A puzzle has its own address (`#puzzle/<id>`). The offline file carries the easi
 them. Adding `?review` to the address shows the solutions and lets you mark bad puzzles (PUZZLES.md).
 
 ### Puzzle Rush
-**Puzzle Rush** (front page, or the button on the Puzzles screen, or `#rush`): solve as many quick puzzles as you can
+**Puzzle Rush** (front page, or the button on the Puzzles screen, or `#rush`) has two modes, chosen on its start screen.
+**3 minutes** (`#rush/3min`): solve as many quick puzzles as you can
 in 3 minutes; the third wrong move ends the run early. After a 3-2-1 countdown the clock runs without a pause (also
 when you switch tabs). Every run starts with three warm-ups: a King in one move that is easy to see (a whole tower
 one step onto another tower), from the Beginner band; they count in the score (one constant, `WARMUP_COUNTS_IN_RUSH_SCORE`). Then the first five
@@ -177,7 +179,13 @@ browser), the accuracy, one box per puzzle of the run (each opens that puzzle's 
 solved in 3 minutes, 86% accuracy"). Browser check: `node build.mjs && npm run test:e2e:rush` (PUZZLES.md "Puzzle Rush").
 The results have their own address, `#rush/results`: they survive a reload and the Back button, **Last run** on the
 Puzzles screen opens them again, and a puzzle opened from a box has **Back to rush results**. This browser keeps the last
-run only.
+run only, and a personal best for each mode.
+
+**Survival** (`#rush/survival`): no time limit, the run ends at the third strike. It uses all 2,680 puzzles, also the
+wins in 3 and 4: three warm-ups, then Easy until the 10th correct answer, Medium until the 25th, then Hard. After a strike
+the right move is shown for 1.5 s (a click, tap or key skips it) and the next puzzle comes. The time counts up, as
+information. A reload or leaving the page keeps the run: the start screen offers to go on. No leaderboard yet: everything
+stays in this browser. Browser check: `node build.mjs && npm run test:e2e:survival` (PUZZLES.md "Survival").
 
 ```
 npm run puzzles:mine -- --minutes 60   # find puzzle candidates in the stored bot games (data/selfplay/)
