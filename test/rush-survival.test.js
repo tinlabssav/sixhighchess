@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   RUSH_RULES, RUSH_MODES, RUSH_SURVIVAL_RULES, STRIKE_REVEAL_MS, LONG_PUZZLE_WEIGHT, RushRun, rushBandFor, rushIsLong,
-  rushModePool, rushOwnMoves, rushRandom, rushWeightedOrder,
+  rushModePool, rushOwnMoves, rushRandom, rushWeightedOrder, rushSavedRun, rushAverageMs, rushElapsedText, rushRecord,
+  rushKeepLast, rushEndedRun, RUSH_SURVIVAL_KEY,
 } from '../src/rush.js';
 import { WARMUP_COUNT, WARMUP_COUNTS_IN_RUSH_SCORE } from '../src/warmup.js';
 
@@ -132,4 +133,103 @@ test('no repeats, and the whole pool can be solved: the run then ends cleanly wi
   const two = survival(43);
   assert.equal(playOn(two, (i) => i !== 100 && i !== 2000).length, WARMUP_COUNT + 2680);
   assert.deepEqual([two.endReason, two.score, two.strikes], ['pool', WARMUP_COUNT + 2678, 2]);
+});
+
+// ---- strikes, times and the resume after a reload ----
+
+/** What a reload does: through storage as text, checked, restored at another clock reading. */
+function reload(run, now, later = 5_000_000, extra = {}) {
+  const saved = rushSavedRun(JSON.parse(JSON.stringify(run.save(now))));
+  assert.ok(saved, 'the saved run is usable');
+  return RushRun.restore(saved, { pool, warmup, now: later, ...extra });
+}
+
+test('strikes: a wrong move is one, the run goes on by itself, the third ends it, however long it took', () => {
+  const run = survival(9);
+  const hour = 3_600_000;
+  run.answer(hour, false);
+  assert.equal(run.current(), null, 'no puzzle while the right move is shown');
+  assert.ok(run.next(hour + STRIKE_REVEAL_MS));
+  run.answer(2 * hour, true);
+  run.next(2 * hour);
+  run.answer(3 * hour, false);
+  run.next(3 * hour);
+  assert.deepEqual([run.phase, run.strikes, run.score], ['play', 2, 1]);
+  assert.deepEqual(run.answer(4 * hour, false), { ok: true, over: true });
+  assert.deepEqual([run.endReason, run.strikes, run.next(4 * hour)], ['strikes', 3, null]);
+  assert.equal(run.result().ms, 4 * hour);
+});
+
+test('times: spent on each puzzle (without the shown right move), the average, the clock counting up, kept with the last run', () => {
+  const run = survival(9);
+  run.answer(10_000, false);
+  run.next(11_500);
+  run.answer(31_500, true);
+  run.next(31_750);
+  run.answer(61_750, false);
+  run.next(63_250);
+  run.answer(63_250, false);
+  const r = run.result();
+  assert.deepEqual(r.puzzles.map((p) => p.spent), [10_000, 20_000, 30_000, 0]);
+  assert.equal(rushAverageMs(r), 15_000);
+  assert.deepEqual([0, 7_999, 60_000, 5_000_000].map(rushElapsedText), ['0:00', '0:07', '1:00', '83:20']);
+  const rec = rushRecord(null);
+  rushKeepLast(rec, r, true);
+  const { last } = rushRecord(JSON.parse(JSON.stringify(rec)));
+  assert.deepEqual(last, { ...r, best: true });
+  assert.equal(rushEndedRun(last).elapsed(0), 63_250);
+});
+
+test('resume: after a reload at any point the same puzzle, strikes, score and time, and the same puzzles after it', () => {
+  assert.equal(RUSH_SURVIVAL_KEY, 'turrifex.rush.survival.v1');
+  const right = (i) => i !== 4 && i !== 30;
+  const whole = playOn(survival(77), right, 45).map((p) => p.id);
+  for (const stop of [0, 1, 3, 5, 13, 28, 31, 44]) {
+    const run = survival(77);
+    playOn(run, right, stop);
+    const now = stop * 20_000 + 7_000;
+    const back = reload(run, now);
+    assert.equal(back.current().id, run.current().id);
+    assert.equal(back.current().band, run.current().band);
+    assert.deepEqual([back.score, back.strikes, back.rampRight], [run.score, run.strikes, run.rampRight]);
+    assert.equal(back.elapsed(5_000_000), run.elapsed(now), 'the time while the page was closed does not count');
+    assert.equal(back.shownAt, run.shownAt, 'the time on this puzzle goes on');
+    const ids = whole.slice(0, stop);
+    for (let i = stop; i < whole.length; i++) {
+      ids.push(back.current().id);
+      back.answer(6_000_000 + i, right(i));
+      back.next(6_000_000 + i);
+    }
+    assert.deepEqual(ids, whole);
+  }
+});
+
+test('resume: a reload cannot take a strike back, not even while the right move is shown', () => {
+  const run = survival(5);
+  const missed = run.current().id;
+  run.answer(1000, false);
+  const back = reload(run, 1200);
+  assert.equal(back.strikes, 1);
+  assert.notEqual(back.current().id, missed);
+  // the third strike: the run is over, with its result
+  back.answer(5_000_000, false);
+  back.next(5_000_000);
+  back.answer(5_000_000, false);
+  const over = reload(back, 5_000_000);
+  assert.deepEqual([over.phase, over.endReason, over.result().strikes, over.result().puzzles.length], ['over', 'strikes', 3, 3]);
+});
+
+test('resume: a changed puzzle file never repeats a puzzle, and unusable data is no run', () => {
+  const run = survival(8);
+  const seen = playOn(run, () => true, 20).map((p) => p.id);
+  const gone = new Set(seen.slice(5, 9).concat(run.current().id));
+  const less = Object.fromEntries(Object.entries(pool).map(([b, l]) => [b, l.filter((p) => !gone.has(p.id)).slice(0, 30)]));
+  const back = reload(run, 0, 0, { pool: less });
+  const rest = playOn(back).map((p) => p.id);
+  assert.equal(back.endReason, 'pool');
+  assert.equal(new Set(seen.concat(rest)).size, 20 + rest.length);
+  const good = run.save(0);
+  for (const bad of [null, 5, {}, { ...good, v: 2 }, { ...good, mode: 'time' }, { ...good, seed: -1 }, { ...good, ms: 'x' }, { ...good, cur: '<b>' }, { ...good, answers: 'x' }, { ...good, answers: [good.answers[0], good.answers[0]] }, { ...good, answers: [['x', 'easy', 1, 0, 0]] }]) {
+    assert.equal(rushSavedRun(bad), null, JSON.stringify(bad));
+  }
 });

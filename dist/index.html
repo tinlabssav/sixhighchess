@@ -3414,6 +3414,11 @@ const STRINGS = {
     'rush.elapsed': 'Time played',
     'rush.over.cleared': 'You cleared the whole pool!',
     'rush.share.textSurvival': 'Turrifex Puzzle Rush, Survival: {n} solved, {p}% accuracy',
+    'rush.average': 'Average per puzzle',
+    'rush.continue': 'Go on: {n} solved, strikes: {s} of 3',
+    'rush.drop': 'Drop this run and start a new one',
+    'rush.dropAsk': 'The run ({n} solved) will be lost. Drop it',
+    'rush.loadFail': 'The puzzles of your run could not be loaded. The run is kept: check the connection and try again.',
     'home.rush.sub': 'Against the clock, or Survival with 3 strikes.',
   },
 
@@ -4119,6 +4124,11 @@ const STRINGS = {
     'rush.elapsed': 'Eltelt idő',
     'rush.over.cleared': 'Az összes feladványon túl vagy!',
     'rush.share.textSurvival': 'Turrifex Feladványroham, Túlélő mód: {n} megoldás, {p}% pontosság',
+    'rush.average': 'Átlag feladványonként',
+    'rush.continue': 'Folytatás: {n} megoldva, hibák: {s} / 3',
+    'rush.drop': 'Futam eldobása, új kezdése',
+    'rush.dropAsk': 'A futam ({n} megoldás) elvész. Eldobom',
+    'rush.loadFail': 'A futamod feladványait nem sikerült betölteni. A futam megmaradt: ellenőrizd a kapcsolatot, és próbáld újra.',
     'home.rush.sub': 'Időre, vagy Túlélő módban 3 hibáig.',
   },
 
@@ -4824,6 +4834,11 @@ const STRINGS = {
     'rush.elapsed': 'Gespielte Zeit',
     'rush.over.cleared': 'Du hast alle Rätsel durchgespielt!',
     'rush.share.textSurvival': 'Turrifex Rätsel-Sprint, Überleben: {n} gelöst, {p} % Genauigkeit',
+    'rush.average': 'Schnitt pro Rätsel',
+    'rush.continue': 'Weiter: {n} gelöst, Fehler: {s} von 3',
+    'rush.drop': 'Lauf verwerfen und neu beginnen',
+    'rush.dropAsk': 'Der Lauf ({n} gelöst) geht verloren. Verwerfen',
+    'rush.loadFail': 'Die Rätsel deines Laufs konnten nicht geladen werden. Der Lauf bleibt erhalten: Prüfe die Verbindung und versuche es noch einmal.',
     'home.rush.sub': 'Gegen die Uhr oder Überleben mit 3 Fehlern.',
   },
 
@@ -5529,6 +5544,11 @@ const STRINGS = {
     'rush.elapsed': 'Temps joué',
     'rush.over.cleared': 'Vous êtes venu à bout de tous les problèmes !',
     'rush.share.textSurvival': 'Turrifex, Course aux problèmes, Survie : {n} résolus, {p} % de précision',
+    'rush.average': 'Moyenne par problème',
+    'rush.continue': 'Continuer : {n} résolus, erreurs : {s} sur 3',
+    'rush.drop': 'Abandonner cette partie et recommencer',
+    'rush.dropAsk': 'La partie ({n} résolus) sera perdue. Abandonner',
+    'rush.loadFail': 'Les problèmes de votre partie n’ont pas pu être chargés. La partie est conservée : vérifiez la connexion et réessayez.',
     'home.rush.sub': 'Contre la montre, ou Survie avec 3 erreurs.',
   },
 
@@ -6234,6 +6254,11 @@ const STRINGS = {
     'rush.elapsed': 'Прошло времени',
     'rush.over.cleared': 'Вы прошли все задачи!',
     'rush.share.textSurvival': 'Turrifex, «Штурм задач», Выживание: решено {n}, точность {p}%',
+    'rush.average': 'В среднем на задачу',
+    'rush.continue': 'Продолжить: решено {n}, ошибки: {s} из 3',
+    'rush.drop': 'Бросить этот штурм и начать новый',
+    'rush.dropAsk': 'Штурм (решено {n}) будет потерян. Бросить',
+    'rush.loadFail': 'Не удалось загрузить задачи вашего штурма. Он сохранён: проверьте соединение и попробуйте снова.',
     'home.rush.sub': 'На время или Выживание до 3 ошибок.',
   },
 
@@ -6939,6 +6964,11 @@ const STRINGS = {
     'rush.elapsed': 'Tiempo jugado',
     'rush.over.cleared': '¡Has completado todos los problemas!',
     'rush.share.textSurvival': 'Turrifex, Contrarreloj de problemas, Supervivencia: {n} resueltos, {p} % de precisión',
+    'rush.average': 'Media por problema',
+    'rush.continue': 'Continuar: {n} resueltos, fallos: {s} de 3',
+    'rush.drop': 'Abandonar esta partida y empezar otra',
+    'rush.dropAsk': 'Se perderá la partida ({n} resueltos). Abandonar',
+    'rush.loadFail': 'No se pudieron cargar los problemas de tu partida. La partida se conserva: comprueba la conexión e inténtalo de nuevo.',
     'home.rush.sub': 'Contra reloj, o Supervivencia con 3 fallos.',
   },
 };
@@ -13202,7 +13232,7 @@ class RushRun {
     this.startedAt = null; // when the countdown started
     this.score = 0;
     this.strikes = 0;
-    this.answers = []; // {id, band, right, ms}: one per answered puzzle, ms from the clock's start to the answer
+    this.answers = []; // {id, band, right, ms, spent}: one per answered puzzle, ms from the clock's start to the answer, spent on this puzzle
     this.puzzle = null; // the puzzle on screen ({..., band}); null between puzzles and at the end
     this.shownAt = 0; // the clock time (ms since its start) the current puzzle was shown at
     this.endReason = null; // 'time' | 'strikes' | 'pool'
@@ -13271,7 +13301,7 @@ class RushRun {
     if (this.phase !== 'play' || !this.puzzle) return { ok: false, over: this.phase === 'over' };
     const ms = this.elapsed(now);
     const warm = this.puzzle.band === 'warmup';
-    this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms });
+    this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms, spent: Math.max(0, ms - this.shownAt) });
     if (!right) this.strikes++; // a wrong warm-up is a strike too
     else if (warm) this.warmupRight++;
     else this.rampRight++;
@@ -13317,10 +13347,53 @@ class RushRun {
       answered: this.scored.length,
       accuracy: this.accuracy,
       // every puzzle of the run in order, warm-ups included (the end screen's boxes link to each one's puzzle page)
-      puzzles: this.answers.map((a) => ({ id: a.id, band: a.band, right: a.right })),
+      // (Survival: with the time spent on each)
+      puzzles: this.answers.map((a) => ({ id: a.id, band: a.band, right: a.right, ...(this.mode === 'survival' ? { spent: a.spent } : {}) })),
       reason: this.endReason,
       ms: this.endedAt === null ? 0 : this.endedAt,
     };
+  }
+
+  /**
+   * A run in progress as plain data, for a reload (Survival; rushSavedRun checks it when it is read): the seed, the time
+   * played, the answers in order and the puzzle on screen with the time it was shown at.
+   */
+  save(now) {
+    return {
+      v: 1, mode: this.mode, seed: this.seed, ms: Math.round(this.elapsed(now)), cur: this.puzzle ? this.puzzle.id : null, shownAt: Math.round(this.shownAt),
+      answers: this.answers.map((a) => [a.id, a.band, a.right ? 1 : 0, Math.round(a.ms), Math.round(a.spent)]),
+    };
+  }
+
+  /**
+   * The run that save() gave, going on at `now` with the same puzzle, time, strikes and answers. The seed gives the same
+   * order again; the puzzles already answered are put at its front, so none comes twice even if the puzzle file has
+   * changed since. A wrong answer whose right move was still being shown is simply answered: the next puzzle comes.
+   */
+  static restore(saved, { pool, warmup = [], now }) {
+    const run = new RushRun({ pool, warmup, seed: saved.seed, rules: RUSH_MODES[saved.mode] });
+    run.answers = saved.answers.map((a) => ({ ...a }));
+    for (const band of Object.keys(run.order)) {
+      const used = run.answers.filter((a) => a.band === band);
+      const ids = new Set(run.answers.map((a) => a.id));
+      const rest = run.order[band].filter((p) => !ids.has(p.id));
+      const k = rest.findIndex((p) => p.id === saved.cur);
+      if (k > 0) rest.unshift(rest.splice(k, 1)[0]);
+      run.order[band] = used.concat(rest);
+      run.taken[band] = used.length;
+    }
+    run.strikes = run.answers.filter((a) => !a.right).length;
+    run.warmupRight = run.answers.filter((a) => a.right && a.band === 'warmup').length;
+    run.rampRight = run.answers.filter((a) => a.right).length - run.warmupRight;
+    run.score = run.rampRight + (run.rules.warmupsScore === false ? 0 : run.warmupRight);
+    run.startedAt = now - saved.ms - run.rules.countdownMs;
+    run.phase = 'play';
+    if (run.strikes >= run.rules.strikes) run._end('strikes', saved.ms);
+    else {
+      run._take(now);
+      if (run.puzzle && run.puzzle.id === saved.cur) run.shownAt = saved.shownAt;
+    }
+    return run;
   }
 
   _take(now) {
@@ -13367,6 +13440,34 @@ function rushElapsedText(ms) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// A Survival run in progress, kept in the browser so that a reload changes nothing
+// ---------------------------------------------------------------------------------------------
+
+/** The Survival run in progress (localStorage; the Privacy Policy lists it): what RushRun.save() gives. Removed when the run ends. */
+const RUSH_SURVIVAL_KEY = 'turrifex.rush.survival.v1';
+
+/** A saved run, checked, with its answers as RushRun has them; null if there is none or it is unusable. */
+function rushSavedRun(raw) {
+  if (!raw || typeof raw !== 'object' || raw.v !== 1 || raw.mode !== 'survival' || !Array.isArray(raw.answers) || raw.answers.length > 10_000) return null;
+  const time = (x) => Number.isFinite(x) && x >= 0 && x < 1e12;
+  const id = (x) => typeof x === 'string' && /^[0-9a-f]{10}$/.test(x);
+  if (!Number.isInteger(raw.seed) || raw.seed < 0 || raw.seed > 0xffffffff || !time(raw.ms) || !time(raw.shownAt) || (raw.cur !== null && !id(raw.cur))) return null;
+  const answers = [];
+  for (const a of raw.answers) {
+    if (!Array.isArray(a) || !id(a[0]) || !['warmup', 'easy', 'medium', 'hard'].includes(a[1]) || !time(a[3]) || !time(a[4])) return null;
+    answers.push({ id: a[0], band: a[1], right: a[2] === 1, ms: a[3], spent: a[4] });
+  }
+  if (new Set(answers.map((a) => a.id)).size !== answers.length) return null;
+  return { v: 1, mode: 'survival', seed: raw.seed, ms: raw.ms, cur: raw.cur, shownAt: Math.min(raw.shownAt, raw.ms), answers };
+}
+
+/** The average time per puzzle of an ended run whose puzzles have their times (Survival), in ms; null without any. */
+function rushAverageMs(result) {
+  const list = result.puzzles.filter((p) => Number.isFinite(p.spent));
+  return list.length ? list.reduce((sum, p) => sum + p.spent, 0) / list.length : null;
+}
+
+// ---------------------------------------------------------------------------------------------
 // The personal best (in the browser only) and the share text
 // ---------------------------------------------------------------------------------------------
 
@@ -13404,7 +13505,7 @@ function rushRecord(raw) {
 
 /**
  * A clean stored last run, or null if it is not usable: what RushRun.result() gave ({mode, score, strikes, answered,
- * accuracy, puzzles: [{id, band, right}], reason, ms}) and `best` (it was a new personal best when it ended). A run
+ * accuracy, puzzles: [{id, band, right, spent (Survival)}], reason, ms}) and `best` (it was a new personal best when it ended). A run
  * stored before Survival has no mode: it is a 3-minute one.
  */
 function rushLast(raw) {
@@ -13417,7 +13518,7 @@ function rushLast(raw) {
   const puzzles = [];
   for (const p of raw.puzzles) {
     if (!p || !/^[0-9a-f]{10}$/.test(p.id) || !['warmup', 'easy', 'medium', 'hard'].includes(p.band)) return null;
-    puzzles.push({ id: String(p.id), band: p.band, right: p.right === true });
+    puzzles.push({ id: String(p.id), band: p.band, right: p.right === true, ...(mode === 'survival' ? { spent: Number.isFinite(p.spent) ? Math.max(0, p.spent) : 0 } : {}) });
   }
   const ms = Number.isFinite(raw.ms) ? Math.max(0, Math.min(RUSH_MODES[mode].durationMs, raw.ms)) : 0;
   return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, reason: raw.reason, ms, best: raw.best === true };
@@ -14349,7 +14450,7 @@ const LEGAL_TEXTS = {
         'a random code that lets the list of open games (“Play online”) recognise your own game;',
         'your puzzle progress (which puzzles you solved, how many tries and hints they took, the difficulty you chose), a random puzzle code that links your puzzle results on the server to this browser, and, if you use the review mode, the puzzles you marked. The marks never leave your browser.',
         'your daily puzzle record (for each day: whether you solved the daily puzzle, on the first try or not, how long it took, and whether you showed the solution) and your longest streak.',
-        'your Puzzle Rush personal best (the highest score, its accuracy and date), how many runs you finished, and your last run (its score and its puzzles, solved or missed). Puzzle Rush sends nothing to the server.',
+        'your Puzzle Rush personal best in each mode (the highest score, its accuracy and date), how many runs you finished, your last run (its score and its puzzles, solved or missed, in Survival with the time each took), and a Survival run in progress (its puzzles, answers and times), so that a reload does not lose it. Puzzle Rush sends nothing to the server.',
       ]],
       ['p', 'The page sends your name and these codes to the server only when you play online, use “Play online”, or finish a puzzle on the site (the offline file sends nothing). You can remove all of it by clearing this site’s data in your browser.'],
       ['h', 'What the server stores'],
@@ -14400,7 +14501,7 @@ const LEGAL_TEXTS = {
         'egy véletlen kódot, amelyből a nyitott játszmák listája („Játék online”) felismeri a saját játszmádat;',
         'a feladványokban elért haladásodat (mely feladványokat oldottad meg, hány próbálkozással és segítséggel, melyik nehézséget választottad), egy véletlen feladványkódot, amely a szerveren tárolt feladványeredményeidet ehhez a böngészőhöz köti, és ha az ellenőrző módot használod, a megjelölt feladványokat. A jelölések sosem hagyják el a böngésződet.',
         'a napi feladványok naplója (minden napra: megoldottad-e a napi feladványt, elsőre-e, mennyi ideig tartott, és megnézted-e a megoldást) és a leghosszabb sorozatod.',
-        'a Feladványroham legjobb eredményed (a legmagasabb pontszám, a pontossága és a dátuma), az, hogy hány rohamot fejeztél be, és az utolsó rohamod (a pontszáma és a feladványai, megoldva vagy elrontva). A Feladványroham semmit sem küld a szerverre.',
+        'a Feladványroham legjobb eredményed módonként (a legmagasabb pontszám, a pontossága és a dátuma), az, hogy hány rohamot fejeztél be, az utolsó rohamod (a pontszáma és a feladványai, megoldva vagy elrontva, Túlélő módban a rájuk fordított idővel), és a folyamatban lévő Túlélő futamod (a feladványai, a válaszaid és az idők), hogy egy újratöltés miatt ne vesszen el. A Feladványroham semmit sem küld a szerverre.',
       ]],
       ['p', 'Az oldal csak akkor küldi el a nevedet és ezeket a kódokat a szervernek, ha online játszol, a „Játék online” részt használod, vagy befejezel egy feladványt a weboldalon (az offline fájl semmit sem küld). Mindezt törölheted, ha a böngésződben törlöd ennek az oldalnak az adatait.'],
       ['h', 'Mit tárol a szerver'],
@@ -14451,7 +14552,7 @@ const LEGAL_TEXTS = {
         'einen zufälligen Code, an dem die Liste offener Partien („Online spielen“) deine eigene Partie erkennt;',
         'deinen Fortschritt bei den Rätseln (welche Rätsel du gelöst hast, wie viele Versuche und Hinweise du gebraucht hast, welche Schwierigkeit du gewählt hast), einen zufälligen Rätselcode, der deine Rätselergebnisse auf dem Server mit diesem Browser verbindet, und, wenn du den Prüfmodus benutzt, die Rätsel, die du markiert hast. Die Markierungen verlassen deinen Browser nie.',
         'dein Tagesrätsel-Protokoll (für jeden Tag: ob du das Tagesrätsel gelöst hast, beim ersten Versuch oder nicht, wie lange es gedauert hat und ob du die Lösung angezeigt hast) und deine längste Serie.',
-        'deine Bestleistung im Rätsel-Sprint (die höchste Punktzahl, ihre Genauigkeit und ihr Datum), wie viele Läufe du beendet hast, und dein letzter Lauf (Punktzahl und Rätsel, gelöst oder verpasst). Der Rätsel-Sprint sendet nichts an den Server.',
+        'deine Bestleistung im Rätsel-Sprint in jedem Modus (die höchste Punktzahl, ihre Genauigkeit und ihr Datum), wie viele Läufe du beendet hast, dein letzter Lauf (Punktzahl und Rätsel, gelöst oder verpasst, im Modus Überleben mit der Zeit für jedes) und ein laufender Überleben-Lauf (seine Rätsel, Antworten und Zeiten), damit er beim Neuladen nicht verloren geht. Der Rätsel-Sprint sendet nichts an den Server.',
       ]],
       ['p', 'Die Seite sendet deinen Namen und diese Codes nur dann an den Server, wenn du online spielst, „Online spielen“ benutzt oder auf der Website ein Rätsel beendest (die Offline-Datei sendet nichts). Du kannst alles entfernen, indem du die Daten dieser Website in deinem Browser löschst.'],
       ['h', 'Was der Server speichert'],
@@ -14502,7 +14603,7 @@ const LEGAL_TEXTS = {
         'un code aléatoire qui permet à la liste des parties ouvertes (« Jouer en ligne ») de reconnaître votre propre partie ;',
         'votre progression dans les problèmes (ceux que vous avez résolus, le nombre d’essais et d’indices, la difficulté choisie), un code de problèmes aléatoire qui relie vos résultats sur le serveur à ce navigateur et, si vous utilisez le mode de relecture, les problèmes que vous avez marqués. Les marques ne quittent jamais votre navigateur.',
         'votre historique des problèmes du jour (pour chaque jour : si vous avez résolu le problème du jour, du premier coup ou non, le temps passé et si vous avez affiché la solution) et votre plus longue série.',
-        'votre record personnel à la Course aux problèmes (le meilleur score, sa précision et sa date), le nombre de parties terminées et votre dernière partie (son score et ses problèmes, résolus ou manqués). La Course aux problèmes n’envoie rien au serveur.',
+        'votre record personnel à la Course aux problèmes dans chaque mode (le meilleur score, sa précision et sa date), le nombre de parties terminées, votre dernière partie (son score et ses problèmes, résolus ou manqués, avec le temps passé sur chacun en mode Survie) et une partie de Survie en cours (ses problèmes, vos réponses et les temps), pour qu’un rechargement ne la perde pas. La Course aux problèmes n’envoie rien au serveur.',
       ]],
       ['p', 'La page n’envoie votre nom et ces codes au serveur que lorsque vous jouez en ligne, utilisez « Jouer en ligne » ou terminez un problème sur le site (le fichier hors ligne n’envoie rien). Vous pouvez tout effacer en supprimant les données de ce site dans votre navigateur.'],
       ['h', 'Ce que le serveur enregistre'],
@@ -14553,7 +14654,7 @@ const LEGAL_TEXTS = {
         'случайный код, по которому список открытых партий («Играть онлайн») узнаёт вашу собственную партию;',
         'ваш прогресс в задачах (какие задачи вы решили, сколько понадобилось попыток и подсказок, какую сложность вы выбрали), случайный код задач, который связывает ваши результаты на сервере с этим браузером, и, если вы используете режим проверки, отмеченные вами задачи. Отметки никогда не покидают ваш браузер.',
         'ваш журнал задач дня (для каждого дня: решили ли вы задачу дня, с первой попытки или нет, сколько времени это заняло и смотрели ли вы решение) и ваша самая длинная серия.',
-        'ваш личный рекорд в «Штурме задач» (лучший результат, его точность и дата), число завершённых попыток и последняя попытка (её счёт и задачи, решённые или нет). «Штурм задач» ничего не отправляет на сервер.',
+        'ваш личный рекорд в «Штурме задач» в каждом режиме (лучший результат, его точность и дата), число завершённых попыток, последняя попытка (её счёт и задачи, решённые или нет, в режиме «Выживание» — со временем на каждую) и незавершённая попытка в режиме «Выживание» (её задачи, ответы и время), чтобы она не пропала при перезагрузке. «Штурм задач» ничего не отправляет на сервер.',
       ]],
       ['p', 'Страница отправляет ваше имя и эти коды на сервер только когда вы играете онлайн, пользуетесь разделом «Играть онлайн» или заканчиваете задачу на сайте (офлайн-файл ничего не отправляет). Всё это можно удалить, очистив данные этого сайта в браузере.'],
       ['h', 'Что хранит сервер'],
@@ -14604,7 +14705,7 @@ const LEGAL_TEXTS = {
         'un código aleatorio con el que la lista de partidas abiertas («Jugar en línea») reconoce tu propia partida;',
         'tu progreso en los problemas (cuáles resolviste, cuántos intentos y pistas necesitaste y la dificultad que elegiste), un código de problemas aleatorio que vincula tus resultados en el servidor con este navegador y, si usas el modo de revisión, los problemas que marcaste. Las marcas nunca salen de tu navegador.',
         'tu registro de problemas del día (para cada día: si resolviste el problema del día, al primer intento o no, cuánto tardaste y si mostraste la solución) y tu racha más larga.',
-        'tu mejor marca en la Contrarreloj de problemas (la puntuación más alta, su precisión y su fecha), cuántas partidas terminaste y tu última partida (su puntuación y sus problemas, resueltos o fallados). La Contrarreloj de problemas no envía nada al servidor.',
+        'tu mejor marca en la Contrarreloj de problemas en cada modo (la puntuación más alta, su precisión y su fecha), cuántas partidas terminaste, tu última partida (su puntuación y sus problemas, resueltos o fallados, en Supervivencia con el tiempo de cada uno) y una partida de Supervivencia en curso (sus problemas, tus respuestas y los tiempos), para que no se pierda al recargar. La Contrarreloj de problemas no envía nada al servidor.',
       ]],
       ['p', 'La página envía tu nombre y estos códigos al servidor solo cuando juegas en línea, usas «Jugar en línea» o terminas un problema en el sitio (el archivo sin conexión no envía nada). Puedes borrarlo todo eliminando los datos de este sitio en tu navegador.'],
       ['h', 'Qué guarda el servidor'],
@@ -19406,9 +19507,14 @@ function rushAddress() {
 const RUSH_REPLY_MS = 200; // the defender's reply in a win in 2 comes after this pause (a normal puzzle: PUZZLE_REPLY_MS)
 const RUSH_NEXT_MS = 250; // after a solve, the next puzzle comes after this pause (the move is seen landing)
 const RUSH_TICK_MS = 200; // how often the top bar's clock is brought up to date
-const rushNow = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
-// rushView: {run (RushRun), timer, tick (interval), line: null | {kind: 'ok' | 'step' | 'bad', move?}, result} while
-// Puzzle Rush is on screen; result: the run's result once it has ended (the end screen)
+const RUSH_SKIP_GUARD_MS = 250; // the second click of a double click does not skip the right move after a strike
+const RUSH_SAVE_MS = 5000; // Survival: how often the time played is stored between answers
+const rushRealNow = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+/** The run's time. 3 minutes: the monotonic clock itself (no pause). Survival: only the time the page was in view (rushView.away). */
+const rushNow = () => (rushView && rushView.away ? (rushView.away.since === null ? rushRealNow() : rushView.away.since) - rushView.away.ms : rushRealNow());
+// rushView: {run (RushRun), timer, tick (interval), line: null | {kind: 'ok' | 'step' | 'bad', move?}, result, away} while
+// Puzzle Rush is on screen; result: the run's result once it has ended (the end screen); away (Survival): {ms, since}, the
+// time the page was not in view, which does not count; strikeAt: when the right move after a strike appeared
 let rushView = null;
 
 /** The start screen is shown (its run is only a placeholder that never starts). */
@@ -19427,7 +19533,77 @@ function openRushStart() {
   navGo();
 }
 
-/** Starts a run of `mode`: every band is loaded first (a rush ramps through all three), then the 3-2-1 countdown (3 minutes only). */
+/** The Survival run in progress stored in this browser (rushSavedRun), or null. */
+function rushSurvivalStored() {
+  try {
+    return rushSavedRun(JSON.parse(browserStorage().getItem(RUSH_SURVIVAL_KEY) || 'null'));
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Stores the Survival run on screen (run = null: none any more). rushView.stored: this browser really keeps it. */
+function rushSurvivalStore(run) {
+  try {
+    const st = browserStorage();
+    if (!run) st.removeItem(RUSH_SURVIVAL_KEY);
+    else st.setItem(RUSH_SURVIVAL_KEY, JSON.stringify(run.save(rushNow())));
+    if (rushView) {
+      rushView.stored = Boolean(run);
+      rushView.savedAt = rushRealNow();
+    }
+  } catch (e) {
+    /* storage full or blocked: the run lasts for this visit only */
+  }
+}
+
+/** A Survival run is being played on this page (from its first puzzle to its end). */
+const rushSurvivalOn = () => Boolean(rushView && rushView.away && !rushView.result);
+
+/**
+ * The stored run is no longer the one on screen: another tab played on. That tab's strikes and solves count, so this one
+ * takes them over instead of writing its own older run over them.
+ */
+function rushSurvivalStale() {
+  if (!rushSurvivalOn() || !rushView.stored) return false;
+  const s = rushSurvivalStored();
+  const { run } = rushView;
+  return !s || s.seed !== run.seed || s.answers.length !== run.answers.length;
+}
+
+/** Goes on with what another tab left: its run, or the end screen or start screen if that tab ended the run. */
+function rushSurvivalTakeOver() {
+  if (rushSurvivalStored()) openRush('survival');
+  else if ((rushRecordGet().last || {}).mode === 'survival') openRushResults();
+  else openRushStart();
+}
+
+/** The page was hidden or shown again: Survival's time stands still while it is hidden, and the run is stored. */
+function rushVisibility() {
+  if (!rushSurvivalOn()) return;
+  const { away } = rushView;
+  if (document.visibilityState === 'hidden') {
+    if (away.since === null) away.since = rushRealNow();
+    if (!rushSurvivalStale()) rushSurvivalStore(rushView.run);
+  } else if (away.since !== null) {
+    away.ms += rushRealNow() - away.since;
+    away.since = null;
+    if (rushSurvivalStale()) rushSurvivalTakeOver();
+  }
+}
+
+/** Survival: the right move is on the board after a strike, until the next puzzle comes. */
+const rushRevealing = () => Boolean(rushView && rushView.away && !rushView.result && rushView.strikeAt);
+
+/** A click, tap or key while the right move is shown: on to the next puzzle at once. */
+function rushRevealSkip() {
+  if (rushRealNow() - rushView.strikeAt < RUSH_SKIP_GUARD_MS) return;
+  clearTimeout(rushView.timer);
+  rushNext();
+}
+
+/** Starts a run of `mode`: every band is loaded first (a rush ramps through all three), then the 3-2-1 countdown (3 minutes only).
+ * A Survival run in progress (a reload, or left for another screen) goes on where it was. */
 async function openRush(mode) {
   const wait = puzzleLoadAll();
   if (wait) {
@@ -19442,17 +19618,35 @@ async function openRush(mode) {
     setNotice(t('pz.none'));
     return;
   }
-  leaveOnline(); // also ends a rush still on screen
+  leaveOnline(); // also ends a rush still on screen (a Survival run is stored)
   closeOverlays();
-  const run = new RushRun({ pool, warmup: rushWarmupEmbedded(), seed: rushSeed(), rules: RUSH_MODES[mode] });
-  run.start(rushNow());
-  run.tick(rushNow()); // without a countdown the run begins at once
+  const saved = mode === 'survival' ? rushSurvivalStored() : null;
+  // the puzzle files did not load: going on without them would change the run's sequence
+  if (saved && puzzleLoadAll()) {
+    openRushStart();
+    setNotice(t('rush.loadFail'));
+    return;
+  }
+  const now = rushNow();
+  const run = saved ? RushRun.restore(saved, { pool, warmup: rushWarmupEmbedded(), now }) : new RushRun({ pool, warmup: rushWarmupEmbedded(), seed: rushSeed(), rules: RUSH_MODES[mode] });
+  if (!saved) run.start(now);
+  run.tick(now); // without a countdown the run begins at once
   rushView = { run, timer: 0, tick: 0, line: null, result: null, best: null };
+  if (mode === 'survival') {
+    rushView.away = { ms: 0, since: document.visibilityState === 'hidden' ? now : null };
+    if (run.phase !== 'over') rushSurvivalStore(run);
+  }
   rushView.tick = setInterval(rushTick, RUSH_TICK_MS);
   setNotice('');
   resignOpen = false;
   abortOpen = false;
-  if (run.phase === 'over') return rushFinish();
+  if (run.phase === 'over') {
+    // no puzzles, or a reload while the right move of the third strike was shown: the end screen, over the last puzzle
+    const last = run.answers.map((a) => puzzlesKnown().find((p) => p.id === a.id)).filter(Boolean).pop();
+    if (last) rushShow(last);
+    rushFinish();
+    return navGo();
+  }
   rushShow(run.upcoming || run.current()); // drawn under the countdown's cover; no move until the clock starts
   navGo();
 }
@@ -19496,6 +19690,10 @@ function puzzleWholeTowerNow() {
 /** Ends Puzzle Rush (another screen was opened). */
 function leaveRush() {
   if (!rushView) return;
+  if (rushSurvivalOn() && !rushSurvivalStale()) {
+    if (rushView.run.phase === 'play') rushSurvivalStore(rushView.run);
+    else rushRecordRun(rushView); // left while the right move of the third strike was shown: the run counts
+  }
   clearTimeout(rushView.timer);
   clearInterval(rushView.tick);
   rushView = null;
@@ -19528,17 +19726,23 @@ function rushTick() {
   if (run.phase === 'over' && before !== 'over') return rushFinish();
   if (before !== run.phase) render(); // the countdown is over: the cover goes, the puzzle can be played
   else rushBarTime();
+  if (rushSurvivalOn() && rushView.away.since === null && rushRealNow() - rushView.savedAt >= RUSH_SAVE_MS && !rushSurvivalStale()) rushSurvivalStore(run);
 }
 
 /** After the player's move in a rush (PuzzleSession.submit's result). */
 function rushAfterMove(res) {
   const v = rushView;
   const s = session;
+  if (rushSurvivalStale()) return rushSurvivalTakeOver();
   const now = rushNow();
   if (!res.right) {
     // a strike: the right move is shown for at most RUSH_RULES.revealMs, then the next puzzle (or the end screen)
     const r = v.run.answer(now, false);
     if (!r.ok) return rushFinish(); // the time was already up
+    if (rushSurvivalOn()) {
+      rushSurvivalStore(v.run); // before the right move is shown: a reload cannot take the strike back
+      v.strikeAt = rushRealNow();
+    }
     s.backToPlay();
     const right = s.revealStep();
     v.line = { kind: 'bad', move: right };
@@ -19549,6 +19753,7 @@ function rushAfterMove(res) {
   if (s.solved) {
     const r = v.run.answer(now, true);
     if (!r.ok) return rushFinish();
+    if (rushSurvivalOn()) rushSurvivalStore(v.run);
     v.line = { kind: 'ok' };
     render();
     v.timer = setTimeout(rushNext, RUSH_NEXT_MS);
@@ -19566,9 +19771,20 @@ function rushAfterMove(res) {
 function rushNext() {
   const v = rushView;
   if (!v) return;
+  v.strikeAt = 0;
   const p = v.run.next(rushNow());
   if (!p) return rushFinish();
+  if (rushSurvivalOn()) rushSurvivalStore(v.run);
   rushShow(p);
+}
+
+/** The run has ended: its result, the personal best of its mode and the last run are stored. */
+function rushRecordRun(v) {
+  v.result = v.run.result();
+  v.best = rushKeepBest(rushRecordGet(), v.result, new Date().toISOString().slice(0, 10));
+  rushKeepLast(rushRecordGet(), v.result, v.best.best); // stored now, at the end of the run, for #rush/results
+  rushRecordSave();
+  if (v.away) rushSurvivalStore(null);
 }
 
 /** The run has ended (time, strikes or no puzzle left): the end screen. */
@@ -19577,10 +19793,7 @@ function rushFinish() {
   if (!v || v.result) return;
   clearTimeout(v.timer);
   clearInterval(v.tick);
-  v.result = v.run.result();
-  v.best = rushKeepBest(rushRecordGet(), v.result, new Date().toISOString().slice(0, 10));
-  rushKeepLast(rushRecordGet(), v.result, v.best.best); // stored now, at the end of the run, for #rush/results
-  rushRecordSave();
+  rushRecordRun(v);
   selection = null;
   render();
   navRun(navRushEnded);
@@ -19693,10 +19906,15 @@ const rushOverText = (r) => t(r.mode === 'survival' && r.reason === 'pool' ? 'ru
 /** The start screen: the two modes, each with its rule and its personal best. */
 function rushStartHtml() {
   const rec = rushRecordGet();
+  const saved = rushSurvivalStored(); // a Survival run in progress: its button goes on with it
+  const right = saved ? saved.answers.filter((a) => a.right).length : 0;
+  const drop = saved
+    ? `<button type="button" class="linkbtn quiet" data-rush="${rushView.dropAsk ? 'drop-yes' : 'drop'}">${t(rushView.dropAsk ? 'rush.dropAsk' : 'rush.drop', { n: right })}</button>`
+    : '';
   const mode = (m) =>
-    `<button type="button" class="rushmode" data-rush="run" data-mode="${m}"><b>${rushModeName(m)}</b><small>${t(m === 'survival' ? 'rush.survivalSub' : 'rush.timeSub')}</small>` +
+    `<button type="button" class="rushmode" data-rush="run" data-mode="${m}"><b>${rushModeName(m)}</b><small>${m === 'survival' && saved ? t('rush.continue', { n: right, s: saved.answers.length - right }) : t(m === 'survival' ? 'rush.survivalSub' : 'rush.timeSub')}</small>` +
     (rec.best[m] ? `<small class="rushhomebest">${t('rush.bestShort', { n: rec.best[m].score })}</small>` : '') + `</button>`;
-  return `<div class="bcard rushcard rushstart"><h2>${t('rush.title')}</h2><p>${t('rush.choose')}</p>${Object.keys(RUSH_MODES).map(mode).join('')}` +
+  return `<div class="bcard rushcard rushstart"><h2>${t('rush.title')}</h2><p>${t('rush.choose')}</p>${Object.keys(RUSH_MODES).map(mode).join('')}${drop}` +
     `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
 }
 
@@ -19720,11 +19938,13 @@ function renderRushBanner() {
   // the best before this run when it was beaten ("New personal best!"), else the best (perhaps this run's own score)
   const best = isNew ? null : rec.best[r.mode] ? rec.best[r.mode].score : r.score;
   const acc = r.answered ? t('rush.accuracyValue', { p: rushPercent(r.accuracy), n: r.score, total: r.answered }) : '–';
+  const average = r.mode === 'survival' ? rushAverageMs(r) : null;
+  const times = average === null ? '' : `<dt>${t('rush.elapsed')}</dt><dd>${rushElapsedText(r.ms)}</dd><dt>${t('rush.average')}</dt><dd>${rushElapsedText(average)}</dd>`;
   el.innerHTML =
     `<div class="bcard rushcard"><h2>${rushOverText(r)}</h2><p class="rushmodeline">${rushModeName(r.mode)}</p>` +
     `<p class="rushscore"><b class="rnum">${r.score}</b><span>${t('rush.solved', { n: r.score })}</span></p>` +
     (isNew ? `<p class="rushbest"><span aria-hidden="true">\u2605 </span>${t('rush.newBest')}</p>` : '') +
-    `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd></dl>` +
+    `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd>${times}</dl>` +
     `<div class="brow"><button type="button" class="primary" data-rush="again">${t('rush.again')}</button>` +
     `<button type="button" data-rush="share">${t('rush.share')}</button></div>` +
     rushBoxesHtml(r.puzzles || []) +
@@ -19759,6 +19979,13 @@ function onRushClick(b) {
   const what = b.dataset.rush;
   if (what === 'open') openRushStart();
   else if (what === 'run') openRush(b.dataset.mode);
+  else if (what === 'drop') {
+    rushView.dropAsk = true; // asks once: the button itself becomes the confirmation
+    render();
+  } else if (what === 'drop-yes') {
+    rushSurvivalStore(null);
+    openRush('survival');
+  }
   else if (what === 'again') openRush(rushView.run.mode);
   else if (what === 'share') shareResultText(rushShareGet());
   else if (what === 'puzzles') openPuzzles();
@@ -20059,7 +20286,7 @@ function setMenu(open) {
 
 let wakeLock = null; // the WakeLockSentinel, or a promise of it while it is asked for
 function wakeLockWanted() {
-  if (rushView && session && document.visibilityState === 'visible') return !rushView.result && !rushChoosing(); // Puzzle Rush: the screen stays on during a run
+  if (rushView && session && document.visibilityState === 'visible') return !rushView.result && !rushChoosing() && !rushView.away; // Puzzle Rush: the screen stays on during a 3-minute run (Survival has no clock)
   if (!session || !session.state || homeView || replayView || puzzleView || document.visibilityState !== 'visible') return false;
   if (session.finalState && session.finalState.result) return false;
   if (online) return session.ready && (session.localPlayer === 'r' || session.localPlayer === 'w');
@@ -21271,6 +21498,7 @@ function bindEvents() {
   document.addEventListener('visibilitychange', () => {
     dailyVisibility();
     analysisVisibility();
+    rushVisibility();
     if (session) syncWakeLock();
   });
   board.addEventListener('mouseover', onBoardHover);
@@ -21290,7 +21518,10 @@ function bindEvents() {
       goHome();
     });
   }
-  window.addEventListener('pagehide', dailyWatchFlush); // the daily puzzle's time so far is kept
+  window.addEventListener('pagehide', () => {
+    dailyWatchFlush(); // the daily puzzle's time so far is kept
+    if (rushSurvivalOn() && !rushSurvivalStale()) rushSurvivalStore(rushView.run); // and a Survival run's
+  });
   byId('home').addEventListener('click', (e) => {
     const b = e.target.closest('[data-home]');
     if (b) onHomeBox(b.dataset.home);
@@ -21346,6 +21577,28 @@ function bindEvents() {
       if (e.altKey || e.ctrlKey || e.metaKey) return; // a browser shortcut (Alt+Left is Back) still works
       e.stopPropagation();
       e.preventDefault();
+    },
+    true,
+  );
+  // Survival, the right move after a strike: a click, tap or key goes on to the next puzzle at once and does nothing else
+  // (on the new board it could be a move). A button or link outside the board does what it always does.
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!rushRevealing() || anyOverlayOpen() || (e.target.closest && !e.target.closest('#board') && e.target.closest('a, button, input, label'))) return;
+      e.stopPropagation();
+      e.preventDefault();
+      rushRevealSkip();
+    },
+    true,
+  );
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (!rushRevealing() || anyOverlayOpen() || e.altKey || e.ctrlKey || e.metaKey || ['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return;
+      e.stopPropagation();
+      e.preventDefault();
+      if (!e.repeat) rushRevealSkip();
     },
     true,
   );

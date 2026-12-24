@@ -25,7 +25,7 @@ import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
 import { LEADERBOARD_POINTS, puzzleResultCounts } from './puzzle-results.js';
-import { RushRun, rushModePool, rushSeed, rushClockText, rushElapsedText, rushRecord, rushKeepBest, rushKeepLast, rushEndedRun, rushIsFrom, rushSearch, rushPercent, rushShareText, RUSH_MODES, RUSH_STORAGE_KEY, RUSH_STORAGE_KEY_V1 } from './rush.js';
+import { RushRun, rushModePool, rushSeed, rushClockText, rushElapsedText, rushRecord, rushKeepBest, rushKeepLast, rushEndedRun, rushIsFrom, rushSearch, rushPercent, rushShareText, rushSavedRun, rushAverageMs, RUSH_MODES, RUSH_SURVIVAL_KEY, RUSH_STORAGE_KEY, RUSH_STORAGE_KEY_V1 } from './rush.js';
 import { RESULT_DELAY_MS, resultDelayWanted, resultPerspective } from './result-view.js';
 import { watchViewport } from './viewport.js';
 import { towerBadgeMode, towerBadgeInner, towerBadgePiece } from './tower-badge.js';
@@ -3905,9 +3905,14 @@ function rushAddress() {
 const RUSH_REPLY_MS = 200; // the defender's reply in a win in 2 comes after this pause (a normal puzzle: PUZZLE_REPLY_MS)
 const RUSH_NEXT_MS = 250; // after a solve, the next puzzle comes after this pause (the move is seen landing)
 const RUSH_TICK_MS = 200; // how often the top bar's clock is brought up to date
-const rushNow = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
-// rushView: {run (RushRun), timer, tick (interval), line: null | {kind: 'ok' | 'step' | 'bad', move?}, result} while
-// Puzzle Rush is on screen; result: the run's result once it has ended (the end screen)
+const RUSH_SKIP_GUARD_MS = 250; // the second click of a double click does not skip the right move after a strike
+const RUSH_SAVE_MS = 5000; // Survival: how often the time played is stored between answers
+const rushRealNow = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+/** The run's time. 3 minutes: the monotonic clock itself (no pause). Survival: only the time the page was in view (rushView.away). */
+const rushNow = () => (rushView && rushView.away ? (rushView.away.since === null ? rushRealNow() : rushView.away.since) - rushView.away.ms : rushRealNow());
+// rushView: {run (RushRun), timer, tick (interval), line: null | {kind: 'ok' | 'step' | 'bad', move?}, result, away} while
+// Puzzle Rush is on screen; result: the run's result once it has ended (the end screen); away (Survival): {ms, since}, the
+// time the page was not in view, which does not count; strikeAt: when the right move after a strike appeared
 let rushView = null;
 
 /** The start screen is shown (its run is only a placeholder that never starts). */
@@ -3926,7 +3931,77 @@ function openRushStart() {
   navGo();
 }
 
-/** Starts a run of `mode`: every band is loaded first (a rush ramps through all three), then the 3-2-1 countdown (3 minutes only). */
+/** The Survival run in progress stored in this browser (rushSavedRun), or null. */
+function rushSurvivalStored() {
+  try {
+    return rushSavedRun(JSON.parse(browserStorage().getItem(RUSH_SURVIVAL_KEY) || 'null'));
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Stores the Survival run on screen (run = null: none any more). rushView.stored: this browser really keeps it. */
+function rushSurvivalStore(run) {
+  try {
+    const st = browserStorage();
+    if (!run) st.removeItem(RUSH_SURVIVAL_KEY);
+    else st.setItem(RUSH_SURVIVAL_KEY, JSON.stringify(run.save(rushNow())));
+    if (rushView) {
+      rushView.stored = Boolean(run);
+      rushView.savedAt = rushRealNow();
+    }
+  } catch (e) {
+    /* storage full or blocked: the run lasts for this visit only */
+  }
+}
+
+/** A Survival run is being played on this page (from its first puzzle to its end). */
+const rushSurvivalOn = () => Boolean(rushView && rushView.away && !rushView.result);
+
+/**
+ * The stored run is no longer the one on screen: another tab played on. That tab's strikes and solves count, so this one
+ * takes them over instead of writing its own older run over them.
+ */
+function rushSurvivalStale() {
+  if (!rushSurvivalOn() || !rushView.stored) return false;
+  const s = rushSurvivalStored();
+  const { run } = rushView;
+  return !s || s.seed !== run.seed || s.answers.length !== run.answers.length;
+}
+
+/** Goes on with what another tab left: its run, or the end screen or start screen if that tab ended the run. */
+function rushSurvivalTakeOver() {
+  if (rushSurvivalStored()) openRush('survival');
+  else if ((rushRecordGet().last || {}).mode === 'survival') openRushResults();
+  else openRushStart();
+}
+
+/** The page was hidden or shown again: Survival's time stands still while it is hidden, and the run is stored. */
+function rushVisibility() {
+  if (!rushSurvivalOn()) return;
+  const { away } = rushView;
+  if (document.visibilityState === 'hidden') {
+    if (away.since === null) away.since = rushRealNow();
+    if (!rushSurvivalStale()) rushSurvivalStore(rushView.run);
+  } else if (away.since !== null) {
+    away.ms += rushRealNow() - away.since;
+    away.since = null;
+    if (rushSurvivalStale()) rushSurvivalTakeOver();
+  }
+}
+
+/** Survival: the right move is on the board after a strike, until the next puzzle comes. */
+const rushRevealing = () => Boolean(rushView && rushView.away && !rushView.result && rushView.strikeAt);
+
+/** A click, tap or key while the right move is shown: on to the next puzzle at once. */
+function rushRevealSkip() {
+  if (rushRealNow() - rushView.strikeAt < RUSH_SKIP_GUARD_MS) return;
+  clearTimeout(rushView.timer);
+  rushNext();
+}
+
+/** Starts a run of `mode`: every band is loaded first (a rush ramps through all three), then the 3-2-1 countdown (3 minutes only).
+ * A Survival run in progress (a reload, or left for another screen) goes on where it was. */
 async function openRush(mode) {
   const wait = puzzleLoadAll();
   if (wait) {
@@ -3941,17 +4016,35 @@ async function openRush(mode) {
     setNotice(t('pz.none'));
     return;
   }
-  leaveOnline(); // also ends a rush still on screen
+  leaveOnline(); // also ends a rush still on screen (a Survival run is stored)
   closeOverlays();
-  const run = new RushRun({ pool, warmup: rushWarmupEmbedded(), seed: rushSeed(), rules: RUSH_MODES[mode] });
-  run.start(rushNow());
-  run.tick(rushNow()); // without a countdown the run begins at once
+  const saved = mode === 'survival' ? rushSurvivalStored() : null;
+  // the puzzle files did not load: going on without them would change the run's sequence
+  if (saved && puzzleLoadAll()) {
+    openRushStart();
+    setNotice(t('rush.loadFail'));
+    return;
+  }
+  const now = rushNow();
+  const run = saved ? RushRun.restore(saved, { pool, warmup: rushWarmupEmbedded(), now }) : new RushRun({ pool, warmup: rushWarmupEmbedded(), seed: rushSeed(), rules: RUSH_MODES[mode] });
+  if (!saved) run.start(now);
+  run.tick(now); // without a countdown the run begins at once
   rushView = { run, timer: 0, tick: 0, line: null, result: null, best: null };
+  if (mode === 'survival') {
+    rushView.away = { ms: 0, since: document.visibilityState === 'hidden' ? now : null };
+    if (run.phase !== 'over') rushSurvivalStore(run);
+  }
   rushView.tick = setInterval(rushTick, RUSH_TICK_MS);
   setNotice('');
   resignOpen = false;
   abortOpen = false;
-  if (run.phase === 'over') return rushFinish();
+  if (run.phase === 'over') {
+    // no puzzles, or a reload while the right move of the third strike was shown: the end screen, over the last puzzle
+    const last = run.answers.map((a) => puzzlesKnown().find((p) => p.id === a.id)).filter(Boolean).pop();
+    if (last) rushShow(last);
+    rushFinish();
+    return navGo();
+  }
   rushShow(run.upcoming || run.current()); // drawn under the countdown's cover; no move until the clock starts
   navGo();
 }
@@ -3995,6 +4088,10 @@ function puzzleWholeTowerNow() {
 /** Ends Puzzle Rush (another screen was opened). */
 function leaveRush() {
   if (!rushView) return;
+  if (rushSurvivalOn() && !rushSurvivalStale()) {
+    if (rushView.run.phase === 'play') rushSurvivalStore(rushView.run);
+    else rushRecordRun(rushView); // left while the right move of the third strike was shown: the run counts
+  }
   clearTimeout(rushView.timer);
   clearInterval(rushView.tick);
   rushView = null;
@@ -4027,17 +4124,23 @@ function rushTick() {
   if (run.phase === 'over' && before !== 'over') return rushFinish();
   if (before !== run.phase) render(); // the countdown is over: the cover goes, the puzzle can be played
   else rushBarTime();
+  if (rushSurvivalOn() && rushView.away.since === null && rushRealNow() - rushView.savedAt >= RUSH_SAVE_MS && !rushSurvivalStale()) rushSurvivalStore(run);
 }
 
 /** After the player's move in a rush (PuzzleSession.submit's result). */
 function rushAfterMove(res) {
   const v = rushView;
   const s = session;
+  if (rushSurvivalStale()) return rushSurvivalTakeOver();
   const now = rushNow();
   if (!res.right) {
     // a strike: the right move is shown for at most RUSH_RULES.revealMs, then the next puzzle (or the end screen)
     const r = v.run.answer(now, false);
     if (!r.ok) return rushFinish(); // the time was already up
+    if (rushSurvivalOn()) {
+      rushSurvivalStore(v.run); // before the right move is shown: a reload cannot take the strike back
+      v.strikeAt = rushRealNow();
+    }
     s.backToPlay();
     const right = s.revealStep();
     v.line = { kind: 'bad', move: right };
@@ -4048,6 +4151,7 @@ function rushAfterMove(res) {
   if (s.solved) {
     const r = v.run.answer(now, true);
     if (!r.ok) return rushFinish();
+    if (rushSurvivalOn()) rushSurvivalStore(v.run);
     v.line = { kind: 'ok' };
     render();
     v.timer = setTimeout(rushNext, RUSH_NEXT_MS);
@@ -4065,9 +4169,20 @@ function rushAfterMove(res) {
 function rushNext() {
   const v = rushView;
   if (!v) return;
+  v.strikeAt = 0;
   const p = v.run.next(rushNow());
   if (!p) return rushFinish();
+  if (rushSurvivalOn()) rushSurvivalStore(v.run);
   rushShow(p);
+}
+
+/** The run has ended: its result, the personal best of its mode and the last run are stored. */
+function rushRecordRun(v) {
+  v.result = v.run.result();
+  v.best = rushKeepBest(rushRecordGet(), v.result, new Date().toISOString().slice(0, 10));
+  rushKeepLast(rushRecordGet(), v.result, v.best.best); // stored now, at the end of the run, for #rush/results
+  rushRecordSave();
+  if (v.away) rushSurvivalStore(null);
 }
 
 /** The run has ended (time, strikes or no puzzle left): the end screen. */
@@ -4076,10 +4191,7 @@ function rushFinish() {
   if (!v || v.result) return;
   clearTimeout(v.timer);
   clearInterval(v.tick);
-  v.result = v.run.result();
-  v.best = rushKeepBest(rushRecordGet(), v.result, new Date().toISOString().slice(0, 10));
-  rushKeepLast(rushRecordGet(), v.result, v.best.best); // stored now, at the end of the run, for #rush/results
-  rushRecordSave();
+  rushRecordRun(v);
   selection = null;
   render();
   navRun(navRushEnded);
@@ -4192,10 +4304,15 @@ const rushOverText = (r) => t(r.mode === 'survival' && r.reason === 'pool' ? 'ru
 /** The start screen: the two modes, each with its rule and its personal best. */
 function rushStartHtml() {
   const rec = rushRecordGet();
+  const saved = rushSurvivalStored(); // a Survival run in progress: its button goes on with it
+  const right = saved ? saved.answers.filter((a) => a.right).length : 0;
+  const drop = saved
+    ? `<button type="button" class="linkbtn quiet" data-rush="${rushView.dropAsk ? 'drop-yes' : 'drop'}">${t(rushView.dropAsk ? 'rush.dropAsk' : 'rush.drop', { n: right })}</button>`
+    : '';
   const mode = (m) =>
-    `<button type="button" class="rushmode" data-rush="run" data-mode="${m}"><b>${rushModeName(m)}</b><small>${t(m === 'survival' ? 'rush.survivalSub' : 'rush.timeSub')}</small>` +
+    `<button type="button" class="rushmode" data-rush="run" data-mode="${m}"><b>${rushModeName(m)}</b><small>${m === 'survival' && saved ? t('rush.continue', { n: right, s: saved.answers.length - right }) : t(m === 'survival' ? 'rush.survivalSub' : 'rush.timeSub')}</small>` +
     (rec.best[m] ? `<small class="rushhomebest">${t('rush.bestShort', { n: rec.best[m].score })}</small>` : '') + `</button>`;
-  return `<div class="bcard rushcard rushstart"><h2>${t('rush.title')}</h2><p>${t('rush.choose')}</p>${Object.keys(RUSH_MODES).map(mode).join('')}` +
+  return `<div class="bcard rushcard rushstart"><h2>${t('rush.title')}</h2><p>${t('rush.choose')}</p>${Object.keys(RUSH_MODES).map(mode).join('')}${drop}` +
     `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
 }
 
@@ -4219,11 +4336,13 @@ function renderRushBanner() {
   // the best before this run when it was beaten ("New personal best!"), else the best (perhaps this run's own score)
   const best = isNew ? null : rec.best[r.mode] ? rec.best[r.mode].score : r.score;
   const acc = r.answered ? t('rush.accuracyValue', { p: rushPercent(r.accuracy), n: r.score, total: r.answered }) : '–';
+  const average = r.mode === 'survival' ? rushAverageMs(r) : null;
+  const times = average === null ? '' : `<dt>${t('rush.elapsed')}</dt><dd>${rushElapsedText(r.ms)}</dd><dt>${t('rush.average')}</dt><dd>${rushElapsedText(average)}</dd>`;
   el.innerHTML =
     `<div class="bcard rushcard"><h2>${rushOverText(r)}</h2><p class="rushmodeline">${rushModeName(r.mode)}</p>` +
     `<p class="rushscore"><b class="rnum">${r.score}</b><span>${t('rush.solved', { n: r.score })}</span></p>` +
     (isNew ? `<p class="rushbest"><span aria-hidden="true">\u2605 </span>${t('rush.newBest')}</p>` : '') +
-    `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd></dl>` +
+    `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd>${times}</dl>` +
     `<div class="brow"><button type="button" class="primary" data-rush="again">${t('rush.again')}</button>` +
     `<button type="button" data-rush="share">${t('rush.share')}</button></div>` +
     rushBoxesHtml(r.puzzles || []) +
@@ -4258,6 +4377,13 @@ function onRushClick(b) {
   const what = b.dataset.rush;
   if (what === 'open') openRushStart();
   else if (what === 'run') openRush(b.dataset.mode);
+  else if (what === 'drop') {
+    rushView.dropAsk = true; // asks once: the button itself becomes the confirmation
+    render();
+  } else if (what === 'drop-yes') {
+    rushSurvivalStore(null);
+    openRush('survival');
+  }
   else if (what === 'again') openRush(rushView.run.mode);
   else if (what === 'share') shareResultText(rushShareGet());
   else if (what === 'puzzles') openPuzzles();
@@ -4558,7 +4684,7 @@ function setMenu(open) {
 
 let wakeLock = null; // the WakeLockSentinel, or a promise of it while it is asked for
 function wakeLockWanted() {
-  if (rushView && session && document.visibilityState === 'visible') return !rushView.result && !rushChoosing(); // Puzzle Rush: the screen stays on during a run
+  if (rushView && session && document.visibilityState === 'visible') return !rushView.result && !rushChoosing() && !rushView.away; // Puzzle Rush: the screen stays on during a 3-minute run (Survival has no clock)
   if (!session || !session.state || homeView || replayView || puzzleView || document.visibilityState !== 'visible') return false;
   if (session.finalState && session.finalState.result) return false;
   if (online) return session.ready && (session.localPlayer === 'r' || session.localPlayer === 'w');
@@ -5770,6 +5896,7 @@ function bindEvents() {
   document.addEventListener('visibilitychange', () => {
     dailyVisibility();
     analysisVisibility();
+    rushVisibility();
     if (session) syncWakeLock();
   });
   board.addEventListener('mouseover', onBoardHover);
@@ -5789,7 +5916,10 @@ function bindEvents() {
       goHome();
     });
   }
-  window.addEventListener('pagehide', dailyWatchFlush); // the daily puzzle's time so far is kept
+  window.addEventListener('pagehide', () => {
+    dailyWatchFlush(); // the daily puzzle's time so far is kept
+    if (rushSurvivalOn() && !rushSurvivalStale()) rushSurvivalStore(rushView.run); // and a Survival run's
+  });
   byId('home').addEventListener('click', (e) => {
     const b = e.target.closest('[data-home]');
     if (b) onHomeBox(b.dataset.home);
@@ -5845,6 +5975,28 @@ function bindEvents() {
       if (e.altKey || e.ctrlKey || e.metaKey) return; // a browser shortcut (Alt+Left is Back) still works
       e.stopPropagation();
       e.preventDefault();
+    },
+    true,
+  );
+  // Survival, the right move after a strike: a click, tap or key goes on to the next puzzle at once and does nothing else
+  // (on the new board it could be a move). A button or link outside the board does what it always does.
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!rushRevealing() || anyOverlayOpen() || (e.target.closest && !e.target.closest('#board') && e.target.closest('a, button, input, label'))) return;
+      e.stopPropagation();
+      e.preventDefault();
+      rushRevealSkip();
+    },
+    true,
+  );
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (!rushRevealing() || anyOverlayOpen() || e.altKey || e.ctrlKey || e.metaKey || ['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return;
+      e.stopPropagation();
+      e.preventDefault();
+      if (!e.repeat) rushRevealSkip();
     },
     true,
   );

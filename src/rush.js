@@ -234,7 +234,7 @@ export class RushRun {
     this.startedAt = null; // when the countdown started
     this.score = 0;
     this.strikes = 0;
-    this.answers = []; // {id, band, right, ms}: one per answered puzzle, ms from the clock's start to the answer
+    this.answers = []; // {id, band, right, ms, spent}: one per answered puzzle, ms from the clock's start to the answer, spent on this puzzle
     this.puzzle = null; // the puzzle on screen ({..., band}); null between puzzles and at the end
     this.shownAt = 0; // the clock time (ms since its start) the current puzzle was shown at
     this.endReason = null; // 'time' | 'strikes' | 'pool'
@@ -303,7 +303,7 @@ export class RushRun {
     if (this.phase !== 'play' || !this.puzzle) return { ok: false, over: this.phase === 'over' };
     const ms = this.elapsed(now);
     const warm = this.puzzle.band === 'warmup';
-    this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms });
+    this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms, spent: Math.max(0, ms - this.shownAt) });
     if (!right) this.strikes++; // a wrong warm-up is a strike too
     else if (warm) this.warmupRight++;
     else this.rampRight++;
@@ -349,10 +349,53 @@ export class RushRun {
       answered: this.scored.length,
       accuracy: this.accuracy,
       // every puzzle of the run in order, warm-ups included (the end screen's boxes link to each one's puzzle page)
-      puzzles: this.answers.map((a) => ({ id: a.id, band: a.band, right: a.right })),
+      // (Survival: with the time spent on each)
+      puzzles: this.answers.map((a) => ({ id: a.id, band: a.band, right: a.right, ...(this.mode === 'survival' ? { spent: a.spent } : {}) })),
       reason: this.endReason,
       ms: this.endedAt === null ? 0 : this.endedAt,
     };
+  }
+
+  /**
+   * A run in progress as plain data, for a reload (Survival; rushSavedRun checks it when it is read): the seed, the time
+   * played, the answers in order and the puzzle on screen with the time it was shown at.
+   */
+  save(now) {
+    return {
+      v: 1, mode: this.mode, seed: this.seed, ms: Math.round(this.elapsed(now)), cur: this.puzzle ? this.puzzle.id : null, shownAt: Math.round(this.shownAt),
+      answers: this.answers.map((a) => [a.id, a.band, a.right ? 1 : 0, Math.round(a.ms), Math.round(a.spent)]),
+    };
+  }
+
+  /**
+   * The run that save() gave, going on at `now` with the same puzzle, time, strikes and answers. The seed gives the same
+   * order again; the puzzles already answered are put at its front, so none comes twice even if the puzzle file has
+   * changed since. A wrong answer whose right move was still being shown is simply answered: the next puzzle comes.
+   */
+  static restore(saved, { pool, warmup = [], now }) {
+    const run = new RushRun({ pool, warmup, seed: saved.seed, rules: RUSH_MODES[saved.mode] });
+    run.answers = saved.answers.map((a) => ({ ...a }));
+    for (const band of Object.keys(run.order)) {
+      const used = run.answers.filter((a) => a.band === band);
+      const ids = new Set(run.answers.map((a) => a.id));
+      const rest = run.order[band].filter((p) => !ids.has(p.id));
+      const k = rest.findIndex((p) => p.id === saved.cur);
+      if (k > 0) rest.unshift(rest.splice(k, 1)[0]);
+      run.order[band] = used.concat(rest);
+      run.taken[band] = used.length;
+    }
+    run.strikes = run.answers.filter((a) => !a.right).length;
+    run.warmupRight = run.answers.filter((a) => a.right && a.band === 'warmup').length;
+    run.rampRight = run.answers.filter((a) => a.right).length - run.warmupRight;
+    run.score = run.rampRight + (run.rules.warmupsScore === false ? 0 : run.warmupRight);
+    run.startedAt = now - saved.ms - run.rules.countdownMs;
+    run.phase = 'play';
+    if (run.strikes >= run.rules.strikes) run._end('strikes', saved.ms);
+    else {
+      run._take(now);
+      if (run.puzzle && run.puzzle.id === saved.cur) run.shownAt = saved.shownAt;
+    }
+    return run;
   }
 
   _take(now) {
@@ -399,6 +442,34 @@ export function rushElapsedText(ms) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// A Survival run in progress, kept in the browser so that a reload changes nothing
+// ---------------------------------------------------------------------------------------------
+
+/** The Survival run in progress (localStorage; the Privacy Policy lists it): what RushRun.save() gives. Removed when the run ends. */
+export const RUSH_SURVIVAL_KEY = 'turrifex.rush.survival.v1';
+
+/** A saved run, checked, with its answers as RushRun has them; null if there is none or it is unusable. */
+export function rushSavedRun(raw) {
+  if (!raw || typeof raw !== 'object' || raw.v !== 1 || raw.mode !== 'survival' || !Array.isArray(raw.answers) || raw.answers.length > 10_000) return null;
+  const time = (x) => Number.isFinite(x) && x >= 0 && x < 1e12;
+  const id = (x) => typeof x === 'string' && /^[0-9a-f]{10}$/.test(x);
+  if (!Number.isInteger(raw.seed) || raw.seed < 0 || raw.seed > 0xffffffff || !time(raw.ms) || !time(raw.shownAt) || (raw.cur !== null && !id(raw.cur))) return null;
+  const answers = [];
+  for (const a of raw.answers) {
+    if (!Array.isArray(a) || !id(a[0]) || !['warmup', 'easy', 'medium', 'hard'].includes(a[1]) || !time(a[3]) || !time(a[4])) return null;
+    answers.push({ id: a[0], band: a[1], right: a[2] === 1, ms: a[3], spent: a[4] });
+  }
+  if (new Set(answers.map((a) => a.id)).size !== answers.length) return null;
+  return { v: 1, mode: 'survival', seed: raw.seed, ms: raw.ms, cur: raw.cur, shownAt: Math.min(raw.shownAt, raw.ms), answers };
+}
+
+/** The average time per puzzle of an ended run whose puzzles have their times (Survival), in ms; null without any. */
+export function rushAverageMs(result) {
+  const list = result.puzzles.filter((p) => Number.isFinite(p.spent));
+  return list.length ? list.reduce((sum, p) => sum + p.spent, 0) / list.length : null;
+}
+
+// ---------------------------------------------------------------------------------------------
 // The personal best (in the browser only) and the share text
 // ---------------------------------------------------------------------------------------------
 
@@ -436,7 +507,7 @@ export function rushRecord(raw) {
 
 /**
  * A clean stored last run, or null if it is not usable: what RushRun.result() gave ({mode, score, strikes, answered,
- * accuracy, puzzles: [{id, band, right}], reason, ms}) and `best` (it was a new personal best when it ended). A run
+ * accuracy, puzzles: [{id, band, right, spent (Survival)}], reason, ms}) and `best` (it was a new personal best when it ended). A run
  * stored before Survival has no mode: it is a 3-minute one.
  */
 export function rushLast(raw) {
@@ -449,7 +520,7 @@ export function rushLast(raw) {
   const puzzles = [];
   for (const p of raw.puzzles) {
     if (!p || !/^[0-9a-f]{10}$/.test(p.id) || !['warmup', 'easy', 'medium', 'hard'].includes(p.band)) return null;
-    puzzles.push({ id: String(p.id), band: p.band, right: p.right === true });
+    puzzles.push({ id: String(p.id), band: p.band, right: p.right === true, ...(mode === 'survival' ? { spent: Number.isFinite(p.spent) ? Math.max(0, p.spent) : 0 } : {}) });
   }
   const ms = Number.isFinite(raw.ms) ? Math.max(0, Math.min(RUSH_MODES[mode].durationMs, raw.ms)) : 0;
   return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, reason: raw.reason, ms, best: raw.best === true };
