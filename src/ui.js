@@ -4199,10 +4199,30 @@ function rushFinish() {
   if (first) first.focus({ preventScroll: true });
 }
 
+/**
+ * Survival: the run so far, one small box per answered puzzle, the newest always in view. A row of fixed height on
+ * phones, three rows beside the board on wide screens; it scrolls inside, so nothing moves however long the run is. The
+ * boxes become links on the end screen only: during a run a missed puzzle cannot be opened.
+ */
+function renderRushStrip() {
+  const el = byId('rushstrip');
+  const on = Boolean(rushView && rushView.run.mode === 'survival');
+  document.querySelector('.app').classList.toggle('survival', on); // the board leaves room for the row (CSS)
+  el.hidden = !on;
+  const list = on ? rushView.run.answers : [];
+  const key = on ? `${rushView.run.seed}/${list.length}` : '';
+  if (el.dataset.key === key) return; // drawn already; the player's own scrolling stays too
+  el.dataset.key = key;
+  el.innerHTML = list.map((a, i) => `<span class="rushbox ${a.right ? 'ok' : 'bad'}"><span class="rbn">${i + 1}</span><span>${a.right ? '\u2713' : '\u2717'}</span></span>`).join('');
+  el.scrollTop = el.scrollHeight;
+  el.scrollLeft = el.scrollWidth;
+}
+
 /** The top bar: time left, score and strikes. Fixed widths (CSS), so nothing moves when the clock ticks. */
 function renderRushBar() {
   const bar = byId('rushbar');
   bar.hidden = !rushView;
+  renderRushStrip();
   byId('rushcover').hidden = !rushView || rushView.run.phase !== 'countdown';
   if (!rushView) return;
   const run = rushView.run;
@@ -4338,8 +4358,10 @@ function renderRushBanner() {
   const acc = r.answered ? t('rush.accuracyValue', { p: rushPercent(r.accuracy), n: r.score, total: r.answered }) : '–';
   const average = r.mode === 'survival' ? rushAverageMs(r) : null;
   const times = average === null ? '' : `<dt>${t('rush.elapsed')}</dt><dd>${rushElapsedText(r.ms)}</dd><dt>${t('rush.average')}</dt><dd>${rushElapsedText(average)}</dd>`;
+  const oldGrid = r.mode === 'survival' && el.querySelector('.rbgrid');
+  const scrolled = oldGrid ? oldGrid.scrollTop : null;
   el.innerHTML =
-    `<div class="bcard rushcard"><h2>${rushOverText(r)}</h2><p class="rushmodeline">${rushModeName(r.mode)}</p>` +
+    `<div class="bcard rushcard ${r.mode}"><h2>${rushOverText(r)}</h2><p class="rushmodeline">${rushModeName(r.mode)}</p>` +
     `<p class="rushscore"><b class="rnum">${r.score}</b><span>${t('rush.solved', { n: r.score })}</span></p>` +
     (isNew ? `<p class="rushbest"><span aria-hidden="true">\u2605 </span>${t('rush.newBest')}</p>` : '') +
     `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd>${times}</dl>` +
@@ -4347,21 +4369,25 @@ function renderRushBanner() {
     `<button type="button" data-rush="share">${t('rush.share')}</button></div>` +
     rushBoxesHtml(r.puzzles || []) +
     `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
+  // Survival: a long run opens at its newest puzzles (the last strike); drawn anew, it stays where the player scrolled to
+  const grid = r.mode === 'survival' && el.querySelector('.rbgrid');
+  if (grid) grid.scrollTop = scrolled === null ? grid.scrollHeight : scrolled;
 }
 
 /**
  * The results panel of the end screen: one box per puzzle of the run, in order (warm-ups included), solved or missed,
  * each a plain link to that puzzle's normal page (rushPuzzleUrl) that opens a new tab, so the results stay where they
  * are. No click handler touches these links (no data-rush): Ctrl or middle click, a long press and "copy link" are the
- * browser's own.
+ * browser's own. In Survival each box shows the time spent on the puzzle too.
  */
 function rushBoxesHtml(list) {
   if (!list.length) return '';
   const boxes = list
     .map((p, i) => {
-      const label = t(p.right ? 'rush.boxOk' : 'rush.boxBad', { n: i + 1 });
+      const time = Number.isFinite(p.spent) ? rushElapsedText(p.spent) : '';
+      const label = t(p.right ? 'rush.boxOk' : 'rush.boxBad', { n: i + 1 }) + (time && ` (${time})`);
       return `<a class="rushbox ${p.right ? 'ok' : 'bad'}" href="${escapeAttr(rushPuzzleUrl(p.id))}" target="_blank" rel="noopener" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">` +
-        `<span class="rbn">${i + 1}</span><span class="rbm" aria-hidden="true">${p.right ? '\u2713' : '\u2717'}</span></a>`;
+        `<span class="rbn">${i + 1}</span><span class="rbm" aria-hidden="true">${p.right ? '\u2713' : '\u2717'}</span>${time && `<small>${time}</small>`}</a>`;
     })
     .join('');
   return `<div class="rushboxes"><p class="small muted">${t('rush.yourPuzzles')}</p><div class="rbgrid">${boxes}</div></div>`;

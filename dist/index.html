@@ -1255,6 +1255,29 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 @media (max-width: 379.98px) {
   .rushbar.survival .rbstrikes .rnum { display: none; } /* the marks say it (and the words for screen readers) */
 }
+/* Survival: the run so far, during the run. Wide screens: three rows beside the board; phones: one row under it */
+.rushstrip:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, 46px); justify-content: center; align-content: start; gap: 4px; height: 92px; overflow: hidden auto; box-sizing: border-box; width: 100%; max-width: 760px; margin: 0 auto; }
+.rushstrip .rushbox { display: inline-flex; align-items: center; justify-content: center; gap: 2px; height: 28px; box-sizing: border-box; border: 1px solid; border-radius: 6px; font: 600 12px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.rushstrip .rushbox.ok { color: var(--good); border-color: var(--good); }
+.rushstrip .rushbox.bad { color: var(--bad); border-color: var(--bad); }
+@media (max-width: 1100px) { .rushstrip { order: 3; } }
+@media (max-width: 699.98px), (orientation: landscape) and (max-height: 499.98px) and (max-width: 1099.98px) {
+  .rushstrip { order: 2; }
+  .rushstrip:not([hidden]) { display: flex; justify-content: flex-start; height: 28px; overflow: auto hidden; scrollbar-width: none; min-width: 0; }
+  .rushstrip::-webkit-scrollbar { display: none; }
+  .rushstrip .rushbox { flex: none; width: 48px; }
+}
+@media (max-width: 699.98px) {
+  .app.rush.survival .boardwrap { width: min(100%, max(220px, calc(100vh - 330px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 330px))); }
+}
+/* Survival's end screen: boxes of one width with the time of each puzzle; the card keeps its width however long the run */
+.rushcard.survival { width: 360px; box-sizing: border-box; }
+.rushcard.survival .rbgrid { display: grid; grid-template-columns: repeat(auto-fill, 60px); overscroll-behavior: contain; }
+.rushcard.survival .rushbox { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; gap: 2px 3px; width: 60px; min-width: 0; height: 46px; }
+.rushcard.survival .rushbox small { grid-column: 1 / -1; font: 12px/1 var(--mono); color: var(--muted); text-align: center; }
+.rushcard.survival dl { margin-bottom: 10px; }
+.rushcard.survival .rushscore { margin: 0 0 6px; }
+@media (max-width: 699.98px), (orientation: landscape) and (max-height: 499.98px) and (max-width: 1099.98px) { .rushcard.survival { width: 100%; } }
 
 </style>
 </head>
@@ -1350,6 +1373,8 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
         <div id="mactions" class="mactions"></div>
       </div>
       <div id="side-bottom" class="pside"></div>
+      <!-- Puzzle Rush, Survival: the run so far, one box per puzzle; fixed height, scrolls inside (no links during a run) -->
+      <div id="rushstrip" class="rushstrip" aria-hidden="true" hidden></div>
     </aside>
   </main>
   <div id="sheetback" class="sheetback" hidden></div>
@@ -4126,9 +4151,9 @@ const STRINGS = {
     'rush.share.textSurvival': 'Turrifex Feladványroham, Túlélő mód: {n} megoldás, {p}% pontosság',
     'rush.average': 'Átlag feladványonként',
     'rush.continue': 'Folytatás: {n} megoldva, hibák: {s} / 3',
-    'rush.drop': 'Futam eldobása, új kezdése',
-    'rush.dropAsk': 'A futam ({n} megoldás) elvész. Eldobom',
-    'rush.loadFail': 'A futamod feladványait nem sikerült betölteni. A futam megmaradt: ellenőrizd a kapcsolatot, és próbáld újra.',
+    'rush.drop': 'Roham eldobása, új kezdése',
+    'rush.dropAsk': 'A roham ({n} megoldás) elvész. Eldobom',
+    'rush.loadFail': 'A rohamod feladványait nem sikerült betölteni. A roham megmaradt: ellenőrizd a kapcsolatot, és próbáld újra.',
     'home.rush.sub': 'Időre, vagy Túlélő módban 3 hibáig.',
   },
 
@@ -14501,7 +14526,7 @@ const LEGAL_TEXTS = {
         'egy véletlen kódot, amelyből a nyitott játszmák listája („Játék online”) felismeri a saját játszmádat;',
         'a feladványokban elért haladásodat (mely feladványokat oldottad meg, hány próbálkozással és segítséggel, melyik nehézséget választottad), egy véletlen feladványkódot, amely a szerveren tárolt feladványeredményeidet ehhez a böngészőhöz köti, és ha az ellenőrző módot használod, a megjelölt feladványokat. A jelölések sosem hagyják el a böngésződet.',
         'a napi feladványok naplója (minden napra: megoldottad-e a napi feladványt, elsőre-e, mennyi ideig tartott, és megnézted-e a megoldást) és a leghosszabb sorozatod.',
-        'a Feladványroham legjobb eredményed módonként (a legmagasabb pontszám, a pontossága és a dátuma), az, hogy hány rohamot fejeztél be, az utolsó rohamod (a pontszáma és a feladványai, megoldva vagy elrontva, Túlélő módban a rájuk fordított idővel), és a folyamatban lévő Túlélő futamod (a feladványai, a válaszaid és az idők), hogy egy újratöltés miatt ne vesszen el. A Feladványroham semmit sem küld a szerverre.',
+        'a Feladványroham legjobb eredményed módonként (a legmagasabb pontszám, a pontossága és a dátuma), az, hogy hány rohamot fejeztél be, az utolsó rohamod (a pontszáma és a feladványai, megoldva vagy elrontva, Túlélő módban a rájuk fordított idővel), és a folyamatban lévő Túlélő módú rohamod (a feladványai, a válaszaid és az idők), hogy egy újratöltés miatt ne vesszen el. A Feladványroham semmit sem küld a szerverre.',
       ]],
       ['p', 'Az oldal csak akkor küldi el a nevedet és ezeket a kódokat a szervernek, ha online játszol, a „Játék online” részt használod, vagy befejezel egy feladványt a weboldalon (az offline fájl semmit sem küld). Mindezt törölheted, ha a böngésződben törlöd ennek az oldalnak az adatait.'],
       ['h', 'Mit tárol a szerver'],
@@ -19801,10 +19826,30 @@ function rushFinish() {
   if (first) first.focus({ preventScroll: true });
 }
 
+/**
+ * Survival: the run so far, one small box per answered puzzle, the newest always in view. A row of fixed height on
+ * phones, three rows beside the board on wide screens; it scrolls inside, so nothing moves however long the run is. The
+ * boxes become links on the end screen only: during a run a missed puzzle cannot be opened.
+ */
+function renderRushStrip() {
+  const el = byId('rushstrip');
+  const on = Boolean(rushView && rushView.run.mode === 'survival');
+  document.querySelector('.app').classList.toggle('survival', on); // the board leaves room for the row (CSS)
+  el.hidden = !on;
+  const list = on ? rushView.run.answers : [];
+  const key = on ? `${rushView.run.seed}/${list.length}` : '';
+  if (el.dataset.key === key) return; // drawn already; the player's own scrolling stays too
+  el.dataset.key = key;
+  el.innerHTML = list.map((a, i) => `<span class="rushbox ${a.right ? 'ok' : 'bad'}"><span class="rbn">${i + 1}</span><span>${a.right ? '\u2713' : '\u2717'}</span></span>`).join('');
+  el.scrollTop = el.scrollHeight;
+  el.scrollLeft = el.scrollWidth;
+}
+
 /** The top bar: time left, score and strikes. Fixed widths (CSS), so nothing moves when the clock ticks. */
 function renderRushBar() {
   const bar = byId('rushbar');
   bar.hidden = !rushView;
+  renderRushStrip();
   byId('rushcover').hidden = !rushView || rushView.run.phase !== 'countdown';
   if (!rushView) return;
   const run = rushView.run;
@@ -19940,8 +19985,10 @@ function renderRushBanner() {
   const acc = r.answered ? t('rush.accuracyValue', { p: rushPercent(r.accuracy), n: r.score, total: r.answered }) : '–';
   const average = r.mode === 'survival' ? rushAverageMs(r) : null;
   const times = average === null ? '' : `<dt>${t('rush.elapsed')}</dt><dd>${rushElapsedText(r.ms)}</dd><dt>${t('rush.average')}</dt><dd>${rushElapsedText(average)}</dd>`;
+  const oldGrid = r.mode === 'survival' && el.querySelector('.rbgrid');
+  const scrolled = oldGrid ? oldGrid.scrollTop : null;
   el.innerHTML =
-    `<div class="bcard rushcard"><h2>${rushOverText(r)}</h2><p class="rushmodeline">${rushModeName(r.mode)}</p>` +
+    `<div class="bcard rushcard ${r.mode}"><h2>${rushOverText(r)}</h2><p class="rushmodeline">${rushModeName(r.mode)}</p>` +
     `<p class="rushscore"><b class="rnum">${r.score}</b><span>${t('rush.solved', { n: r.score })}</span></p>` +
     (isNew ? `<p class="rushbest"><span aria-hidden="true">\u2605 </span>${t('rush.newBest')}</p>` : '') +
     `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd>${times}</dl>` +
@@ -19949,21 +19996,25 @@ function renderRushBanner() {
     `<button type="button" data-rush="share">${t('rush.share')}</button></div>` +
     rushBoxesHtml(r.puzzles || []) +
     `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
+  // Survival: a long run opens at its newest puzzles (the last strike); drawn anew, it stays where the player scrolled to
+  const grid = r.mode === 'survival' && el.querySelector('.rbgrid');
+  if (grid) grid.scrollTop = scrolled === null ? grid.scrollHeight : scrolled;
 }
 
 /**
  * The results panel of the end screen: one box per puzzle of the run, in order (warm-ups included), solved or missed,
  * each a plain link to that puzzle's normal page (rushPuzzleUrl) that opens a new tab, so the results stay where they
  * are. No click handler touches these links (no data-rush): Ctrl or middle click, a long press and "copy link" are the
- * browser's own.
+ * browser's own. In Survival each box shows the time spent on the puzzle too.
  */
 function rushBoxesHtml(list) {
   if (!list.length) return '';
   const boxes = list
     .map((p, i) => {
-      const label = t(p.right ? 'rush.boxOk' : 'rush.boxBad', { n: i + 1 });
+      const time = Number.isFinite(p.spent) ? rushElapsedText(p.spent) : '';
+      const label = t(p.right ? 'rush.boxOk' : 'rush.boxBad', { n: i + 1 }) + (time && ` (${time})`);
       return `<a class="rushbox ${p.right ? 'ok' : 'bad'}" href="${escapeAttr(rushPuzzleUrl(p.id))}" target="_blank" rel="noopener" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">` +
-        `<span class="rbn">${i + 1}</span><span class="rbm" aria-hidden="true">${p.right ? '\u2713' : '\u2717'}</span></a>`;
+        `<span class="rbn">${i + 1}</span><span class="rbm" aria-hidden="true">${p.right ? '\u2713' : '\u2717'}</span>${time && `<small>${time}</small>`}</a>`;
     })
     .join('');
   return `<div class="rushboxes"><p class="small muted">${t('rush.yourPuzzles')}</p><div class="rbgrid">${boxes}</div></div>`;

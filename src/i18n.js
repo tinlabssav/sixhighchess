@@ -1435,9 +1435,9 @@ export const STRINGS = {
     'rush.share.textSurvival': 'Turrifex Feladványroham, Túlélő mód: {n} megoldás, {p}% pontosság',
     'rush.average': 'Átlag feladványonként',
     'rush.continue': 'Folytatás: {n} megoldva, hibák: {s} / 3',
-    'rush.drop': 'Futam eldobása, új kezdése',
-    'rush.dropAsk': 'A futam ({n} megoldás) elvész. Eldobom',
-    'rush.loadFail': 'A futamod feladványait nem sikerült betölteni. A futam megmaradt: ellenőrizd a kapcsolatot, és próbáld újra.',
+    'rush.drop': 'Roham eldobása, új kezdése',
+    'rush.dropAsk': 'A roham ({n} megoldás) elvész. Eldobom',
+    'rush.loadFail': 'A rohamod feladványait nem sikerült betölteni. A roham megmaradt: ellenőrizd a kapcsolatot, és próbáld újra.',
     'home.rush.sub': 'Időre, vagy Túlélő módban 3 hibáig.',
   },
 

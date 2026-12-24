@@ -1220,3 +1220,26 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 @media (max-width: 379.98px) {
   .rushbar.survival .rbstrikes .rnum { display: none; } /* the marks say it (and the words for screen readers) */
 }
+/* Survival: the run so far, during the run. Wide screens: three rows beside the board; phones: one row under it */
+.rushstrip:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, 46px); justify-content: center; align-content: start; gap: 4px; height: 92px; overflow: hidden auto; box-sizing: border-box; width: 100%; max-width: 760px; margin: 0 auto; }
+.rushstrip .rushbox { display: inline-flex; align-items: center; justify-content: center; gap: 2px; height: 28px; box-sizing: border-box; border: 1px solid; border-radius: 6px; font: 600 12px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.rushstrip .rushbox.ok { color: var(--good); border-color: var(--good); }
+.rushstrip .rushbox.bad { color: var(--bad); border-color: var(--bad); }
+@media (max-width: 1100px) { .rushstrip { order: 3; } }
+@media (max-width: 699.98px), (orientation: landscape) and (max-height: 499.98px) and (max-width: 1099.98px) {
+  .rushstrip { order: 2; }
+  .rushstrip:not([hidden]) { display: flex; justify-content: flex-start; height: 28px; overflow: auto hidden; scrollbar-width: none; min-width: 0; }
+  .rushstrip::-webkit-scrollbar { display: none; }
+  .rushstrip .rushbox { flex: none; width: 48px; }
+}
+@media (max-width: 699.98px) {
+  .app.rush.survival .boardwrap { width: min(100%, max(220px, calc(100vh - 330px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 330px))); }
+}
+/* Survival's end screen: boxes of one width with the time of each puzzle; the card keeps its width however long the run */
+.rushcard.survival { width: 360px; box-sizing: border-box; }
+.rushcard.survival .rbgrid { display: grid; grid-template-columns: repeat(auto-fill, 60px); overscroll-behavior: contain; }
+.rushcard.survival .rushbox { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; gap: 2px 3px; width: 60px; min-width: 0; height: 46px; }
+.rushcard.survival .rushbox small { grid-column: 1 / -1; font: 12px/1 var(--mono); color: var(--muted); text-align: center; }
+.rushcard.survival dl { margin-bottom: 10px; }
+.rushcard.survival .rushscore { margin: 0 0 6px; }
+@media (max-width: 699.98px), (orientation: landscape) and (max-height: 499.98px) and (max-width: 1099.98px) { .rushcard.survival { width: 100%; } }
