@@ -406,6 +406,7 @@ table.pieces td, table.pieces th { text-align: left; padding: 4px 8px 4px 0; bor
 .engvol { position: relative; flex: none !important; margin-left: 8px; padding: 1px 7px; border: 1px dashed var(--accent); border-radius: var(--r); background: transparent; color: var(--accent); font: 12px var(--body); white-space: nowrap; cursor: pointer; }
 .engvolnote { position: absolute; left: 12px; right: 12px; top: calc(var(--eng-head) + var(--eng-row) + 24px); z-index: 2; margin: 0; padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--accent); border-radius: var(--r); font-size: 13px; line-height: 1.4; }
 .engest small.engproof { padding: 1px 8px; background: #2a2410; border-left: 3px solid var(--accent); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.evalbar.proved .evfill { transition: none; }
 .engest.proved { grid-template-columns: auto minmax(24px, 1fr) auto auto; }
 .englines { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: var(--eng-line); gap: 4px; align-content: start; }
 .eline { display: block; height: var(--eng-line); line-height: var(--eng-line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--line); }
@@ -10868,7 +10869,10 @@ class AnalysisJob {
       } else if (this.search.done && this.proof.done && !this.proof.result) this.stopped = 'done';
     }
     this.elapsed += now() - t0;
-    if (!this.stopped && this.elapsed >= this.timeMs) this.stopped = this.proof.result ? 'proof' : 'limit';
+    if (!this.stopped && this.elapsed >= this.timeMs) {
+      this.stopped = this.proof.result ? 'proof' : 'limit';
+      if (this.proof.result) this.proof.result.complete = true; // no time left for the other lines
+    }
     return changed || Boolean(this.stopped);
   }
 
@@ -17216,6 +17220,7 @@ function renderEngine() {
     ? t((pick.label.kind === 'win' ? 'an.forceWin.' : 'an.allLose.') + pick.label.side, { n: pick.label.n })
     : red !== null ? t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) }) : '';
   bar.hidden = red === null;
+  bar.classList.toggle('proved', Boolean(pick.label)); // a proof is there at once, without the slow slide
   if (red !== null) {
     bar.firstChild.style.height = `${(red * 100).toFixed(1)}%`;
     bar.title = chanceText;

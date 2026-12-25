@@ -723,7 +723,10 @@ export class AnalysisJob {
       } else if (this.search.done && this.proof.done && !this.proof.result) this.stopped = 'done';
     }
     this.elapsed += now() - t0;
-    if (!this.stopped && this.elapsed >= this.timeMs) this.stopped = this.proof.result ? 'proof' : 'limit';
+    if (!this.stopped && this.elapsed >= this.timeMs) {
+      this.stopped = this.proof.result ? 'proof' : 'limit';
+      if (this.proof.result) this.proof.result.complete = true; // no time left for the other lines
+    }
     return changed || Boolean(this.stopped);
   }
 

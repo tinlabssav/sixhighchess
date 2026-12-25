@@ -1403,6 +1403,7 @@ function renderEngine() {
     ? t((pick.label.kind === 'win' ? 'an.forceWin.' : 'an.allLose.') + pick.label.side, { n: pick.label.n })
     : red !== null ? t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) }) : '';
   bar.hidden = red === null;
+  bar.classList.toggle('proved', Boolean(pick.label)); // a proof is there at once, without the slow slide
   if (red !== null) {
     bar.firstChild.style.height = `${(red * 100).toFixed(1)}%`;
     bar.title = chanceText;

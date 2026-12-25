@@ -1071,6 +1071,62 @@ checks.review = async ({ newPage, project, tag }) => {
   return `reviewed in ${ms} ms, ${polls} checks while it ran; marks, summary, jumps, badge, better move, line, legend, graph`;
 };
 
+// the game of puzzle 930c8df7f0 up to its position: Red to move, White forces a King in 6
+const KING_IN_6 = '+b4 +b3 +a1 +b5 +d5 b3-b4 +a4 b4-a4 +a2 +a5 +b4 b5-b4 +c4 a5-a4 1b4-c4 +c2 b4-c4 +b4 2a4-c2 +c3 +b2 1c2-b4 1a4-b4 c3-c4 2b4-c2 2c2-a4 +c3 a4-c3'.split(' ');
+
+// 13. A forced King (tester report, December 2026: 1 % / 99 % "estimate" beside "White: King in 6"). Real engine: in every
+// state of the page, "King in n" on line 1, 0 / 100 % and "Forced win in n" appear together or not at all; the label fits
+// into the panel in all six languages.
+checks.king = async ({ newPage, project, tag }) => {
+  if (project.touch) return kingLabelFits(newPage, tag); // a phone's shorter limits need not reach this King
+  const page = await newPage();
+  await openLoadedGame(page, gameText(KING_IN_6));
+  await page.evaluate(() => {
+    if (!document.getElementById('an-engine').checked) document.getElementById('an-engine').click();
+    window.__seen = new Set();
+    const look = () => {
+      const row = document.querySelector('#enginepanel .engest');
+      if (!row) return;
+      const line = document.querySelector('#enginepanel .eline:not(.lost) .eev');
+      window.__seen.add([row.querySelector('.pr').textContent, row.querySelector('small').textContent, line ? line.textContent : '-', document.getElementById('evalbar').firstChild.style.height].join('|'));
+    };
+    new MutationObserver(look).observe(document.getElementById('enginepanel'), { childList: true, subtree: true });
+  });
+  await page.waitForSelector('#an-proof', { timeout: 60000, state: 'attached' });
+  const seen = await page.evaluate(() => [...window.__seen]);
+  for (const x of seen) {
+    const [red, word, line, bar] = x.split('|');
+    if (word === 'estimate') assert.ok(/^\d+ %$/.test(line) && red !== '0 %' && red !== '100 %', `${tag}: ${x}`);
+    else assert.deepEqual([red, word, line, parseFloat(bar)], ['0 %', 'Forced win in 6', 'White: King in 6', 0], `${tag}: ${x}`);
+  }
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `king-${tag.replace(/\W/g, '-')}.png`) });
+  return `${seen.length} states of the row, one proof; ${await kingLabelFits(newPage, tag)}`;
+};
+
+/** "Forced win in N" beside the bar, in the six languages, with a proof from a stand-in worker. */
+async function kingLabelFits(newPage, tag) {
+  for (const lang of ['hu', 'de', 'fr', 'ru', 'es', 'en']) {
+    const page = await newPage({ init: FAKE_WORKER });
+    await page.addInitScript((language) => {
+      if (!/^https?:$/.test(location.protocol)) return;
+      const s = JSON.parse(localStorage.getItem('turrifex.settings.v1') || '{}');
+      localStorage.setItem('turrifex.settings.v1', JSON.stringify({ ...s, language, analysis: { engine: true, lines: 3, arrows: true } }));
+    }, lang);
+    await openLoadedGame(page, GAME_TEXT);
+    const d = snapshot({ score: -700 });
+    await page.evaluate((x) => window.__feed(x), { ...d, refuted: [], stopped: 'proof', proof: { kind: 'loss', n: 6, side: 'r', line: d.lines[0].pv } });
+    await page.waitForSelector('#an-proof', { state: 'attached' });
+    const fit = await page.evaluate(() => {
+      const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+      const e = document.getElementById('an-proof');
+      return { right: box('#enginepanel').right - box('#an-proof').right, bar: box('#enginepanel .hbar').width, height: box('#an-proof').height, text: e.textContent, cut: e.scrollWidth > e.clientWidth + 1 };
+    });
+    assert.ok(fit.right >= 0 && fit.bar >= 20 && fit.height <= 24 && !fit.cut, `${tag}: ${lang} ${JSON.stringify(fit)}`);
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `king-${lang}-${tag.replace(/\W/g, '-')}.png`) });
+  }
+  return 'the label fits in six languages';
+}
+
 let BASE = '';
 
 async function main() {
