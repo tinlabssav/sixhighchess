@@ -116,7 +116,8 @@ are violet, the engine's arrows gold; both are shown together.
   3 lines 1.69 times as long as one line (the search itself is unchanged).
   What is shown (`analysisLinesToShow`, `src/analysis-display.js`): different first moves only; never more lines than
   legal moves; when the side to move can build a King at once, only the moves that do (from the legal moves, about
-  0.6 ms once per position); when the best line is a forced King (found or proved), only other forced Kings;
+  0.6 ms once per position); when a forced King is proved, only other proved ones ("Lines 2 and 3 after a proof"; while
+  the search has only found one, only other lines with a King);
   otherwise a further line only if it is not a forced King for the opponent (unless every line is) and its estimated
   chance is at least **10 %** or its score at most **150 points** below the best line's (so the best defences in a lost
   position can still be compared). The Lines choice offers only what can be shown: none with one legal move; 2 and 3
@@ -153,8 +154,44 @@ consistency harness and the tests check the same function the page uses.
    refuted, the search first repeats its last depth without them). If there is room the refuted line stays at
    the end as "White: King in n" (its title says "This move allows White to force a King in n moves"), without an
    arrow. Moves the search itself already saw losing are not listed.
-3. *No proof:* the bar is the chance of line 1, the very same number (99 % at most). A King that only the search has
-   found is shown as "King in n" with 99 % in the bar; the solver confirms it a moment later.
+3. *No proof:* the bar is the chance of line 1, the very same number, 1 to 99 %. A King that only the search has found
+   is an estimate like any other: 99 % in the bar **and** in the line, never "King in n" ("A King found by the search").
+
+What holds in every render: with a proof the bar is exactly 100 % for one side and 0 % for the other, the word beside it
+is "Forced win in N" instead of "estimate" (the longer sentence is its tooltip and its text for screen readers), and
+line 1 says "King in N" with the same N. Without a proof none of the three says so.
+
+### A King found by the search
+Tester report (December 2026, after the consistency fix): 1 % against 99 % "estimate" beside "White: King in 6"
+(puzzle 930c8df7f0, Red to move, depth 11).
+- **Cause.** Two parts of the engine can find a forced King. The search (the computer player's) found this one; its score
+  is not a proof, because its table ignores Ko and repetition. So the bar rightly kept it at 99 %, but the line printed it
+  in the same words as a proof. The solver was expected to confirm it "a moment later". It asks n = 1, 2, 3, ... from
+  scratch, and here it had used up its 4 million positions at n = 5, so the confirmation never came.
+- **Why the consistency fix missed it.** The rule "99 % in the bar, King in n in the line" was written down as intended, and
+  the check for contradictions allowed it (99 % and "King" differ by one point). It was not the smoothing, not a delay
+  and not two different result objects.
+- **Now.** (1) As soon as the search finds a King, the solver checks exactly that claim, before its other questions and
+  with a budget of its own (half of the proof budget on top; `AnalysisProof.setClaim`). It tries the search's own moves
+  first (`AnalysisGuidedSolver`: only the order changes, every defence is still examined, with Ko and repetition).
+  The King in 6 above takes 1,771 positions (2 ms). It happens in the same time slice, so the 99 % is normally never
+  seen. A finished search leaves its share of the time to the solver. (2) Until it is proved, nothing says "King in n".
+- N is the search's number of moves. "Forced win in N" means within N; a shorter one was not found, but the solver
+  has excluded it only as far as its own questions had got.
+- **Measured** (consistency harness, 360 positions, now also looking for exactly this; docs/analysis-consistency.md):
+  positions with a contradiction at any moment **13 (3.6 %) before, 0 after**; proofs on the screen within 3 s 93 before,
+  97 after, none lost. The four new ones (two in 4, two in 5) were proved again by the solver without the search's help;
+  the independent reference solver confirmed one, the other three were too large for 3 million positions. Jumps after the
+  best move are unchanged (6 of 360 after 3 s), and so is the search. The colour-swap check had compared two fields of
+  the screen (`worse`, `volatile`) that it did not carry over; repaired, it finds 0 differences.
+- A proof passes the smoothing at once, is never averaged, and an estimate that comes later never replaces it.
+
+**Lines 2 and 3 after a proof.** A win: the other first moves that force a King as well, each with a proof of its own
+(`stepOthers`: every legal move is asked at the proof's N, the search's lines also at N + 1 and N + 2 and at the number
+the search claims; at most 100,000 positions per move and a quarter of the proof budget in all). When there is none, 2 and
+3 are disabled with "The other moves are much worse". The proof is on the screen meanwhile. A loss: every move loses, so
+the lines compare the defences, each with its own N; choosing more lines than were searched now searches again (before,
+a proved position counted as finished, and 2 and 3 could be chosen without showing anything).
 
 **Proofs are remembered** (`AnalysisMemory`, in the worker, while the board is open): a proof also holds for the
 positions along its line, so after playing a move of a proved line the proof is there at once instead of an estimate;
@@ -276,11 +313,11 @@ pure) decides what the page shows; one per position and number of lines, kept fo
 ## Proved results
 The proof search is the puzzle solver (`src/solver.js`: exhaustive, no evaluation, exact repetition and Ko). For
 n = 1, 2, ... it asks: can the side to move force a King within n of its own moves ("Red can force a King in n moves",
-shown with 100 %)? Does every move of the side to move let the opponent force a King within n moves ("Every move here
-lets White force a King within n moves", 0 %)? It stops at the first answer.
+shown as 100 % and "Forced win in n")? Does every move of the side to move let the opponent force a King within n moves ("Every move here
+lets White force a King within n moves", 0 %, also "Forced win in n")? It stops at the first answer.
 
 - Limits: n up to 6; a budget of 4 million positions on a desktop and 1.5 million on a touch device, with 35 % of
-  each time slice until it is done. When the budget runs out nothing is said: the page never claims "no forced win".
+  each time slice until it is done (Kings found by the search are checked apart from this, with any n). When the budget runs out nothing is said: the page never claims "no forced win".
 - What that reaches (20 middlegame positions of stored games, no forced King in them): on a desktop every position was
   checked completely up to n = 4 and the budget ran out during n = 5; on a touch device during n = 5 (17) or n = 4 (3).
   Forced Kings up to n = 6 can be proved in narrower positions; the shipped puzzles (wins in 1 to 4) were each proved

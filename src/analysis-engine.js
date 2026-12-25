@@ -16,6 +16,8 @@ import { analysisPositionKey } from './analysis-tree.js';
  *    ANALYSIS_LIMITS.proofMaxN: can the side to move force a King within n moves, and does every move of the side to
  *    move allow the opponent a forced King within n moves? And for each line on the screen (setLines): does its first
  *    move allow the opponent a forced King within n moves? Under a node budget. Proves something, or says nothing.
+ *    A King that the search has found (setClaim) is checked before anything else, trying the search's own moves first:
+ *    that takes a few thousand positions where the question asked from scratch takes millions.
  *  - AnalysisJob: both together, with the safety time limit. A line the proof refutes goes back to the search, which
  *    takes the move out of the running and looks for a better one (AnalysisSearch.refute). Its snapshot() is the one
  *    result object the page draws everything from (src/analysis-display.js, analysisScreen).
@@ -37,6 +39,13 @@ export const ANALYSIS_LIMITS = Object.freeze({
   proofMaxN: 6,
   /** share of each time slice given to the proof search while it is not finished */
   proofShare: 0.35,
+  /** checking the Kings the search has found (setClaim): this share of the budget, on top of it */
+  proofClaimShare: 0.5,
+  /** after a proof, the other lines (stepOthers): this share of the budget in all, and at most so many positions per move */
+  proofOthersShare: 0.25,
+  proofOtherNodes: 100000,
+  /** most lines shown: after a proof, no more winning moves are looked for */
+  maxLines: 3,
   /** once the budget is spent: this share of it again, only for the first moves of lines that appear later */
   proofLateShare: 0.25,
 });
@@ -270,6 +279,19 @@ export class AnalysisSearch {
   }
 }
 
+/**
+ * The puzzle solver with a better first guess: where `guide` (the search's table) holds a move that leads to a King, the
+ * attacker tries that move first. Only the order changes, so the answers are as exact as without it.
+ */
+class AnalysisGuidedSolver extends Solver {
+  orderAttack(node, moves, n) {
+    const ordered = super.orderAttack(node, moves, n);
+    const e = this.guide ? this.guide.get(ttKey(node)) : null;
+    const i = e && e.score > MATE_NEAR ? ordered.indexOf(e.move) : -1;
+    return i > 0 ? [e.move].concat(ordered.slice(0, i), ordered.slice(i + 1)) : ordered;
+  }
+}
+
 export class AnalysisProof {
   /**
    * @param state  engine state (Classic only; Marathon is never proved: done at once)
@@ -279,7 +301,14 @@ export class AnalysisProof {
     this.maxN = maxN;
     this.maxNodesTotal = maxNodes;
     this.tableMax = tableMax;
-    this.result = null; // {kind: 'win' | 'loss', n, side: the colour that forces the King, line: [notation...]}
+    // {kind: 'win' | 'loss', n, side: the colour that forces the King, line: [{code, notation}], others: root move ->
+    //  {n, line}: a win: the other moves that force a King, a loss: in how many moves this move loses (stepOthers)}
+    this.result = null;
+    this.claim = null; // a King found by the search, to be checked first (setClaim)
+    this.claims = new Map(); // every claim so far, by kind, number of moves and move
+    this.claimNodes = 0; // positions used for claims
+    this.others = null; // what stepOthers still has to look at
+    this.othersNodes = 0;
     this.reason = null; // why it stopped without a result: 'cap' (nothing within maxN), 'budget', 'nomoves', 'mode'
     this.n = 1;
     this.phase = 'win';
@@ -294,7 +323,7 @@ export class AnalysisProof {
       this.reason = 'mode';
       return;
     }
-    this.solver = new Solver({ history: 'strict', maxNodes: 0 });
+    this.solver = new AnalysisGuidedSolver({ history: 'strict', maxNodes: 0 });
     this.node = this.solver.root(state);
     this.turn = state.turn;
   }
@@ -311,6 +340,21 @@ export class AnalysisProof {
   setLines(codes) {
     this.lines = codes;
     if (this.done && !this.result && !this.exhausted && (this.reason === 'cap' || this.reason === 'budget') && this.nextLine()) this.done = false;
+  }
+
+  /**
+   * The search has found a forced King: {kind: 'win' | 'loss', n, code: its best move, pv: its line [{code, notation}],
+   * table: its table}. A search score is not a proof (its table ignores Ko and repetition), so it is checked at once,
+   * before every other question and also when their budget is spent. Until then it is only an estimate on the screen.
+   */
+  setClaim({ kind, n, code, pv, table }) {
+    if (this.result || !this.solver) return;
+    const key = `${kind}${n}:${code}`;
+    let c = this.claims.get(key);
+    if (!c) this.claims.set(key, (c = { kind, n, code, pv, table, dead: false }));
+    if (c.dead) return;
+    this.claim = c;
+    this.done = false;
   }
 
   /** What is known about a root move: {n: refuted within n, line} once proved, else {checked: no King within n}. */
@@ -346,13 +390,20 @@ export class AnalysisProof {
     if (this.done) return;
     const s = this.solver;
     // the budget; when it is spent, a share more for the first moves of lines that appear later
-    const total = this.maxNodesTotal * (this.spent ? 1 + ANALYSIS_LIMITS.proofLateShare : 1);
-    const limit = Math.min(total, s.nodes + Math.max(1, slice));
+    const end = s.nodes + Math.max(1, slice);
+    if (this.claim && !this.checkClaim(end)) return;
+    const total = this.maxNodesTotal * (this.spent ? 1 + ANALYSIS_LIMITS.proofLateShare : 1) + this.claimNodes;
+    const limit = Math.min(total, end);
     s.maxNodes = limit;
     const opp = this.turn === 'r' ? 'w' : 'r';
     let asked = null;
     try {
       while (!this.done) {
+        if (this.exhausted) {
+          this.done = true; // only a claim was left to look at
+          this.reason = 'budget';
+          break;
+        }
         if (s.tables.r.size + s.tables.w.size > this.tableMax) {
           s.tables.r.clear();
           s.tables.w.clear();
@@ -398,43 +449,145 @@ export class AnalysisProof {
     }
   }
 
-  /** A result known from another position (AnalysisMemory): {kind, n, side, line: [{code, notation}]}. */
+  /** Checks the search's claim up to the solver's position count `end`; true when the claim is settled. */
+  checkClaim(end) {
+    const s = this.solver;
+    const c = this.claim;
+    const from = s.nodes;
+    const left = this.maxNodesTotal * ANALYSIS_LIMITS.proofClaimShare - this.claimNodes;
+    const opp = this.turn === 'r' ? 'w' : 'r';
+    let holds = false;
+    s.maxNodes = Math.min(end, from + left);
+    s.guide = c.table;
+    try {
+      holds = c.kind === 'win' ? s.moveWins(this.node, c.code, c.n) : s.defenderLoses(this.node, c.n, opp);
+    } catch (e) {
+      if (!(e instanceof SolverError)) throw e;
+      if (e.code === 'BUDGET' && s.nodes - from < left) {
+        this.claimNodes += s.nodes - from;
+        return false; // goes on in the next slice (the solver's table keeps what was found)
+      }
+    }
+    this.claimNodes += s.nodes - from;
+    this.claim = null;
+    c.dead = !holds;
+    if (holds) this.found(c.kind, c.kind === 'win' ? this.turn : opp, c.n, this.claimLine(c.kind, this.node, c.n, c.pv));
+    s.guide = null;
+    return true;
+  }
+
+  /** A result known from another position (AnalysisMemory): {kind, n, side, line: [{code, notation}], others}. */
   adopt(result) {
     if (this.result) return;
     this.done = true;
-    this.result = { ...result, moves: {} };
+    this.claim = null;
+    this.result = { ...result, others: new Map(result.others || []) };
   }
 
-  found(kind, side) {
+  found(kind, side, n = this.n, line = this.line(kind, this.node, n)) {
     this.done = true;
-    this.result = { kind, n: this.n, side, line: this.line(kind, this.node, this.n), moves: {} };
+    this.claim = null;
+    this.result = { kind, n, side, line, others: new Map() };
   }
 
   /**
-   * After a proof: in how many moves each of these root moves ends in the proved side's King, when the solver finds it
-   * within a small budget (for a loss the proof's n is a bound for every move in any case). Kept in result.moves.
+   * After a proof, what the other lines are worth: `lines` are the search's lines, `rootMoves` every legal move, `table`
+   * the search's table. A win: which other moves force a King as well (every move is asked, until there are enough
+   * lines). A loss: in how many moves each line loses (the proof's n is a bound for all of them in any case).
    */
-  proveMoves(codes) {
-    if (!this.result || !this.solver) return;
-    const s = this.solver;
-    const { kind, n, moves } = this.result;
-    for (const code of codes) {
-      if (moves[code]) continue;
-      s.maxNodes = s.nodes + 100000;
-      const known = this.moves.get(code);
-      try {
-        if (kind === 'loss') {
-          if (known && known.n) moves[code] = known.n;
-          else if (solverKingSign(this.node, code) < 0) moves[code] = 1;
-          else moves[code] = Math.min(n, s.minWin(s.child(this.node, code), n));
-        } else {
-          for (let k = n; k <= this.maxN && !moves[code]; k++) if (s.moveWins(this.node, code, k)) moves[code] = k;
-        }
-      } catch (e) {
-        if (!(e instanceof SolverError)) throw e;
-        if (kind === 'loss') moves[code] = n;
+  startOthers(lines, rootMoves, table) {
+    const { kind, n, line, others } = this.result;
+    const best = line.length ? line[0].code : -1;
+    const items = [];
+    const add = (code, k, pv = null) => code !== best && !others.has(code) && items.push({ code, k, pv, nodes: 0 });
+    if (kind === 'loss') {
+      for (const l of lines) {
+        const k = -analysisKingDistance(l.score);
+        if (k > 0 && k < n) add(l.code, k);
+        add(l.code, 0);
       }
+    } else if (!this.result.complete) {
+      const open = rootMoves.filter((code) => !(this.moves.has(code) && this.move(code).n));
+      for (const l of lines) if (analysisKingDistance(l.score) >= n) add(l.code, analysisKingDistance(l.score), l.pv);
+      for (const code of open) add(code, n);
+      for (const l of lines) if (open.includes(l.code)) for (let k = n + 1; k <= Math.min(this.maxN, n + 2); k++) add(l.code, k);
     }
+    this.others = items;
+    this.othersTable = table;
+  }
+
+  /** Works through at most `slice` positions of what startOthers left to do. True if something new is known. */
+  stepOthers(slice) {
+    const s = this.solver;
+    const { kind, n, line, others } = this.result;
+    const end = s.nodes + slice;
+    const budget = this.maxNodesTotal * ANALYSIS_LIMITS.proofOthersShare;
+    const known = others.size;
+    s.guide = this.othersTable;
+    while (this.others.length && s.nodes < end) {
+      const it = this.others[0];
+      const enough = kind === 'win' && others.size + (line.length ? 1 : 0) >= ANALYSIS_LIMITS.maxLines;
+      if (enough || this.othersNodes >= budget) {
+        this.others = [];
+        break;
+      }
+      const from = s.nodes;
+      let k = 0;
+      let settled = true;
+      if (!others.has(it.code)) {
+        s.maxNodes = Math.min(end, from + ANALYSIS_LIMITS.proofOtherNodes - it.nodes);
+        try {
+          if (kind === 'win') k = s.moveWins(this.node, it.code, it.k) ? it.k : 0;
+          else if (solverKingSign(this.node, it.code) < 0) k = 1;
+          else if (this.moves.has(it.code) && this.move(it.code).n) k = this.move(it.code).n;
+          else if (it.k) k = s.attackerWins(s.child(this.node, it.code), it.k) ? it.k : 0;
+          else k = Math.min(n, s.minWin(s.child(this.node, it.code), n));
+        } catch (e) {
+          if (!(e instanceof SolverError)) throw e;
+          settled = e.code !== 'BUDGET' || it.nodes + s.nodes - from >= ANALYSIS_LIMITS.proofOtherNodes;
+        }
+        if (k) others.set(it.code, { n: k, line: kind === 'win' ? this.claimLine('win', this.node, k, it.pv || [{ code: it.code }]) : [] });
+      }
+      it.nodes += s.nodes - from;
+      this.othersNodes += s.nodes - from;
+      if (settled) this.others.shift();
+    }
+    s.guide = null;
+    if (!this.others.length) this.result.complete = true;
+    return others.size > known;
+  }
+
+  /**
+   * The line of a King that was proved with the search's help: along `pv` and then the search's table. Every move of the
+   * winner is checked to force the King in the moves left; the line ends where that is not known cheaply.
+   */
+  claimLine(kind, from, n, pv) {
+    const s = this.solver;
+    const out = [];
+    let node = from;
+    let r = n;
+    let winnerToMove = kind === 'win';
+    let along = true;
+    s.maxNodes = s.nodes + 20000;
+    try {
+      while (out.length < ANALYSIS_LIMITS.pvMoves && r >= 1 && !node.result) {
+        const legal = searchMoves(node);
+        const e = s.guide ? s.guide.get(ttKey(node)) : null;
+        const next = along && pv[out.length] ? pv[out.length].code : -1;
+        const tries = [next, e ? e.move : -1].concat(winnerToMove ? legal.filter((m) => solverKingSign(node, m) > 0) : []);
+        const good = (m) => legal.includes(m) && (!winnerToMove || s.moveWins(node, m, r));
+        const code = tries.find(good);
+        if (code === undefined) break;
+        along = along && code === next;
+        out.push({ code, notation: analysisNotation(node, code) });
+        if (winnerToMove) r--;
+        node = s.child(node, code);
+        winnerToMove = !winnerToMove;
+      }
+    } catch (err) {
+      if (!(err instanceof SolverError)) throw err;
+    }
+    return out;
   }
 
   /**
@@ -503,6 +656,12 @@ export class AnalysisMemory {
     }
     while (this.proofs.size > this.max) this.proofs.delete(this.proofs.keys().next().value);
   }
+
+  /** What was found about the other moves of a proved position (AnalysisProof.stepOthers), for the next visit. */
+  addOthers(state, result) {
+    const p = this.get(state);
+    if (p && p.kind === result.kind && p.n === result.n) this.proofs.set(analysisPositionKey(state), { ...p, line: result.line, others: new Map(result.others), complete: result.complete });
+  }
 }
 
 export class AnalysisJob {
@@ -539,23 +698,46 @@ export class AnalysisJob {
   run(now, sliceMs = 50) {
     if (this.stopped) return false;
     const t0 = now();
-    const proofMs = this.proof.done ? 0 : sliceMs * ANALYSIS_LIMITS.proofShare;
-    let changed = this.search.step(now, t0 + sliceMs - proofMs);
-    changed = this.proveLines() || changed;
-    if (!this.proof.done) {
-      const p0 = now();
-      const n0 = this.proof.nodes;
-      this.proof.step(Math.max(500, Math.round(this.proofRate * proofMs)));
-      const dt = now() - p0;
-      if (dt > 0 && this.proof.nodes > n0) this.proofRate = Math.max(5, Math.min(5000, (this.proof.nodes - n0) / dt));
-      if (this.proof.done) changed = true;
-      changed = this.takeProofs() || changed;
+    let changed = false;
+    if (this.proof.others) changed = this.stepOthers(sliceMs);
+    else {
+      // a finished search leaves the whole slice to the proof
+      const proofMs = () => (this.proof.done ? 0 : sliceMs * (this.search.done ? 1 : ANALYSIS_LIMITS.proofShare));
+      changed = this.search.step(now, t0 + sliceMs - proofMs());
+      changed = this.proveLines() || changed;
+      if (!this.proof.done) {
+        const p0 = now();
+        const n0 = this.proof.nodes;
+        this.proof.step(Math.max(500, Math.round(this.proofRate * proofMs())));
+        const dt = now() - p0;
+        if (dt > 0 && this.proof.nodes > n0) this.proofRate = Math.max(5, Math.min(5000, (this.proof.nodes - n0) / dt));
+        if (this.proof.done) changed = true;
+        changed = this.takeProofs() || changed;
+      }
+      if (this.proof.result && this.search.depth > 0) {
+        // shown at once; what the other moves are worth follows in the next slices, if it takes longer than a moment
+        this.memory.add(this.state, this.proof.result);
+        this.proof.startOthers(this.search.lines, this.search.rootMoves, this.search.table);
+        this.stepOthers(sliceMs / 5);
+        changed = true;
+      } else if (this.search.done && this.proof.done && !this.proof.result) this.stopped = 'done';
     }
     this.elapsed += now() - t0;
-    if (this.proof.result && this.search.depth > 0) this.finishProof();
-    else if (this.search.done && this.proof.done && !this.proof.result) this.stopped = 'done';
-    else if (this.elapsed >= this.timeMs) this.stopped = 'limit';
+    if (!this.stopped && this.elapsed >= this.timeMs) {
+      this.stopped = this.proof.result ? 'proof' : 'limit';
+      if (this.proof.result) this.proof.result.complete = true; // no time left for the other lines
+    }
     return changed || Boolean(this.stopped);
+  }
+
+  /** The position is proved: the other lines, then the end. */
+  stepOthers(ms) {
+    const changed = this.proof.stepOthers(Math.max(500, Math.round(this.proofRate * ms)));
+    if (this.proof.result.complete) {
+      this.stopped = 'proof';
+      this.memory.addOthers(this.state, this.proof.result);
+    }
+    return changed;
   }
 
   /** The lines' first moves go to the proof search (from depth 2 on), or are known from the memory. */
@@ -570,6 +752,9 @@ export class AnalysisJob {
       if (p && p.kind === 'win') this.proof.refuted(code, p.n, p.line);
     }
     this.proof.setLines(codes);
+    const top = this.search.lines[0];
+    const king = top && !top.lost ? analysisKingDistance(top.score) : 0;
+    if (king) this.proof.setClaim({ kind: king > 0 ? 'win' : 'loss', n: Math.abs(king), code: top.code, pv: top.pv, table: this.search.table });
     return this.takeProofs();
   }
 
@@ -591,13 +776,6 @@ export class AnalysisJob {
     return codes.length > 0;
   }
 
-  /** The position is proved: each line's own number of moves, and the memory. */
-  finishProof() {
-    this.stopped = 'proof';
-    this.proof.proveMoves(this.search.lines.map((l) => l.code));
-    this.memory.add(this.state, this.proof.result);
-  }
-
   /**
    * The one result object of this position and this search (plain data: it goes through postMessage). The bar, the
    * label, the lines and the arrows are all derived from it (src/analysis-display.js, analysisScreen).
@@ -606,12 +784,14 @@ export class AnalysisJob {
    *                won?: n (proved: forces a King within n)}
    *   refuted      every root move refuted so far: [{notation, n, was: the search's score for it before, pv}],
    *                also those no longer among the lines
-   *   proof        null, or {kind: 'win' | 'loss', n, side, line}: the whole position is decided
+   *   proof        null, or {kind: 'win' | 'loss', n, side, line, winners, open}: the whole position is decided. winners
+   *                (a win): the other moves proved to force a King too, [{notation, n, pv}]; open: still looking for them
    */
   snapshot() {
     const nodes = this.search.nodes + this.proof.nodes;
     const p = this.proof.result;
-    const known = (code) => (p && p.moves[code] ? (p.kind === 'win' ? { won: p.moves[code] } : { lost: p.moves[code] }) : {});
+    const known = (code) => (p && p.others.has(code) ? { [p.kind === 'win' ? 'won' : 'lost']: p.others.get(code).n } : {});
+    const winners = p && p.kind === 'win' ? [...p.others].map(([code, w]) => ({ notation: analysisNotation(this.search.root, code), n: w.n, pv: w.line.map((x) => x.notation) })) : [];
     return {
       id: this.id,
       posKey: this.posKey,
@@ -623,7 +803,7 @@ export class AnalysisJob {
       refuted: [...this.search.refuted.keys()].map((code) => this.search.lostLine(code)).map((l) => ({ notation: l.notation, n: l.lost, was: l.was, pv: l.pv.map((x) => x.notation) })),
       estimateScore: this.search.estimateScore,
       history: this.search.history.slice(),
-      proof: p ? { kind: p.kind, n: p.n, side: p.side, line: p.line.map((x) => x.notation) } : null,
+      proof: p ? { kind: p.kind, n: p.n, side: p.side, line: p.line.map((x) => x.notation), winners, open: !p.complete } : null,
       proofDone: this.proof.done,
       stopped: this.stopped,
       noMoves: this.search.rootMoves.length === 0,
@@ -673,7 +853,9 @@ export class AnalysisCache {
     const more = Boolean(old) && (data.linesAsked || 1) > (old.linesAsked || 1);
     const same = Boolean(old) && Boolean(data.id) && old.id === data.id; // the same search: what it says now counts
     const better = !old || Boolean(data.proof) || (!old.proof && (same || more || data.depth > old.depth || (data.depth === old.depth && (Boolean(data.stopped) || data.lines.length >= old.lines.length))));
-    const kept = better ? data : old;
+    let kept = better ? data : old;
+    // a new search that ended without finding the known proof again: the proof stays, and nothing more will be found
+    if (!better && old.proof && data.stopped) kept = { ...old, linesAsked: Math.max(old.linesAsked || 1, data.linesAsked || 1), proof: { ...old.proof, open: false } };
     this.map.delete(key);
     this.map.set(key, kept);
     while (this.map.size > this.max) this.map.delete(this.map.keys().next().value);
@@ -691,10 +873,13 @@ export class AnalysisCache {
     this.map.set(key, { ...old, refuted: (old.refuted || []).concat({ notation: move, n, pv, was: (old.lines.find((l) => l.notation === move) || { score: null }).score }), stopped: null, reopened: true });
   }
 
-  /** Nothing more to do for this position: proved, or the search finished or reached its limit, with enough lines. */
+  /**
+   * Nothing more to do for this position: the search finished or reached its limit, or the position is proved, with
+   * enough lines. (A proved win knows every winning move; of a lost position more lines can be asked for.)
+   */
   isFinal(key, lines) {
     const d = this.map.get(key);
-    return Boolean(d && (d.proof || ((d.stopped === 'done' || d.stopped === 'limit') && d.linesAsked >= lines)));
+    return Boolean(d && ((d.proof && !d.proof.open && (d.proof.kind === 'win' || (d.linesAsked || 1) >= lines)) || (!d.proof && (d.stopped === 'done' || d.stopped === 'limit') && d.linesAsked >= lines)));
   }
 
   clear() {

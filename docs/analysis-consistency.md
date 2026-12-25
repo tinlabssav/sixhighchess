@@ -7,13 +7,13 @@ Written by `npm run analysis:consistency` (scripts/analysis-consistency.mjs); do
 ## a) Playing the best move
 The chance of the player who moves, before the best move and after it. A perfect engine would give 0.
 
-| Fixed depth: the position after the move | before | after |
+| Fixed depth: the position after the move | before this fix | now |
 |---|---|---|
 | Same depth: jumps | **4.7 %** (17 of 360) | **4.7 %** (17 of 360) |
 | Same depth: median / 75 % / 90 % / largest change, percentage points | 1.0 / 3.9 / 9.9 / 35.1 | 1.0 / 3.9 / 9.9 / 35.1 |
 | Same depth: the same in score points (forced Kings left out) | 5.0 / 20.0 / 48.0 / 178.0 | 5.0 / 20.0 / 48.0 / 178.0 |
 | One ply less (the same horizon): jumps | 3.3 % (12) | 3.3 % (12) |
-| Mean time and positions searched for the first position | 665 ms, 203,429 | 764 ms, 203,429 |
+| Mean time and positions searched for the first position | 851 ms, 203,429 | 846 ms, 203,429 |
 | Jumps because: one ply more shows a forced King that was not seen before | 0 | 0 |
 | Jumps because: a standing King threat (the fixed 160 or 450 points) at the end of one of the two lines, none at the other | 16 | 16 |
 | Jumps because: another best move in the last two depths, so the mean mixes two moves | 0 | 0 |
@@ -21,43 +21,45 @@ The chance of the player who moves, before the best move and after it. A perfect
 | Same horizon, single depth, different score (table or history effect) | 0.9 % (3); more than 60 points: 0 | 0.9 % (3); more than 60 points: 0 |
 | ... of these, changed by leaving out the game history (Ko, repetition) | 0 | 0 |
 
-| As the page shows it | before | after |
+| As the page shows it | before this fix | now |
 |---|---|---|
-| First number shown after the move: jumps | **15.6 %** (56 of 360) | **0.0 %** (0 of 358) |
-| After 3 s: jumps | **14.4 %** (52) | **1.7 %** (6) |
-| First number: median / 75 % / 90 % / largest change | 1.8 / 10.1 / 23.0 / 45.9 | 0.0 / 0.0 / 0.0 / 0.0 |
-| After 3 s: median / 75 % / 90 % / largest change | 1.7 / 9.3 / 21.9 / 45.9 | 0.1 / 1.7 / 4.8 / 25.1 |
-| A proof appears after the move that was not known before it | 9 | 7 |
-| Median depth before the move; of the first number after it; its time | 5; 5; 914 ms | 5; 4; 0 ms |
+| First number shown after the move: jumps | **0.0 %** (0 of 358) | **0.0 %** (0 of 360) |
+| After 3 s: jumps | **1.7 %** (6) | **1.7 %** (6) |
+| First number: median / 75 % / 90 % / largest change | 0.0 / 0.0 / 0.0 / 0.0 | 0.0 / 0.0 / 0.0 / 0.0 |
+| After 3 s: median / 75 % / 90 % / largest change | 0.1 / 1.7 / 4.8 / 25.1 | 0.1 / 1.7 / 4.8 / 25.1 |
+| A proof appears after the move that was not known before it | 7 | 6 |
+| Median depth before the move; of the first number after it; its time | 5; 4; 0 ms | 5; 4; 0 ms |
 
 ## b) Bar, label, lines and proofs
 
-| Contradictions on the screen (positions, any moment of the visit) | before | after |
+| Contradictions on the screen (positions, any moment of the visit) | before this fix | now |
 |---|---|---|
-| Positions with any | **2** (0.6 %) | **0** (0.0 %) |
+| Positions with any | **13** (3.6 %) | **0** (0.0 %) |
 | A label with a line that gives the side the label says loses more than 50 % | 0 | 0 |
-| A label with any line that shows a percentage | 2 | 0 |
+| A label with any line that shows a percentage | 0 | 0 |
 | A label with a line that promises the other side a King | 0 | 0 |
 | Bar and label | 0 | 0 |
+| A line says "King in n" while the bar is only an estimate (99 %) | 13 | 0 |
+| Label and line 1 give a different n; 0 or 100 % without a proof; an estimate outside 1 to 99 % | 0; 0; 0 | 0; 0; 0 |
 | Bar and line 1; a line ranked above a better one | 0; 0 | 0; 0 |
 
-| Proofs | before | after |
+| Proofs | before this fix | now |
 |---|---|---|
-| Positions with a proof on the screen (forced King for the side to move / lost) | 94 (51 / 43) | 93 (51 / 42) |
-| Independent reference solver: confirmed / refuted / too large for its budget | 80 / 0 / 14 | 80 / 0 / 13 |
+| Positions with a proof on the screen (forced King for the side to move / lost) | 93 (51 / 42) | 97 (53 / 44) |
+| Independent reference solver: confirmed / refuted / too large for its budget | 80 / 0 / 13 | 80 / 0 / 17 |
 | The search gave the losing side more than 50 % (more than 80 %) | 0 (0) | 0 (0) |
-| Lines shown whose first move allows a forced King, not said (line 1) | 3 of 988 (3) | 0 of 1018 (0) |
+| Lines shown whose first move allows a forced King, not said (line 1) | 0 of 1018 (0) | 0 of 1020 (0) |
 | Lines shown whose first move forces a King, not said | 1 | 1 |
-| Lines that say "King in n"; of these false | 215; 0 | 246; 0 |
+| Lines that say "King in n"; of these false | 246; 0 | 248; 0 |
 
 ## c) Quick stepping, d) colours swapped
 
-| Check | before | after |
+| Check | before this fix | now |
 |---|---|---|
 | Answers delivered late or out of order; dropped; shown on the wrong position | 182; 165; **0** | 182; 165; **0** |
 | Positions whose colour-swapped twin differs (also after the best move) | **0** of 360 | **0** of 360 |
 
-## The 20 largest jumps at fixed depth: before
+## The 20 largest jumps at fixed depth: before this fix
 
 | Position | Best move | Before | After | Cause |
 |---|---|---|---|---|
@@ -82,7 +84,7 @@ The chance of the player who moves, before the best move and after it. A perfect
 | `-,w,-,-,rw/rwr,w,wrw,-,-/-,-,-,rw,r/rr,r,-,r,rr/-,ww,w,w,- r 4,5 0,0` (20261217-151327-r2b-threat2/842@36) | d2-d3 | 30 % (-94) | 15 % (-189) | – |
 | `-,-,-,wwr,-/-,w,-,r,-/rw,wrr,ww,-,-/rww,wr,w,-,-/r,-,-,r,r w 6,5 0,0` (20261217-144457-r1-threat1/443@35) | +c5 | 30 % (-91) | 16 % (-183) | – |
 
-## The 20 largest jumps at fixed depth: after
+## The 20 largest jumps at fixed depth: now
 
 | Position | Best move | Before | After | Cause |
 |---|---|---|---|---|

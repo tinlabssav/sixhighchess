@@ -127,6 +127,12 @@ export function visit(state, memory, { ms, lines = 3, before = null, onScreen = 
 /** Contradictions inside one screen: bar, label and lines (list of codes, empty when they agree). */
 export function contradictions(screen, turn) {
   const out = [];
+  // only a proof is certain, and only a proof may say "King in n" (a refuted line has its own proof)
+  const certain = screen.red === 0 || screen.red === 1;
+  if (certain && !screen.label) out.push('certain-unproved');
+  if (screen.red !== null && !certain && (screen.red < 0.01 - 1e-9 || screen.red > 0.99 + 1e-9)) out.push('estimate-cap');
+  if (!screen.label && screen.lines.some((l) => l.ev.kind === 'king' && !l.ev.refuted)) out.push('king-unproved');
+  if (screen.label && screen.lines.length && screen.lines[0].ev.n !== screen.label.n) out.push('label-line1-n');
   const redOf = (ev) => (ev.kind === 'king' ? (ev.side === 'r' ? 1 : 0) : ev.side === 'r' ? ev.p : 1 - ev.p);
   if (screen.label) {
     const win = screen.label.side === 'r' ? 1 : 0;
@@ -243,6 +249,8 @@ function mirrorCheck(state, d) {
     lines: sc.lines.map((l) => ({ pv: l.pv, ev: { ...l.ev, side: other(l.ev.side) } })),
     ...(sc.arrows ? { arrows: sc.arrows } : {}),
     max: sc.max,
+    worse: sc.worse,
+    volatile: sc.volatile,
   });
   const norm = (sc) => JSON.stringify(sc, (k, v) => (typeof v === 'number' ? Math.round(v * 1e9) / 1e9 : v));
   // the newest result, not the settled one: after such a short time nothing would be on the screen yet
@@ -434,6 +442,8 @@ export function report(results) {
     row('A label with any line that shows a percentage', (x) => x.contradictions.kinds['label-line-pct'] || 0),
     row('A label with a line that promises the other side a King', (x) => x.contradictions.kinds['label-line-king'] || 0),
     row('Bar and label', (x) => x.contradictions.kinds['label-bar'] || 0),
+    row('A line says "King in n" while the bar is only an estimate (99 %)', (x) => x.contradictions.kinds['king-unproved'] || 0),
+    row('Label and line 1 give a different n; 0 or 100 % without a proof; an estimate outside 1 to 99 %', (x) => `${x.contradictions.kinds['label-line1-n'] || 0}; ${x.contradictions.kinds['certain-unproved'] || 0}; ${x.contradictions.kinds['estimate-cap'] || 0}`),
     row('Bar and line 1; a line ranked above a better one', (x) => `${x.contradictions.kinds['bar-line1'] || 0}; ${x.contradictions.kinds.order || 0}`),
     '',
     ...head('Proofs'),
