@@ -43,13 +43,13 @@ function git(cwd, args) {
 }
 
 /** Commits and pushes the output folder (inside a checkout of a data branch). Retries the push a few times. */
-export function pushOut(out, label, log) {
+export function pushOut(out, label, log, title = 'Puzzle mining progress') {
   const top = git(out, ['rev-parse', '--show-toplevel']);
   const branch = git(top, ['rev-parse', '--abbrev-ref', 'HEAD']);
   if (branch === 'main' || !branch.startsWith('data/')) throw new Error(`refusing to push mining output to ${branch}: use a data/... branch`);
   git(top, ['add', '-A', path.relative(top, out) || '.']);
   if (!git(top, ['status', '--porcelain'])) return;
-  git(top, ['commit', '-q', '-m', `Puzzle mining progress (${label}), ${new Date().toISOString().slice(0, 16)}Z`]);
+  git(top, ['commit', '-q', '-m', `${title} (${label}), ${new Date().toISOString().slice(0, 16)}Z`]);
   for (let i = 0, wait = 2000; i < 5; i++, wait *= 2) {
     try {
       git(top, ['push', '-q', 'origin', branch]);

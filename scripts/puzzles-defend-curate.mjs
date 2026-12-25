@@ -6,6 +6,9 @@
 //   node scripts/puzzles-defend-curate.mjs --threads 4 --apply    (also blocklist the failures and take them out of
 //                                                                   puzzles/classic.json; their ids stay recorded)
 //
+// The full audit (scripts/puzzles-audit.mjs) checks these rules too, with every other one; this script is for trying
+// another cap or horizon on the Defend puzzles alone.
+//
 // Results are cached in data/puzzles/defend-rules.json (per puzzle id and rules version), so a second run is quick.
 import { isMain } from './is-main.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -14,8 +17,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { ROOT } from './game-store.mjs';
 import { PUZZLE_BANDS } from '../src/puzzles.js';
-import { defendCacheEntry, defendVerdict, WIN_CAP_DEFEND, DEFEND_HOLD_DEPTH, DEFEND_EVAL_DEPTH, DEFEND_SEARCH_NODES, DEFEND_RULES_VERSION } from './puzzle-defend-rules.mjs';
-import { PUZZLE_FILE, BLOCKLIST_FILE, DEFEND_CACHE_FILE, blocklistText } from './puzzles-build.mjs';
+import { defendCacheEntry, defendVerdict, WIN_CAP_DEFEND, DEFEND_PROOF_KINGS, DEFEND_EVAL_DEPTH, DEFEND_PROOF_NODES, DEFEND_RULES_VERSION } from './puzzle-defend-rules.mjs';
+import { PUZZLE_FILE, BLOCKLIST_FILE, DEFEND_CACHE_FILE } from './puzzles-build.mjs';
+import { withdrawPuzzles } from './puzzles-withdraw.mjs';
 /** The caps the report counts survivors for (the chosen one is WIN_CAP_DEFEND). */
 export const DEFEND_REPORT_CAPS = [0.6, 0.65, 0.7];
 
@@ -52,9 +56,9 @@ if (!isMainThread && workerData && workerData.defendCheck) {
 }
 
 const reasonText = (v) =>
-  v.rule === 'B' ? `failed rule B: the search to depth ${DEFEND_HOLD_DEPTH} finds a King for the opponent in ${v.king} moves after the saving move`
+  v.rule === 'B' ? `failed rule B: after the saving move the opponent has a forced King in ${v.king} moves`
     : v.rule === 'C' ? `failed rule C: the opponent's chance after the saving move is ${(v.chance * 100).toFixed(1)} % (cap ${WIN_CAP_DEFEND * 100} %)`
-      : `unresolved: the search did not finish depth ${DEFEND_HOLD_DEPTH} within ${DEFEND_SEARCH_NODES} positions`;
+      : `unresolved: the proof did not finish within ${DEFEND_PROOF_NODES} positions`;
 
 if (isMainThread && isMain(import.meta.url)) {
   const argv = process.argv.slice(2);
@@ -70,7 +74,7 @@ if (isMainThread && isMain(import.meta.url)) {
   const blockFile = fs.existsSync(BLOCKLIST_FILE) ? JSON.parse(fs.readFileSync(BLOCKLIST_FILE, 'utf8')) : { ids: [] };
   // the puzzles already taken out by an earlier --apply are still reported (their ids are in the blocklist)
   const defend = file.puzzles.filter((p) => p.type === 'defend').concat(blockFile.defendRemoved || []);
-  log(`${defend.length} Defend puzzles; rules version ${DEFEND_RULES_VERSION}: depth ${DEFEND_HOLD_DEPTH} (B), depth ${DEFEND_EVAL_DEPTH} estimate at most ${WIN_CAP_DEFEND * 100} % (C), ${DEFEND_SEARCH_NODES} positions per search\n`);
+  log(`${defend.length} Defend puzzles; rules version ${DEFEND_RULES_VERSION}: no King within ${DEFEND_PROOF_KINGS} (B), depth ${DEFEND_EVAL_DEPTH} estimate at most ${WIN_CAP_DEFEND * 100} % (C), ${DEFEND_PROOF_NODES} positions per proof\n`);
   const t0 = Date.now();
   await runDefendChecks(defend, cache, threads, log);
   fs.writeFileSync(DEFEND_CACHE_FILE, JSON.stringify(cache));
@@ -95,7 +99,7 @@ if (isMainThread && isMain(import.meta.url)) {
   const nodes = defend.map((p) => Math.max(...cache[p.id].results.map((r) => r.nodes))).sort((a, b) => a - b);
   const report = {
     date: new Date().toISOString().slice(0, 10),
-    rules: { version: DEFEND_RULES_VERSION, holdDepth: DEFEND_HOLD_DEPTH, evalDepth: DEFEND_EVAL_DEPTH, cap: WIN_CAP_DEFEND, searchNodes: DEFEND_SEARCH_NODES },
+    rules: { version: DEFEND_RULES_VERSION, proofKings: DEFEND_PROOF_KINGS, evalDepth: DEFEND_EVAL_DEPTH, cap: WIN_CAP_DEFEND, proofNodes: DEFEND_PROOF_NODES },
     defend: defend.length,
     failed: byRule,
     kept: defend.length - failed.length,
@@ -110,21 +114,8 @@ if (isMainThread && isMain(import.meta.url)) {
 
   if (apply) {
     const removed = file.puzzles.filter((p) => verdicts.get(p.id));
-    blockFile.ids = blockFile.ids || [];
-    blockFile.reasons = blockFile.reasons || {};
-    blockFile.defendRemoved = blockFile.defendRemoved || [];
-    for (const p of removed) {
-      if (!blockFile.ids.includes(p.id)) blockFile.ids.push(p.id);
-      blockFile.reasons[p.id] = reasonText(verdicts.get(p.id));
-      blockFile.defendRemoved.push(p);
-    }
-    fs.writeFileSync(BLOCKLIST_FILE, blocklistText(blockFile));
-    file.puzzles = file.puzzles.filter((p) => !verdicts.get(p.id));
-    for (const band of PUZZLE_BANDS) file.puzzles.filter((p) => p.band === band).forEach((p, i) => (p.rank = i)); // the order stays, ranks close up
-    file.count = file.puzzles.length;
-    const { v, solver, mode, built, count, puzzles, ...rest } = file;
-    const text = JSON.stringify({ v, solver, mode, built, count, ...rest, puzzles }, null, 0).replace(/\},\{"id"/g, '},\n{"id"') + '\n';
-    fs.writeFileSync(PUZZLE_FILE, text);
+    const failedNow = new Map(removed.map((p) => [p.id, reasonText(verdicts.get(p.id))]));
+    withdrawPuzzles(failedNow, { classicFile: file, beginnerFile: { puzzles: [] }, blockFile, day: report.date });
     log(`--apply: ${removed.length} puzzles blocklisted (puzzles/blocklist.json, with reasons) and taken out of puzzles/classic.json (${file.count} left)\n`);
   }
 }
