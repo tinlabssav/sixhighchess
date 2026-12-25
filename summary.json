@@ -1,0 +1,508 @@
+{
+ "study1": {
+  "puzzles": 1180,
+  "notConfirmed": [],
+  "refusedB": [
+   {
+    "id": "4a8d57328d",
+    "why": "B"
+   }
+  ],
+  "bands": {
+   "all": {
+    "puzzles": 1180,
+    "testing": [
+     1007,
+     148,
+     20,
+     4,
+     0
+    ],
+    "best": [
+     999,
+     150,
+     25,
+     3,
+     2
+    ],
+    "testingForcing": [
+     1051,
+     118,
+     9,
+     1,
+     0
+    ],
+    "bestForcing": [
+     1044,
+     122,
+     12,
+     0,
+     1
+    ]
+   },
+   "easy": {
+    "puzzles": 500,
+    "testing": [
+     457,
+     37,
+     5,
+     0,
+     0
+    ],
+    "best": [
+     455,
+     38,
+     5,
+     0,
+     1
+    ],
+    "testingForcing": [
+     472,
+     27,
+     0,
+     0,
+     0
+    ],
+    "bestForcing": [
+     470,
+     28,
+     1,
+     0,
+     0
+    ]
+   },
+   "medium": {
+    "puzzles": 500,
+    "testing": [
+     416,
+     71,
+     10,
+     3,
+     0
+    ],
+    "best": [
+     414,
+     71,
+     12,
+     2,
+     1
+    ],
+    "testingForcing": [
+     435,
+     59,
+     5,
+     1,
+     0
+    ],
+    "bestForcing": [
+     433,
+     61,
+     5,
+     0,
+     1
+    ]
+   },
+   "hard": {
+    "puzzles": 180,
+    "testing": [
+     134,
+     40,
+     5,
+     1,
+     0
+    ],
+    "best": [
+     130,
+     41,
+     8,
+     1,
+     0
+    ],
+    "testingForcing": [
+     144,
+     32,
+     4,
+     0,
+     0
+    ],
+    "bestForcing": [
+     141,
+     33,
+     6,
+     0,
+     0
+    ]
+   }
+  },
+  "longest": [
+   {
+    "id": "8ed87515e5",
+    "band": "medium",
+    "best": 5,
+    "bestForcing": 5,
+    "testing": 4,
+    "line": [
+     "1c1-b3",
+     "b3-c3",
+     "1c3-a5",
+     "1c1-c3",
+     "3c3-e5",
+     "e5-c3",
+     "1c3-e1",
+     "1c3-e1",
+     "c3-e4"
+    ]
+   },
+   {
+    "id": "2bf35a32c2",
+    "band": "easy",
+    "best": 5,
+    "bestForcing": 1,
+    "testing": 3,
+    "line": [
+     "c5-e3",
+     "2e3-d3",
+     "d3-b2",
+     "+b4",
+     "2e3-d1",
+     "d1-e3",
+     "b2-e5",
+     "1e5-b5",
+     "2b5-a4"
+    ]
+   },
+   {
+    "id": "93b145fb86",
+    "band": "hard",
+    "best": 4,
+    "bestForcing": 1,
+    "testing": 4,
+    "line": [
+     "a4-a5",
+     "b5-a3",
+     "1a3-b2",
+     "+a4",
+     "+a2",
+     "+b3",
+     "1b4-a2"
+    ]
+   },
+   {
+    "id": "9b0fa42a71",
+    "band": "medium",
+    "best": 4,
+    "bestForcing": 1,
+    "testing": 4,
+    "line": [
+     "1a1-a2",
+     "b1-a1",
+     "1e5-a1",
+     "1c2-a2",
+     "1a2-b4",
+     "1a2-a4",
+     "1b4-e4"
+    ]
+   },
+   {
+    "id": "9efe6c94cd",
+    "band": "medium",
+    "best": 4,
+    "bestForcing": 1,
+    "testing": 4,
+    "line": [
+     "3d1-e2",
+     "2e2-d1",
+     "2d1-b2",
+     "1e2-b2",
+     "1b2-d4",
+     "b2-d1",
+     "e3-e2"
+    ]
+   },
+   {
+    "id": "0998f37d07",
+    "band": "medium",
+    "best": 3,
+    "bestForcing": 3,
+    "testing": 3,
+    "line": [
+     "2d5-c3",
+     "2c3-d4",
+     "1c4-d5",
+     "1c3-c4",
+     "1c4-d5"
+    ]
+   },
+   {
+    "id": "1dde9fba1d",
+    "band": "hard",
+    "best": 3,
+    "bestForcing": 3,
+    "testing": 3,
+    "line": [
+     "1b3-d3",
+     "1d3-b5",
+     "2e1-a5",
+     "d3-e1",
+     "a5-b3"
+    ]
+   },
+   {
+    "id": "2fa492f12f",
+    "band": "hard",
+    "best": 3,
+    "bestForcing": 3,
+    "testing": 3,
+    "line": [
+     "c1-b1",
+     "1b1-a2",
+     "1b1-d3",
+     "d3-d4",
+     "1d4-e5"
+    ]
+   },
+   {
+    "id": "317919c403",
+    "band": "hard",
+    "best": 3,
+    "bestForcing": 3,
+    "testing": 3,
+    "line": [
+     "1c2-d1",
+     "1c1-c2",
+     "1c2-d1",
+     "c1-c2",
+     "2c2-b1"
+    ]
+   },
+   {
+    "id": "542e3f74d0",
+    "band": "medium",
+    "best": 3,
+    "bestForcing": 3,
+    "testing": 3,
+    "line": [
+     "1c3-d4",
+     "1e3-c3",
+     "1c3-d2",
+     "d2-d4",
+     "2d4-e3"
+    ]
+   }
+  ]
+ },
+ "study2": {
+  "games": 20000,
+  "folders": {
+   "selfplay-cloud-1": 5000,
+   "selfplay-cloud-2": 5000,
+   "selfplay-laptop2": 5000,
+   "selfplay-laptop3": 5000
+  },
+  "stats": {
+   "scanned": 698595,
+   "positions": 1256545,
+   "koDiffers": 8433,
+   "official": 1680,
+   "officialRefused": 8,
+   "trees": 12900,
+   "cut": 0
+  },
+  "threadSecondsPer1000Games": 2144.69785,
+  "defendPositions": 15466,
+  "refused": {
+   "B": 3547,
+   "C": 6336,
+   "unresolved": 3
+  },
+  "atLeast": {
+   "testing": [
+    5379,
+    1213,
+    330,
+    73,
+    15
+   ],
+   "best": [
+    5580,
+    1421,
+    454,
+    118,
+    33
+   ],
+   "testingForcing": [
+    5218,
+    922,
+    183,
+    27,
+    1
+   ],
+   "bestForcing": [
+    5358,
+    1073,
+    244,
+    37,
+    3
+   ],
+   "strict": [
+    5105,
+    814,
+    180,
+    38,
+    9
+   ]
+  },
+  "histogram": {
+   "testing": [
+    4166,
+    883,
+    257,
+    58,
+    15
+   ],
+   "best": [
+    4159,
+    967,
+    336,
+    85,
+    33
+   ],
+   "testingForcing": [
+    4296,
+    739,
+    156,
+    26,
+    1
+   ],
+   "bestForcing": [
+    4285,
+    829,
+    207,
+    34,
+    3
+   ],
+   "strict": [
+    4291,
+    634,
+    142,
+    29,
+    9
+   ]
+  },
+  "duplicates": {
+   "1": {
+    "starts": 5580,
+    "differentUpToSymmetry": 5503,
+    "games": 3763,
+    "onePerGameAndSymmetry": 3743
+   },
+   "2": {
+    "starts": 1421,
+    "differentUpToSymmetry": 1411,
+    "games": 1160,
+    "onePerGameAndSymmetry": 1155
+   },
+   "3": {
+    "starts": 454,
+    "differentUpToSymmetry": 451,
+    "games": 392,
+    "onePerGameAndSymmetry": 389
+   },
+   "4": {
+    "starts": 118,
+    "differentUpToSymmetry": 116,
+    "games": 110,
+    "onePerGameAndSymmetry": 108
+   },
+   "5": {
+    "starts": 33,
+    "differentUpToSymmetry": 32,
+    "games": 30,
+    "onePerGameAndSymmetry": 29
+   }
+  },
+  "shares": [
+   {
+    "positions": 7695,
+    "goOn": 3414,
+    "share": 1621.0782726737461,
+    "allowed": 22831,
+    "only": 865,
+    "meanShare": 0.4748325344679983,
+    "meanAllowed": 6.687463386057411
+   },
+   {
+    "positions": 2220,
+    "goOn": 823,
+    "share": 419.6185577980743,
+    "allowed": 4888,
+    "only": 238,
+    "meanShare": 0.5098645902771255,
+    "meanAllowed": 5.939246658566221
+   },
+   {
+    "positions": 532,
+    "goOn": 169,
+    "share": 91.96326143314471,
+    "allowed": 938,
+    "only": 58,
+    "meanShare": 0.5441613102552941,
+    "meanAllowed": 5.550295857988166
+   },
+   {
+    "positions": 111,
+    "goOn": 36,
+    "share": 21.83023088023088,
+    "allowed": 159,
+    "only": 13,
+    "meanShare": 0.6063953022286355,
+    "meanAllowed": 4.416666666666667
+   },
+   {
+    "positions": 21,
+    "goOn": 7,
+    "share": 3.7055555555555557,
+    "allowed": 39,
+    "only": 3,
+    "meanShare": 0.5293650793650794,
+    "meanAllowed": 5.571428571428571
+   },
+   {
+    "positions": 5,
+    "goOn": 3,
+    "share": 1.4,
+    "allowed": 11,
+    "only": 1,
+    "meanShare": 0.4666666666666666,
+    "meanAllowed": 3.6666666666666665
+   },
+   {
+    "positions": 2,
+    "goOn": 0,
+    "share": 0,
+    "allowed": 0,
+    "only": 0,
+    "meanShare": 0,
+    "meanAllowed": 0
+   }
+  ],
+  "control": {
+   "checked": 381,
+   "disagree": 3,
+   "refusedLong": 5,
+   "cut": 0
+  },
+  "candidates": {
+   "chosen": 50,
+   "lengths": [
+    0,
+    0,
+    0,
+    21,
+    29
+   ],
+   "checked": 79,
+   "failed": []
+  }
+ }
+}
