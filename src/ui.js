@@ -1399,10 +1399,13 @@ function renderEngine() {
   if (!volatile || analysisVolatileOpen !== analysisPositionKey(st)) analysisVolatileOpen = null;
 
   // the estimate bar beside the board (desktop) and in the strip (phones): Red from below, as on the board
+  const chanceText = pick.label
+    ? t((pick.label.kind === 'win' ? 'an.forceWin.' : 'an.allLose.') + pick.label.side, { n: pick.label.n })
+    : red !== null ? t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) }) : '';
   bar.hidden = red === null;
   if (red !== null) {
     bar.firstChild.style.height = `${(red * 100).toFixed(1)}%`;
-    bar.title = t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) });
+    bar.title = chanceText;
   }
 
   // Fixed rows (no layout shift, tester feedback): the head (switch, statistics, Analyse/Stop, expand), one status row
@@ -1416,16 +1419,12 @@ function renderEngine() {
   if (!block) html += `<button type="button" id="an-expand" class="engexpand" aria-expanded="${analysisExpanded}" title="${t('an.expand')}" aria-label="${t('an.expand')}">${analysisExpanded ? '▴' : '▾'}</button>`;
   html += '</div><div class="engrow">';
   if (block) html += `<p class="engmsg" id="an-block">${t(block)}</p>`;
-  else if (pick.label) {
-    // a proof says what is certain instead of an estimate
-    const key = pick.label.kind === 'win' ? 'an.forceWin.' : 'an.allLose.';
-    const text = t(key + pick.label.side, { n: pick.label.n });
-    html += `<p class="engproof" id="an-proof" title="${escapeAttr(text)}">${text}</p>`;
-  } else if (red !== null) {
+  else if (red !== null) {
+    // a proof says "Forced win in N" where an estimate says "estimate"
+    const word = pick.label ? `<small class="engproof" id="an-proof">${t('an.forcedWin', { n: pick.label.n })}</small>` : `<small class="muted">${t('an.estimate')}</small>`;
     html +=
-      `<div class="engest" role="img" aria-label="${t('an.chanceAria', { r: analysisPct(red), w: analysisPct(1 - red) })}">` +
-      `<span class="pr">${analysisPct(red)} %</span><span class="hbar"><i style="width:${(red * 100).toFixed(1)}%"></i></span><span class="pw">${analysisPct(1 - red)} %</span>` +
-      `<small class="muted">${t('an.estimate')}</small></div>`;
+      `<div class="engest${pick.label ? ' proved' : ''}" role="img" aria-label="${escapeAttr(chanceText)}"${pick.label ? ` title="${escapeAttr(chanceText)}"` : ''}>` +
+      `<span class="pr">${analysisPct(red)} %</span><span class="hbar"><i style="width:${(red * 100).toFixed(1)}%"></i></span><span class="pw">${analysisPct(1 - red)} %</span>${word}</div>`;
     // beside the row, not in it: the row is one picture for a screen reader, the marker is a button of its own
     if (volatile) html += `<button type="button" id="an-volatile" class="engvol" title="${escapeAttr(t('an.volatileTitle'))}" aria-expanded="${Boolean(analysisVolatileOpen)}">${t('an.volatile')}</button>`;
   } else if (running) {

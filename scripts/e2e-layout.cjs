@@ -548,6 +548,7 @@ checks.agree = async ({ newPage, tag }) => {
       bar: document.getElementById('evalbar').firstChild.style.height,
       row: (document.querySelector('#enginepanel .engest .pr') || {}).textContent || null,
       label: (document.getElementById('an-proof') || {}).textContent || null,
+      about: (document.querySelector('#enginepanel .engest') || {}).title || null,
       lines: [...document.querySelectorAll('#enginepanel .eline')].map((l) => `${l.querySelector('.pvm').textContent}|${l.querySelector('.eev').textContent}`),
       why: [...document.querySelectorAll('#enginepanel .eline.lost')].map((l) => l.title),
       arrows: [...document.querySelectorAll('#anarrows .anarrow:not(.gone)')].map((g) => g.dataset.move),
@@ -571,7 +572,8 @@ checks.agree = async ({ newPage, tag }) => {
   // the whole position is proved lost while the search still gives White 99 %
   s = await feed({ ...first, proof: { kind: 'loss', n: 5, side: 'r', line: first.lines[1].pv }, stopped: 'proof' });
   assert.equal(parseFloat(s.bar), 100);
-  assert.match(s.label, /Every move here lets Red force a King within 5 moves/);
+  assert.deepEqual([s.row, s.label], ['100 %', 'Forced win in 5'], `${tag}: the label instead of "estimate"`);
+  assert.match(s.about, /Every move here lets Red force a King within 5 moves/);
   assert.ok(s.lines.length === 3 && s.lines.every((l) => l.endsWith('Red: King in 5')), `${tag}: ${s.lines}`);
   // step back, and an answer of the old search arrives late: nothing of it is drawn
   await page.evaluate(() => document.getElementById('nav-prev').click());
