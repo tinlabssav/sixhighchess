@@ -299,6 +299,8 @@ Puzzles, Expert band (December 2026, PUZZLES.md "Expert puzzles"):
   with 3; after Hard in the menu; not in the 3-minute rush, not a daily puzzle; late in Survival.
 - Chosen here: 5 points; Survival reaches Expert after 40 correct answers; order by the number of saving moves; "one puzzle per
   game" is counted within the band, and a chain that shares a position with an existing puzzle is left out.
+- Decided (Bálint), next, in a pull request of its own after Expert: defences of exactly 2 saving moves go into Hard (which has 162
+  Defend and 500 Win puzzles), at Hard's 3 points, from new positions; existing one-move defences and ids stay as they are.
 - Open: whether 5 points and 40 are right; when the Rush leaderboard is built, its server must use the same ramp (`RushRun`).
 
 Puzzles, Beginner band (December 2026, PUZZLES.md "Beginner puzzles"):
