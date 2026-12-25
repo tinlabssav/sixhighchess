@@ -60,6 +60,14 @@ export function puzzleWithdrawn(id, list) {
   return false;
 }
 
+/**
+ * The id a link to puzzle `id` leads to: the longer puzzle that replaced it (`replaced` of puzzles/blocklist.json, old id ->
+ * new id, as build.mjs puts it into the page), else `id` itself.
+ */
+export function puzzleReplacement(id, replaced) {
+  return typeof id === 'string' && replaced && Object.hasOwn(replaced, id) ? replaced[id] : id;
+}
+
 /** The player's own moves in puzzle p's solution: a win's n, a defence's saving moves (every other move of its line). */
 export function puzzleOwnMoves(p) {
   return p.type === 'win' ? p.n : Math.ceil(p.line.length / 2);

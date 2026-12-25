@@ -79,8 +79,10 @@ if (fs.existsSync(puzzleFileUrl)) {
 // Ids of withdrawn puzzles (puzzles/blocklist.json), 10 hex digits each, one after another: an old link to one shows a
 // page that says so (also offline), instead of "not found". The reasons and the puzzles themselves are not served.
 const blockFileUrl = new URL('./puzzles/blocklist.json', import.meta.url);
-const withdrawnIds = fs.existsSync(blockFileUrl) ? JSON.parse(fs.readFileSync(blockFileUrl, 'utf8')).ids.slice().sort().join('') : '';
-puzzlePrelude += `\nconst PUZZLES_WITHDRAWN = '${withdrawnIds}';`;
+const blockFile = fs.existsSync(blockFileUrl) ? JSON.parse(fs.readFileSync(blockFileUrl, 'utf8')) : { ids: [] };
+puzzlePrelude += `\nconst PUZZLES_WITHDRAWN = '${blockFile.ids.slice().sort().join('')}';`;
+// Shorter puzzles replaced by a longer one that contains them (old id -> new id): the old link opens the longer one.
+puzzlePrelude += `\nconst PUZZLES_REPLACED = ${JSON.stringify(blockFile.replaced || {})};`;
 
 // The daily puzzle (PUZZLES.md, "Daily puzzle"): on the site the page asks /api/daily for the day and its puzzle (the
 // server's clock); the schedule is embedded as well, for the offline file (device clock) and if that request fails.

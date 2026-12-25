@@ -34,7 +34,7 @@ import {
   DailyClock, DailyStopwatch, dailyProgress, dailyRecord, dailyFinished, dailyAdopt, dailyAddTime, dailySpoil, dailyShown, dailySolved, dailyStatus,
   dailyNumber, dailyFallbackId, dailyIsDay, dailyTimeText, dailyCountdownText, dailyStreak, dailyKeepBest, dailyShareText, DAILY_STORAGE_KEY,
 } from './daily.js';
-import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, puzzleStartBand, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_MENU_BANDS, PUZZLE_BEGINNER, PUZZLE_FILE_VERSION, puzzleAnyWin, puzzleWithdrawn } from './puzzles.js';
+import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, puzzleStartBand, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_MENU_BANDS, PUZZLE_BEGINNER, PUZZLE_FILE_VERSION, puzzleAnyWin, puzzleReplacement, puzzleWithdrawn } from './puzzles.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -2811,6 +2811,8 @@ function puzzlesKnown() {
  */
 async function openPuzzles(id = null, { daily = null, note = '', fromRush = false } = {}) {
   const band = puzzleOpenBand();
+  // a puzzle that is now a part of a longer one: the longer one opens
+  if (!daily && typeof PUZZLES_REPLACED !== 'undefined') id = puzzleReplacement(id, PUZZLES_REPLACED);
   // an old link, or a box of an old rush: the puzzle was withdrawn. The Puzzles screen opens as without an id, under a
   // window that says so; however it is closed, the player is at the puzzles.
   if (id && !daily && !puzzlesKnown().some((p) => p.id === id) && typeof PUZZLES_WITHDRAWN !== 'undefined' && puzzleWithdrawn(id, PUZZLES_WITHDRAWN)) {

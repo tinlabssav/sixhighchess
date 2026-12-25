@@ -756,8 +756,14 @@ bands).
 
 @TABLE@
 
-One puzzle per game at most (the longest chain of the game), none that shares a position with another puzzle, mirror images and
-swapped colours counted as the same, no withdrawn one. Defences of 3 saving moves are at most half of the band; every longer one
+One puzzle per game at most (the longest chain of the game), no withdrawn one, and none that shares a position with another
+puzzle, mirror images and swapped colours counted as the same. **Of two overlapping puzzles the longer one stays**, also when the
+shorter one was already served: it leaves its band once the longer one has passed every check and is in the band (`replaced` in
+`puzzles/blocklist.json`: old id -> new id; `replacedShorter` in the build report). Its old link opens the longer puzzle
+(`puzzleReplacement`), without the "faulty" window. If both start at the same position they have the same id, so the puzzle
+just gets longer, and who solved the short one keeps it as solved. The daily puzzles of the past and of the next 14 days are never
+replaced; for later days run `npm run daily:schedule -- --replace-withdrawn`. Defences of 3 saving moves that overlap nothing are
+taken first, so a served puzzle leaves only for one the band needs. Defences of 3 saving moves are at most half of the band; every longer one
 found is in it. @USED@ of them come from a game that also gives a puzzle of another band, from another part of it.
 Order: fewer saving moves first, then the smaller proof.
 
@@ -769,6 +775,7 @@ Every command goes on where it stopped.
     npm run puzzles:expert:mine -- --out ../expert-data/expert --threads 4 --push --dirs /tmp/sp/data/selfplay-cloud-1,...
     npm run puzzles:expert:build -- --mined ../expert-data/expert --audit ../expert-data/audit --threads 4
     npm run puzzles:audit -- --out ../expert-data/audit --apply
+    npm run daily:schedule -- --replace-withdrawn
 
 Checks: `test/expert.test.js`, `test/expert-judge.test.js`, `test/expert-band.test.js`, `test/expert-audit.test.js`, and in a
 browser `npm run test:e2e:expert`.

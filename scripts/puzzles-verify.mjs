@@ -124,6 +124,11 @@ export function servedIssues({ classic, beginner, block, days, record }) {
   for (const mode of Object.keys(RUSH_MODES)) {
     for (const p of Object.values(rushModePool(mode, served)).flat()) if (blocked.has(p.id)) out.push({ id: p.id, why: `withdrawn, but in the rush pool of ${mode}` });
   }
+  const all = new Set(served.map((p) => p.id));
+  for (const [id, by] of Object.entries(block.replaced || {})) {
+    if (!blocked.has(id)) out.push({ id, why: `replaced by ${by}, but not on the blocklist` });
+    if (!all.has(by) && !blocked.has(by)) out.push({ id, why: `replaced by ${by}, which is not served` });
+  }
   for (const [day, id] of Object.entries(days)) {
     // a day up to the withdrawal was played with the puzzle and stays (older entries have no date: before the first day)
     if (blocked.has(id)) {
