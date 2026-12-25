@@ -59,6 +59,7 @@ puzzles/classic.json     the shipped puzzles (npm run puzzles:build); puzzles/bl
 puzzles/beginner.json    the Beginner band (also the Rush warm-ups), kept apart from the proved set (npm run puzzles:warmup, scripts/warmup-mine.mjs)
 scripts/puzzles-*.mjs    puzzles:mine (stored games -> candidates), puzzles:build, puzzles:verify (re-proves every puzzle),
                          puzzles:audit (every puzzle by every rule), puzzles:withdraw (takes a faulty one out)
+scripts/expert-*.mjs     puzzles:expert:mine (stored games -> chains of 3 or more only moves), puzzles:expert:build (the Expert band)
 scripts/bot-ladder.mjs   matches between the computer's levels (npm run bot:ladder, slow, not in CI)
 scripts/bot-check.mjs    the computer plays legal moves inside its time budget (npm run bot:check, slow)
 scripts/bot-scan.mjs     evaluation experiments: changed weights against the defaults, with error bars (npm run bot:scan; BOT.md)
@@ -151,7 +152,8 @@ directly (`#daily` in the offline file), and pasting the site link into a chat s
 ### Puzzles
 Press **Puzzles** on the front page. Each puzzle is a position from a real (computer) game: either build a King in a given
 number of moves against every defence, or find the only move that does not lose. Pick a difficulty (Beginner, Easy,
-Medium, Hard). **Beginner** has 240 easy "build a King in one move" puzzles where any King counts: the goal is shown at
+Medium, Hard, Expert). In **Expert** you must find the only saving move three or more times in a row; the page does not say how
+often. **Beginner** has 240 easy "build a King in one move" puzzles where any King counts: the goal is shown at
 once, there are no hints, and they are worth no points (they never go to the server). A first visit starts in Beginner and
 moves on to Easy after 10 Beginner puzzles are solved; a band you choose yourself is kept. In the other bands, at first only whose turn it is is shown: **Hint** reveals the goal (for example "build a King in 4 moves"),
 **Second hint** shows which tower to move, **Show solution** plays it through (the puzzle then does not count as
@@ -182,8 +184,8 @@ The results have their own address, `#rush/results`: they survive a reload and t
 Puzzles screen opens them again, and a puzzle opened from a box has **Back to rush results**. This browser keeps the last
 run only, and a personal best for each mode.
 
-**Survival** (`#rush/survival`): no time limit, the run ends at the third strike. It uses all 2,602 puzzles, also the
-wins in 3 and 4: three warm-ups, then Easy until the 10th correct answer, Medium until the 25th, then Hard. After a strike
+**Survival** (`#rush/survival`): no time limit, the run ends at the third strike. It uses all @TOTAL@ puzzles, also the
+wins in 3 and 4: three warm-ups, then Easy until the 10th correct answer, Medium until the 25th, Hard until the 40th, then Expert. After a strike
 the right move is shown for 1.5 s (a click, tap or key skips it) and the next puzzle comes. The time counts up, as
 information. A reload or leaving the page keeps the run: the start screen offers to go on. No leaderboard yet: everything
 stays in this browser. Browser check: `node build.mjs && npm run test:e2e:survival` (PUZZLES.md "Survival").

@@ -424,7 +424,7 @@ Details, rules and the mining log: PUZZLES.md.
   column (task, difficulty, progress, disks in hand, review tools with `?review`), the actions under the move list,
   the Solved / Solution shown card, progress in localStorage.
 - `build.mjs`: copies `puzzles/classic.json` to `dist/puzzles/`, writes one file per band
-  (`dist/puzzles/classic-<band>.json`), embeds the easiest puzzles (at most 50 KB) as `PUZZLES_EMBEDDED`, and sets
+  (`dist/puzzles/classic-<band>.json`), embeds the easiest puzzles (at most 50 KB, and 12 KB of Expert) as `PUZZLES_EMBEDDED`, and sets
   `PUZZLES_BAND_URLS` (and `PUZZLES_URL`, the whole file) with version queries (each file's hash). On http(s) the page
   loads a band's file when that band is first needed, and all bands for a `#puzzle/<id>` it does not know yet.
 - Scripts (not in `npm test`): `puzzles:mine` (stored games → candidates), `scripts/puzzles-mine-shards.mjs` (the
@@ -440,7 +440,7 @@ Details, rules and the mining log: PUZZLES.md.
 ## Puzzle results and the leaderboard (milestone 14)
 After a puzzle is finished on the site (solved, or Show solution) the page shows who else solved it; a leaderboard
 counts points. Details of the requests: PROTOCOL.md, "Puzzle results and the leaderboard". Not in the offline file.
-- `src/puzzle-results.js` (shared, pure): outcomes, `LEADERBOARD_POINTS` (the one points table: Beginner 0, Easy 1, Medium 2, Hard 3),
+- `src/puzzle-results.js` (shared, pure): outcomes, `LEADERBOARD_POINTS` (the one points table: Beginner 0, Easy 1, Medium 2, Hard 3, Expert 5),
   `puzzleResultCounts` / `puzzleResultServerSet` (a Beginner puzzle never counts: the page sends nothing for it and the
   Worker's puzzle set leaves it out, so a hand-sent result is refused as `NO_SUCH_PUZZLE`; `PuzzleHost` refuses it too), the limits
   (`PUZZLE_RESULT_LIMITS`: 200 records per puzzle, 10 names, top 50, request counts), `leaderboardWeekStart` (Monday

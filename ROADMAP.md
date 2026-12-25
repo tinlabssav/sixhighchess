@@ -207,7 +207,7 @@ of Use (drafts in src/legal.js) and the details in src/site-config.js.
 Notes on milestone 14 (puzzle results and leaderboard):
 - Decided (task): one Durable Object per puzzle, one leaderboard object; one record per browser per puzzle, best result
   kept, at most 200 per puzzle; results checked by replaying the moves; names shown only after finishing, never for
-  players who gave up; Easy 1 / Medium 2 / Hard 3 points, once per puzzle, at most the first hint, fixed at solve time;
+  players who gave up; Easy 1 / Medium 2 / Hard 3 (later Expert 5) points, once per puzzle, at most the first hint, fixed at solve time;
   This week from Monday 00:00 UTC and All time, top 50 plus your own rank; "Show my name in puzzle lists" (default on);
   "Delete my puzzle results"; 365 days retention; Report on every shown name; nothing in the offline file.
 - My choices, to confirm: points only for the browser's first result on a puzzle (a give-up or a second-hint solve
@@ -293,6 +293,13 @@ Notes on milestone 19 (Puzzle Rush, PUZZLES.md "Puzzle Rush"):
   diagonal, the King's area), warm-ups count in the score and a wrong one is a strike, the ramp after them starts from
   Easy as before, and on desktop a click on any disk takes the whole tower in a warm-up. Open: whether 3 or 2 warm-ups
   feel right (one constant). Stage 2 (the top 20) must replay the warm-ups from the same file; it is not built.
+
+Puzzles, Expert band (December 2026, PUZZLES.md "Expert puzzles"):
+- Decided (task): defences of 3 or more saving moves, each the only one, with the "most testing" reply; at most half of the band
+  with 3; after Hard in the menu; not in the 3-minute rush, not a daily puzzle; late in Survival.
+- Chosen here: 5 points; Survival reaches Expert after 40 correct answers; order by the number of saving moves; "one puzzle per
+  game" is counted within the band, and a chain that shares a position with an existing puzzle is left out.
+- Open: whether 5 points and 40 are right; when the Rush leaderboard is built, its server must use the same ramp (`RushRun`).
 
 Puzzles, Beginner band (December 2026, PUZZLES.md "Beginner puzzles"):
 - Decided (task): the 240 warm-ups become the band Beginner, first in the Puzzles menu, normal ids, page and

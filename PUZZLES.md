@@ -36,7 +36,7 @@ a little later (the "only move" delayed the loss from move 4 to move 6). Finding
 puzzle must now pass all three rules (`scripts/puzzle-defend-rules.mjs`):
 - **A. Uniqueness** (as before): every other legal move loses to a solver-proven forced King within the horizon (4
   opponent moves), and exactly one move does not. Proved by `src/solver.js` and the reference check.
-- **B. The saving line really saves**: after each defender move of the stored line (a defence is one move) the opponent
+- **B. The saving line really saves**: after each defender move of the stored line (one move, or every saving move of an Expert puzzle) the opponent
   has **no forced King within `DEFEND_PROOF_KINGS` = 6 of its moves**. This is an exhaustive proof with the Ko rule and
   the game's history (`defendProof`: `FastSolver`, scripts/defend-chain-solver.mjs). It leaves out the repetition draw,
   which can only help the defender, so "no King" is always right; a King it finds counts only when the game engine plays
@@ -121,7 +121,8 @@ puzzle that leaves the file). To change the cap or the depth: edit the constant,
 cache is made again), run the two commands above, then `node build.mjs`.
 
 **Chains of forced defences** (several "only moves" in a row): how common they are, and what mining them would cost, is
-measured in `docs/puzzles/defend-chains.md`. A study only; every shipped defence is still one move.
+measured in `docs/puzzles/defend-chains.md`. The Expert band ("Expert puzzles" below) is made
+from such chains; in every other band a defence is one move.
 
 Quality rules:
 - **Unique at every step.** Along the main line (the defender always plays its best defence, below), the solver's side
@@ -301,7 +302,7 @@ the build never adds one).
 
 `npm test` checks only what is fast: every shipped puzzle's moves replay from the start and stop at the puzzle's ply
 (nothing of the game after it is stored), its side is to move, a win's line has 2N − 1 plies and ends with the
-solver's King on its last ply and not before, a defence is one move; the reference and the solver agree on a fixed
+solver's King on its last ply and not before, a defence is one move (in Expert 3 or more, each proved by itself); the reference and the solver agree on a fixed
 sample of game positions; the reference confirms three fixed puzzles and rejects wrong claims (a wrong N, a changed
 line, a wrong saving move); the first set's ids are all still shipped or blocked (test/puzzle-reference.test.js). The
 Defend rules (test/puzzle-defend-rules.test.js): a fixture whose only move still loses by force in 5 is rejected under
@@ -356,13 +357,15 @@ What it means for players:
 ## Independent reference check (`scripts/puzzle-reference.mjs`)
 Why: the miner, the build, the verifier and the page all use `src/solver.js`, so a bug there would be agreed with
 everywhere (the task mentioned an earlier "King in 4" that was really in 5 and had a step with alternatives). The
-reference shares no code with it: no search interface, no move codes, no Ko or repetition logic of its own. It plays
-moves with the engine's public game functions (`legalMoves`, `applyMove`, `formatMove`), exactly as a game is played,
-in a plain exhaustive minimax. Its only speed-ups never change an answer: a memo whose key holds everything the game
+reference shares no code with it: no search interface, no move codes, no Ko or repetition logic of its own. It takes
+every move from the engine's `legalMoves` and runs a plain exhaustive minimax. Since the Expert band it makes the moves with a
+short copy of its own (the engine checks each move against all legal moves again, which cost most of the time) and compares the
+result with the engine's `applyMove` on the first 64 moves of a check and on every 64th after that; a difference stops it. Its only speed-ups never change an answer: a memo whose key holds everything the game
 tree depends on (board, side to move, the position before the last move for Ko, and the repetition counts that can
 still matter: no disk leaves the board in Classic, so only earlier positions with the same number of disks can come
 back), playing only moves that make a tower of six or more when looking for a King at once, and trying first the move
-that decided the last node of the same kind.
+that decided the last node of the same kind (first the one after the same move). About 5 times faster than before, with the same
+answer on all 3,716 positions compared.
 
 What it confirms:
 - **Win**: the side to move forces its King within N and not within N − 1; at every one of its turns along the stored
@@ -371,7 +374,7 @@ What it confirms:
   its last ply.
 - **Defend**: the side to move has no King of its own at once; after the stored move the opponent has no forced King
   within 4 of its moves, and that move is not itself a forced King of the defender within 4; every other move loses
-  within 4 opponent moves, and the slowest loss takes exactly M plies.
+  within 4 opponent moves, and the slowest loss takes exactly M plies. In an Expert puzzle: at every step.
 A position with no legal move stops it (the puzzle is then not confirmed). It takes about 0.01 s for a short win and
 1 to 40 s for a defence of 8 plies.
 
@@ -413,7 +416,7 @@ A wrong move stays on the board and the opponent's best answer is played, with "
 it does not give the goal away); see "Wrong moves" below. Hint, two steps: the first shows the goal; **Second hint** highlights the tower the solution starts from (or says
 to place a disk). "Solved at the first try" allows the first hint (the goal used to be shown from the start) but not
 the second hint or the solution. Show solution: plays it through; the puzzle then does not count as solved. Skip,
-Next, Try again. Difficulty choice (Beginner, Easy, Medium, Hard; Beginner: see "Beginner puzzles"); puzzles come easiest first, unsolved ones first.
+Next, Try again. Difficulty choice (Beginner, Easy, Medium, Hard, Expert; Beginner: see "Beginner puzzles"); puzzles come easiest first, unsolved ones first.
 
 **Your side** (December 2026): the puzzle panel (on the right; on phones the panel under the board with the disks in
 hand) is tinted in the colour the player plays, reddish for Red and whitish for White, with a stripe of that colour, and
@@ -461,7 +464,7 @@ two; **Restart puzzle** starts the puzzle from its position again. On the first 
 "Solved at the first try"; nothing else changes. The scoring rules, unchanged: "Solved at the first try" means no wrong
 move, no second hint and no solution (the first hint, the goal, is allowed); the progress keeps the puzzle as solved
 (unless its solution was shown), the wrong moves (`attempts`) and the most hint steps; leaderboard points (Easy 1,
-Medium 2, Hard 3) need a solve with at most the first hint and count only the browser's first result on the puzzle
+Medium 2, Hard 3, Expert 5) need a solve with at most the first hint and count only the browser's first result on the puzzle
 (wrong moves do not take points away; they only rank results and fill the statistics). There is no streak. Hint, Second hint and Show solution stay available (the second hint and the
 solution first go back to the position before the wrong move), and the history buttons step through the moves.
 
@@ -487,7 +490,7 @@ On the site (not in the offline file) the page tells the server when a puzzle is
 anything else. Only after finishing does the panel show "You and N others solved this puzzle", the names of up to 10
 recent solvers (each with Report), the share who solved it without a hint and how many gave up (a number, no names).
 The Leaderboard (button in the puzzle panel and on the result card) has This week (from Monday 00:00 UTC) and All time:
-Easy 1, Medium 2, Hard 3 points (Beginner 0: `LEADERBOARD_POINTS` in src/puzzle-results.js is the one table), once per puzzle, for a solve with at most the first hint, and only for the browser's
+Easy 1, Medium 2, Hard 3, Expert 5 points (Beginner 0: `LEADERBOARD_POINTS` in src/puzzle-results.js is the one table), once per puzzle, for a solve with at most the first hint, and only for the browser's
 first result on the puzzle (so a puzzle whose solution was seen, or which was solved with the second hint, never gives
 points later). Settings: "Show my name in puzzle lists", "Delete my puzzle results". Server side: ARCHITECTURE.md and
 PROTOCOL.md. Addresses: `#puzzles` opens the screen, `#puzzle/<id>` one puzzle (works with static hosting and the
@@ -570,7 +573,7 @@ no time limit (its own section below).
 
 **Pool.** Only quick puzzles: a Win with at most 2 of the player's own moves (`n` ≤ 2, `RUSH_MAX_WIN_N`) and a Defend
 puzzle (always one move). Ordered by id within a band, so the page and a server get the same pool from the same file.
-In the current file (2,602 puzzles):
+In the current file (2,602 puzzles without Expert, which is never in the 3-minute mode):
 
 | Band | Win (n ≤ 2) | Defend | Rush pool |
 |---|---|---|---|
@@ -666,16 +669,19 @@ have addresses of their own: `#rush/3min` (its countdown starts at once, as `#ru
 | Easy | 967 | 228 | 23.6% | 31.6% |
 | Medium | 973 | 500 | 51.4% | 61.3% |
 | Hard | 662 | 500 | 75.5% | 82.2% |
+| Expert | @N@ | @N@ | 100% | 100% |
 
-Long (`rushIsLong`): a Win with 3 or 4 own moves, or a Defend puzzle with more than one own move. The file has **no**
-Defend puzzle of the second kind (all 1,102 are one move), so every long puzzle is a Win.
+Long (`rushIsLong`): a Win with 3 or 4 own moves, or a Defend puzzle with more than one own move. The Defend
+puzzles of the second kind are the Expert band, all of them; in the other bands (1,102 defences of one move) every long
+puzzle is a Win.
 
-**Longest possible run**: 3 warm-ups + 2,602 = **2,605 puzzles**. Then the run ends with "You cleared the whole pool!" (also
+**Longest possible run**: 3 warm-ups + @TOTAL@ = **@MAX@ puzzles**. Then the run ends with "You cleared the whole pool!" (also
 if one or two were missed on the way).
 
 **Ramp** (correct answers after the warm-ups, as in the 3-minute mode): Easy until the 10th, Medium until the 25th
-(`mediumFrom` 10, `hardFrom` 25), then Hard; with the 3 warm-ups that is a score of 13 and 28. When Hard is used up the run
-goes on with Medium, then Easy. Warm-ups score by `WARMUP_COUNTS_IN_RUSH_SCORE`.
+(`mediumFrom` 10, `hardFrom` 25), Hard until the 40th (`expertFrom` 40), then Expert; with the 3 warm-ups that is a score of
+13, 28 and 43. When Expert is used up the run goes on with Hard, then Medium, then Easy. A run stored before the Expert phase
+existed keeps the puzzle on its board and then follows the new ramp. Warm-ups score by `WARMUP_COUNTS_IN_RUSH_SCORE`.
 
 **Weighted draw** (`rushWeightedOrder`). At every draw a long puzzle has the weight `LONG_PUZZLE_WEIGHT` = 1.5, a short one 1,
 without replacement, from the run's seed (one generator per band). The weight is on the **odds** against a short puzzle, so
@@ -725,6 +731,48 @@ A weekly and an all-time top 20 with a server-started run (seed kept on the serv
 server-side replay of the answers with the shared solver (it must take the warm-ups from `puzzles/beginner.json` too, and follow `WARMUP_COUNTS_IN_RUSH_SCORE`).
 Not built yet.
 
+## Expert puzzles
+The band **Expert** (after Hard in the menu, with its own count) has defences in which **3 or more saving moves** have to be
+found one after another (`PUZZLE_EXPERT_MIN`). They come from the chains of `docs/puzzles/defend-chains.md`: at each step one
+move only avoids a forced King, the attacker answers, and the next step is again such a position.
+
+**What is accepted.** Rule A at every step, with and without the Ko rule; rule B (Ko-aware, no forced King within 6 attacker
+moves) after every saving move; rule C (the attacker's estimated chance at most 60 %) after the last one. The attacker's reply
+is the "most testing" one of the study: of its sensible moves one that leaves the defender such a position again, the engine's
+best of those. All of it is checked again by the audit, and every step by the independent reference solver.
+
+**Stored form.** In `puzzles/classic.json` like every defence, with `band: "expert"`, the whole `line` (saving move, reply, saving
+move, ...) as a multi-step win has it, `m` for the first step and `mSteps` with the M of every step.
+
+**On the page.** As a win in several moves: only the saving move is right at each step, the stored reply follows, a wrong move
+gets the opponent's answer, "Try this move again" goes back to that step. The panel counts the right moves so far and never says
+how many are needed; the goal ("find the only move that does not lose") does not either.
+
+**Where they are used.** 5 points (Hard 3); the server replays the whole line. Survival from the 40th correct answer. Not in the
+3-minute rush, never a daily puzzle. The page carries the first ones offline (at most 12 KB, apart from the 50 KB of the other
+bands).
+
+**The current band**: @N@ puzzles from @GAMES@ self-play games (`docs/puzzles/expert-build.json`).
+
+@TABLE@
+
+One puzzle per game at most (the longest chain of the game), none that shares a position with another puzzle, mirror images and
+swapped colours counted as the same, no withdrawn one. Defences of 3 saving moves are at most half of the band; every longer one
+found is in it. @USED@ of them come from a game that also gives a puzzle of another band, from another part of it.
+Order: fewer saving moves first, then the smaller proof.
+
+**Making more.** The mined chains and the results of the checks are on the branch `data/expert-chains-1` (never merged into main).
+Every command goes on where it stopped.
+
+    git worktree add ../expert-data data/expert-chains-1
+    git fetch origin data/selfplay-cloud-1 && mkdir -p /tmp/sp && git archive FETCH_HEAD data | tar -x -C /tmp/sp
+    npm run puzzles:expert:mine -- --out ../expert-data/expert --threads 4 --push --dirs /tmp/sp/data/selfplay-cloud-1,...
+    npm run puzzles:expert:build -- --mined ../expert-data/expert --audit ../expert-data/audit --threads 4
+    npm run puzzles:audit -- --out ../expert-data/audit --apply
+
+Checks: `test/expert.test.js`, `test/expert-judge.test.js`, `test/expert-band.test.js`, `test/expert-audit.test.js`, and in a
+browser `npm run test:e2e:expert`.
+
 ## Beginner puzzles
 The band **Beginner** (formerly the Puzzle Rush "warm-ups", December 2026): a King in one move that is easy to see, and
 **any** move that builds the player's King is right. It is the first band of the Puzzles screen (Beginner, Easy,
@@ -742,7 +790,7 @@ Because the data has `anyWin: true` (see "Stored form"), the page:
 - on desktop, a click on any disk of a tower takes the whole tower (as in Rush; the obvious King is a whole tower).
 
 **Points and the server.** `LEADERBOARD_POINTS` (src/puzzle-results.js) is the one points table: Beginner 0, Easy 1,
-Medium 2, Hard 3. A Beginner solve is kept in the browser only (the existing key `turrifex.puzzles.v1`, no version bump):
+Medium 2, Hard 3, Expert 5. A Beginner solve is kept in the browser only (the existing key `turrifex.puzzles.v1`, no version bump):
 the page sends no "opened", result or visibility request for it (`puzzleResultCounts`), so it never reaches the
 leaderboard, the puzzle statistics or "who else solved it". The Worker builds its puzzle set with
 `puzzleResultServerSet`, which leaves out any Beginner (`anyWin`) puzzle, so a result sent by hand gets
