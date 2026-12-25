@@ -128,8 +128,21 @@ export class ChainFinder {
     const e = this.entry(state);
     if (e.after) return e.after;
     const s = applyMove(state, this.defend(state).save);
-    const { chance } = defendEstimate(s); // rule C, exactly as for the shipped puzzles
-    return (e.after = { state: s, chance, c: chance <= WIN_CAP_DEFEND + 1e-12 });
+    // rule C, exactly as for the shipped puzzles; estimated only when somebody asks (it takes about 0.1 s)
+    let chance;
+    let c;
+    return (e.after = {
+      state: s,
+      get chance() {
+        return (chance ??= defendEstimate(s).chance);
+      },
+      get c() {
+        return (c ??= this.chance <= WIN_CAP_DEFEND + 1e-12);
+      },
+      set c(v) {
+        c = v;
+      },
+    });
   }
 
   /**

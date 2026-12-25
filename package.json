@@ -41,6 +41,8 @@
     "puzzles:chains": "node scripts/defend-chains.mjs",
     "puzzles:chains:sample": "node scripts/defend-chains-sample.mjs",
     "puzzles:chains:report": "node scripts/defend-chains-report.mjs",
+    "puzzles:expert:mine": "node scripts/expert-mine.mjs",
+    "puzzles:expert:build": "node scripts/expert-build.mjs",
     "puzzles:warmup": "node scripts/warmup-mine.mjs",
     "test:e2e:withdrawn": "node scripts/e2e-withdrawn.cjs",
     "test:e2e:beginner": "node scripts/e2e-beginner.cjs"
