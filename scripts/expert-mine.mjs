@@ -7,6 +7,8 @@
 //     --games 30000          at least this many games (the ones already done included)
 //     --band 430             then go on until the band could have this many puzzles (expertBandSize: with the limit on
 //                            chains of 3), or the games run out
+//     --longest-first        the games with the most moves first: a game of 50 plies gives about 7 times as many chains of 4 or
+//                            more as one of 30 to 39 (default: one game from each folder in turn, an even sample)
 //     --minutes M            stop after M minutes; the same command goes on where the last run stopped
 //     --report               only the numbers
 //
@@ -153,7 +155,18 @@ if (isMainThread && isMain(import.meta.url)) {
   // one game from each folder in turn, and within a folder one from each file in turn, so a run stopped early is an even sample
   const order = dirs.map((dir) => ({ list: shards.filter((s) => s.dir === dir), turn: 0 }));
   let turn = 0;
+  let queue = null;
+  if (argv.includes('--longest-first')) {
+    const plies = (g) => g.plies ?? parseGameText(g.record).record.moves.length;
+    queue = [];
+    shards.forEach((sh, shard) => {
+      for (const g of readStore(sh.src)) if (g.mode === 'basic' && !before.games.has(g.id)) queue.push({ id: g.id, shard, line: JSON.stringify(g), plies: study.get(g.id) || null, n: plies(g) });
+    });
+    queue.sort((a, b) => b.n - a.n || (a.id < b.id ? -1 : 1));
+    log(`${queue.length} games to do, ${queue.length ? `${queue[0].n} to ${queue.at(-1).n} plies` : ''}\n`);
+  }
   const nextJob = () => {
+    if (queue) return queue[turn++] || null;
     for (let tries = 0; tries < order.length; tries++) {
       const fo = order[turn++ % order.length];
       for (let t = 0; t < fo.list.length; t++) {
@@ -206,7 +219,7 @@ if (isMainThread && isMain(import.meta.url)) {
           flush();
           lastFlush = Date.now();
         }
-        if ((done - had) % 500 === 0) log(`  ${done} games, ${((done - had) / ((Date.now() - t0) / 1000)).toFixed(2)}/s, lengths ${JSON.stringify(expertLengths(records))}, band ${bandOf(records)}\n`);
+        if ((done - had) % 500 === 0) log(`  ${done} games${queue ? ` (now ${(queue[Math.min(turn, queue.length) - 1] || {}).n} plies)` : ''}, ${((done - had) / ((Date.now() - t0) / 1000)).toFixed(2)}/s, lengths ${JSON.stringify(expertLengths(records))}, band ${bandOf(records)}\n`);
         if (push && Date.now() - lastPush > pushEvery) {
           lastPush = Date.now();
           flush();
