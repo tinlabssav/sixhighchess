@@ -26,7 +26,7 @@ export const PUZZLE_FILE_VERSION = 1;
 export const PUZZLE_EXPERT = 'expert';
 export const PUZZLE_EXPERT_MIN = 3;
 /** The bands of the mined, proved set (puzzles/classic.json). */
-export const PUZZLE_BANDS = Object.freeze(['easy', 'medium', 'hard']);
+export const PUZZLE_BANDS = Object.freeze(['easy', 'medium', 'hard', PUZZLE_EXPERT]);
 /** The band of the Beginner puzzles (puzzles/beginner.json, src/warmup.js): King in one, any King counts, no points. */
 export const PUZZLE_BEGINNER = WARMUP_BAND;
 /** The bands of the Puzzles screen's menu, in their order: Beginner first, then the proved set's. */

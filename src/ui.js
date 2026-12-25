@@ -25,7 +25,7 @@ import { isAdminPath, startAdmin, adminRefreshText } from './admin.js';
 import { legalBlocks, legalIsDraft } from './legal.js';
 import { PuzzleSession } from './puzzle-session.js';
 import { LEADERBOARD_POINTS, puzzleResultCounts } from './puzzle-results.js';
-import { RushRun, rushModePool, rushSeed, rushClockText, rushElapsedText, rushRecord, rushKeepBest, rushKeepLast, rushEndedRun, rushIsFrom, rushSearch, rushPercent, rushShareText, rushSavedRun, rushAverageMs, RUSH_MODES, RUSH_SURVIVAL_KEY, RUSH_STORAGE_KEY, RUSH_STORAGE_KEY_V1 } from './rush.js';
+import { RushRun, RUSH_BANDS, RUSH_SURVIVAL_BANDS, rushModePool, rushSeed, rushClockText, rushElapsedText, rushRecord, rushKeepBest, rushKeepLast, rushEndedRun, rushIsFrom, rushSearch, rushPercent, rushShareText, rushSavedRun, rushAverageMs, RUSH_MODES, RUSH_SURVIVAL_KEY, RUSH_STORAGE_KEY, RUSH_STORAGE_KEY_V1 } from './rush.js';
 import { RESULT_DELAY_MS, resultDelayWanted, resultPerspective } from './result-view.js';
 import { watchViewport } from './viewport.js';
 import { towerBadgeMode, towerBadgeInner, towerBadgePiece } from './tower-badge.js';
@@ -2774,9 +2774,9 @@ function puzzleLoadBand(band) {
   return puzzleBandLoading[band];
 }
 
-/** Loads every band (a link to a puzzle that is not known yet). Returns a promise, or null if nothing is to load. */
-function puzzleLoadAll() {
-  const waits = PUZZLE_BANDS.map(puzzleLoadBand).filter(Boolean);
+/** Loads every band (a link to a puzzle that is not known yet), or the given ones. Returns a promise, or null if nothing is to load. */
+function puzzleLoadAll(bands = PUZZLE_BANDS) {
+  const waits = bands.map(puzzleLoadBand).filter(Boolean);
   return waits.length ? Promise.all(waits) : null;
 }
 
@@ -4007,10 +4007,10 @@ function rushRevealSkip() {
   rushNext();
 }
 
-/** Starts a run of `mode`: every band is loaded first (a rush ramps through all three), then the 3-2-1 countdown (3 minutes only).
+/** Starts a run of `mode`: every band it uses is loaded first (a rush ramps through them all), then the 3-2-1 countdown (3 minutes only).
  * A Survival run in progress (a reload, or left for another screen) goes on where it was. */
 async function openRush(mode) {
-  const wait = puzzleLoadAll();
+  const wait = puzzleLoadAll(mode === 'survival' ? RUSH_SURVIVAL_BANDS : RUSH_BANDS);
   if (wait) {
     if (homeView) setNotice(t('pz.loading'), true);
     else byId('status').innerHTML = `<strong>${t('pz.loading')}</strong>`;
@@ -4164,7 +4164,7 @@ function rushAfterMove(res) {
     v.timer = setTimeout(rushNext, RUSH_NEXT_MS);
     return;
   }
-  // the first move of a win in 2 was right: the defender's best reply follows quickly, then the player moves again
+  // a right move with more to come: the opponent's reply follows quickly, then the player moves again
   v.line = { kind: 'step' };
   render();
   v.timer = setTimeout(() => {

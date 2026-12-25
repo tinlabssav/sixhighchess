@@ -45,7 +45,8 @@
     "puzzles:expert:build": "node scripts/expert-build.mjs",
     "puzzles:warmup": "node scripts/warmup-mine.mjs",
     "test:e2e:withdrawn": "node scripts/e2e-withdrawn.cjs",
-    "test:e2e:beginner": "node scripts/e2e-beginner.cjs"
+    "test:e2e:beginner": "node scripts/e2e-beginner.cjs",
+    "test:e2e:expert": "node scripts/e2e-expert.cjs"
   },
   "engines": {
     "node": ">=18"

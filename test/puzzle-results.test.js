@@ -231,7 +231,7 @@ test('at most 200 records per puzzle: the oldest are evicted and the counts are 
 });
 
 test('points: once per puzzle, by band, only with at most the first hint, only for the first result', async () => {
-  assert.deepEqual(LEADERBOARD_POINTS, { beginner: 0, easy: 1, medium: 2, hard: 3 });
+  assert.deepEqual(LEADERBOARD_POINTS, { beginner: 0, easy: 1, medium: 2, hard: 3, expert: 5 });
   assert.equal(leaderboardPoints('beginner', 'solved', 0), 0);
   assert.equal(leaderboardPoints('hard', 'solved', 1), 3);
   assert.equal(leaderboardPoints('hard', 'solved', 2), 0);

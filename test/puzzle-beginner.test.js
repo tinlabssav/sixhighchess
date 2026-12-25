@@ -16,15 +16,15 @@ const BEGINNER = read('beginner.json').puzzles;
 const CLASSIC = read('classic.json').puzzles;
 const IDS = BEGINNER.map((p) => p.id);
 
-test('the menu: Beginner first, then Easy, Medium, Hard; each band has its own count', () => {
-  assert.deepEqual([...PUZZLE_MENU_BANDS], ['beginner', 'easy', 'medium', 'hard']);
-  assert.deepEqual([...PUZZLE_BANDS], ['easy', 'medium', 'hard'], 'the proved set keeps its three bands');
+test('the menu: Beginner first, then Easy, Medium, Hard, Expert; each band has its own count', () => {
+  assert.deepEqual([...PUZZLE_MENU_BANDS], ['beginner', 'easy', 'medium', 'hard', 'expert']);
+  assert.deepEqual([...PUZZLE_BANDS], ['easy', 'medium', 'hard', 'expert'], 'the proved set');
   assert.equal(PUZZLE_BEGINNER, 'beginner');
   const all = CLASSIC.concat(BEGINNER);
   const counts = Object.fromEntries(PUZZLE_MENU_BANDS.map((b) => [b, all.filter((p) => p.band === b).length]));
   assert.equal(counts.beginner, BEGINNER.length);
   assert.equal(counts.beginner, 240);
-  assert.equal(counts.easy + counts.medium + counts.hard, CLASSIC.length);
+  assert.equal(counts.easy + counts.medium + counts.hard + counts.expert, CLASSIC.length);
   // the queue of the band is its rank order (most obvious first), solved ones last
   const q = puzzleQueue(all, 'beginner', { [IDS[0]]: true });
   assert.equal(q.length, BEGINNER.length);

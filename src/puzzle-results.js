@@ -15,7 +15,7 @@ export const PUZZLE_RESULT_OUTCOMES = Object.freeze(['solved', 'gaveUp']);
  * Points by the band shown to players, fixed at solve time: the one table of puzzle points (the page, the server and
  * the docs use only this). Beginner is worth 0: its solves never reach the server at all (puzzleResultCounts).
  */
-export const LEADERBOARD_POINTS = Object.freeze({ beginner: 0, easy: 1, medium: 2, hard: 3 });
+export const LEADERBOARD_POINTS = Object.freeze({ beginner: 0, easy: 1, medium: 2, hard: 3, expert: 5 });
 
 /**
  * Does a result on puzzle p count on the server (puzzle statistics, "who else solved it", the leaderboard)? Only for a
@@ -37,7 +37,7 @@ export const LEADERBOARD_PERIODS = Object.freeze(['week', 'all']);
 
 export const PUZZLE_RESULT_LIMITS = Object.freeze({
   bodyMax: 2048, // bytes of a request body
-  movesMax: 16, // moves in a result (the longest solution has 7 plies)
+  movesMax: 16, // moves in a result (an Expert puzzle of L saving moves has 2L - 1; test/expert.test.js checks the longest)
   moveLength: 16, // characters of one move in notation
   idsMax: 1000, // puzzle ids in a delete or visibility request
   idsBodyMax: 16384, // bytes of a delete or visibility request body (1000 ids of 10 characters, quoted)

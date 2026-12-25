@@ -27,6 +27,8 @@ const workerPrelude = "const BOT_WORKER_SOURCE = typeof document !== 'undefined'
 // query (the file's hash), so a browser never keeps an old copy after an update. This page carries the easiest
 // puzzles of each band (at most PUZZLE_EMBED_BYTES of JSON) so that the puzzle screen works offline too.
 const PUZZLE_EMBED_BYTES = 50 * 1024;
+// ... and the first Expert puzzles besides, so that the other bands keep what they had
+const EXPERT_EMBED_BYTES = 12 * 1024;
 const puzzleFileUrl = new URL('./puzzles/classic.json', import.meta.url);
 let puzzlePrelude = 'const PUZZLES_EMBEDDED = null;\nconst PUZZLES_URL = undefined;\nconst PUZZLES_BAND_URLS = null;';
 let puzzleText = null;
@@ -36,7 +38,7 @@ if (fs.existsSync(puzzleFileUrl)) {
   const file = JSON.parse(puzzleText);
   const isDefault = (c) => !c || (c.size === 5 && c.firstPlayer === 'r' && c.drawOnThreefold === true);
   const compact = (p) => {
-    const { id, type, side, n, m, line, band, rank, config, moves } = p;
+    const { id, type, side, n, m, line, band, rank, config, moves } = p; // (mSteps is for the checks only)
     return { id, type, side, ...(type === 'win' ? { n } : { m }), line, band, rank, ...(isDefault(config) ? {} : { config }), moves };
   };
   // the easiest first, taking one band after another in turn, until the size limit
@@ -52,12 +54,19 @@ if (fs.existsSync(puzzleFileUrl)) {
       bytes += size;
     }
   }
+  let expertBytes = 0;
+  for (const p of file.puzzles.filter((x) => x.band === 'expert').sort((a, b) => a.rank - b.rank)) {
+    const size = JSON.stringify(compact(p)).length + 1;
+    if (expertBytes + size > EXPERT_EMBED_BYTES) break;
+    chosen.push(compact(p));
+    expertBytes += size;
+  }
   const embedded = JSON.stringify({ v: file.v, puzzles: chosen });
   const hash = crypto.createHash('sha256').update(puzzleText).digest('hex').slice(0, 12);
   // one file per band (dist/puzzles/classic-<band>.json), loaded when that band is first needed, so a phone does not
   // fetch the whole set; the whole file stays too (pages still open from before ask for it, and the Worker bundles it)
   const bandUrls = {};
-  for (const band of ['easy', 'medium', 'hard']) {
+  for (const band of ['easy', 'medium', 'hard', 'expert']) {
     const text = JSON.stringify({ v: file.v, band, puzzles: file.puzzles.filter((p) => p.band === band) }).replace(/\},\{"id"/g, '},\n{"id"') + '\n';
     const h = crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);
     puzzleBandFiles[band] = text;

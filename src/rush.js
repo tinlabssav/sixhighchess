@@ -1,4 +1,5 @@
 import { WARMUP_COUNT, WARMUP_COUNTS_IN_RUSH_SCORE, WARMUP_BAND } from './warmup.js';
+import { puzzleOwnMoves } from './puzzles.js';
 
 /**
  * Puzzle Rush (PUZZLES.md, "Puzzle Rush"): solve as many quick puzzles as possible in a fixed time, with a few strikes.
@@ -16,6 +17,10 @@ import { WARMUP_COUNT, WARMUP_COUNTS_IN_RUSH_SCORE, WARMUP_BAND } from './warmup
  */
 export const RUSH_MAX_WIN_N = 2;
 
+/** The bands of the 3-minute mode, and those of Survival, which ends its ramp with Expert (PUZZLES.md, "Survival"). */
+export const RUSH_BANDS = Object.freeze(['easy', 'medium', 'hard']);
+export const RUSH_SURVIVAL_BANDS = Object.freeze([...RUSH_BANDS, 'expert']);
+
 /** True when puzzle p is quick enough for a rush. */
 export function rushEligible(p) {
   if (!p || typeof p.id !== 'string' || !Array.isArray(p.line)) return false;
@@ -27,10 +32,11 @@ export function rushEligible(p) {
 /**
  * The rush pool: the eligible puzzles of each band, ordered by id (not by the band's rank), so the same puzzle file
  * gives the same pool on the page and on a server, whatever order the puzzles were loaded in.
- * @returns {{easy: object[], medium: object[], hard: object[]}}
+ * `bands`: the bands a mode uses (the 3-minute mode has no Expert).
+ * @returns {{easy: object[], medium: object[], hard: object[], expert?: object[]}}
  */
-export function rushPool(puzzles, eligible = rushEligible) {
-  const pool = { easy: [], medium: [], hard: [] };
+export function rushPool(puzzles, eligible = rushEligible, bands = RUSH_BANDS) {
+  const pool = Object.fromEntries(bands.map((b) => [b, []]));
   const seen = new Set();
   for (const p of puzzles || []) {
     if (!eligible(p) || !pool[p.band] || seen.has(p.id)) continue;
@@ -41,19 +47,14 @@ export function rushPool(puzzles, eligible = rushEligible) {
   return pool;
 }
 
-/** The player's own moves in puzzle p's solution (a Win: n; a Defend: every other move of its line). */
-export function rushOwnMoves(p) {
-  return p.type === 'win' ? p.n : Math.ceil(p.line.length / 2);
-}
-
 /** Survival has no clock, so it uses every proved puzzle, whatever its length. */
 export function rushSurvivalEligible(p) {
   return Boolean(p && typeof p.id === 'string' && Array.isArray(p.line) && p.line.length > 0 && (p.type === 'defend' || (p.type === 'win' && Number.isInteger(p.n) && p.n >= 1)));
 }
 
-/** A long puzzle: a Win with 3 or more own moves, or a Defend puzzle with more than one (the shipped file has none of these). */
+/** A long puzzle: a Win with 3 or more own moves, or a Defend puzzle with more than one (the Expert band). */
 export function rushIsLong(p) {
-  return rushOwnMoves(p) > (p.type === 'win' ? RUSH_MAX_WIN_N : 1);
+  return puzzleOwnMoves(p) > (p.type === 'win' ? RUSH_MAX_WIN_N : 1);
 }
 
 /** How many puzzles of each band, and of each type, a pool has: {easy: {win, defend, total}, ...}. */
@@ -105,9 +106,10 @@ export const RUSH_SURVIVAL_RULES = Object.freeze({
   strikes: 3,
   countdownMs: 0,
   revealMs: STRIKE_REVEAL_MS,
-  /** The ramp (correct answers after the warm-ups, as in the 3-minute mode): Easy until the 10th, Medium until the 25th, then Hard. */
+  /** The ramp (correct answers after the warm-ups, as in the 3-minute mode): Easy until the 10th, Medium until the 25th, Hard until the 40th, then Expert. */
   mediumFrom: 10,
   hardFrom: 25,
+  expertFrom: 40,
   warmups: WARMUP_COUNT,
   warmupsScore: WARMUP_COUNTS_IN_RUSH_SCORE,
   longWeight: LONG_PUZZLE_WEIGHT,
@@ -118,14 +120,16 @@ export const RUSH_MODES = Object.freeze({ time: RUSH_RULES, survival: RUSH_SURVI
 
 /** The puzzles a mode draws from. */
 export function rushModePool(mode, puzzles) {
-  return rushPool(puzzles, mode === 'survival' ? rushSurvivalEligible : rushEligible);
+  return mode === 'survival' ? rushPool(puzzles, rushSurvivalEligible, RUSH_SURVIVAL_BANDS) : rushPool(puzzles);
 }
 
 /**
  * The band of the next puzzle, by the number of correct answers so far: 0-4 Easy (the first five), 5-13 Medium, from
- * 14 on Hard (the next puzzle after 14 correct answers is the 15th to be solved, so "from the 15th Hard").
+ * 14 on Hard (the next puzzle after 14 correct answers is the 15th to be solved, so "from the 15th Hard"). Survival has
+ * its own numbers and a last phase, Expert (rules.expertFrom; the 3-minute mode has none).
  */
 export function rushBandFor(correct, rules = RUSH_RULES) {
+  if (correct >= (rules.expertFrom ?? Infinity)) return 'expert';
   if (correct >= rules.hardFrom) return 'hard';
   if (correct >= rules.mediumFrom) return 'medium';
   return 'easy';
@@ -133,7 +137,7 @@ export function rushBandFor(correct, rules = RUSH_RULES) {
 
 /** The fallback order of bands when one runs out in a run (so a run never stops for lack of puzzles before all are used). */
 // (never the warm-ups: they come only at the start)
-const RUSH_FALLBACK = Object.freeze({ easy: ['easy', 'medium', 'hard'], medium: ['medium', 'hard', 'easy'], hard: ['hard', 'medium', 'easy'] });
+const RUSH_FALLBACK = Object.freeze({ easy: ['easy', 'medium', 'hard'], medium: ['medium', 'hard', 'easy'], hard: ['hard', 'medium', 'easy'], expert: ['expert', 'hard', 'medium', 'easy'] });
 
 /** A run's seed: a whole number 0 .. 2^32 - 1 (the page makes a random one; a server could hand one out). */
 export function rushSeed(rand = Math.random) {
@@ -160,8 +164,9 @@ export function rushRandom(seed) {
  */
 export function rushOrder(pool, seed, longWeight = 0) {
   const out = {};
-  // the warm-ups have a generator of their own (salt 4), so the bands' orders are the same with or without them
-  ['easy', 'medium', 'hard', 'warmup'].forEach((band, i) => {
+  // the warm-ups (salt 4) and Expert (salt 5) have generators of their own, so the other bands' orders are the same with or
+  // without them
+  ['easy', 'medium', 'hard', 'warmup', 'expert'].forEach((band, i) => {
     const list = (pool[band] || []).slice();
     const rand = rushRandom((seed + Math.imul(i + 1, 0x9e3779b9)) >>> 0);
     if (longWeight && band !== 'warmup') {
@@ -227,7 +232,7 @@ export class RushRun {
     this.rules = rules;
     this.seed = seed >>> 0;
     this.order = rushOrder({ ...pool, warmup: rushWarmupPool(warmup) }, this.seed, rules.longWeight);
-    this.taken = { easy: 0, medium: 0, hard: 0, warmup: 0 }; // how many of each band's order have been handed out
+    this.taken = { easy: 0, medium: 0, hard: 0, expert: 0, warmup: 0 }; // how many of each band's order have been handed out
     this.warmupRight = 0; // warm-ups answered correctly: never in the ramp; in the score only if rules.warmupsScore
     this.rampRight = 0; // the other puzzles answered correctly: they move the ramp
     this.phase = 'idle';
@@ -392,13 +397,15 @@ export class RushRun {
     run.phase = 'play';
     if (run.strikes >= run.rules.strikes) run._end('strikes', saved.ms);
     else {
-      run._take(now);
+      // the puzzle that was on the board stays, also when the ramp has changed since the run was stored (an update of the page)
+      const held = ['easy', 'medium', 'hard', 'expert'].find((b) => (run.order[b][run.taken[b]] || {}).id === saved.cur);
+      run._take(now, held);
       if (run.puzzle && run.puzzle.id === saved.cur) run.shownAt = saved.shownAt;
     }
     return run;
   }
 
-  _take(now) {
+  _take(now, held = null) {
     // the first `warmups` puzzles of the run: warm-ups (as many as the pool has); then the ramp from Easy, counting the
     // correct answers after the warm-ups only, so it goes on exactly as without them
     const warm = this.order.warmup;
@@ -407,7 +414,7 @@ export class RushRun {
       this.shownAt = Math.max(0, Math.min(this.rules.durationMs, now - this.clockStart));
       return;
     }
-    const want = rushBandFor(this.rampRight, this.rules);
+    const want = held || rushBandFor(this.rampRight, this.rules);
     for (const band of RUSH_FALLBACK[want]) {
       const list = this.order[band];
       if (this.taken[band] < list.length) {
@@ -456,7 +463,7 @@ export function rushSavedRun(raw) {
   if (!Number.isInteger(raw.seed) || raw.seed < 0 || raw.seed > 0xffffffff || !time(raw.ms) || !time(raw.shownAt) || (raw.cur !== null && !id(raw.cur))) return null;
   const answers = [];
   for (const a of raw.answers) {
-    if (!Array.isArray(a) || !id(a[0]) || !['warmup', 'easy', 'medium', 'hard'].includes(a[1]) || !time(a[3]) || !time(a[4])) return null;
+    if (!Array.isArray(a) || !id(a[0]) || !['warmup', 'easy', 'medium', 'hard', 'expert'].includes(a[1]) || !time(a[3]) || !time(a[4])) return null;
     answers.push({ id: a[0], band: a[1], right: a[2] === 1, ms: a[3], spent: a[4] });
   }
   if (new Set(answers.map((a) => a.id)).size !== answers.length) return null;
@@ -519,7 +526,7 @@ export function rushLast(raw) {
   if (!Object.hasOwn(RUSH_MODES, mode)) return null;
   const puzzles = [];
   for (const p of raw.puzzles) {
-    if (!p || !/^[0-9a-f]{10}$/.test(p.id) || !['warmup', 'easy', 'medium', 'hard'].includes(p.band)) return null;
+    if (!p || !/^[0-9a-f]{10}$/.test(p.id) || !['warmup', 'easy', 'medium', 'hard', 'expert'].includes(p.band)) return null;
     puzzles.push({ id: String(p.id), band: p.band, right: p.right === true, ...(mode === 'survival' ? { spent: Number.isFinite(p.spent) ? Math.max(0, p.spent) : 0 } : {}) });
   }
   const ms = Number.isFinite(raw.ms) ? Math.max(0, Math.min(RUSH_MODES[mode].durationMs, raw.ms)) : 0;
