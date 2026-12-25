@@ -7,7 +7,7 @@
 // solver asked directly, for every legal move, at every step of the stored line.
 import { newGame, applyMove, legalMoves, formatMove } from '../src/engine.js';
 import { Solver, solverNotation, solverKingSign } from '../src/solver.js';
-import { PuzzlePlay, puzzleConfig, puzzleMoves, puzzleAnyWin, PUZZLE_MAX_K } from '../src/puzzles.js';
+import { PuzzlePlay, puzzleConfig, puzzleMoves, puzzleAnyWin, puzzleRefutation, puzzleState, PUZZLE_MAX_K } from '../src/puzzles.js';
 import { searchMoves } from '../src/engine.js';
 
 const plain = (m) => m.replace('#', '');
@@ -51,6 +51,28 @@ export function judgeCheck(p) {
     if (!play.check(p.line[i]).ok) return `${step}: the judge refuses the stored move ${p.line[i]}`;
   }
   return play.solved ? null : 'the stored line does not solve the puzzle on the page';
+}
+
+/**
+ * After a wrong move the page plays the opponent's answer (puzzleRefutation). For a defence, at every step of the line:
+ * does every wrong legal move get one that starts a forced King, or end the game at once? Returns null or what is missing.
+ */
+export function refuteCheck(p) {
+  let s = puzzleState(p);
+  for (let i = 0; i < p.line.length; i++) {
+    if (i % 2 === 0) {
+      for (const m of legalMoves(s).map((x) => formatMove(s, x))) {
+        if (plain(m) === plain(p.line[i])) continue;
+        const r = puzzleRefutation(p, p.line.slice(0, i), m);
+        const next = applyMove(s, m);
+        if (r.kind === 'over' ? !next.result || next.result.winner === p.side : !(r.kind === 'reply' && r.defenderWins && legalMoves(next).some((x) => formatMove(next, x) === r.move))) {
+          return `step ${i / 2 + 1}: no answer to the wrong move ${m} (${r.kind})`;
+        }
+      }
+    }
+    s = applyMove(s, p.line[i]);
+  }
+  return null;
 }
 
 /**

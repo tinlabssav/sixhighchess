@@ -9,14 +9,22 @@ import { warmupIsWin, WARMUP_BAND } from './warmup.js';
  *
  * A puzzle (puzzles/classic.json, PUZZLES.md):
  *   {id, type: 'win' | 'defend', side: 'r' | 'w', n (win: King in n moves) | m (defend: every other move loses within
- *    m plies), line: [notation...] (the main solution: the solver's moves and the defender's best replies),
- *    band: 'easy' | 'medium' | 'hard', rank (order within the band, easiest first), level (lowest bot level that solved
+ *    m plies), line: [notation...] (the main solution: the solver's moves and the defender's best replies; a defence of
+ *    several saving moves, the Expert band: the saving moves and the attacker's scripted replies), mSteps (only there: m
+ *    at each saving move),
+ *    band: 'easy' | 'medium' | 'hard' | 'expert', rank (order within the band, easiest first), level (lowest bot level that solved
  *    it, or null), config: {size, firstPlayer, drawOnThreefold}, moves: 'move move ...' (from the start of the game up to
  *    the puzzle position, FORMAT.md notation), source: stored game id and ply, engine: engine version}
  */
 
 /** Version of the puzzle file format (puzzles/classic.json "v"). */
 export const PUZZLE_FILE_VERSION = 1;
+/**
+ * The Expert band (PUZZLES.md, "Expert puzzles"): defences in which PUZZLE_EXPERT_MIN or more saving moves have to be found
+ * one after another, each the only one, with the attacker's replies stored. In every other band a defence is one move.
+ */
+export const PUZZLE_EXPERT = 'expert';
+export const PUZZLE_EXPERT_MIN = 3;
 /** The bands of the mined, proved set (puzzles/classic.json). */
 export const PUZZLE_BANDS = Object.freeze(['easy', 'medium', 'hard']);
 /** The band of the Beginner puzzles (puzzles/beginner.json, src/warmup.js): King in one, any King counts, no points. */
@@ -50,6 +58,11 @@ export function puzzleWithdrawn(id, list) {
   if (typeof id !== 'string' || !/^[0-9a-f]{10}$/.test(id) || typeof list !== 'string') return false;
   for (let i = 0; i < list.length; i += 10) if (list.startsWith(id, i)) return true;
   return false;
+}
+
+/** The player's own moves in puzzle p's solution: a win's n, a defence's saving moves (every other move of its line). */
+export function puzzleOwnMoves(p) {
+  return p.type === 'win' ? p.n : Math.ceil(p.line.length / 2);
 }
 
 /** The engine config of a puzzle (always Classic). */
@@ -206,8 +219,8 @@ export function puzzleObviousKingInOne(state, winning) {
  * Win puzzles: the player has `n - step` moves left. A move is right if the shared solver proves that it still forces a
  * King within the moves left (so any other winning move is accepted too); the reply is the main line's when the
  * position is the main line's, else the solver's best defence.
- * Defend puzzles: the one saving move (proved unique by the solver when the puzzle was made and by npm run
- * puzzles:verify) is right.
+ * Defend puzzles: at each step the one saving move (proved unique by the solver when the puzzle was made and by npm run
+ * puzzles:verify) is right; between two of them (Expert) the reply is the stored one of the attacker.
  */
 export class PuzzlePlay {
   constructor(puzzle, { maxNodes = 3000000 } = {}) {
@@ -223,7 +236,7 @@ export class PuzzlePlay {
 
   /** Moves of the solver's side the puzzle needs in total. */
   get total() {
-    return this.puzzle.type === 'win' ? this.puzzle.n : 1;
+    return puzzleOwnMoves(this.puzzle);
   }
 
   /** The main line's next move (notation) for the side to move, if still on the main line. */
@@ -257,7 +270,7 @@ export class PuzzlePlay {
     let ok = false;
     let why = 'wrong';
     if (p.type === 'defend') {
-      ok = notation === p.line[0];
+      ok = notation === p.line[this.played.length]; // never off the line: every other move is wrong
     } else if (puzzleAnyWin(p)) {
       ok = warmupIsWin(this.state, mv); // any King-making move (no search needed)
     } else {
