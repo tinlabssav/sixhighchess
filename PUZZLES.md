@@ -497,7 +497,8 @@ committed. Game pages `/g/<id>` have no preview tags and stay noindex.
 Browser check: `node build.mjs && npm run test:e2e:daily` (card states, solve, share text, stats, phone sizes).
 
 ## Puzzle Rush
-Solve as many quick puzzles as possible against the clock (src/rush.js).
+Two modes (src/rush.js): **3 minutes**, as many quick puzzles as possible against the clock, described first, and **Survival**,
+no time limit (its own section below).
 
 **Pool.** Only quick puzzles: a Win with at most 2 of the player's own moves (`n` ≤ 2, `RUSH_MAX_WIN_N`) and a Defend
 puzzle (always one move). Ordered by id within a band, so the page and a server get the same pool from the same file.
@@ -553,8 +554,8 @@ boxes: Ctrl or middle click, a long press and "copy link" are the browser's own.
 **Back to the results**: the end screen has its own address, `#rush/results`. The run is stored when it ends (`last`
 below), and the address draws the end screen from it, so the results are still there after a reload, with the Back
 button and in another tab. Ways to it:
-- **Last run: N** on the Puzzles screen, once there is a run (on phones below the board). There is no separate Rush start
-  screen: `#rush` starts the countdown at once.
+- **Last run (mode): N** on the Puzzles screen, once there is a run (on phones below the board). The mode is in
+  the words: "Last run (Survival): 30".
 - **Back to rush results** on a puzzle page opened from a box. The mark `?from=rush` in the address decides it, nothing
   remembered, so it works in a new tab. It stands in place of the Puzzle Rush row, so the board does not move. The next
   puzzle, and any puzzle from the menu, has no mark and no button; neither has a browser without a stored run (somebody
@@ -563,16 +564,16 @@ button and in another tab. Ways to it:
 Only the last run is kept: after another rush, every way leads to the newer one. Behind the card is the run's last puzzle
 that the page knows without loading a file. Without a stored run, `#rush/results` opens the Puzzles screen with a note.
 
-**Personal best and last run**: in the browser only, `turrifex.rush.v1` = `{v: 1, best: {score, accuracy, day} | null,
-runs, last?}`; `last` = `{score, strikes, answered, accuracy, puzzles: [{id, band, right}], reason, ms, best}`
+**Personal best and last run**: in the browser only, `turrifex.rush.v2` ("Survival" below), each best
+`{score, accuracy, day} | null`; `last` = `{mode, score, strikes, answered, accuracy, puzzles: [{id, band, right}], reason, ms, best}`
 (`rushKeepLast`, `rushLast`; the record is read again when another tab changed it) (`rushRecord`, `rushKeepBest`): a higher score replaces it, a tie keeps the earlier one, a score of 0 is no best.
 Nothing about a rush is sent to the server (the Privacy Policy lists the key).
 
-**Entries**: the front page box **Puzzle Rush** (with "Best: N" once there is one), the **Puzzle Rush** button on the
-Puzzles screen (with "3 minutes, 3 strikes · Best: N"), and the address `#rush` (also in the offline file, which has
+**Entries**: the front page box **Puzzle Rush** (with the bests once there are any: "Best: 12 (3 minutes) · 30 (Survival)"), the **Puzzle Rush** button on the
+Puzzles screen (the same bests), and the address `#rush`: all lead to the start screen (also in the offline file, which has
 only the embedded puzzles: 128 of its 191 are quick, Easy 65 and Medium 63, no Hard, so an offline rush stays in
 Medium after the 15th correct answer and could end with "No more puzzles").
-The site loads all three band files before the countdown.
+The site loads all three band files before a run starts.
 
 Tests: `test/rush.test.js` (the ramp, the seeded generator and order, no repeats and the same sequence from the same
 seed and answers, the countdown, the clock with injected time and no pause, time up, strikes, the end-screen numbers,
@@ -583,7 +584,76 @@ Share result, 44 px targets, phones at 320, 360, 393 px and sideways, Hungarian)
 (`scripts/e2e-rush-results.cjs`: Chromium, Firefox and WebKit, desktop and phones: a box opens a new tab, Ctrl and middle
 click, the results tab unchanged, a reload, Back, Last run, Back to rush results only on pages opened from a rush).
 
-**Later (separate stage)**: a weekly and an all-time top 20 with a server-started run (seed kept on the server) and a
+### Survival (the second mode)
+No time limit; the run ends after 3 strikes. Rules in `RUSH_SURVIVAL_RULES`, the same `RushRun` as the 3-minute mode,
+whose rules, pool, order and score are unchanged (a recorded run in `test/rush-survival.test.js` guards them).
+
+**Choosing.** `#rush` is a start screen with two buttons, "3 minutes" and "Survival", each with its personal best. The runs
+have addresses of their own: `#rush/3min` (its countdown starts at once, as `#rush` did before) and `#rush/survival`.
+
+**Pool.** The whole proved file, since nothing is too slow without a clock:
+
+| Band | Puzzles | Long ones | Share in the pool | Share when drawn (weight 1.5) |
+|---|---|---|---|---|
+| Easy | 1000 | 228 | 22.8% | 30.7% |
+| Medium | 1000 | 500 | 50.0% | 60.0% |
+| Hard | 680 | 500 | 73.5% | 80.6% |
+
+Long (`rushIsLong`): a Win with 3 or 4 own moves, or a Defend puzzle with more than one own move. The file has **no**
+Defend puzzle of the second kind (all 1,180 are one move), so every long puzzle is a Win.
+
+**Longest possible run**: 3 warm-ups + 2,680 = **2,683 puzzles**. Then the run ends with "You cleared the whole pool!" (also
+if one or two were missed on the way).
+
+**Ramp** (correct answers after the warm-ups, as in the 3-minute mode): Easy until the 10th, Medium until the 25th
+(`mediumFrom` 10, `hardFrom` 25), then Hard; with the 3 warm-ups that is a score of 13 and 28. When Hard is used up the run
+goes on with Medium, then Easy. Warm-ups score by `WARMUP_COUNTS_IN_RUSH_SCORE`.
+
+**Weighted draw** (`rushWeightedOrder`). At every draw a long puzzle has the weight `LONG_PUZZLE_WEIGHT` = 1.5, a short one 1,
+without replacement, from the run's seed (one generator per band). The weight is on the **odds** against a short puzzle, so
+the share grows by less than 1.5 times (table: "share when drawn"). Only +, * and < are used, no logarithm, so every browser
+and a server get the same order from the same seed. Simulated runs (1,000 seeds per line; a player who solves every puzzle
+with the same chance):
+
+| Chance to solve | Average score | Long puzzles in the run |
+|---|---|---|
+| 70% | 7.0 | 24% |
+| 80% | 11.9 | 32% |
+| 90% | 26.9 | 49% |
+| 95% | 56.3 | 63% |
+
+**A strike.** The run goes on by itself: the right move is shown for `STRIKE_REVEAL_MS` = 1500 ms, then the next puzzle comes. A
+click, tap or key skips it and does nothing else; the second click of a double click (within 0.25 s) does not skip. After a
+mistake later in a long win the move shown is the right one in that position, not the first move of the solution.
+
+**Time.** Counted up, as information: only while the page is in view (not with the tab hidden or the page closed). The end
+screen shows the time played, the average per puzzle and the time of each one; the time a right move is shown after a strike
+counts as played, not for a puzzle. No countdown, no hint, no skip, no pause.
+
+**Reload and leaving.** The run is stored in this browser (`turrifex.rush.survival.v1`: seed, time, puzzle on screen, answers;
+`RushRun.save`, `rushSavedRun`, `RushRun.restore`) when it starts, after every answer and **before** the right move is shown, so
+a reload resumes the same puzzle with the same strikes. A long win starts again from its first move. Leaving for another
+screen keeps the run: the start screen offers "Go on: 12 solved, strikes: 1 of 3", and "Drop this run and start a new one",
+which asks first; a dropped run counts nowhere. With the run open in two tabs, the tab that is behind takes over the stored
+run instead of overwriting it. Somebody who edits the browser's storage can still cheat; it is only their own best.
+
+**Results.** During the run a strip shows a box per puzzle (three rows beside the board, one row under it on phones, fixed
+height, scrolls inside, newest in view). The boxes are not links until the run is over; then the end screen's boxes are.
+
+**Stored**: `turrifex.rush.v2` = `{v: 2, best: {time, survival}, runs: {time, survival}, last?}`, `last` with its `mode`. As long as
+there is no version 2, version 1 is read and its best becomes the 3-minute best; the old key is left as it is.
+
+**No leaderboard yet.** The Rush top 20 was never built, for either mode, so Survival is local too and sends nothing. When it
+comes, Survival needs its own weekly and all-time list, and the server can regenerate a run with `RushRun` from the seed and
+the answers (the test "what a server would regenerate" does so), with a check of the time per puzzle and a run token that
+expires after 3 hours. Without accounts it cannot stop a determined cheater: the solver is in the page and can be run in the
+browser's console.
+
+Tests: `test/rush-survival.test.js` and `npm run test:e2e:survival` (`scripts/e2e-survival.cjs`: desktop and phones, all
+languages at 320 px).
+
+### Later (separate stage)
+A weekly and an all-time top 20 with a server-started run (seed kept on the server) and a
 server-side replay of the answers with the shared solver (it must take the warm-ups from `puzzles/beginner.json` too, and follow `WARMUP_COUNTS_IN_RUSH_SCORE`).
 Not built yet.
 
@@ -847,5 +917,5 @@ These were my choices where the task left room; each is easy to change.
    move (see "The page") and no square is highlighted.
 4. 4×4 puzzles and games with the repetition draw off: none of the stored games are like that, so none are shipped.
 5. A daily puzzle (needs nothing but the date).
-6. Puzzle Rush in Medium and Hard is all Defend puzzles (no quick wins there); Hard has 180. More quick Hard puzzles need
+6. Puzzle Rush (3 minutes) in Medium and Hard is all Defend puzzles (no quick wins there); Hard has 180. More quick Hard puzzles need
    more mining.

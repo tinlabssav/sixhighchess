@@ -99,7 +99,7 @@ async function check(browser, engine, project, base) {
 
   const puzzleUrl = (id) => `${base}/?from=rush#puzzle/${id}`;
 
-  await page.goto(`${base}/#rush`);
+  await page.goto(`${base}/#rush/3min`);
   const ids = await finishRush(page, project);
   const before = await endScreen(page);
 
@@ -154,7 +154,7 @@ async function check(browser, engine, project, base) {
 
   // the end screen's own address: stored when the run ended; a reload keeps the results
   assert.equal(before.url, `${base}/#rush/results`, `${tag}: the end screen's address`);
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('turrifex.rush.v1')));
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('turrifex.rush.v2')));
   assert.deepEqual(stored.last.puzzles.map((p) => [p.id, p.right]), [[ids[0], true], [ids[1], false]], `${tag}: the stored run`);
   const same = async (what) => {
     await page.waitForSelector('#banner:not([hidden]) .rushcard');
@@ -180,7 +180,7 @@ async function check(browser, engine, project, base) {
   await press(page, '[data-home="puzzles"]'); // from the menu: a normal puzzle, no button
   await page.waitForSelector('.pzrushrow');
   assert.equal(await page.$(back), null, `${tag}: the button on a puzzle from the menu`);
-  assert.equal(await page.textContent('.pzlastrun [data-rush="results"]'), 'Last run: 1', `${tag}: Last run`);
+  assert.equal(await page.textContent('.pzlastrun [data-rush="results"]'), 'Last run (3 minutes): 1', `${tag}: Last run`);
   await press(page, '.pzlastrun [data-rush="results"]');
   await same('Last run');
   await page.goBack();
@@ -188,7 +188,7 @@ async function check(browser, engine, project, base) {
 
   // a window open while the time runs out: closing it shows the results, not a new rush
   await page.goto('about:blank');
-  await page.goto(`${base}/#rush`);
+  await page.goto(`${base}/#rush/3min`);
   await page.waitForSelector('#rushcover:not([hidden])');
   await page.evaluate(() => document.querySelector('#btn-settings').click());
   await page.waitForSelector('#settings:not([hidden])');
@@ -200,7 +200,7 @@ async function check(browser, engine, project, base) {
   assert.ok(await page.isHidden('#rushcover'), `${tag}: a new rush started by closing a window`);
 
   // nothing stored: the Puzzles screen says so
-  await page.evaluate(() => localStorage.removeItem('turrifex.rush.v1'));
+  await page.evaluate(() => localStorage.removeItem('turrifex.rush.v2'));
   await page.goto('about:blank');
   await page.goto(`${base}/#rush/results`);
   await page.waitForSelector('.pznote');

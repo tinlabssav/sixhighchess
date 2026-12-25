@@ -626,12 +626,16 @@ bot, clock, server and protocol did not.
 ## Puzzle Rush (milestone 19, stage 1)
 Client only (PUZZLES.md "Puzzle Rush"). `src/rush.js` (pure, time passed in): the pool (`rushPool`: quick puzzles,
 ordered by id), `RUSH_RULES`, the seeded order (`rushRandom`, `rushOrder`), `RushRun` (countdown, clock, ramp, answers,
-strikes, end), the browser record `turrifex.rush.v1` (`rushRecord`, `rushKeepBest`, `rushKeepLast`) and `rushShareText`. The page
+strikes, end), the browser record `turrifex.rush.v2` (`rushRecord`, `rushKeepBest`, `rushKeepLast`) and `rushShareText`. The page
 (ui.js, "Puzzle Rush") puts each puzzle in a normal `PuzzleSession` (the shared solver checks moves) and draws the top
 bar (`#rushbar`) and the countdown cover (`#rushcover`); `rushView` is set while it is on screen (screen kind `rush`,
-address `#rush`). When a run ends its history entry becomes `#rush/results` (`navRushEnded`), which `openRushResults()`
+addresses `#rush` for the start screen, whose run stays `idle`, and `#rush/3min` or `#rush/survival` for a run). When a run ends its history entry becomes `#rush/results` (`navRushEnded`), which `openRushResults()`
 draws from the stored last run (`rushEndedRun`). A puzzle page opened from a results box has `?from=rush` in its address
 (`rushSearch`, `rushIsFrom`, `puzzleView.fromRush`); `navBase()` drops the mark for every other screen. Nothing is sent to the server; a later stage can hand out the seed and replay the answers.
+Survival (PUZZLES.md "Survival") is the same `RushRun` with `RUSH_SURVIVAL_RULES` (`RUSH_MODES`): `rushModePool`, the weighted
+`rushWeightedOrder`, and `save` / `rushSavedRun` / `RushRun.restore` for a reload. The page stores the run
+(`rushSurvivalStore`) at its start, after every answer, every 5 s and when it is hidden; `rushSurvivalStale` notices that
+another tab played on; `rushView.away` leaves the hidden time out of the clock; `renderRushStrip` draws the boxes of the run.
 Beginner band and warm-ups (PUZZLES.md "Beginner puzzles"): `src/warmup.js` (pure) has the "obvious King in one" rule,
 the judge (`warmupIsWin`), the order (`warmupObviousKey`, `warmupRank`), the mirror key and the patterns, `WARMUP_COUNT`
 and `WARMUP_COUNTS_IN_RUSH_SCORE`; `scripts/warmup-mine.mjs` builds `puzzles/beginner.json` (band "beginner", `rank`,

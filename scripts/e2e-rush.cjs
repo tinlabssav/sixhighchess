@@ -160,9 +160,18 @@ async function run(engine, base) {
     if (project.touch) assert.deepEqual(await smallTargets(page, '#home'), [], `${tag}: small targets on the front page`);
     await press('[data-home="rush"]');
 
+    // 1b. the start screen: two modes; "3 minutes" starts the run
+    await page.waitForSelector('#banner:not([hidden]) .rushstart');
+    assert.equal(new URL(page.url()).hash, '#rush', `${tag}: address of the start screen`);
+    assert.deepEqual(await page.$$eval('.rushmode b', (x) => x.map((b) => b.textContent)), ['3 minutes', 'Survival'], `${tag}: the modes`);
+    if (project.touch) assert.deepEqual(await smallTargets(page, '#banner'), [], `${tag}: small targets on the start screen`);
+    await shot('start');
+    const startBoard = await box(page, '#board');
+    await press('.rushmode[data-mode="time"]');
+
     // 2. the countdown: the board covered, nothing of the puzzle in the move list, 3:00 on the clock
     await page.waitForSelector('#rushcover:not([hidden])');
-    assert.equal(new URL(page.url()).hash, '#rush', `${tag}: address`);
+    assert.equal(new URL(page.url()).hash, '#rush/3min', `${tag}: address`);
     assert.match(await page.textContent('#rush-count'), /^[123]$/, `${tag}: countdown number`);
     assert.match(await page.textContent('#rush-time'), /^3:00$/, `${tag}: clock before the start`);
     const cover = await box(page, '#rushcover');
@@ -170,6 +179,7 @@ async function run(engine, base) {
     assert.deepEqual(cover, wrap, `${tag}: the cover does not cover the board`);
     assert.equal(await page.$$eval('#moves .mv', (x) => x.length), 0, `${tag}: moves shown during the countdown`);
     await shot('countdown');
+    assert.deepEqual(await box(page, '#board'), startBoard, `${tag}: the board moved when the run started`);
     const f0 = await frame(page);
 
     // 3. the clock starts; the top bar and the board stay put while it ticks
@@ -226,9 +236,9 @@ async function run(engine, base) {
     assert.match(card, /2 puzzles solved/, `${tag}: score on the card`);
     assert.match(card, /New personal best/, `${tag}: first best`);
     assert.match(card, /Accuracy\s*66% \(2 of 3\)/, `${tag}: accuracy`);
-    const stored = JSON.parse(await page.evaluate(() => localStorage.getItem('turrifex.rush.v1')));
-    assert.equal(stored.best.score, 2, `${tag}: best stored`);
-    assert.equal(stored.runs, 1, `${tag}: runs stored`);
+    const stored = JSON.parse(await page.evaluate(() => localStorage.getItem('turrifex.rush.v2')));
+    assert.equal(stored.best.time.score, 2, `${tag}: best stored`);
+    assert.equal(stored.runs.time, 1, `${tag}: runs stored`);
     if (project.touch) assert.deepEqual(await smallTargets(page, '#banner'), [], `${tag}: small targets on the end screen`);
     // the results boxes: one per puzzle in order (two warm-ups solved, one strike), each a link to its puzzle page
     const boxes = await page.$$eval('#banner .rushbox', (x) => x.map((a) => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel, ok: a.classList.contains('ok'), w: a.getBoundingClientRect().width, h: a.getBoundingClientRect().height })));
@@ -274,16 +284,16 @@ async function run(engine, base) {
     // 9. All puzzles: the Puzzles screen, with its way back to Puzzle Rush and the best
     await press('#banner [data-rush="puzzles"]');
     await page.waitForSelector('.pzrushrow [data-rush="open"]');
-    assert.match(await page.textContent('.pzrushrow'), /Best: 2/, `${tag}: best on the Puzzles screen`);
+    assert.match(await page.textContent('.pzrushrow'), /Best: 2 \(3 minutes\)/, `${tag}: best on the Puzzles screen`);
     assert.ok(await page.isHidden('#rushbar'), `${tag}: the top bar stays after leaving`);
     if (project.touch) assert.deepEqual(await smallTargets(page, '.pzrushrow'), [], `${tag}: small targets in the Puzzles row`);
     await page.goto(`${base}/`);
     await page.waitForSelector('#rush-homebest');
-    assert.match(await page.textContent('#rush-homebest'), /Best: 2/, `${tag}: best on the front page`);
+    assert.match(await page.textContent('#rush-homebest'), /Best: 2 \(3 minutes\)/, `${tag}: best on the front page`);
 
     // 10. a result box opens the normal puzzle page of that puzzle in a new tab, a warm-up too (the Beginner band); a
     // fresh load (more about the boxes: e2e-rush-results.cjs)
-    await page.goto(`${base}/?again#rush`);
+    await page.goto(`${base}/?again#rush/3min`);
     await page.waitForSelector('#rushcover', { state: 'hidden', timeout: 6000 });
     const first = await current();
     for (let i = 0; i < 3; i++) {
@@ -316,7 +326,7 @@ async function run(engine, base) {
   await ctx.addInitScript(() => localStorage.setItem('turrifex.settings.v1', JSON.stringify({ settingsVersion: 2, nameSeen: true, name: 'Tester', language: 'hu' })));
   await ctx.addInitScript(INIT);
   const page = await ctx.newPage();
-  await page.goto(`${base}/#rush`);
+  await page.goto(`${base}/#rush/3min`);
   await page.waitForSelector('#rushcover:not([hidden])');
   assert.match(await page.textContent('#rushbar'), /Pont/, `${engine}/hu: top bar`);
   await page.evaluate(() => window.__advance(200_000));

@@ -5,7 +5,9 @@ import { WARMUP_COUNT, WARMUP_COUNTS_IN_RUSH_SCORE, WARMUP_BAND } from './warmup
  * The shared, pure part: which puzzles a run may use, the order they come in, the clock and the strikes, the score, the
  * personal best and the share text. No DOM, no timers, no storage: the time is always passed in as a number (ms, a
  * monotonic clock), so a server can replay a run. The page puts every source file into one scope, so every top-level
- * name here starts with `rush` or `RUSH_`.
+ * name here starts with `rush` or `RUSH_` (except the two constants of Survival, STRIKE_REVEAL_MS and LONG_PUZZLE_WEIGHT).
+ *
+ * Two modes: "time" (3 minutes, RUSH_RULES) and "survival" (no time limit, RUSH_SURVIVAL_RULES). Both are a RushRun.
  */
 
 /**
@@ -27,16 +29,31 @@ export function rushEligible(p) {
  * gives the same pool on the page and on a server, whatever order the puzzles were loaded in.
  * @returns {{easy: object[], medium: object[], hard: object[]}}
  */
-export function rushPool(puzzles) {
+export function rushPool(puzzles, eligible = rushEligible) {
   const pool = { easy: [], medium: [], hard: [] };
   const seen = new Set();
   for (const p of puzzles || []) {
-    if (!rushEligible(p) || !pool[p.band] || seen.has(p.id)) continue;
+    if (!eligible(p) || !pool[p.band] || seen.has(p.id)) continue;
     seen.add(p.id);
     pool[p.band].push(p);
   }
   for (const band of Object.keys(pool)) pool[band].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return pool;
+}
+
+/** The player's own moves in puzzle p's solution (a Win: n; a Defend: every other move of its line). */
+export function rushOwnMoves(p) {
+  return p.type === 'win' ? p.n : Math.ceil(p.line.length / 2);
+}
+
+/** Survival has no clock, so it uses every proved puzzle, whatever its length. */
+export function rushSurvivalEligible(p) {
+  return Boolean(p && typeof p.id === 'string' && Array.isArray(p.line) && p.line.length > 0 && (p.type === 'defend' || (p.type === 'win' && Number.isInteger(p.n) && p.n >= 1)));
+}
+
+/** A long puzzle: a Win with 3 or more own moves, or a Defend puzzle with more than one (the shipped file has none of these). */
+export function rushIsLong(p) {
+  return rushOwnMoves(p) > (p.type === 'win' ? RUSH_MAX_WIN_N : 1);
 }
 
 /** How many puzzles of each band, and of each type, a pool has: {easy: {win, defend, total}, ...}. */
@@ -71,6 +88,38 @@ export const RUSH_RULES = Object.freeze({
   /** Whether a solved warm-up scores (src/warmup.js WARMUP_COUNTS_IN_RUSH_SCORE): the score and the accuracy follow it. */
   warmupsScore: WARMUP_COUNTS_IN_RUSH_SCORE,
 });
+
+/** Survival: how long the right move is shown after a wrong one, before the next puzzle comes (a click, tap or key skips it). */
+export const STRIKE_REVEAL_MS = 1500;
+
+/**
+ * Survival: the weight of a long puzzle (rushIsLong) against 1 for a short one, each time the next puzzle of a band is
+ * drawn. So with as many long as short ones left, a long one comes 1.5 times as often.
+ */
+export const LONG_PUZZLE_WEIGHT = 1.5;
+
+/** The rules of a Survival run: no time limit (the clock counts up, as information), no countdown, 3 strikes. */
+export const RUSH_SURVIVAL_RULES = Object.freeze({
+  mode: 'survival',
+  durationMs: Infinity,
+  strikes: 3,
+  countdownMs: 0,
+  revealMs: STRIKE_REVEAL_MS,
+  /** The ramp (correct answers after the warm-ups, as in the 3-minute mode): Easy until the 10th, Medium until the 25th, then Hard. */
+  mediumFrom: 10,
+  hardFrom: 25,
+  warmups: WARMUP_COUNT,
+  warmupsScore: WARMUP_COUNTS_IN_RUSH_SCORE,
+  longWeight: LONG_PUZZLE_WEIGHT,
+});
+
+/** The modes, in the order of the start screen, and their rules. */
+export const RUSH_MODES = Object.freeze({ time: RUSH_RULES, survival: RUSH_SURVIVAL_RULES });
+
+/** The puzzles a mode draws from. */
+export function rushModePool(mode, puzzles) {
+  return rushPool(puzzles, mode === 'survival' ? rushSurvivalEligible : rushEligible);
+}
 
 /**
  * The band of the next puzzle, by the number of correct answers so far: 0-4 Easy (the first five), 5-13 Medium, from
@@ -107,19 +156,44 @@ export function rushRandom(seed) {
  * The order a run takes each band's puzzles in: the band's pool (ordered by id) shuffled by the seed (Fisher-Yates,
  * one generator per band so the bands do not depend on each other). A run walks through it from the front, so no puzzle
  * comes twice, and the sequence depends only on the seed and on how many answers were correct when each puzzle came.
+ * longWeight (Survival): the bands are drawn with rushWeightedOrder instead; the warm-ups are not.
  */
-export function rushOrder(pool, seed) {
+export function rushOrder(pool, seed, longWeight = 0) {
   const out = {};
   // the warm-ups have a generator of their own (salt 4), so the bands' orders are the same with or without them
   ['easy', 'medium', 'hard', 'warmup'].forEach((band, i) => {
     const list = (pool[band] || []).slice();
     const rand = rushRandom((seed + Math.imul(i + 1, 0x9e3779b9)) >>> 0);
+    if (longWeight && band !== 'warmup') {
+      out[band] = rushWeightedOrder(list, rand, longWeight);
+      return;
+    }
     for (let k = list.length - 1; k > 0; k--) {
       const j = Math.floor(rand() * (k + 1));
       [list[k], list[j]] = [list[j], list[k]];
     }
     out[band] = list;
   });
+  return out;
+}
+
+/**
+ * A weighted draw without replacement: at every step each long puzzle left has the weight `weight` and each short one
+ * 1. First the kind is drawn by its total weight, then one puzzle of that kind, which is the same as drawing one by
+ * weight. Only +, * and < on numbers (no logarithm or power), so every machine gives the same order.
+ */
+export function rushWeightedOrder(list, rand, weight) {
+  const long = list.filter(rushIsLong);
+  const short = list.filter((p) => !rushIsLong(p));
+  const out = [];
+  while (long.length || short.length) {
+    const heavy = long.length * weight;
+    const from = rand() * (heavy + short.length) < heavy ? long : short;
+    const j = Math.floor(rand() * from.length);
+    out.push(from[j]);
+    from[j] = from[from.length - 1];
+    from.pop();
+  }
   return out;
 }
 
@@ -152,7 +226,7 @@ export class RushRun {
   constructor({ pool, warmup = [], seed, rules = RUSH_RULES }) {
     this.rules = rules;
     this.seed = seed >>> 0;
-    this.order = rushOrder({ ...pool, warmup: rushWarmupPool(warmup) }, this.seed);
+    this.order = rushOrder({ ...pool, warmup: rushWarmupPool(warmup) }, this.seed, rules.longWeight);
     this.taken = { easy: 0, medium: 0, hard: 0, warmup: 0 }; // how many of each band's order have been handed out
     this.warmupRight = 0; // warm-ups answered correctly: never in the ramp; in the score only if rules.warmupsScore
     this.rampRight = 0; // the other puzzles answered correctly: they move the ramp
@@ -160,7 +234,7 @@ export class RushRun {
     this.startedAt = null; // when the countdown started
     this.score = 0;
     this.strikes = 0;
-    this.answers = []; // {id, band, right, ms}: one per answered puzzle, ms from the clock's start to the answer
+    this.answers = []; // {id, band, right, ms, spent}: one per answered puzzle, ms from the clock's start to the answer, spent on this puzzle
     this.puzzle = null; // the puzzle on screen ({..., band}); null between puzzles and at the end
     this.shownAt = 0; // the clock time (ms since its start) the current puzzle was shown at
     this.endReason = null; // 'time' | 'strikes' | 'pool'
@@ -229,7 +303,7 @@ export class RushRun {
     if (this.phase !== 'play' || !this.puzzle) return { ok: false, over: this.phase === 'over' };
     const ms = this.elapsed(now);
     const warm = this.puzzle.band === 'warmup';
-    this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms });
+    this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms, spent: Math.max(0, ms - this.shownAt) });
     if (!right) this.strikes++; // a wrong warm-up is a strike too
     else if (warm) this.warmupRight++;
     else this.rampRight++;
@@ -261,18 +335,67 @@ export class RushRun {
     return n ? this.score / n : 1;
   }
 
+  /** The run's mode: 'time' (3 minutes) or 'survival'. */
+  get mode() {
+    return this.rules.mode || 'time';
+  }
+
   /** The result of an ended run, for the end screen, the personal best and the share text. */
   result() {
     return {
+      mode: this.mode,
       score: this.score,
       strikes: this.strikes,
       answered: this.scored.length,
       accuracy: this.accuracy,
       // every puzzle of the run in order, warm-ups included (the end screen's boxes link to each one's puzzle page)
-      puzzles: this.answers.map((a) => ({ id: a.id, band: a.band, right: a.right })),
+      // (Survival: with the time spent on each)
+      puzzles: this.answers.map((a) => ({ id: a.id, band: a.band, right: a.right, ...(this.mode === 'survival' ? { spent: a.spent } : {}) })),
       reason: this.endReason,
       ms: this.endedAt === null ? 0 : this.endedAt,
     };
+  }
+
+  /**
+   * A run in progress as plain data, for a reload (Survival; rushSavedRun checks it when it is read): the seed, the time
+   * played, the answers in order and the puzzle on screen with the time it was shown at.
+   */
+  save(now) {
+    return {
+      v: 1, mode: this.mode, seed: this.seed, ms: Math.round(this.elapsed(now)), cur: this.puzzle ? this.puzzle.id : null, shownAt: Math.round(this.shownAt),
+      answers: this.answers.map((a) => [a.id, a.band, a.right ? 1 : 0, Math.round(a.ms), Math.round(a.spent)]),
+    };
+  }
+
+  /**
+   * The run that save() gave, going on at `now` with the same puzzle, time, strikes and answers. The seed gives the same
+   * order again; the puzzles already answered are put at its front, so none comes twice even if the puzzle file has
+   * changed since. A wrong answer whose right move was still being shown is simply answered: the next puzzle comes.
+   */
+  static restore(saved, { pool, warmup = [], now }) {
+    const run = new RushRun({ pool, warmup, seed: saved.seed, rules: RUSH_MODES[saved.mode] });
+    run.answers = saved.answers.map((a) => ({ ...a }));
+    for (const band of Object.keys(run.order)) {
+      const used = run.answers.filter((a) => a.band === band);
+      const ids = new Set(run.answers.map((a) => a.id));
+      const rest = run.order[band].filter((p) => !ids.has(p.id));
+      const k = rest.findIndex((p) => p.id === saved.cur);
+      if (k > 0) rest.unshift(rest.splice(k, 1)[0]);
+      run.order[band] = used.concat(rest);
+      run.taken[band] = used.length;
+    }
+    run.strikes = run.answers.filter((a) => !a.right).length;
+    run.warmupRight = run.answers.filter((a) => a.right && a.band === 'warmup').length;
+    run.rampRight = run.answers.filter((a) => a.right).length - run.warmupRight;
+    run.score = run.rampRight + (run.rules.warmupsScore === false ? 0 : run.warmupRight);
+    run.startedAt = now - saved.ms - run.rules.countdownMs;
+    run.phase = 'play';
+    if (run.strikes >= run.rules.strikes) run._end('strikes', saved.ms);
+    else {
+      run._take(now);
+      if (run.puzzle && run.puzzle.id === saved.cur) run.shownAt = saved.shownAt;
+    }
+    return run;
   }
 
   _take(now) {
@@ -312,48 +435,95 @@ export function rushClockText(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** A time that counts up (Survival): "0:07", "83:20" (whole seconds, rounded down, minutes without a limit). */
+export function rushElapsedText(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// A Survival run in progress, kept in the browser so that a reload changes nothing
+// ---------------------------------------------------------------------------------------------
+
+/** The Survival run in progress (localStorage; the Privacy Policy lists it): what RushRun.save() gives. Removed when the run ends. */
+export const RUSH_SURVIVAL_KEY = 'turrifex.rush.survival.v1';
+
+/** A saved run, checked, with its answers as RushRun has them; null if there is none or it is unusable. */
+export function rushSavedRun(raw) {
+  if (!raw || typeof raw !== 'object' || raw.v !== 1 || raw.mode !== 'survival' || !Array.isArray(raw.answers) || raw.answers.length > 10_000) return null;
+  const time = (x) => Number.isFinite(x) && x >= 0 && x < 1e12;
+  const id = (x) => typeof x === 'string' && /^[0-9a-f]{10}$/.test(x);
+  if (!Number.isInteger(raw.seed) || raw.seed < 0 || raw.seed > 0xffffffff || !time(raw.ms) || !time(raw.shownAt) || (raw.cur !== null && !id(raw.cur))) return null;
+  const answers = [];
+  for (const a of raw.answers) {
+    if (!Array.isArray(a) || !id(a[0]) || !['warmup', 'easy', 'medium', 'hard'].includes(a[1]) || !time(a[3]) || !time(a[4])) return null;
+    answers.push({ id: a[0], band: a[1], right: a[2] === 1, ms: a[3], spent: a[4] });
+  }
+  if (new Set(answers.map((a) => a.id)).size !== answers.length) return null;
+  return { v: 1, mode: 'survival', seed: raw.seed, ms: raw.ms, cur: raw.cur, shownAt: Math.min(raw.shownAt, raw.ms), answers };
+}
+
+/** The average time per puzzle of an ended run whose puzzles have their times (Survival), in ms; null without any. */
+export function rushAverageMs(result) {
+  const list = result.puzzles.filter((p) => Number.isFinite(p.spent));
+  return list.length ? list.reduce((sum, p) => sum + p.spent, 0) / list.length : null;
+}
+
 // ---------------------------------------------------------------------------------------------
 // The personal best (in the browser only) and the share text
 // ---------------------------------------------------------------------------------------------
 
 /**
- * The browser's Puzzle Rush record (localStorage, one key; the Privacy Policy lists it): {v: 1, best: {score, accuracy,
- * day} | null, runs, last?}. best is the highest score (a tie keeps the earlier one); runs counts the runs that ended;
- * last is the last run that ended, for the end screen's own address (#rush/results). Nothing of it is sent anywhere.
+ * The browser's Puzzle Rush record (localStorage, one key; the Privacy Policy lists it): {v: 2, best: {time, survival},
+ * runs: {time, survival}, last?}. Each best is {score, accuracy, day} | null: the highest score of that mode (a tie
+ * keeps the earlier one); runs counts the runs of each mode that ended; last is the last run that ended, of either mode,
+ * for the end screen's own address (#rush/results). Nothing of it is sent anywhere.
  */
-export const RUSH_STORAGE_KEY = 'turrifex.rush.v1';
+export const RUSH_STORAGE_KEY = 'turrifex.rush.v2';
 
-/** A clean record from whatever was stored (anything unusable gives an empty record). */
+/**
+ * The key before Survival: {v: 1, best, runs, last?}, all of the 3-minute mode. Read only while there is no version 2
+ * yet, and never changed, so the old best is not lost whatever happens on the way.
+ */
+export const RUSH_STORAGE_KEY_V1 = 'turrifex.rush.v1';
+
+/** A clean record from whatever was stored, of version 2 or 1 (anything unusable gives an empty record). */
 export function rushRecord(raw) {
-  const out = { v: 1, best: null, runs: 0 };
-  if (!raw || typeof raw !== 'object' || raw.v !== 1) return out;
-  const b = raw.best;
-  if (b && Number.isInteger(b.score) && b.score > 0 && b.score < 10_000) {
-    const acc = Number(b.accuracy);
-    out.best = { score: b.score, accuracy: Number.isFinite(acc) ? Math.max(0, Math.min(1, acc)) : 0, day: typeof b.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.day) ? b.day : null };
+  const out = { v: 2, best: { time: null, survival: null }, runs: { time: 0, survival: 0 } };
+  if (!raw || typeof raw !== 'object' || (raw.v !== 1 && raw.v !== 2)) return out;
+  for (const mode of raw.v === 1 ? ['time'] : Object.keys(RUSH_MODES)) {
+    const b = raw.v === 1 ? raw.best : raw.best && raw.best[mode];
+    const runs = raw.v === 1 ? raw.runs : raw.runs && raw.runs[mode];
+    if (b && Number.isInteger(b.score) && b.score > 0 && b.score < 10_000) {
+      const acc = Number(b.accuracy);
+      out.best[mode] = { score: b.score, accuracy: Number.isFinite(acc) ? Math.max(0, Math.min(1, acc)) : 0, day: typeof b.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.day) ? b.day : null };
+    }
+    if (Number.isInteger(runs) && runs > 0) out.runs[mode] = Math.min(runs, 1e9);
   }
-  if (Number.isInteger(raw.runs) && raw.runs > 0) out.runs = Math.min(raw.runs, 1e9);
   const last = rushLast(raw.last);
   if (last) out.last = last;
   return out;
 }
 
 /**
- * A clean stored last run, or null if it is not usable: what RushRun.result() gave ({score, strikes, answered, accuracy,
- * puzzles: [{id, band, right}], reason, ms}) and `best` (it was a new personal best when it ended).
+ * A clean stored last run, or null if it is not usable: what RushRun.result() gave ({mode, score, strikes, answered,
+ * accuracy, puzzles: [{id, band, right, spent (Survival)}], reason, ms}) and `best` (it was a new personal best when it ended). A run
+ * stored before Survival has no mode: it is a 3-minute one.
  */
 export function rushLast(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.puzzles) || raw.puzzles.length > 10_000) return null;
   const count = (n) => Number.isInteger(n) && n >= 0 && n <= raw.puzzles.length;
   if (!count(raw.score) || !count(raw.strikes) || !count(raw.answered) || raw.score > raw.answered) return null;
   if (!['time', 'strikes', 'pool'].includes(raw.reason)) return null;
+  const mode = raw.mode === undefined ? 'time' : raw.mode;
+  if (!Object.hasOwn(RUSH_MODES, mode)) return null;
   const puzzles = [];
   for (const p of raw.puzzles) {
     if (!p || !/^[0-9a-f]{10}$/.test(p.id) || !['warmup', 'easy', 'medium', 'hard'].includes(p.band)) return null;
-    puzzles.push({ id: String(p.id), band: p.band, right: p.right === true });
+    puzzles.push({ id: String(p.id), band: p.band, right: p.right === true, ...(mode === 'survival' ? { spent: Number.isFinite(p.spent) ? Math.max(0, p.spent) : 0 } : {}) });
   }
-  const ms = Number.isFinite(raw.ms) ? Math.max(0, Math.min(RUSH_RULES.durationMs, raw.ms)) : 0;
-  return { score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, reason: raw.reason, ms, best: raw.best === true };
+  const ms = Number.isFinite(raw.ms) ? Math.max(0, Math.min(RUSH_MODES[mode].durationMs, raw.ms)) : 0;
+  return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, reason: raw.reason, ms, best: raw.best === true };
 }
 
 /** Keeps an ended run (RushRun.result()) as the last run; best: it is a new personal best. Changes `rec`. */
@@ -363,7 +533,7 @@ export function rushKeepLast(rec, result, best) {
 
 /** An ended RushRun with a stored last run's numbers (rushLast), so the page draws its end screen as after the run. */
 export function rushEndedRun(last) {
-  const run = new RushRun({ pool: {}, seed: 0 });
+  const run = new RushRun({ pool: {}, seed: 0, rules: RUSH_MODES[last.mode] });
   run.phase = 'over';
   run.startedAt = 0; // the clock reads endedAt only for a run that has started
   run.score = last.score;
@@ -375,14 +545,15 @@ export function rushEndedRun(last) {
 }
 
 /**
- * Counts an ended run and keeps it as the best if its score is higher. Changes `rec`. Returns {best: true} when this
- * run is a new personal best, and the best before it (null if none).
+ * Counts an ended run and keeps it as the best of its mode if its score is higher. Changes `rec`. Returns {best: true}
+ * when this run is a new personal best, and the best of the mode before it (null if none).
  */
 export function rushKeepBest(rec, result, day) {
-  const before = rec.best ? { ...rec.best } : null;
-  rec.runs += 1;
+  const mode = result.mode;
+  const before = rec.best[mode] ? { ...rec.best[mode] } : null;
+  rec.runs[mode] += 1;
   const better = result.score > 0 && (!before || result.score > before.score);
-  if (better) rec.best = { score: result.score, accuracy: result.accuracy, day: day || null };
+  if (better) rec.best[mode] = { score: result.score, accuracy: result.accuracy, day: day || null };
   return { best: better, before };
 }
 
@@ -407,10 +578,11 @@ export function rushPercent(accuracy) {
 }
 
 /**
- * The text of "Share result": the score, the time and the accuracy, never a puzzle or a move. tr is the page's t().
- * "Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy" and the address on its own line (none offline).
+ * The text of "Share result": the score, the mode and the accuracy, never a puzzle or a move. tr is the page's t().
+ * "Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy" or "Turrifex Puzzle Rush, Survival: 30 solved, 90%
+ * accuracy", and the address on its own line (none offline).
  */
-export function rushShareText(tr, { score, accuracy, url }) {
-  const text = tr('rush.share.text', { n: score, p: rushPercent(accuracy) });
+export function rushShareText(tr, { mode = 'time', score, accuracy, url }) {
+  const text = tr(mode === 'survival' ? 'rush.share.textSurvival' : 'rush.share.text', { n: score, p: rushPercent(accuracy) });
   return url ? `${text}\n${url}` : text;
 }
