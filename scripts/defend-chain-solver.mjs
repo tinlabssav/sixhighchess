@@ -1,5 +1,5 @@
-// A fast forced-King search for scanning very many positions (docs/puzzles/defend-chains.md). Data study only: nothing
-// in the page, the server or the shipped puzzles uses it.
+// A fast forced-King search for scanning very many positions (docs/puzzles/defend-chains.md). Used by that study and by
+// rule B of the Defend puzzles (scripts/puzzle-defend-rules.mjs); nothing in the page or the server uses it.
 //
 // The same question as src/solver.js: "does the attacker force a King within n of its moves?", answered by the same
 // exhaustive AND-OR search, no evaluation and no unsafe pruning. Only the data structures differ: the board is changed in
@@ -457,6 +457,29 @@ export class FastSolver {
         return;
       }
     }
+  }
+
+  /**
+   * A move (code) with which the side to move at `state` forces a King within n of its moves, or -1. Not for a King move
+   * at once. Uses the table of the searches before, so it is quick after a proof that such a move exists.
+   */
+  winningMove(state, n, { ko = false } = {}) {
+    this.set(state, ko);
+    const buf = this.bufs[0];
+    const len = this.gen(buf);
+    this.front(buf, len, this.killers[n * 2]);
+    const s = this.slot();
+    if (s >= 0) this.front(buf, len, this.best[s]);
+    for (let i = 0; i < len; i++) {
+      const m = buf[i];
+      if (this.sign(m) !== 0) continue;
+      const was = this.ko;
+      const u = this.play(m);
+      const wins = this.dl(n - 1, 1);
+      this.undo(m, u, was);
+      if (wins) return m;
+    }
+    return -1;
   }
 
   /** The fewest moves (1..max) in which the side to move forces a King, or 0 if not within max. */
