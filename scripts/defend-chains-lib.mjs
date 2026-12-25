@@ -140,7 +140,8 @@ export class ChainFinder {
 
   /**
    * Rule B, the quick test: no King for the attacker within 5 of its moves, with or without Ko (proved by the fast
-   * solver). The official search (DEFEND_HOLD_DEPTH = 8 plies) sees Kings within 5 moves, so what fails here fails there.
+   * solver). The official search (DEFEND_HOLD_DEPTH = 8 plies) looks as far, but can miss a King that depends on Ko,
+   * because its table does not know Ko; so this test is needed next to it, not only as a fast version of it.
    */
   holdsQuick(state) {
     const a = this.after(state);
