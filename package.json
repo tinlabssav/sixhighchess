@@ -35,6 +35,9 @@
     "test:e2e:rush": "node scripts/e2e-rush.cjs",
     "test:e2e:survival": "node scripts/e2e-survival.cjs",
     "test:e2e:rush-results": "node scripts/e2e-rush-results.cjs",
+    "puzzles:chains": "node scripts/defend-chains.mjs",
+    "puzzles:chains:sample": "node scripts/defend-chains-sample.mjs",
+    "puzzles:chains:report": "node scripts/defend-chains-report.mjs",
     "puzzles:warmup": "node scripts/warmup-mine.mjs",
     "test:e2e:beginner": "node scripts/e2e-beginner.cjs"
   },
