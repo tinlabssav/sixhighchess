@@ -13,11 +13,11 @@ import { defendSearch, WIN_CAP_DEFEND, DEFEND_EVAL_DEPTH } from './puzzle-defend
 import { FastSolver } from './defend-chain-solver.mjs';
 
 export const CHAIN_RULES = Object.freeze({
-  version: 1,
+  version: 2,
   /** a reply is a blunder when it gives away more than this much of the attacker's estimated winning chance (0.3 = 30 points) */
   blunderDrop: 0.3,
-  /** the strict variant (reported next to it): more than this many units of the search score */
-  blunderUnits: 30,
+  /** the strict variant (reported next to it, never used for the main numbers): also more than this many units of the search score */
+  strictUnits: 30,
   /** search depth of the replies' estimates, the attacker's move included: the depth of rule C */
   evalDepth: DEFEND_EVAL_DEPTH,
   /** longest chain looked for */
@@ -315,7 +315,7 @@ export class ChainFinder {
       const t = this.testingLine(state);
       const b = this.longest(state);
       const f = this.longest(state, { forcing: true });
-      const s = this.longest(state, { limits: { ...this.rules, blunderUnits: this.rules.blunderUnits } });
+      const s = this.longest(state, { limits: { ...this.rules, blunderUnits: this.rules.strictUnits } });
       const counted = [t.steps.slice(0, chainCountedLength(t.steps)), b.steps, f.steps, s.steps];
       const todo = counted.filter((x) => control ? x.length : x.length >= this.rules.officialFrom)
         .flat().map((x) => x.state).filter((x) => this.after(x).b === undefined);

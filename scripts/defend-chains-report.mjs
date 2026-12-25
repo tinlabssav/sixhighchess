@@ -69,6 +69,7 @@ if (!isMainThread && workerData === 'chains-check') {
 
 async function checkAll(list, cache, file, threads) {
   const todo = list.filter((c) => !cache[c.source]);
+  const lineOf = new Map(todo.map((c) => [c.source, chainLine(c.steps).join(' ')]));
   let next = 0;
   await new Promise((resolve) => {
     let running = Math.min(threads, todo.length);
@@ -77,7 +78,7 @@ async function checkAll(list, cache, file, threads) {
       const w = new Worker(new URL(import.meta.url), { workerData: 'chains-check' });
       const feed = () => w.postMessage(next < todo.length ? todo[next++] : 'done');
       w.on('message', ({ source, failed, ms }) => {
-        cache[source] = { failed, ms };
+        cache[source] = { line: lineOf.get(source), failed, ms };
         fs.writeFileSync(file, JSON.stringify(cache, null, 1) + '\n');
         process.stderr.write(`  checked ${source}: ${failed || 'confirmed'} (${Math.round(ms / 1000)} s)\n`);
         feed();
@@ -212,6 +213,9 @@ if (isMainThread && isMain(import.meta.url)) {
   const cacheFile = path.join(data, 'checks.json');
   const cache = fs.existsSync(cacheFile) ? JSON.parse(fs.readFileSync(cacheFile, 'utf8')) : {};
   const ranked = records.filter((r) => r.best > 1).sort((a, b) => b.best - a.best || b.bestForcing - a.bestForcing || b.testing - a.testing || (a.source < b.source ? -1 : 1));
+  // a check counts only for the line it was made for: a new study may have found another line from the same position
+  const current = new Map(ranked.map((r) => [r.source, chainLine(r.bestSteps).join(' ')]));
+  for (const [source, v] of Object.entries(cache)) if (v.line !== current.get(source)) delete cache[source];
   let chosen;
   for (;;) {
     chosen = [];

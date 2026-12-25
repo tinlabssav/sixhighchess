@@ -129,3 +129,17 @@ test('the official check confirms a short chain, and rule A holds for the refere
   let s = applyMove(applyMove(puzzleState(p), r.bestSteps[0].move), r.bestSteps[1].reply);
   assert.equal(referenceCheckDefend(s, r.bestSteps[1].move, r.bestSteps[1].m), null);
 });
+
+test('the finder uses the 30-point limit for the main numbers and the 30-unit limit only for `strict`', () => {
+  const start = puzzleState(puzzle('0b36af71f7'));
+  const study = (change) => {
+    const finder = new ChainFinder({ officialFrom: 99 });
+    // the only reply that keeps this chain of 2, its estimate changed: 50 units below the best one
+    const r = finder.replies(start).find((x) => x.move === '+b3');
+    Object.assign(r, { score: r.bestScore - 50 }, change(r));
+    const s = finder.study(start);
+    return [s.testing, s.best, s.bestForcing, s.strict];
+  };
+  assert.deepEqual(study((r) => ({ chance: r.bestChance - 0.2 })), [2, 2, 2, 1], 'within 30 points: only the strict variant refuses it');
+  assert.deepEqual(study((r) => ({ chance: r.bestChance - 0.4 })), [1, 1, 1, 1], 'more than 30 points: a blunder for all');
+});
