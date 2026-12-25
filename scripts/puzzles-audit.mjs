@@ -28,7 +28,7 @@ import { defendProof, defendLinePositions, WIN_CAP_DEFEND } from './puzzle-defen
 import { withdrawPuzzles } from './puzzles-withdraw.mjs';
 import { VERIFIED_FILE, auditRules, puzzleHash, verifiedText } from './puzzle-verified.mjs';
 import { Solver, SolverError } from '../src/solver.js';
-import { puzzleState, PUZZLE_BANDS } from '../src/puzzles.js';
+import { puzzleState, PUZZLE_BANDS, PUZZLE_EXPERT } from '../src/puzzles.js';
 import { rushPool } from '../src/rush.js';
 
 export const DEEP_KINGS = 7;
@@ -67,20 +67,21 @@ export function auditPuzzle(p, pass, { classicIds = new Set() } = {}) {
       const details = {};
       r = verifyPuzzleRule(p, new Set(), { details });
       if (details.defend) {
-        const last = details.defend.at(-1);
+        const last = details.defend.find((x) => x.king) || details.defend.at(-1); // the step that failed rule B, else the last one
         Object.assign(out, { king: last.king, chance: last.chance, nodes: last.nodes, ...(last.king ? { kingLine: last.line } : {}) });
       }
     }
     Object.assign(out, { ok: !r, ...(r || {}) });
   } else {
-    const [after] = defendLinePositions(puzzleState(p), p.line).slice(-1);
+    const positions = defendLinePositions(puzzleState(p), p.line); // after each saving move
+    const [after] = positions.slice(-1);
     if (pass === 'deep') {
       const d = defendProof(after, { kings: DEEP_KINGS, maxNodes: 1000000000 });
       Object.assign(out, { ok: d.king === 0 && !d.unresolved, king: d.king, unresolved: d.unresolved, nodes: d.nodes });
     } else {
       const s = new Solver({ history: 'strict', maxNodes: 100000000 });
       try {
-        const n = s.minWin(s.root(after), SHARED_KINGS);
+        const n = Math.min(...positions.map((x) => s.minWin(s.root(x), SHARED_KINGS)));
         Object.assign(out, { ok: n === Infinity, king: n === Infinity ? 0 : n, nodes: s.nodes });
       } catch (e) {
         if (!(e instanceof SolverError)) throw e;
@@ -128,9 +129,9 @@ export function auditReport(results, { classic, beginner, daily }) {
     win: count(classic.filter((p) => p.type === 'win')),
     defend: count(classic.filter((p) => p.type === 'defend')),
     beginner: count(beginner),
-    perBand: Object.fromEntries(PUZZLE_BANDS.flatMap((b) => ['win', 'defend'].map((t) => [`${b} ${t}`, count(classic.filter((p) => p.band === b && p.type === t))]))),
+    perBand: Object.fromEntries(PUZZLE_BANDS.flatMap((b) => (b === PUZZLE_EXPERT ? ['defend'] : ['win', 'defend']).map((t) => [`${b} ${t}`, count(classic.filter((p) => p.band === b && p.type === t))]))),
     daily: count(all.filter((p) => days.has(p.id))),
-    rush: Object.fromEntries(PUZZLE_BANDS.map((b) => [b, count(pools[b])])),
+    rush: Object.fromEntries(Object.entries(pools).map(([b, list]) => [b, count(list)])),
     shared: { question: `src/solver.js: no King within ${SHARED_KINGS} after the saving move, for the puzzles that passed`, ...extra('shared') },
     deep: { question: `information only: a King within ${DEEP_KINGS} after the saving move, for the puzzles that passed`, ...extra('deep') },
     failures: [...byId.values()].filter((r) => !r.ok).map(({ id, type, band, rule, why, king, chance, kingLine }) => ({ id, type, band, rule, ...(king ? { king, line: kingLine.join(' ') } : {}), ...(chance !== undefined ? { chance: Math.round(chance * 1000) / 1000 } : {}), ...(rule === 'B' || rule === 'C' ? {} : { why }) })),
