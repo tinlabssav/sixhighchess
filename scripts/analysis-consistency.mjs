@@ -249,6 +249,8 @@ function mirrorCheck(state, d) {
     lines: sc.lines.map((l) => ({ pv: l.pv, ev: { ...l.ev, side: other(l.ev.side) } })),
     ...(sc.arrows ? { arrows: sc.arrows } : {}),
     max: sc.max,
+    worse: sc.worse,
+    volatile: sc.volatile,
   });
   const norm = (sc) => JSON.stringify(sc, (k, v) => (typeof v === 'number' ? Math.round(v * 1e9) / 1e9 : v));
   // the newest result, not the settled one: after such a short time nothing would be on the screen yet

@@ -178,6 +178,12 @@ Tester report (December 2026, after the consistency fix): 1 % against 99 % "esti
   seen. A finished search leaves its share of the time to the solver. (2) Until it is proved, nothing says "King in n".
 - N is the search's number of moves. "Forced win in N" means within N; a shorter one was not found, but the solver
   has excluded it only as far as its own questions had got.
+- **Measured** (consistency harness, 360 positions, now also looking for exactly this; docs/analysis-consistency.md):
+  positions with a contradiction at any moment **13 (3.6 %) before, 0 after**; proofs on the screen within 3 s 93 before,
+  97 after, none lost. The four new ones (two in 4, two in 5) were proved again by the solver without the search's help;
+  the independent reference solver confirmed one, the other three were too large for 3 million positions. Jumps after the
+  best move are unchanged (6 of 360 after 3 s), and so is the search. The colour-swap check had compared two fields of
+  the screen (`worse`, `volatile`) that it did not carry over; repaired, it finds 0 differences.
 - A proof passes the smoothing at once, is never averaged, and an estimate that comes later never replaces it.
 
 **Lines 2 and 3 after a proof.** A win: the other first moves that force a King as well, each with a proof of its own
