@@ -54,9 +54,9 @@ test('Survival rules: no time limit, 3 strikes, no countdown, the named constant
 test('the Survival pool is the whole proved file (the numbers PUZZLES.md reports)', () => {
   const count = (band) => ({ total: pool[band].length, long: pool[band].filter(rushIsLong).length });
   assert.deepEqual({ easy: count('easy'), medium: count('medium'), hard: count('hard') }, {
-    easy: { total: 1000, long: 228 }, medium: { total: 1000, long: 500 }, hard: { total: 680, long: 500 },
+    easy: { total: 967, long: 228 }, medium: { total: 973, long: 500 }, hard: { total: 662, long: 500 },
   });
-  assert.equal(puzzles.length, puzzles.length);
+  assert.equal(puzzles.length, 2602);
   // every long puzzle is a Win in 3 or 4: the file has no Defend puzzle with more than one own move
   assert.ok(puzzles.filter(rushIsLong).every((p) => p.type === 'win' && (p.n === 3 || p.n === 4)));
   assert.ok(rushIsLong({ type: 'defend', line: ['a1', 'b1', 'c1'] }), 'one with two own moves would be long');
@@ -99,7 +99,10 @@ test('the weighted draw: deterministic from the seed, a permutation, long puzzle
 });
 
 test('the 3-minute mode does not use the weights: its order of quick puzzles is the plain shuffle, as before', () => {
-  const run = new RushRun({ pool: rushModePool('time', puzzles), warmup, seed: 1234 });
+  // the run was recorded before the first withdrawals, so with the withdrawn puzzles still in the pool
+  const block = JSON.parse(fs.readFileSync(new URL('../puzzles/blocklist.json', import.meta.url), 'utf8'));
+  const then = puzzles.concat(block.defendRemoved.concat(block.removed || []).filter((p) => (block.withdrawn || {})[p.id]));
+  const run = new RushRun({ pool: rushModePool('time', then), warmup, seed: 1234 });
   run.start(-3000);
   run.tick(0);
   const ids = [];

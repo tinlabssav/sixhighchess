@@ -37,9 +37,9 @@ test('the shipped file has at least 150 rush puzzles in every band (the numbers 
   for (const band of ['easy', 'medium', 'hard']) assert.ok(c[band].total >= 150, `${band}: ${c[band].total}`);
   // PUZZLES.md, "Puzzle Rush": update both when the puzzle file changes
   assert.deepEqual(c, {
-    easy: { win: 272, defend: 500, total: 772 },
-    medium: { win: 0, defend: 500, total: 500 },
-    hard: { win: 0, defend: 180, total: 180 },
+    easy: { win: 272, defend: 467, total: 739 },
+    medium: { win: 0, defend: 473, total: 473 },
+    hard: { win: 0, defend: 162, total: 162 },
   });
 });
 

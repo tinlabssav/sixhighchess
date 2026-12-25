@@ -55,9 +55,10 @@ scripts/analysis-consistency.mjs  checks that the analysis board's numbers and p
 scripts/analysis-tempo.mjs      measures the odd/even effect and evaluation jumps on stored games (ANALYSIS.md, "Tempo fights")
 scripts/analysis-perf.cjs       measures how responsive the page stays while the engine analyses
 scripts/analysis-review-check.mjs  the game review's rates on stored self-play games, against the threshold study
-puzzles/classic.json     the shipped puzzles (npm run puzzles:build); puzzles/blocklist.json: ids to leave out
+puzzles/classic.json     the shipped puzzles (npm run puzzles:build); puzzles/blocklist.json: withdrawn ids; puzzles/verified.json: what passed the audit
 puzzles/beginner.json    the Beginner band (also the Rush warm-ups), kept apart from the proved set (npm run puzzles:warmup, scripts/warmup-mine.mjs)
-scripts/puzzles-*.mjs    puzzles:mine (stored games -> candidates), puzzles:build, puzzles:verify (re-proves every puzzle)
+scripts/puzzles-*.mjs    puzzles:mine (stored games -> candidates), puzzles:build, puzzles:verify (re-proves every puzzle),
+                         puzzles:audit (every puzzle by every rule), puzzles:withdraw (takes a faulty one out)
 scripts/bot-ladder.mjs   matches between the computer's levels (npm run bot:ladder, slow, not in CI)
 scripts/bot-check.mjs    the computer plays legal moves inside its time budget (npm run bot:check, slow)
 scripts/bot-scan.mjs     evaluation experiments: changed weights against the defaults, with error bars (npm run bot:scan; BOT.md)
@@ -181,7 +182,7 @@ The results have their own address, `#rush/results`: they survive a reload and t
 Puzzles screen opens them again, and a puzzle opened from a box has **Back to rush results**. This browser keeps the last
 run only, and a personal best for each mode.
 
-**Survival** (`#rush/survival`): no time limit, the run ends at the third strike. It uses all 2,680 puzzles, also the
+**Survival** (`#rush/survival`): no time limit, the run ends at the third strike. It uses all 2,602 puzzles, also the
 wins in 3 and 4: three warm-ups, then Easy until the 10th correct answer, Medium until the 25th, then Hard. After a strike
 the right move is shown for 1.5 s (a click, tap or key skips it) and the next puzzle comes. The time counts up, as
 information. A reload or leaving the page keeps the run: the start screen offers to go on. No leaderboard yet: everything

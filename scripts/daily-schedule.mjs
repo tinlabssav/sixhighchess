@@ -2,7 +2,7 @@
 //   npm run daily:schedule                 (appends days so that today and the next 364 days are scheduled)
 //   npm run daily:schedule -- --today 2027-03-01 --days 365     (as if run on another day; for testing)
 //   npm run daily:schedule -- --replace-withdrawn               (after puzzles were withdrawn: the days after today that
-//                                                                use one get another puzzle, by the same rules)
+//                                                                use one get another puzzle, by the same rules; adds no day)
 //
 // Rules for every new day (dailyScheduleExtend below):
 //  - the band by weekday: Monday and Tuesday Easy, Wednesday to Friday Medium, Saturday and Sunday Hard;
@@ -132,7 +132,8 @@ if (isMain(import.meta.url)) {
     JSON.parse(fs.readFileSync(new URL('puzzles/classic.json', root), 'utf8')),
     JSON.parse(fs.readFileSync(new URL('puzzles/blocklist.json', root), 'utf8')),
   );
-  if (process.argv.includes('--replace-withdrawn')) {
+  const replaceOnly = process.argv.includes('--replace-withdrawn');
+  if (replaceOnly) {
     const { days, changed } = dailyReplaceWithdrawn(file.days, pool, { today, seed: file.seed });
     file.days = days;
     for (const c of changed) console.log(`${c.day}: ${c.from} -> ${c.to}`);
@@ -141,7 +142,7 @@ if (isMain(import.meta.url)) {
   const from = dailyScheduleStart(file.days, today);
   const until = dailyAddDays(today, ahead - 1); // today and the next ahead - 1 days
   const before = Object.keys(file.days).length;
-  const days = dailyDaysBetween(from, until) >= 0 ? dailyScheduleExtend(file.days, pool, { from, until, seed: file.seed }) : file.days;
+  const days = !replaceOnly && dailyDaysBetween(from, until) >= 0 ? dailyScheduleExtend(file.days, pool, { from, until, seed: file.seed }) : file.days;
   const added = Object.keys(days).length - before;
   fs.writeFileSync(fileUrl, dailyScheduleText({ ...file, about: DAILY_SCHEDULE_ABOUT, days }));
   const missing = Object.entries(days).filter(([, id]) => !pool.some((p) => p.id === id));
