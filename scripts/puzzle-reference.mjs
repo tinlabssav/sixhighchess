@@ -3,8 +3,9 @@
 // Why: the miner, the build, the verifier and the page all use src/solver.js. If that solver had a bug (an earlier set
 // had a "King in 4" that was really in 5, with a step that had alternatives), every one of them would agree with it.
 // This file shares no code with it: no search interface, no move codes, no Ko or repetition logic of its own. It uses
-// only the engine's public game functions (legalMoves, applyMove, formatMove), exactly as a game is played, and a plain
-// exhaustive minimax. It is slow, and that is fine: it runs in npm run puzzles:verify, not in the page.
+// only the engine's public game functions (legalMoves for every position, formatMove, and applyMove, against which its own
+// short copy of a move is compared all the time), and a plain exhaustive minimax. It is slow, and that is fine: it runs in
+// npm run puzzles:verify, not in the page.
 //
 // The one speed-up is a memo of results. Its key holds everything the answer can depend on under the real rules:
 //  - the board and the side to move;
@@ -45,18 +46,63 @@ function stateKey(s) {
   return `${here}#${s.seen[here] || 0}#${s.prevKey || ''}#${rep.join(',')}`;
 }
 
+const CHECK_EVERY = 64;
+
+/** Like applyMove (Classic), for a move the engine has listed as legal, with the history that still matters (see above). */
+function nextState(s, m) {
+  const { config } = s;
+  const cells = s.cells.slice();
+  const to = idx(s, m.to);
+  const placed = m.type === 'place';
+  const reserve = placed ? { ...s.reserve, [s.turn]: s.reserve[s.turn] - 1 } : s.reserve;
+  let result = null;
+  if (placed) cells[to] = s.turn;
+  else {
+    const from = idx(s, m.from);
+    const keep = cells[from].length - m.count;
+    cells[to] += cells[from].slice(keep);
+    cells[from] = cells[from].slice(0, keep);
+    if (cells[to].length >= 6) result = { winner: cells[to].at(-1), reason: 'king' };
+  }
+  const turn = s.turn === 'r' ? 'w' : 'r';
+  const here = `${turn}:${cells.join('|')}`;
+  // after a placement no earlier position can come back (it has fewer disks): no Ko and no repetition reaches behind it
+  const seen = placed ? {} : { ...s.seen };
+  seen[here] = (seen[here] || 0) + 1;
+  if (!result && config.drawOnThreefold && seen[here] >= 3) result = { winner: null, reason: 'repetition' };
+  return { config, cells, turn, reserve, score: s.score, prevKey: placed ? null : `${s.turn}:${s.cells.join('|')}`, seen, plies: s.plies + 1, result, last: { move: m } };
+}
+
+/** Throws unless c (nextState) and e (applyMove) are the same game for everything that follows. */
+function sameAsEngine(c, e) {
+  const here = `${e.turn}:${e.cells.join('|')}`;
+  const moves = (s) => JSON.stringify(legalMoves(s));
+  const of = (x) => JSON.stringify([x.turn, x.cells, x.reserve.r, x.reserve.w, x.seen[here], x.result && [x.result.winner, x.result.reason]]);
+  if (of(c) !== of(e) || moves(c) !== moves(e)) throw new Error(`the reference check and the engine differ after ${e.last.notation}`);
+}
+
+const moveName = (m) => (m ? `${m.from || ''}-${m.to}-${m.count || ''}` : '');
+
 export class ReferenceSolver {
   /** @param {{maxNodes?: number}} [o] stop with ReferenceBudget after this many applied moves (default: no limit) */
   constructor({ maxNodes = Infinity } = {}) {
     this.memo = new Map();
     this.nodes = 0;
     this.maxNodes = maxNodes;
-    this.killers = new Map(); // "A3" / "D2" -> notation of the move that last decided such a node (order only)
+    this.killers = new Map(); // "A3" / "D2", alone and with the move before it -> the move that last decided such a node (order only)
   }
 
+  /**
+   * The game after move m of `legalMoves(s)`. Written out here for speed (the engine's applyMove generates all legal moves
+   * again to check m), and compared with applyMove on the first moves of a check and on one in CHECK_EVERY after that; any
+   * difference is an error, not a verdict.
+   */
   play(s, m) {
     if (++this.nodes > this.maxNodes) throw new ReferenceBudget();
-    return applyMove(s, m);
+    if (s.config.mode !== 'basic') return applyMove(s, m);
+    const c = nextState(s, m);
+    if (this.nodes <= CHECK_EVERY || this.nodes % CHECK_EVERY === 0) sameAsEngine(c, applyMove(s, m));
+    return c;
   }
 
   movesOf(s) {
@@ -78,16 +124,28 @@ export class ReferenceSolver {
     return false;
   }
 
-  /** The moves with the one that decided the last node of the same kind first (search order only, never the answer). */
+  /**
+   * The moves in a better order (search order only, never the answer): first the one that decided the last node of the same
+   * kind after the same move, then the one that decided the last node of the same kind.
+   */
   ordered(ms, s, tag) {
-    const k = this.killers.get(tag);
-    if (k === undefined) return ms;
-    const i = ms.findIndex((m) => formatMove(s, m) === k);
-    if (i <= 0) return ms;
-    const out = ms.slice();
-    out.splice(i, 1);
-    out.unshift(ms[i]);
+    let out = ms;
+    for (const k of [this.killers.get(tag), this.killers.get(`${tag}|${moveName(s.last && s.last.move)}`)]) {
+      if (k === undefined) continue;
+      const i = out.findIndex((m) => m.to === k.to && m.from === k.from && m.count === k.count);
+      if (i <= 0) continue;
+      const m = out[i];
+      out = out.slice();
+      out.splice(i, 1);
+      out.unshift(m);
+    }
     return out;
+  }
+
+  /** Move m decided the node `s`. */
+  decided(s, tag, m) {
+    this.killers.set(tag, m);
+    this.killers.set(`${tag}|${moveName(s.last && s.last.move)}`, m);
   }
 
   /** Does the side to move at `s` build a King with its own colour on top within n of its own moves, against any defence? */
@@ -104,7 +162,7 @@ export class ReferenceSolver {
     for (const m of this.ordered(ms, s, tag)) {
       if (this.moveWins(s, m, n)) {
         res = true;
-        this.killers.set(tag, formatMove(s, m));
+        this.decided(s, tag, m);
         break;
       }
     }
@@ -137,7 +195,7 @@ export class ReferenceSolver {
         res = false; // a repetition draw (the defender's own King was handled above)
       } else if (!this.wins(c2, n)) res = false;
       if (!res) {
-        this.killers.set(tag, formatMove(c, d));
+        this.decided(c, tag, d);
         break;
       }
     }
@@ -246,7 +304,7 @@ export function referenceCheckDefend(s, save, m, { maxK = 4, maxWin = 4, ...opts
   }
   if (!found) return `the stored move ${save} is not legal`;
   if (worst !== m) return `every other move loses within ${worst} plies, stored ${m}`;
-  if (r.moveWins(s, save, maxWin)) return `the saving move ${save} is itself a forced King within ${maxWin}`;
+  if (r.moveWins(s, legalMoves(s).find((mv) => formatMove(s, mv) === save), maxWin)) return `the saving move ${save} is itself a forced King within ${maxWin}`;
   return null;
 }
 
@@ -255,7 +313,19 @@ export function referenceCheckPuzzle(p, state, opts = {}) {
   try {
     if (state.turn !== p.side) return 'side to move differs';
     if (p.type === 'win') return referenceCheckWin(state, p.n, p.line, opts);
-    if (p.type === 'defend') return p.line.length === 1 ? referenceCheckDefend(state, p.line[0], p.m, opts) : 'a defend line has one move';
+    if (p.type === 'defend') {
+      // one saving move, or several with the attacker's replies between them (Expert): every position is checked by itself
+      const ms = p.mSteps || [p.m];
+      if (p.line.length !== 2 * ms.length - 1) return `a line of ${p.line.length} plies with ${ms.length} saving moves`;
+      let s = state;
+      for (let i = 0; i < p.line.length; i++) {
+        const why = i % 2 ? null : referenceCheckDefend(s, p.line[i], ms[i / 2], opts);
+        if (why) return ms.length > 1 ? `step ${i / 2 + 1}: ${why}` : why;
+        s = applyMove(s, p.line[i]);
+        if (s.result) return `${p.line[i]} ends the game`;
+      }
+      return null;
+    }
     return 'unknown type';
   } catch (e) {
     if (e instanceof ReferenceStuck) return 'reference: a position with no legal move was reached';
