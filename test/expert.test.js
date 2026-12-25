@@ -34,7 +34,7 @@ test('overlaps: the longer puzzle stays, a shorter served one is replaced only f
   assert.deepEqual(cands([]).list[0].replaces, []);
   for (const [served, more] of [[[part(1)], { fixed: new Set([part(1).id]) }], [[{ ...part(1), band: 'expert' }], {}], [[part(0, n)], {}]]) {
     const { list, drop } = cands(served, more);
-    assert.equal(list.length, 0, 'a daily puzzle soon, a shipped Expert puzzle or one as long stays');
+    assert.equal(list.length, 0, 'a past or today's daily puzzle, a shipped Expert puzzle or one as long stays');
     assert.equal(drop.sameAsServed, 1);
   }
   const c = (id, length, replaces) => ({ p: { id }, length, played: 0, gameUsed: false, replaces });

@@ -303,7 +303,9 @@ Puzzles, Expert band (December 2026, PUZZLES.md "Expert puzzles"):
   Defend and 500 Win puzzles), at Hard's 3 points, from new positions; no existing id changes. An
   existing one-move defence leaves only by the overlap rule (next line).
 - Decided (Bálint): of two overlapping puzzles the shorter one is dropped, also if it is already served. Its old link opens the
-  longer one; daily puzzles of the past and of the next 14 days stay (PUZZLES.md, "Expert puzzles").
+  longer one; daily puzzles of the past and of today stay, later days get another one (PUZZLES.md, "Expert puzzles").
+- For that pull request: the daily puzzle of 1 January 2027 (`33a53498d8`, Medium, one saving move) goes on to a second only move
+  (b5-b1, then c2-c4; rule B only quickly tested so far), so it can become a 2-move defence with the same id.
 - Open: whether 5 points and 40 are right; when the Rush leaderboard is built, its server must use the same ramp (`RushRun`).
 
 Puzzles, Beginner band (December 2026, PUZZLES.md "Beginner puzzles"):

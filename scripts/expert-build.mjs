@@ -20,7 +20,6 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { ROOT, engineVersion } from './game-store.mjs';
 import { applyMove } from '../src/engine.js';
-import { dailyAddDays } from '../src/daily.js';
 import { puzzleId, puzzleOwnMoves, puzzleState, puzzleSymmetryKey, PUZZLE_EXPERT } from '../src/puzzles.js';
 import { solverAnalyzeDefend } from '../src/solver.js';
 import { PUZZLE_FILE, BLOCKLIST_FILE } from './puzzles-build.mjs';
@@ -46,9 +45,6 @@ export function expertPuzzle(r) {
   const { side, line, mSteps, config, moves, source } = r;
   return { id: puzzleId(config, moves), type: 'defend', side, m: mSteps[0], line, mSteps, band: PUZZLE_EXPERT, config, moves, source };
 }
-
-/** Puzzles that are the daily puzzle of a day up to this many days ahead are never replaced. */
-export const EXPERT_DAILY_GUARD = 14;
 
 /**
  * Step 1. records: mined chains; served: the puzzles of the file; blocked: withdrawn ids; fixed: ids of served puzzles that
@@ -145,7 +141,7 @@ if (isMainThread && isMain(import.meta.url)) {
   const mined = readExpert(path.resolve(arg('mined')));
   const today = new Date().toISOString().slice(0, 10);
   const days = JSON.parse(fs.readFileSync(path.join(ROOT, 'puzzles', 'daily.json'), 'utf8')).days;
-  const fixed = new Set(Object.keys(days).filter((d) => d <= dailyAddDays(today, EXPERT_DAILY_GUARD)).map((d) => days[d]));
+  const fixed = new Set(Object.keys(days).filter((d) => d <= today).map((d) => days[d])); // a daily puzzle of the past or of today stays
   const { list, drop } = expertCandidates(mined.records, { served: file.puzzles, blocked: new Set(block.ids), fixed });
   const byLength = (cs) => cs.reduce((o, c) => ({ ...o, [c.length]: (o[c.length] || 0) + 1 }), {});
   log(`${mined.games.size} games, ${mined.records.length} chains (best of each game: ${JSON.stringify(expertLengths(mined.records))}); candidates ${JSON.stringify(byLength(list))}, dropped ${JSON.stringify(drop)}\n`);

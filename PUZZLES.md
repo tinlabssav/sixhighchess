@@ -761,7 +761,7 @@ puzzle, mirror images and swapped colours counted as the same. **Of two overlapp
 shorter one was already served: it leaves its band once the longer one has passed every check and is in the band (`replaced` in
 `puzzles/blocklist.json`: old id -> new id; `replacedShorter` in the build report). Its old link opens the longer puzzle
 (`puzzleReplacement`), without the "faulty" window. If both start at the same position they have the same id, so the puzzle
-just gets longer, and who solved the short one keeps it as solved. The daily puzzles of the past and of the next 14 days are never
+just gets longer, and who solved the short one keeps it as solved. The daily puzzles of the past and of today are never
 replaced; for later days run `npm run daily:schedule -- --replace-withdrawn`. Defences of 3 saving moves that overlap nothing are
 taken first, so a served puzzle leaves only for one the band needs. Defences of 3 saving moves are at most half of the band; every longer one
 found is in it. @USED@ of them come from a game that also gives a puzzle of another band, from another part of it.
