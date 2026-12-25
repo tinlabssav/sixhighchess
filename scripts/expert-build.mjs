@@ -9,7 +9,7 @@
 // 1. Candidates: the longest chain of each game (scripts/expert-lib.mjs), else that game's next one, if it is no withdrawn
 //    puzzle. If it shares a position in which the player moves with another puzzle (the 16 symmetries counted as the same:
 //    mirror images, colours swapped), the longer of the two stays; of equal ones the puzzle already served.
-// 2. Every candidate goes through the audit (scripts/puzzles-audit.mjs, auditPuzzle): replay, rules A, B and C, the judge at
+// 2. Every candidate the band can use goes through the audit (scripts/puzzles-audit.mjs, auditPuzzle): replay, rules A, B and C, the judge at
 //    every step and the independent reference solver. The results are kept in the audit's own file, so nothing is proved twice.
 // 3. The band: every longer chain that passed, and as many of EXPERT_MIN saving moves as EXPERT_SHORT_SHARE allows, those
 //    that replace no served puzzle first, then those from games that give no other puzzle, then those the bot in the game missed. Order (rank): fewer saving moves first, then smaller proofs.
@@ -152,20 +152,23 @@ if (isMainThread && isMain(import.meta.url)) {
 
   const results = new Map(readResults(auditFile).filter((r) => r.pass === 'main' && r.rules === auditRules()).map((r) => [r.id, r]));
   const resultOf = (p) => (results.get(p.id) && results.get(p.id).hash === puzzleHash(p) ? results.get(p.id) : null);
-  const todo = list.filter((c) => !resultOf(c.p));
-  log(`${todo.length} to check (${list.length - todo.length} known)\n`);
+  const kept = file.puzzles.filter((p) => p.band === PUZZLE_EXPERT);
   const t0 = Date.now();
   let n = 0;
-  await runJobs(todo, threads, (r) => {
-    fs.appendFileSync(auditFile, zlib.gzipSync(JSON.stringify(r) + '\n'));
-    results.set(r.id, r);
-    if (!r.ok) log(`  ${r.id} fails: ${r.rule}: ${r.why}\n`);
-    if (++n % 20 === 0) log(`  ${n}/${todo.length}, ${Math.round((Date.now() - t0) / 1000)} s\n`);
-  });
-  const proved = list.filter((c) => resultOf(c.p).ok);
+  // the longer chains first, then only the short ones the band would take; a failed one makes room for the next
+  const usable = () => expertChoose(list.filter((c) => !resultOf(c.p) || resultOf(c.p).ok), kept);
+  for (let todo; (todo = usable().filter((c) => !resultOf(c.p))).length; ) {
+    log(`${todo.length} to check\n`);
+    await runJobs(todo, threads, (r) => {
+      fs.appendFileSync(auditFile, zlib.gzipSync(JSON.stringify(r) + '\n'));
+      results.set(r.id, r);
+      if (!r.ok) log(`  ${r.id} fails: ${r.rule}: ${r.why}\n`);
+      if (++n % 20 === 0) log(`  ${n} checked, ${Math.round((Date.now() - t0) / 1000)} s\n`);
+    });
+  }
+  const proved = list.filter((c) => resultOf(c.p)?.ok);
   const failed = {};
-  for (const c of list) if (!resultOf(c.p).ok) failed[resultOf(c.p).rule] = (failed[resultOf(c.p).rule] || 0) + 1;
-  const kept = file.puzzles.filter((p) => p.band === PUZZLE_EXPERT);
+  for (const c of list) if (resultOf(c.p)?.ok === false) failed[resultOf(c.p).rule] = (failed[resultOf(c.p).rule] || 0) + 1;
   const chosen = expertChoose(proved, kept);
   log(`proved ${JSON.stringify(byLength(proved))}, failed ${JSON.stringify(failed)}; chosen ${JSON.stringify(byLength(chosen))}, already shipped ${kept.length}\n`);
   if (!argv.includes('--check-only')) {
