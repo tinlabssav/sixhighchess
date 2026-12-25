@@ -176,13 +176,13 @@ if (isMainThread && isMain(import.meta.url)) {
   const per = (n) => (1000 * n) / games;
   const s2 = { games, folders, stats, threadSecondsPer1000Games: ms / games, defendPositions: records.length, refused: {}, atLeast: {}, histogram: {} };
   for (const r of records) if (!r.best) s2.refused[r.why] = (s2.refused[r.why] || 0) + 1;
-  const rows2 = [['Defend positions (rule A)', ...[1].flatMap(() => [`${num(records.length)} (${rate(per(records.length))})`]), '', '', '']];
+  const rows2 = [];
   for (const [kind, name] of [...KINDS, ['strict', 'unique defence, best, strict blunder limit']]) {
     s2.histogram[kind] = chainHistogram(records, kind);
     s2.atLeast[kind] = [1, 2, 3, 4, 5].map((n) => atLeast(records, kind, n));
     rows2.push([name, ...s2.atLeast[kind].map((n) => `${num(n)} (${rate(per(n))})`)]);
   }
-  text.push(`### Study 2: ${num(games)} self-play games`, '', 'Number of starting positions (in brackets: per 1000 games). Every position of a chain counts as a start of its own, so a chain of 3 also gives one of 2 and one of 1.', '', table(['Chain', 'L at least 1', '2', '3', '4', '5'], rows2), '');
+  text.push(`### Study 2: ${num(games)} self-play games`, '', `${num(stats.scanned)} game positions, of which **${num(records.length)} are Defend positions by rule A** (${rate(per(records.length))} per 1000 games). ${num(s2.atLeast.best[0])} of them count with rules B and C, on their own or as the start of a chain.`, '', `Computing time: ${num(Math.round(ms / games))} thread-seconds per 1000 games, so ${num(Math.round(ms / games / 4 / 60))} minutes on 4 threads.`, '', 'Number of starting positions (in brackets: per 1000 games). Every position of a chain counts as a start of its own, so a chain of 3 also gives one of 2 and one of 1.', '', table(['Chain', 'L at least 1', '2', '3', '4', '5'], rows2), '');
   s2.duplicates = {};
   const rows3 = [];
   for (const n of [1, 2, 3, 4, 5]) {

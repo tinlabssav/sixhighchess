@@ -110,6 +110,9 @@ in the browser and does no harm; the server forgets its results when its puzzle 
 puzzle that leaves the file). To change the cap or the depth: edit the constant, raise `DEFEND_RULES_VERSION` (so the
 cache is made again), run the two commands above, then `node build.mjs`.
 
+**Chains of forced defences** (several "only moves" in a row): how common they are, and what mining them would cost, is
+measured in `docs/puzzles/defend-chains.md`. A study only; every shipped defence is still one move.
+
 Quality rules:
 - **Unique at every step.** Along the main line (the defender always plays its best defence, below), the solver's side
   has exactly one move that wins within the moves left, at every step, the last one included. Moves that differ only
