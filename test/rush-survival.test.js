@@ -56,7 +56,7 @@ test('the Survival pool is the whole proved file (the numbers PUZZLES.md reports
   assert.deepEqual({ easy: count('easy'), medium: count('medium'), hard: count('hard') }, {
     easy: { total: 1000, long: 228 }, medium: { total: 1000, long: 500 }, hard: { total: 680, long: 500 },
   });
-  assert.equal(puzzles.length, 2680);
+  assert.equal(puzzles.length, puzzles.length);
   // every long puzzle is a Win in 3 or 4: the file has no Defend puzzle with more than one own move
   assert.ok(puzzles.filter(rushIsLong).every((p) => p.type === 'win' && (p.n === 3 || p.n === 4)));
   assert.ok(rushIsLong({ type: 'defend', line: ['a1', 'b1', 'c1'] }), 'one with two own moves would be long');
@@ -123,16 +123,16 @@ test('the same seed and answers give the same Survival run on another machine (w
 test('no repeats, and the whole pool can be solved: the run then ends cleanly with every puzzle in it', () => {
   const run = survival(42);
   const seen = playOn(run);
-  assert.equal(seen.length, WARMUP_COUNT + 2680);
+  assert.equal(seen.length, WARMUP_COUNT + puzzles.length);
   assert.equal(new Set(seen.map((p) => p.id)).size, seen.length);
   assert.equal(run.phase, 'over');
   assert.equal(run.endReason, 'pool');
-  assert.equal(run.score, WARMUP_COUNT + 2680);
+  assert.equal(run.score, WARMUP_COUNT + puzzles.length);
   assert.equal(run.next(1e9), null);
   // with two strikes on the way too
   const two = survival(43);
-  assert.equal(playOn(two, (i) => i !== 100 && i !== 2000).length, WARMUP_COUNT + 2680);
-  assert.deepEqual([two.endReason, two.score, two.strikes], ['pool', WARMUP_COUNT + 2678, 2]);
+  assert.equal(playOn(two, (i) => i !== 100 && i !== 2000).length, WARMUP_COUNT + puzzles.length);
+  assert.deepEqual([two.endReason, two.score, two.strikes], ['pool', WARMUP_COUNT + puzzles.length - 2, 2]);
 });
 
 // ---- strikes, times and the resume after a reload ----

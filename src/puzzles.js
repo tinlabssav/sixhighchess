@@ -42,6 +42,16 @@ export const PUZZLE_STORAGE_KEY = 'turrifex.puzzles.v1';
 export const PUZZLE_MAX_N = 4;
 export const PUZZLE_MAX_K = 4;
 
+/**
+ * Was puzzle `id` withdrawn as faulty (puzzles/blocklist.json; PUZZLES.md, "Withdrawing a puzzle")? `list`: the withdrawn
+ * ids one after another, 10 hex digits each, as build.mjs puts them into the page.
+ */
+export function puzzleWithdrawn(id, list) {
+  if (typeof id !== 'string' || !/^[0-9a-f]{10}$/.test(id) || typeof list !== 'string') return false;
+  for (let i = 0; i < list.length; i += 10) if (list.startsWith(id, i)) return true;
+  return false;
+}
+
 /** The engine config of a puzzle (always Classic). */
 export function puzzleConfig(p) {
   const c = p.config || {};

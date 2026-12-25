@@ -42,6 +42,7 @@
     "puzzles:chains:sample": "node scripts/defend-chains-sample.mjs",
     "puzzles:chains:report": "node scripts/defend-chains-report.mjs",
     "puzzles:warmup": "node scripts/warmup-mine.mjs",
+    "test:e2e:withdrawn": "node scripts/e2e-withdrawn.cjs",
     "test:e2e:beginner": "node scripts/e2e-beginner.cjs"
   },
   "engines": {

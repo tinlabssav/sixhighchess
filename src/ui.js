@@ -34,7 +34,7 @@ import {
   DailyClock, DailyStopwatch, dailyProgress, dailyRecord, dailyFinished, dailyAdopt, dailyAddTime, dailySpoil, dailyShown, dailySolved, dailyStatus,
   dailyNumber, dailyFallbackId, dailyIsDay, dailyTimeText, dailyCountdownText, dailyStreak, dailyKeepBest, dailyShareText, DAILY_STORAGE_KEY,
 } from './daily.js';
-import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, puzzleStartBand, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_MENU_BANDS, PUZZLE_BEGINNER, PUZZLE_FILE_VERSION, puzzleAnyWin } from './puzzles.js';
+import { puzzleProgress, recordPuzzleHints, puzzleRefutation, puzzleConfig, puzzleMoves, puzzleStartBand, PUZZLE_HINT_STEPS, PUZZLE_STORAGE_KEY, PUZZLE_BANDS, PUZZLE_MENU_BANDS, PUZZLE_BEGINNER, PUZZLE_FILE_VERSION, puzzleAnyWin, puzzleWithdrawn } from './puzzles.js';
 
 // Browser UI. Talks only to a session object (see session.js), the pure engine and the translation layer.
 // Online games use a RemoteSession (same interface) fed by an OnlineConnection (online.js); `online` is set then.
@@ -58,7 +58,7 @@ const DISK = {
 // name: the player's name for online games (a guest name such as Guest4821 until one is chosen); nameSeen: the browser
 // has a confirmed name (saved, or the "Your name" window dismissed), so that window does not open again.
 const DEFAULT_SETTINGS = { firstPlayer: 'r', drawOnThreefold: true, language: null, arrowUpMore: false, name: null, nameSeen: false, newGame: null, towerBadge: 'number', settingsVersion: SETTINGS_VERSION };
-const OVERLAYS = ['newgame', 'namepop', 'leavegame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'playon', 'report', 'delgame', 'legal', 'leaderboard'];
+const OVERLAYS = ['newgame', 'namepop', 'withdrawn', 'leavegame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'playon', 'report', 'delgame', 'legal', 'leaderboard'];
 const LIFT = 26; // how far selected disks rise above the tower
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -2811,6 +2811,13 @@ function puzzlesKnown() {
  */
 async function openPuzzles(id = null, { daily = null, note = '', fromRush = false } = {}) {
   const band = puzzleOpenBand();
+  // an old link, or a box of an old rush: the puzzle was withdrawn. The Puzzles screen opens as without an id, under a
+  // window that says so; however it is closed, the player is at the puzzles.
+  if (id && !daily && !puzzlesKnown().some((p) => p.id === id) && typeof PUZZLES_WITHDRAWN !== 'undefined' && puzzleWithdrawn(id, PUZZLES_WITHDRAWN)) {
+    await openPuzzles();
+    if (puzzleView) showOverlay('withdrawn');
+    return;
+  }
   const unknownId = id && !puzzlesKnown().some((p) => p.id === id);
   if (unknownId || !puzzlesKnown().some((p) => p.band === band)) {
     const wait = unknownId ? puzzleLoadAll() : puzzleLoadBand(band);
@@ -5960,6 +5967,7 @@ function bindEvents() {
     byId('popNameMsg').textContent = '';
   });
   byId('namepop-close').addEventListener('click', closeOverlays);
+  byId('btn-withdrawn').addEventListener('click', closeOverlays);
   byId('leavegame-close').addEventListener('click', closeOverlays);
   byId('leavegame-cancel').addEventListener('click', closeOverlays);
   byId('btn-leavegame').addEventListener('click', () => {

@@ -1,6 +1,8 @@
 // The daily puzzle's schedule (PUZZLES.md, "Daily puzzle"): puzzles/daily.json maps each UTC day to a puzzle id.
 //   npm run daily:schedule                 (appends days so that today and the next 364 days are scheduled)
 //   npm run daily:schedule -- --today 2027-03-01 --days 365     (as if run on another day; for testing)
+//   npm run daily:schedule -- --replace-withdrawn               (after puzzles were withdrawn: the days after today that
+//                                                                use one get another puzzle, by the same rules)
 //
 // Rules for every new day (dailyScheduleExtend below):
 //  - the band by weekday: Monday and Tuesday Easy, Wednesday to Friday Medium, Saturday and Sunday Hard;
@@ -9,7 +11,8 @@
 //  - never two puzzles from the same source game within DAILY_SOURCE_GAP_DAYS days;
 //  - among the candidates, a pick by a hash of the fixed seed and the day, so the same file and pool always give the
 //    same result.
-// Only appends: a day already in the file is never changed, and days before tomorrow are never added (they were
+// Only appends: a day already in the file is never changed (but for --replace-withdrawn, and then never today or a past
+// day: people have played those), and days before tomorrow are never added (they were
 // already shown, from the file or from the fallback pick by date). The pool is the current verified puzzle set
 // (puzzles/classic.json) without the blocklisted ids.
 import fs from 'node:fs';
@@ -71,6 +74,18 @@ export function dailyScheduleExtend(days, pool, { from, until, seed = DAILY_SCHE
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
+/**
+ * Gives every day after `today` whose puzzle is not in the pool any more (withdrawn: PUZZLES.md, "Withdrawing a puzzle")
+ * another puzzle by the rules above; every other day stays. Returns {days, changed: [{day, from, to}]}.
+ */
+export function dailyReplaceWithdrawn(days, pool, { today, seed = DAILY_SCHEDULE_SEED }) {
+  const ids = new Set(pool.map((p) => p.id));
+  const gone = Object.keys(days).filter((d) => dailyDaysBetween(today, d) > 0 && !ids.has(days[d])).sort();
+  let out = Object.fromEntries(Object.entries(days).filter(([d]) => !gone.includes(d)));
+  for (const day of gone) out = dailyScheduleExtend(out, pool, { from: day, until: day, seed });
+  return { days: out, changed: gone.map((day) => ({ day, from: days[day], to: out[day] })) };
+}
+
 /** The first day the script may add: the launch day for an empty file, else tomorrow (or the day after the last entry). */
 export function dailyScheduleStart(days, today, launch = DAILY_LAUNCH_DAY) {
   const keys = Object.keys(days).sort();
@@ -98,7 +113,7 @@ export function dailyScheduleText(file) {
 }
 
 export const DAILY_SCHEDULE_ABOUT =
-  'The daily puzzle: UTC day -> puzzle id. Written by npm run daily:schedule, which only appends; never edit a past day. See PUZZLES.md, "Daily puzzle".';
+  'The daily puzzle: UTC day -> puzzle id. Written by npm run daily:schedule, which only appends (or, with --replace-withdrawn, replaces withdrawn puzzles of days to come); never edit a past day. See PUZZLES.md, "Daily puzzle".';
 
 if (isMain(import.meta.url)) {
   const root = new URL('../', import.meta.url);
@@ -117,6 +132,12 @@ if (isMain(import.meta.url)) {
     JSON.parse(fs.readFileSync(new URL('puzzles/classic.json', root), 'utf8')),
     JSON.parse(fs.readFileSync(new URL('puzzles/blocklist.json', root), 'utf8')),
   );
+  if (process.argv.includes('--replace-withdrawn')) {
+    const { days, changed } = dailyReplaceWithdrawn(file.days, pool, { today, seed: file.seed });
+    file.days = days;
+    for (const c of changed) console.log(`${c.day}: ${c.from} -> ${c.to}`);
+    console.log(`${changed.length} day(s) after ${today} got another puzzle.`);
+  }
   const from = dailyScheduleStart(file.days, today);
   const until = dailyAddDays(today, ahead - 1); // today and the next ahead - 1 days
   const before = Object.keys(file.days).length;

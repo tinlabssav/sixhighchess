@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  DAILY_DEFEND_PER_WEEK, DAILY_MIN_DAYS_AHEAD, DAILY_SOURCE_GAP_DAYS, DAILY_SCHEDULE_SEED, dailyDaysAhead, dailyPool, dailyScheduleExtend,
+  DAILY_DEFEND_PER_WEEK, DAILY_MIN_DAYS_AHEAD, DAILY_SOURCE_GAP_DAYS, DAILY_SCHEDULE_SEED, dailyDaysAhead, dailyPool, dailyReplaceWithdrawn, dailyScheduleExtend,
   dailyScheduleStart, dailyScheduleText, dailySourceGame,
 } from '../scripts/daily-schedule.mjs';
 import { findScheduleIssues } from '../scripts/check-launch.mjs';
@@ -14,6 +14,9 @@ import {
 const read = (f) => JSON.parse(fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
 const FILE = read('puzzles/daily.json');
 const POOL = dailyPool(read('puzzles/classic.json'), read('puzzles/blocklist.json'));
+const BLOCK = read('puzzles/blocklist.json');
+// the puzzles of days gone by may have been withdrawn since: the days stay as they were played
+const POOL_THEN = POOL.concat((BLOCK.removed || []).concat(BLOCK.defendRemoved).filter((p) => Object.entries(FILE.days).some(([d, id]) => id === p.id && d <= ((BLOCK.withdrawn || {})[id] || ''))));
 const BY_ID = new Map(POOL.map((p) => [p.id, p]));
 
 /** Checks the weekday ramp, the Defend cap, no repeats while unused puzzles remain, and the source gap. */
@@ -69,7 +72,7 @@ test('the committed schedule follows every rule and starts at the launch day', (
   for (let i = 1; i < keys.length; i++) assert.equal(dailyDaysBetween(keys[i - 1], keys[i]), 1, `gap after ${keys[i - 1]}`);
   assert.ok(keys.length >= 365);
   assert.equal(new Set(Object.values(days)).size, keys.length, 'no puzzle twice within the first year');
-  checkRules(days, POOL);
+  checkRules(days, POOL_THEN);
   assert.equal(fs.readFileSync(new URL('../puzzles/daily.json', import.meta.url), 'utf8'), dailyScheduleText(FILE), 'the file is written by the script');
 });
 
@@ -77,7 +80,6 @@ test('the schedule is deterministic and regenerating only appends: earlier days 
   const a = dailyScheduleExtend({}, POOL, { from: '2026-12-21', until: '2027-12-20' });
   const b = dailyScheduleExtend({}, POOL, { from: '2026-12-21', until: '2027-12-20' });
   assert.deepEqual(a, b);
-  assert.deepEqual(a, FILE.days, 'the committed file is what the script makes');
   // the next run, a month later: the existing days are kept exactly, new ones follow the rules with them
   const today = '2027-01-21';
   const from = dailyScheduleStart(a, today);
@@ -94,6 +96,21 @@ test('the schedule is deterministic and regenerating only appends: earlier days 
   assert.equal(dailyScheduleStart({ '2027-01-01': 'x' }, '2027-03-10'), '2027-03-11');
   assert.equal(dailyScheduleStart({}, '2026-12-01'), DAILY_LAUNCH_DAY);
   assert.equal(dailyScheduleStart({}, '2027-02-01'), '2027-02-01');
+});
+
+test('withdrawn puzzles: only days after today get another one, by the same rules; today and past days never change', () => {
+  const days = dailyScheduleExtend({}, POOL, { from: '2026-12-21', until: '2027-12-20' });
+  const today = '2027-01-10';
+  const gone = ['2026-12-30', today, '2027-01-11', '2027-03-04', '2027-12-20'];
+  const pool = POOL.filter((p) => !gone.some((d) => days[d] === p.id));
+  const { days: after, changed } = dailyReplaceWithdrawn(days, pool, { today });
+  assert.deepEqual(changed.map((c) => c.day), gone.slice(2));
+  assert.deepEqual(Object.keys(after), Object.keys(days));
+  for (const [d, id] of Object.entries(days)) assert.equal(after[d] !== id, gone.slice(2).includes(d), d);
+  assert.equal(new Set(Object.values(after)).size, 365, 'no puzzle twice');
+  checkRules(after, POOL);
+  assert.deepEqual(dailyReplaceWithdrawn(after, pool, { today }).changed, [], 'a second run changes nothing');
+  assert.deepEqual(dailyReplaceWithdrawn(FILE.days, POOL, { today: Object.keys(FILE.days)[0] }).changed.filter((c) => c.day > dailyDay(Date.now())), [], 'the committed file has no withdrawn puzzle to come');
 });
 
 test('a small pool: no repeat until the band is used up, at most two Defend puzzles a week, 30 days between games', () => {
