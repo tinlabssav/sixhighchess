@@ -212,6 +212,14 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
   </div>
 </div>
 
+<div id="withdrawn" class="overlay" hidden>
+  <div class="card small" role="alertdialog" aria-labelledby="withdrawn-title" aria-describedby="withdrawn-text">
+    <div class="cardhead"><h2 id="withdrawn-title" data-i18n="pz.withdrawn">Puzzle withdrawn</h2></div>
+    <p id="withdrawn-text" data-i18n="pz.withdrawn.text"></p>
+    <div class="row"><button type="button" class="primary" id="btn-withdrawn" data-i18n="pz.withdrawn.back" data-autofocus>Back to the puzzles</button></div>
+  </div>
+</div>
+
 <div id="leavegame" class="overlay" hidden>
   <div class="card small" role="alertdialog" aria-labelledby="leavegame-title" aria-describedby="leavegame-text">
     <div class="cardhead"><h2 id="leavegame-title" data-i18n="leave.title">Leave this game?</h2><button type="button" id="leavegame-close" class="xbtn" data-i18n-title="btn.close">&#x2715;</button></div>

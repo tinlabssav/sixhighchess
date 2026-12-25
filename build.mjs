@@ -67,6 +67,12 @@ if (fs.existsSync(puzzleFileUrl)) {
   console.log(`puzzles: ${chosen.length} of ${file.puzzles.length} embedded (${(embedded.length / 1024).toFixed(1)} KB)`);
 }
 
+// Ids of withdrawn puzzles (puzzles/blocklist.json), 10 hex digits each, one after another: an old link to one shows a
+// page that says so (also offline), instead of "not found". The reasons and the puzzles themselves are not served.
+const blockFileUrl = new URL('./puzzles/blocklist.json', import.meta.url);
+const withdrawnIds = fs.existsSync(blockFileUrl) ? JSON.parse(fs.readFileSync(blockFileUrl, 'utf8')).ids.slice().sort().join('') : '';
+puzzlePrelude += `\nconst PUZZLES_WITHDRAWN = '${withdrawnIds}';`;
+
 // The daily puzzle (PUZZLES.md, "Daily puzzle"): on the site the page asks /api/daily for the day and its puzzle (the
 // server's clock); the schedule is embedded as well, for the offline file (device clock) and if that request fails.
 // Only the last two years of the file (counted back from its last day, so the build does not depend on the date).

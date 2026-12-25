@@ -1,0 +1,51 @@
+{
+ "about": "The two Defend puzzles a tester found faulty (December 2026; docs/puzzles/audit-2026-12.md): the saving move does not save. Kept as fixtures for test/puzzle-audit.test.js after they were withdrawn.",
+ "puzzles": [
+  {
+   "id": "930c8df7f0",
+   "type": "defend",
+   "side": "r",
+   "m": 6,
+   "line": [
+    "2c3-b2"
+   ],
+   "band": "medium",
+   "rank": 47,
+   "level": 1,
+   "nodes": 43833,
+   "config": {
+    "size": 5,
+    "firstPlayer": "r",
+    "drawOnThreefold": true
+   },
+   "moves": "+b4 +b3 +a1 +b5 +d5 b3-b4 +a4 b4-a4 +a2 +a5 +b4 b5-b4 +c4 a5-a4 1b4-c4 +c2 b4-c4 +b4 2a4-c2 +c3 +b2 1c2-b4 1a4-b4 c3-c4 2b4-c2 2c2-a4 +c3 a4-c3",
+   "source": "cloud1-s221001-222000/65@28",
+   "engine": "d0a213629963",
+   "kingWithKo": 6,
+   "kingWithoutKo": 6
+  },
+  {
+   "id": "4a8d57328d",
+   "type": "defend",
+   "side": "r",
+   "m": 2,
+   "line": [
+    "b3-a3"
+   ],
+   "band": "easy",
+   "rank": 144,
+   "level": 0,
+   "nodes": 76747,
+   "config": {
+    "size": 5,
+    "firstPlayer": "r",
+    "drawOnThreefold": true
+   },
+   "moves": "+d2 +a5 +e2 +a2 +d1 +a3 +e1 +b2 +c2 +a4 c2-b2 +c2 e2-d2 a2-b2 1b2-a4 a5-a4 +a5 1a4-b2 +b3 1d2-d1 1d1-e1 c2-d2 +c2 2b2-a4 c2-d2 b2-b3",
+   "source": "cloud2-s502001-503000/87@26",
+   "engine": "d0a213629963",
+   "kingWithKo": 5,
+   "kingWithoutKo": 0
+  }
+ ]
+}

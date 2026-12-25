@@ -9,7 +9,7 @@ import { solverAnalyzeDefend, solverHasKingMove, SolverError } from '../src/solv
 import { AnalysisSearch, analysisWinChance } from '../src/analysis-engine.js';
 import { MATE_NEAR } from '../src/bot.js';
 import { PUZZLE_MAX_N, PUZZLE_MAX_K } from '../src/puzzles.js';
-import { defendSearch, WIN_CAP_DEFEND, DEFEND_EVAL_DEPTH } from './puzzle-defend-rules.mjs';
+import { defendSearch, defendEstimate, WIN_CAP_DEFEND, DEFEND_EVAL_DEPTH } from './puzzle-defend-rules.mjs';
 import { FastSolver } from './defend-chain-solver.mjs';
 
 export const CHAIN_RULES = Object.freeze({
@@ -128,20 +128,15 @@ export class ChainFinder {
     const e = this.entry(state);
     if (e.after) return e.after;
     const s = applyMove(state, this.defend(state).save);
-    const search = new AnalysisSearch(s, { lines: 1, ttMax: 200000 }); // the first five depths of defendSearch, exactly
-    let score = null;
-    while (!search.done && search.depth < DEFEND_EVAL_DEPTH) {
-      search.step(() => 0, Infinity, search.depth + 1);
-      score = search.estimateScore;
-    }
-    const chance = analysisWinChance(score);
+    const { chance } = defendEstimate(s); // rule C, exactly as for the shipped puzzles
     return (e.after = { state: s, chance, c: chance <= WIN_CAP_DEFEND + 1e-12 });
   }
 
   /**
    * Rule B, the quick test: no King for the attacker within 5 of its moves, with or without Ko (proved by the fast
-   * solver). The official search (DEFEND_HOLD_DEPTH = 8 plies) looks as far, but can miss a King that depends on Ko,
-   * because its table does not know Ko; so this test is needed next to it, not only as a fast version of it.
+   * solver). The study was made with the official rule B of that time (a search to 8 plies without Ko in its table), which
+   * could miss a King that depends on Ko; since then rule B is a proof with Ko to 6 moves (puzzle-defend-rules.mjs), so
+   * official() below is now stricter than when the study ran.
    */
   holdsQuick(state) {
     const a = this.after(state);

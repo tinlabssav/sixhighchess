@@ -314,7 +314,7 @@ async function check(browser, engine, project, base) {
   await page.waitForFunction((id) => document.querySelector('#board').dataset.rushPuzzle === id, left.id);
   await solve();
   await page.waitForSelector('#banner:not([hidden]) .rushcard');
-  assert.match(await page.textContent('#banner .rushcard'), /You cleared the whole pool!\s*Survival\s*2683/i, `${tag}: the whole pool`);
+  assert.match(await page.textContent('#banner .rushcard'), new RegExp(`You cleared the whole pool!\\s*Survival\\s*${3 + CLASSIC.length}`, 'i'), `${tag}: the whole pool`);
   await shot('cleared');
 
   assert.deepEqual(errors, [], `${tag}: page errors`);

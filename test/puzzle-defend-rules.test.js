@@ -1,6 +1,6 @@
 // The Defend curation rules (scripts/puzzle-defend-rules.mjs; PUZZLES.md, "Defend puzzles: does the saving move really
 // hold?"). Kept fast: two fixture puzzles and a small sample; the full check of every Defend puzzle is
-// node scripts/puzzles-defend-curate.mjs and npm run puzzles:verify.
+// npm run puzzles:audit and npm run puzzles:verify.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +8,7 @@ import { applyMove } from '../src/engine.js';
 import { Solver } from '../src/solver.js';
 import { puzzleState } from '../src/puzzles.js';
 import { solverAnalyzeDefend } from '../src/solver.js';
-import { checkDefendRules, defendVerdict, defendLinePositions, WIN_CAP_DEFEND, DEFEND_HOLD_DEPTH, DEFEND_EVAL_DEPTH } from '../scripts/puzzle-defend-rules.mjs';
+import { checkDefendRules, defendVerdict, defendLinePositions, WIN_CAP_DEFEND, DEFEND_PROOF_KINGS, DEFEND_EVAL_DEPTH } from '../scripts/puzzle-defend-rules.mjs';
 import { ANALYSIS_REVIEW } from '../src/analysis-review-constants.js';
 
 const FIXTURE = JSON.parse(fs.readFileSync(new URL('./fixtures/defend-rules-2026-12.json', import.meta.url), 'utf8'));
@@ -16,10 +16,10 @@ const fixture = new Map(FIXTURE.puzzles.map((p) => [p.id, p]));
 const FILE = JSON.parse(fs.readFileSync(new URL('../puzzles/classic.json', import.meta.url), 'utf8'));
 const BLOCK = JSON.parse(fs.readFileSync(new URL('../puzzles/blocklist.json', import.meta.url), 'utf8'));
 
-test('the constants: cap 60 %, the estimate at the depth the curve was fitted at, the hold search deeper than the horizon', () => {
+test('the constants: cap 60 %, the estimate at the depth the curve was fitted at, rule B proves more than the puzzle\'s horizon', () => {
   assert.equal(WIN_CAP_DEFEND, 0.6);
   assert.equal(DEFEND_EVAL_DEPTH, ANALYSIS_REVIEW.depth);
-  assert.ok(DEFEND_HOLD_DEPTH >= 8, 'depth 8 plies: at least the puzzles\' own horizon of 4 opponent moves, more with extensions');
+  assert.equal(DEFEND_PROOF_KINGS, 6, 'the puzzles\' own horizon is 4 opponent moves; the faults found in December 2026 were Kings in 5 and 6');
 });
 
 test('a unique survivor that still loses by force later is rejected (rule B)', () => {
@@ -66,7 +66,7 @@ test('curation: removed Defend puzzles are blocklisted with a reason and no long
   const shipped = new Set(FILE.puzzles.map((p) => p.id));
   for (const p of BLOCK.defendRemoved || []) {
     assert.ok(BLOCK.ids.includes(p.id), `${p.id} is in the blocklist`);
-    assert.ok(/rule B|rule C|unresolved/.test(BLOCK.reasons[p.id]), `${p.id} has a reason`);
+    assert.ok(/rule B|rule C|unresolved|failed the audit/.test(BLOCK.reasons[p.id]), `${p.id} has a reason`);
     assert.ok(!shipped.has(p.id), `${p.id} is not shipped`);
   }
   // a small fixed sample of shipped Defend puzzles that are quick to check
@@ -78,4 +78,4 @@ test('curation: removed Defend puzzles are blocklisted with a reason and no long
 });
 
 // shipped Defend puzzles that pass in well under a second each (one per band)
-const SAMPLE = ['052255a466', '80b2d8acb2', '3af5451a21'];
+const SAMPLE = ['052255a466', '80b2d8acb2', '001b8b89ea'];

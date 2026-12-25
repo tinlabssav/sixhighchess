@@ -193,7 +193,13 @@ Puzzles, second set (December 2026):
   King for the opponent, and the opponent's estimated chance afterwards is at most 60 %). 1114 of the 1500 Defend
   puzzles failed and were blocklisted (ids kept); the bands were refilled from unused mined candidates that pass:
   Defend Easy 500, Medium 500, Hard 180 (2680 puzzles in all). PUZZLES.md.
-- Next: much more mining for Hard defences (about 1 in 3 candidates passes the new rules; Hard has 180 of 500).
+- Done (December 2026, puzzle audit): two faulty Defend puzzles reported by a tester led to a stricter rule B (a proof with Ko
+  that the opponent has no King within 6) and an audit of all 2,920 puzzles: 78 Defend puzzles withdrawn (Easy 33, Medium 27,
+  Hard 18), no Win or Beginner puzzle. Left: Defend Easy 467, Medium 473, Hard 162, 2,602 puzzles in all and 240 Beginner.
+  `docs/puzzles/audit-2026-12.md`; PUZZLES.md, "Audit" and "Withdrawing a puzzle".
+- Open: the analysis board's and the bot's search table does not know Ko (in rare positions the evaluation is wrong). Not
+  touched by the audit.
+- Next: much more mining for Hard defences (Hard has 162 of 500).
 
 Open before public launch: rights to the name Six MaKING; Abolition font licence; review of the Privacy Policy and Terms
 of Use (drafts in src/legal.js) and the details in src/site-config.js.
@@ -272,8 +278,8 @@ Notes on milestone 19 (Puzzle Rush, PUZZLES.md "Puzzle Rush"):
 - Open: Medium and Hard rushes are all Defend puzzles (there are no quick wins in those bands); more quick Hard
   puzzles need more mining. Stage 2: the weekly and all-time top 20 with a server check.
 - Survival (December 2026, PUZZLES.md "Survival"). Decided (task): a second mode chosen on a start screen, bests per mode, no
-  time limit, 3 strikes, the right move for `STRIKE_REVEAL_MS` = 1500 (a click, tap or key skips it), the whole pool (2,680 and
-  3 warm-ups: at most 2,683 in a run), long puzzles drawn with `LONG_PUZZLE_WEIGHT` = 1.5, a reload resumes the run.
+  time limit, 3 strikes, the right move for `STRIKE_REVEAL_MS` = 1500 (a click, tap or key skips it), the whole pool (2,602 and
+  3 warm-ups: at most 2,605 in a run), long puzzles drawn with `LONG_PUZZLE_WEIGHT` = 1.5, a reload resumes the run.
 - Survival, chosen here: Easy until the 10th correct answer after the warm-ups, Medium until the 25th, then Hard; no
   countdown; the time counts only while the page is in view; leaving keeps the run, dropping it asks first; `#rush` is the
   start screen now, `#rush/3min` and `#rush/survival` the runs; a mistake later in a long win shows the right move there.

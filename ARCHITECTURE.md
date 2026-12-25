@@ -432,7 +432,10 @@ Details, rules and the mining log: PUZZLES.md.
   difficulty; keeps every shipped puzzle), `puzzles:verify` (re-proves the file with the shared solver and the
   independent reference check, `scripts/puzzle-reference.mjs`; CI runs a daily sample of 20),
   `scripts/puzzles-defend-curate.mjs` (re-checks the Defend puzzles against the rules in `scripts/puzzle-defend-rules.mjs`:
-  the saving move must really hold; PUZZLES.md).
+  the saving move must really hold; PUZZLES.md), `puzzles:audit` (every puzzle by every rule, resumable; writes
+  `puzzles/verified.json`, the record without which `puzzles:verify` and `npm test` refuse a served puzzle),
+  `puzzles:withdraw` (takes a faulty puzzle out of the served files, its id stays in `puzzles/blocklist.json`).
+- `build.mjs` puts the withdrawn ids into the page (`PUZZLES_WITHDRAWN`): an old link opens the window `#withdrawn`.
 
 ## Puzzle results and the leaderboard (milestone 14)
 After a puzzle is finished on the site (solved, or Show solution) the page shows who else solved it; a leaderboard
