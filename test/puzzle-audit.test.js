@@ -4,12 +4,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { applyMove, legalMoves, formatMove } from '../src/engine.js';
-import { puzzleState, PuzzlePlay } from '../src/puzzles.js';
+import { puzzleState, puzzleWithdrawn, PuzzlePlay } from '../src/puzzles.js';
+import { RushRun, rushModePool } from '../src/rush.js';
 import { AnalysisSearch } from '../src/analysis-engine.js';
 import { MATE, MATE_NEAR } from '../src/bot.js';
 import { FastSolver } from '../scripts/defend-chain-solver.mjs';
 import { checkDefendRules, defendProof, koAwareSearch, verifyForcedKing, DEFEND_PROOF_KINGS } from '../scripts/puzzle-defend-rules.mjs';
 import { judgeAccepts, solverAccepts, judgeCheck, replayCheck } from '../scripts/puzzle-judge.mjs';
+
+import { servedIssues } from '../scripts/puzzles-verify.mjs';
+import { readVerified, puzzleHash } from '../scripts/puzzle-verified.mjs';
 
 const read = (f) => JSON.parse(fs.readFileSync(new URL(f, import.meta.url), 'utf8'));
 const FAULTY = new Map(read('./fixtures/faulty-defend-2026-12.json').puzzles.map((p) => [p.id, p]));
@@ -82,4 +86,49 @@ test('the judge check notices a disagreement, an illegal reply and a wrong line'
   assert.match(replayCheck({ ...win, line: [win.line[0], 'a1-a1', win.line[2]] }), /the scripted reply a1-a1 is not legal/);
   assert.match(replayCheck({ ...win, line: win.line.slice(0, 1) }), /does not build the King/);
   assert.match(replayCheck({ ...win, moves: `${win.moves} ${win.line[0]}` }), /do not stop at the puzzle ply/);
+});
+
+const BLOCK = read('../puzzles/blocklist.json');
+const SERVED = { classic: CLASSIC, beginner: BEGINNER, block: BLOCK, days: read('../puzzles/daily.json').days, record: readVerified() };
+
+test('the served set: every puzzle is in the audit record, no withdrawn one is served, scheduled or in a rush pool', () => {
+  assert.deepEqual(servedIssues(SERVED), []);
+  for (const id of FAULTY.keys()) {
+    assert.ok(BLOCK.ids.includes(id) && BLOCK.reasons[id], `${id} is withdrawn, with a reason`);
+    assert.ok(!CLASSIC.some((p) => p.id === id), `${id} is not served`);
+  }
+});
+
+test('the check of the served set finds each kind of mistake', () => {
+  const p = CLASSIC.find((x) => x.type === 'defend');
+  const why = (over) => servedIssues({ ...SERVED, ...over }).map((x) => x.why).join('; ');
+  const block = { ...BLOCK, ids: BLOCK.ids.concat(p.id), withdrawn: { ...BLOCK.withdrawn, [p.id]: '2027-01-10' } };
+  assert.match(why({ block }), /still served.*rush pool of time.*rush pool of survival/);
+  const classic = CLASSIC.filter((x) => x !== p);
+  const only = (days) => why({ block, classic, days });
+  assert.equal(only({ '2027-01-09': p.id, '2027-01-10': p.id }), '', 'today and past days stay');
+  assert.match(only({ '2027-01-11': p.id }), /the daily puzzle of 2027-01-11/);
+  assert.match(why({ days: { '2027-01-11': '0000000000' } }), /not in the served set/);
+  assert.match(why({ record: null }), /missing/);
+  assert.match(why({ record: { ...SERVED.record, rules: 'old' } }), /other rules/);
+  assert.match(why({ classic: classic.concat({ ...p, line: ['a1'] }) }), /changed since the audit/);
+  const { [p.id]: gone, ...passed } = SERVED.record.passed;
+  assert.equal(gone, puzzleHash(p));
+  assert.match(why({ record: { ...SERVED.record, passed } }), /not in the audit record/);
+});
+
+test('an old link to a withdrawn puzzle is known as such; other unknown ids are not', () => {
+  const list = BLOCK.ids.slice().sort().join('');
+  for (const id of FAULTY.keys()) assert.ok(puzzleWithdrawn(id, list));
+  assert.ok(!puzzleWithdrawn(CLASSIC[0].id, list));
+  for (const bad of ['', '0000000000', null, undefined, list.slice(5, 15), list.slice(0, 20)]) assert.ok(!puzzleWithdrawn(bad, list) || BLOCK.ids.includes(bad), String(bad));
+});
+
+test('a stored Survival run on a withdrawn puzzle goes on with another one, keeping its score', () => {
+  const pool = rushModePool('survival', CLASSIC);
+  const saved = { v: 1, mode: 'survival', seed: 7, ms: 5000, cur: '930c8df7f0', shownAt: 4000, answers: [{ id: '4a8d57328d', band: 'easy', right: true, ms: 900, spent: 900 }] };
+  const run = RushRun.restore(saved, { pool, warmup: [], now: 1000 });
+  assert.equal(run.score, 1);
+  assert.equal(run.phase, 'play');
+  assert.ok(CLASSIC.some((p) => p.id === run.current().id));
 });

@@ -21,6 +21,10 @@
 // and the independent reference solver (scripts/puzzle-reference.mjs) agrees move by move with the page's judge on
 // which moves build the King. A Beginner id must not be in puzzles/classic.json or the blocklist.
 // --beginner-only checks only those.
+//
+// And every run checks the whole set without solving anything (servedIssues): every served puzzle is in the record of
+// the full audit (puzzles/verified.json) unchanged and by the current rules, no withdrawn puzzle is served, in a rush
+// pool or the daily puzzle of a day after its withdrawal, and every scheduled puzzle exists.
 import { isMain } from './is-main.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
@@ -36,6 +40,8 @@ import { warmupIsWin, warmupObvious, WARMUP_FILE_VERSION, WARMUP_BAND } from '..
 import { solverAnalyzeWin, solverAnalyzeDefend, SolverError } from '../src/solver.js';
 import { puzzleId, puzzleState, puzzleSymmetryKey, puzzleCanonicalKey as puzzleCanonicalKey8, puzzleMoves, PUZZLE_FILE_VERSION, PUZZLE_MAX_N, PUZZLE_MAX_K, PUZZLE_BANDS } from '../src/puzzles.js';
 import { PUZZLE_FILE, BLOCKLIST_FILE } from './puzzles-build.mjs';
+import { readVerified, unverified } from './puzzle-verified.mjs';
+import { RUSH_MODES, rushModePool } from '../src/rush.js';
 
 /** The Beginner band's file (PUZZLES.md, "Beginner puzzles"). */
 export const BEGINNER_FILE = path.join(ROOT, 'puzzles', 'beginner.json');
@@ -102,6 +108,28 @@ export function verifyBeginnerFile(file, blocked = new Set(), classicIds = new S
     if (why) failed.push({ id: p.id, why });
   }
   return { checked: file.puzzles.length, failed };
+}
+
+/**
+ * What is wrong with the served set as a whole: [{id, why}]. `classic`, `beginner`: the puzzles of the two files;
+ * `block`: puzzles/blocklist.json; `days`: the daily schedule {day: id}; `record`: puzzles/verified.json.
+ */
+export function servedIssues({ classic, beginner, block, days, record }) {
+  const served = classic.concat(beginner);
+  const blocked = new Set(block.ids || []);
+  const ids = new Set(classic.map((p) => p.id));
+  const out = unverified(served, record);
+  for (const p of served) if (blocked.has(p.id)) out.push({ id: p.id, why: 'withdrawn, but still served' });
+  for (const mode of Object.keys(RUSH_MODES)) {
+    for (const p of Object.values(rushModePool(mode, served)).flat()) if (blocked.has(p.id)) out.push({ id: p.id, why: `withdrawn, but in the rush pool of ${mode}` });
+  }
+  for (const [day, id] of Object.entries(days)) {
+    // a day up to the withdrawal was played with the puzzle and stays (older entries have no date: before the first day)
+    if (blocked.has(id)) {
+      if (day > ((block.withdrawn || {})[id] || '')) out.push({ id, why: `withdrawn, but the daily puzzle of ${day}: npm run daily:schedule -- --replace-withdrawn` });
+    } else if (!ids.has(id)) out.push({ id, why: `the daily puzzle of ${day}, but not in the served set` });
+  }
+  return out;
 }
 
 /** Checks one puzzle; returns null if it is proved, else what failed (with the rule it failed: verifyPuzzleRule). */
@@ -207,6 +235,12 @@ if (isMainThread && isMain(import.meta.url)) {
   const beginner = verifyBeginnerFile(JSON.parse(fs.readFileSync(BEGINNER_FILE, 'utf8')), blocked, new Set(file.puzzles.map((p) => p.id)));
   for (const f of beginner.failed) fail(`beginner ${f.id}`, f.why);
   console.log(`${beginner.checked - beginner.failed.length} of ${beginner.checked} Beginner puzzles right (King-making moves confirmed by the reference) in ${((Date.now() - tb) / 1000).toFixed(1)} s`);
+  if (!arg('file', null)) {
+    const readJson = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'puzzles', f), 'utf8'));
+    const issues = servedIssues({ classic: file.puzzles, beginner: readJson('beginner.json').puzzles, block: readJson('blocklist.json'), days: readJson('daily.json').days, record: readVerified() });
+    for (const f of issues) fail(f.id, f.why);
+    console.log(issues.length ? `${issues.length} problem(s) in the served set` : 'served set: every puzzle is in the audit record, no withdrawn puzzle is served, scheduled or in a rush pool');
+  }
   if (argv.includes('--beginner-only')) process.exit(failures.length ? 1 : 0);
   let list = file.puzzles;
   // ids and positions are unique (positions under all 16 symmetries: board symmetries and the colour swap). The first
@@ -265,7 +299,9 @@ if (isMainThread && isMain(import.meta.url)) {
     }
   });
   const seconds = (Date.now() - t0) / 1000;
-  console.log(`${list.length - failures.length} of ${list.length} puzzles proved${reference ? ' and confirmed by the reference check' : ''} in ${seconds.toFixed(1)} s on ${threads} thread(s) (slowest ${worst} ms, ${worstId})`);
+  const listed = new Set(list.map((p) => p.id));
+  const bad = new Set(failures.map((f) => f.id).filter((id) => listed.has(id)));
+  console.log(`${list.length - bad.size} of ${list.length} puzzles proved${reference ? ' and confirmed by the reference check' : ''} in ${seconds.toFixed(1)} s on ${threads} thread(s) (slowest ${worst} ms, ${worstId})`);
   if (!sample) {
     const counts = {};
     for (const p of file.puzzles) {
