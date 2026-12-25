@@ -1,0 +1,893 @@
+{
+ "date": "2026-12-25",
+ "rules": "audit 1, solver 1, N 4, K 4, defend 2: King 6, cap 0.6 at depth 5",
+ "total": {
+  "puzzles": 2920,
+  "checked": 2920,
+  "failed": 78,
+  "left": 2842,
+  "byRule": {
+   "B": 76,
+   "C": 2
+  },
+  "kingIn": {
+   "5": 1,
+   "6": 75
+  },
+  "threadSecondsPer1000": 3265
+ },
+ "win": {
+  "puzzles": 1500,
+  "checked": 1500,
+  "failed": 0,
+  "left": 1500,
+  "byRule": {},
+  "threadSecondsPer1000": 1388
+ },
+ "defend": {
+  "puzzles": 1180,
+  "checked": 1180,
+  "failed": 78,
+  "left": 1102,
+  "byRule": {
+   "B": 76,
+   "C": 2
+  },
+  "kingIn": {
+   "5": 1,
+   "6": 75
+  },
+  "threadSecondsPer1000": 6316
+ },
+ "beginner": {
+  "puzzles": 240,
+  "checked": 240,
+  "failed": 0,
+  "left": 240,
+  "byRule": {},
+  "threadSecondsPer1000": 3
+ },
+ "perBand": {
+  "easy win": {
+   "puzzles": 500,
+   "checked": 500,
+   "failed": 0,
+   "left": 500,
+   "byRule": {},
+   "threadSecondsPer1000": 126
+  },
+  "easy defend": {
+   "puzzles": 500,
+   "checked": 500,
+   "failed": 33,
+   "left": 467,
+   "byRule": {
+    "B": 33
+   },
+   "kingIn": {
+    "5": 1,
+    "6": 32
+   },
+   "threadSecondsPer1000": 6678
+  },
+  "medium win": {
+   "puzzles": 500,
+   "checked": 500,
+   "failed": 0,
+   "left": 500,
+   "byRule": {},
+   "threadSecondsPer1000": 1308
+  },
+  "medium defend": {
+   "puzzles": 500,
+   "checked": 500,
+   "failed": 27,
+   "left": 473,
+   "byRule": {
+    "B": 26,
+    "C": 1
+   },
+   "kingIn": {
+    "6": 26
+   },
+   "threadSecondsPer1000": 5147
+  },
+  "hard win": {
+   "puzzles": 500,
+   "checked": 500,
+   "failed": 0,
+   "left": 500,
+   "byRule": {},
+   "threadSecondsPer1000": 2731
+  },
+  "hard defend": {
+   "puzzles": 180,
+   "checked": 180,
+   "failed": 18,
+   "left": 162,
+   "byRule": {
+    "B": 17,
+    "C": 1
+   },
+   "kingIn": {
+    "6": 17
+   },
+   "threadSecondsPer1000": 8557
+  }
+ },
+ "daily": {
+  "puzzles": 365,
+  "checked": 365,
+  "failed": 7,
+  "left": 358,
+  "byRule": {
+   "B": 7
+  },
+  "kingIn": {
+   "6": 7
+  },
+  "threadSecondsPer1000": 2742
+ },
+ "rush": {
+  "easy": {
+   "puzzles": 772,
+   "checked": 772,
+   "failed": 33,
+   "left": 739,
+   "byRule": {
+    "B": 33
+   },
+   "kingIn": {
+    "5": 1,
+    "6": 32
+   },
+   "threadSecondsPer1000": 4329
+  },
+  "medium": {
+   "puzzles": 500,
+   "checked": 500,
+   "failed": 27,
+   "left": 473,
+   "byRule": {
+    "B": 26,
+    "C": 1
+   },
+   "kingIn": {
+    "6": 26
+   },
+   "threadSecondsPer1000": 5147
+  },
+  "hard": {
+   "puzzles": 180,
+   "checked": 180,
+   "failed": 18,
+   "left": 162,
+   "byRule": {
+    "B": 17,
+    "C": 1
+   },
+   "kingIn": {
+    "6": 17
+   },
+   "threadSecondsPer1000": 8557
+  }
+ },
+ "shared": {
+  "question": "src/solver.js: no King within 5 after the saving move, for the puzzles that passed",
+  "checked": 1102,
+  "noKing": 1102,
+  "kingIn": {},
+  "unresolved": 0,
+  "threadSeconds": 3893,
+  "ids": []
+ },
+ "deep": {
+  "question": "information only: a King within 7 after the saving move, for the puzzles that passed",
+  "checked": 0,
+  "noKing": 0,
+  "kingIn": {},
+  "unresolved": 0,
+  "threadSeconds": 0,
+  "ids": []
+ },
+ "failures": [
+  {
+   "id": "656533c22c",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "2b3-d2 +c3 d5-d2 2d2-e1 3a2-b3 3b3-a4 1b2-c3 a2-b2 b3-b2 +a1 3b2-d2#",
+   "chance": 0.483
+  },
+  {
+   "id": "0a112fdb74",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "1c3-e2 +a1 +b3 +c1 b2-b3 +d1 d2-e2 1e2-d1 1d1-d4 +b1 e5-d4#",
+   "chance": 0.572
+  },
+  {
+   "id": "3edbb6ddd0",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "1c3-a3 +b3 c3-b3 1b3-a3 +b2 +b1 1a4-b3 1a3-b2 b2-b1 +a1 b1-a3#",
+   "chance": 0.544
+  },
+  {
+   "id": "5ff1a33b3d",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "3a2-a5 +a4 1a2-a4 a4-a2 +a3 +c2 2b1-a3 2a3-c2 1b5-a3 +a1 a3-a5#",
+   "chance": 0.159
+  },
+  {
+   "id": "00325a6224",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "+d2 +e1 e1-e2 +e1 +a3 +c1 1b1-a3 1b2-c1 d3-a3 +a1 3a3-b2#",
+   "chance": 0.509
+  },
+  {
+   "id": "4c0ba38698",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "2b3-b1 +e2 a1-a2 2a2-e2 +a1 +c1 a1-b1 c1-b1 1b1-e1 +a1 3b1-a2#",
+   "chance": 0.475
+  },
+  {
+   "id": "ceb1f0aabb",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "e2-e1 +c4 +b3 +d5 b3-b4 1b4-c4 c4-b4 2b4-d5 d5-b4 +a1 3b4-c5#",
+   "chance": 0.363
+  },
+  {
+   "id": "0d879ca50a",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "+c3 +a1 1c2-a1 +b3 +c1 +b2 a2-c1 2c1-b2 c2-c1 +d1 3c1-b2#",
+   "chance": 0.509
+  },
+  {
+   "id": "4a8d57328d",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 5,
+   "line": "e1-d1 +b3 1d2-b3 a5-a4 1a4-b3 2b3-d2 2a4-b3 +a1 2b3-d2#",
+   "chance": 0.588
+  },
+  {
+   "id": "09604e1bd7",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "2d2-e4 e3-e4 1e4-b1 1e4-d2 d2-a2 1a2-c3 +c2 2c3-c2 1a2-c2 +a1 c2-e4#",
+   "chance": 0.444
+  },
+  {
+   "id": "06d7afcb75",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "2b4-a2 +a3 1a2-c3 2c3-a2 +b3 +d1 2a2-b3 2b3-a1 a3-b3 +b1 a2-a4#",
+   "chance": 0.528
+  },
+  {
+   "id": "28adeecda1",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "+b5 +d1 a1-a2 1a2-d5 1a2-c1 1a5-b4 d1-e1 +a1 1a2-a5 +d1 a5-b4#",
+   "chance": 0.597
+  },
+  {
+   "id": "83f3255ed8",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "d2-a2 1e2-a2 e2-e1 +d1 1e1-d1 d1-e1 1e5-c5 +b1 1a2-b1 +d1 b1-c1#",
+   "chance": 0.57
+  },
+  {
+   "id": "37dbe9566b",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "+d2 +d1 2e2-d1 +b1 d2-c2 1c2-b1 1e2-e4 +d3 2e5-d3 +a1 3e4-d3#",
+   "chance": 0.339
+  },
+  {
+   "id": "22865377fd",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "+b2 +b1 3a2-b1 2b1-a2 b1-b2 2b2-a4 2a1-b2 b3-b2 1b2-a1 +b1 2b2-a4#",
+   "chance": 0.594
+  },
+  {
+   "id": "12683ff7b7",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "b1-a1 +a2 2a4-c3 2c3-a2 1b4-a2 +b3 3e1-c3 b3-c3 1c3-e1 +b1 3c3-d4#",
+   "chance": 0.592
+  },
+  {
+   "id": "89009970d4",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "c5-c4 2c4-a3 +c3 +d1 c3-d3 +c3 1b5-c4 2b5-c3 c3-b5 +a1 b5-c4#",
+   "chance": 0.499
+  },
+  {
+   "id": "039653e7e2",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "1c5-d5 +c4 2c5-b4 2d5-c4 1c4-d2 +b1 c4-c3 1c3-b1 1b1-b4 +a1 b4-c5#",
+   "chance": 0.381
+  },
+  {
+   "id": "c9e2b45b01",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "2a3-c4 +b1 +a2 +e2 e1-e2 +d3 a3-a2 a2-a5 c3-d3 +d1 c4-d3#",
+   "chance": 0.27
+  },
+  {
+   "id": "3dd952c399",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "+a1 +b2 a1-a2 b2-a2 2a2-a4 +e1 b5-a5 1a5-e1 e1-d1 +a1 3d1-b1#",
+   "chance": 0.09
+  },
+  {
+   "id": "0f437b7185",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "1d4-e3 +b1 1a1-a3 a3-a1 1a4-b5 +d1 d4-e2 +d3 c5-b5 +e1 3b5-a4#",
+   "chance": 0.503
+  },
+  {
+   "id": "0adaa006ca",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "+b5 +c1 c1-d1 +c1 1b1-b5 1a5-c3 1b5-a5 +b4 2a2-b4 +e1 3a5-b4#",
+   "chance": 0.577
+  },
+  {
+   "id": "e0e9d9673d",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "2a3-c2 3c2-d1 2e2-d4 1d4-c2 c2-b2 2d1-e2 d3-d2 +d3 2b2-d1 +b1 3d1-e2#",
+   "chance": 0.495
+  },
+  {
+   "id": "70dfae30eb",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "1c3-a1 +c4 2c3-a4 1c5-a4 +b5 +d1 a4-d1 1d1-a1 2a1-c3 +b1 2c3-d1#",
+   "chance": 0.557
+  },
+  {
+   "id": "bf774b8b7e",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "c1-b1 1b1-a3 b3-a3 +a2 +c4 +c1 1a1-b1 a1-b1 2e2-c4 +a1 e2-d2#",
+   "chance": 0.535
+  },
+  {
+   "id": "59b5e756ea",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "+c4 +c3 1e5-c3 +b1 c3-b3 +b2 2b5-c4 1c4-b2 1b2-b3 +a1 b3-c4#",
+   "chance": 0.55
+  },
+  {
+   "id": "889956a1a3",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "b3-b2 2b2-d3 +e1 +c2 e1-d1 1d1-c2 c2-b2 2d3-b2 +a1 +b1 b2-b1#",
+   "chance": 0.547
+  },
+  {
+   "id": "5e2c38b3e8",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "d2-a2 +d3 +d4 +e4 +b2 +c2 1e1-d3 +c1 b2-a2 +d1 3a2-c4#",
+   "chance": 0.385
+  },
+  {
+   "id": "37f25c386d",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "1c1-d2 3d3-c4 1c4-d3 +a1 1d2-d3 1d3-c1 1d3-d2 d2-d3 2c1-e3 +b1 e3-c4#",
+   "chance": 0.582
+  },
+  {
+   "id": "4e8a5de3d7",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "3e5-e3 3e3-d2 c2-d2 1d2-e3 1d2-e1 1b2-a4 b4-b2 2c3-a4 e3-e1 +a1 3e1-d2#",
+   "chance": 0.231
+  },
+  {
+   "id": "9562ed3a28",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "e1-e5 +c3 c3-b3 b3-b5 +b3 +b2 b2-b3 1b3-b5 2c2-b3 +b1 c2-d2#",
+   "chance": 0.458
+  },
+  {
+   "id": "e08aa6809f",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "1d5-b4 +d3 b4-d5 2d5-a5 c3-d3 1d3-a3 a3-d3 +a1 1d3-b2 +b1 2b2-d1#",
+   "chance": 0.583
+  },
+  {
+   "id": "14a5c38315",
+   "type": "defend",
+   "band": "easy",
+   "rule": "B",
+   "king": 6,
+   "line": "+c3 +b3 3a3-b4 +a1 a3-b3 1b1-b3 1b3-a1 1b3-b1 c3-d3 +c1 2d3-b4#",
+   "chance": 0.545
+  },
+  {
+   "id": "de25005586",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "e1-e2 +a3 1b2-a3 +a1 +e4 +d3 d5-e4 1e4-e2 1c2-d3 +b1 e2-d3#",
+   "chance": 0.439
+  },
+  {
+   "id": "28ac741de0",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "2c4-c2 +e1 b2-c2 3c2-d1 2d1-c2 e1-d1 +b2 +a1 1d1-b2 +e1 c1-b2#",
+   "chance": 0.526
+  },
+  {
+   "id": "930c8df7f0",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "c4-d5 1d5-a2 1a2-b2 3b2-a1 1c2-c3 2c3-a2 a2-c3 +b1 c2-c3 +c1 c3-c1#",
+   "chance": 0.593
+  },
+  {
+   "id": "a6b07a7dc2",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "d3-e3 +c1 2e3-c4 +a1 e4-e3 +c2 e3-e5 2d4-c2 1e5-d4 +b1 d4-c4#",
+   "chance": 0.58
+  },
+  {
+   "id": "f98fee364b",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "+d2 1d4-d2 d2-d4 +d3 b3-b4 +b3 1b4-b3 b3-b4 b4-a2 +a1 3a2-b1#",
+   "chance": 0.599
+  },
+  {
+   "id": "21d7b985a2",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "d4-c4 2c4-a4 c5-c4 1c4-d3 +d4 +c5 2d3-c5 1a4-c5 d4-d5 +d1 3d5-c4#",
+   "chance": 0.566
+  },
+  {
+   "id": "994de5882e",
+   "type": "defend",
+   "band": "medium",
+   "rule": "C",
+   "chance": 0.61
+  },
+  {
+   "id": "b9d15aa57f",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "c5-e5 +d2 2e3-d4 +a1 e2-e3 +a2 e3-c4 3c4-a2 1a2-c4 +b1 2a2-b4#",
+   "chance": 0.597
+  },
+  {
+   "id": "79888eac5e",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "+c3 +b1 a1-a3 1a3-c2 1c2-d2 1d2-b1 c2-d2 1b2-d2 b1-b2 +a1 2b2-c4#",
+   "chance": 0.453
+  },
+  {
+   "id": "1b0bc46c85",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "a1-b1 2a2-c3 1c3-a2 1a2-b2 b2-a2 a2-c3 1c3-e5 +d4 c3-d4 +a1 3d4-e5#",
+   "chance": 0.499
+  },
+  {
+   "id": "2860fa6704",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "2c4-d4 +e2 +d2 +a1 e2-d2 1d2-d4 1d4-a1 +b1 b4-d2 +c1 3d2-d4#",
+   "chance": 0.482
+  },
+  {
+   "id": "8c48c646d2",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "1d1-e3 +b1 b5-c5 1c5-b4 1d1-b1 b1-d1 2d1-e3 +d4 e2-d4 +b1 2e3-d4#",
+   "chance": 0.533
+  },
+  {
+   "id": "4ce33daaa7",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "3c4-b5 +a1 b4-b5 1b5-d5 3d4-a1 +e4 2a1-d4 e4-d4 1d4-a1 +b1 2d4-b5#",
+   "chance": 0.495
+  },
+  {
+   "id": "47f1f5b4c0",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "e1-d1 2d1-c1 3d2-e3 d2-d1 +d2 +b1 1d1-c2 2e3-d2 d1-e3 +d1 3e3-d2#",
+   "chance": 0.578
+  },
+  {
+   "id": "78f7f08c4e",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "+d1 +a1 +c1 +c3 d1-e1 1e1-c3 c3-c1 1c1-b3 1e2-c1 +b1 c1-b3#",
+   "chance": 0.406
+  },
+  {
+   "id": "2dd0bacea3",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "b2-c2 1d3-d5 e3-d3 1d3-d5 3c2-d3 2d3-c2 d3-d2 1d2-c3 c3-c2 +b1 2c2-d2#",
+   "chance": 0.589
+  },
+  {
+   "id": "7db26e46ea",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "2b3-a3 1b3-c1 +c5 +b5 1c1-c5 1d4-c5 2d4-b3 b5-c5 1c5-d4 +a1 2c5-b3#",
+   "chance": 0.487
+  },
+  {
+   "id": "1f5286414a",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "b4-b3 +e5 1b3-c5 1c3-e5 1c5-c3 1c3-e5 1b3-c3 +d4 c3-d4 +a1 1c2-d4#",
+   "chance": 0.539
+  },
+  {
+   "id": "95b4e0edf4",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "1c1-b2 1b2-b4 +a3 +c3 b2-b1 1b1-c1 1c1-a3 1b4-c3 a3-c3 +a1 3c3-b4#",
+   "chance": 0.518
+  },
+  {
+   "id": "a737dbf5e4",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "1b3-d5 +c3 +a4 +b2 b4-a4 1a3-b2 1a4-a3 1a3-b2 b2-a4 +a1 3a4-b3#",
+   "chance": 0.588
+  },
+  {
+   "id": "25e6d2f9fa",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "c4-a5 +a4 a3-d3 +a1 1d3-c1 +d4 a5-e1 1e1-c1 1c1-d3 +b1 c1-e1#",
+   "chance": 0.588
+  },
+  {
+   "id": "c24c49bac5",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "2b4-c5 +b3 2c5-e4 +c2 1b4-e4 +a1 2b1-c2 +d3 e4-d3 +c1 d3-b3#",
+   "chance": 0.528
+  },
+  {
+   "id": "77ffded605",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "e5-d3 +d1 +c1 +d2 3d3-c2 3c2-d1 c1-b1 +a1 2d1-c2 +c1 3b1-c2#",
+   "chance": 0.586
+  },
+  {
+   "id": "dd63787c9e",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "3c4-d3 +d2 1d1-d2 3d3-c4 1b5-b4 1c4-d3 d2-d1 1c3-d1 c3-d3 +a1 3d3-c4#",
+   "chance": 0.589
+  },
+  {
+   "id": "d0ff84ddd3",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "3e5-c3 c3-e5 2e5-e4 +d2 d5-b4 1b4-d2 +c2 +a1 c2-c1 +b1 c1-d2#",
+   "chance": 0.533
+  },
+  {
+   "id": "51708ceec5",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "+e4 +e2 e4-e3 +e4 b5-c5 1c5-e5 3c3-d4 3d4-c5 1e3-d4 +a1 c5-d4#",
+   "chance": 0.587
+  },
+  {
+   "id": "fee8634e31",
+   "type": "defend",
+   "band": "medium",
+   "rule": "B",
+   "king": 6,
+   "line": "b3-c3 1c3-e5 2c3-a1 +c1 b1-a1 1c3-c1 c1-c3 +b2 d3-e5 +b1 3e5-c3#",
+   "chance": 0.591
+  },
+  {
+   "id": "3af5451a21",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "1d3-c4 c4-c3 1c3-a4 1c3-a3 +c4 c3-d3 1d3-d2 +a1 1a3-c4 +b1 a3-d3#",
+   "chance": 0.564
+  },
+  {
+   "id": "09236c1f87",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "2b2-d1 +b1 c1-d1 +c1 b1-b2 +b1 b3-b2 b1-b2 1b2-a1 +b1 2b2-c4#",
+   "chance": 0.582
+  },
+  {
+   "id": "2cf901b9e7",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "1c3-c5 +d5 1a2-d5 1d5-e5 e2-d2 2d2-d5 +e3 +b1 d2-b1 +c1 3b1-a2#",
+   "chance": 0.543
+  },
+  {
+   "id": "85294a4a87",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "1c4-e2 +b1 e1-e2 3c3-d2 2d2-c3 1c3-b1 c3-c4 2c4-b4 b1-b4 +a1 3b4-c4#",
+   "chance": 0.357
+  },
+  {
+   "id": "abd11ac872",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "b3-e3 +e4 a1-b1 2b1-e4 1e3-d5 +e2 e3-e2 1d4-e2 d4-d5 +a1 3d5-e4#",
+   "chance": 0.549
+  },
+  {
+   "id": "69039debed",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "1a3-b5 2c4-d3 2d3-e5 +c1 a3-d3 2d3-c1 c1-d3 2d3-e2 2e5-d3 +a1 3d3-e2#",
+   "chance": 0.463
+  },
+  {
+   "id": "a2a958f74e",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "1c1-b2 1b2-b1 2b4-c3 1c3-d5 1b4-b2 b2-b4 b4-d5 2d5-d4 2d5-c3 +a1 3c3-d4#",
+   "chance": 0.58
+  },
+  {
+   "id": "18153cbc40",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "+b4 +a1 c3-c4 1c4-e5 1e3-c4 2e5-a1 e3-a3 1a3-b5 a3-a1 +d1 2a1-b1#",
+   "chance": 0.589
+  },
+  {
+   "id": "905c2359af",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "1d3-c2 +b1 b1-b2 +b3 e1-c1 1c1-b3 1b3-d3 1d3-c2 c2-a1 +b1 a1-b2#",
+   "chance": 0.453
+  },
+  {
+   "id": "33fdb18c10",
+   "type": "defend",
+   "band": "hard",
+   "rule": "C",
+   "chance": 0.607
+  },
+  {
+   "id": "35a8438770",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "c1-d1 2b2-d3 1d4-e2 +b1 2d3-b2 1b2-d3 d3-d4 +c3 d1-c3 +c1 2c3-d4#",
+   "chance": 0.551
+  },
+  {
+   "id": "1df3d23bb4",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "a5-b5 2b5-a4 c5-b5 +a2 +b2 +a3 a4-b2 2b2-a1 d2-b2 +b1 3b2-c1#",
+   "chance": 0.594
+  },
+  {
+   "id": "6dfc0297ad",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "c2-d2 3d2-d1 1d2-a2 +c4 b4-c4 2c4-e3 2d5-c4 2c4-d2 d2-c4 +a1 c4-d5#",
+   "chance": 0.446
+  },
+  {
+   "id": "158c33c54b",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "+a2 +a1 2a3-b5 1a4-b3 a2-a1 +b1 a3-a4 1a4-b3 1a1-a4 +c1 3a4-b5#",
+   "chance": 0.599
+  },
+  {
+   "id": "bcb746089e",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "c3-d3 2d3-e4 b4-a4 1a4-a3 +e3 +b4 2d3-b4 b4-d3 e3-d3 +a1 2d3-a3#",
+   "chance": 0.578
+  },
+  {
+   "id": "c655a0e732",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "1c2-b2 1b2-a1 c2-c3 2b2-a4 1a4-c5 +b1 1a1-b3 1c3-b2 2c1-b3 +d1 b2-b3#",
+   "chance": 0.43
+  },
+  {
+   "id": "bb5de83265",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "1d3-c2 +d2 +e4 +a1 c3-d3 d2-d3 2d3-e4 +b1 e5-e4 +c1 3e4-d3#",
+   "chance": 0.508
+  },
+  {
+   "id": "3e8aa9ddbb",
+   "type": "defend",
+   "band": "hard",
+   "rule": "B",
+   "king": 6,
+   "line": "+b3 +a3 b3-b2 2b2-d2 +b1 +a1 2a2-b1 1b1-a3 a2-a3 +c1 3a3-b2#",
+   "chance": 0.474
+  }
+ ]
+}

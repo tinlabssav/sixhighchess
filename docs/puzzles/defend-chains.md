@@ -22,7 +22,8 @@ schedule, rush code, rule or page was changed.
 
 One shipped puzzle needs a decision (nothing was changed): after the saving move of `4a8d57328d` (easy, b3-a3) the attacker
 still has a proven forced King in 5 moves, found by `src/solver.js` with the Ko rule and by the reference solver. The
-official rule B search misses it because its table does not know Ko. It is the only one of the 1,180 with this fault.
+official rule B search misses it because its table does not know Ko. It is the only one of the 1,180 with this fault within 5 moves. (Later, on 25 December 2026, it
+was withdrawn with 77 others: `audit-2026-12.md`. The numbers here are of the set before that.)
 
 ## Definitions
 - **Defend position**: the defender is to move, exactly one move does not lose, and every other move loses to a
