@@ -1,5 +1,5 @@
 {
- "date": "2026-12-25",
+ "date": "2026-12-26",
  "games": 120000,
  "stats": {
   "scanned": 3507669,
@@ -41,20 +41,20 @@
   "6": 7
  },
  "failedAudit": {
-  "A": 2,
-  "judge": 1
+  "judge": 1,
+  "A": 1
  },
- "band": 408,
+ "band": 410,
  "bySavingMoves": {
-  "3": 204,
+  "3": 205,
   "4": 176,
   "5": 22,
-  "6": 6
+  "6": 7
  },
- "fromGamesWithAnotherPuzzle": 14,
+ "fromGamesWithAnotherPuzzle": 15,
  "sides": {
-  "r": 190,
+  "r": 192,
   "w": 218
  },
- "kilobytes": 185
+ "kilobytes": 186
 }

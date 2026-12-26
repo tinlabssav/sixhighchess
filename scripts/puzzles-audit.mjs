@@ -36,6 +36,9 @@ const SHARED_KINGS = 5;
 
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 
+/** The newest result of the main pass per puzzle: a puzzle checked again counts with its last check. */
+export const newestMain = (results) => new Map(results.filter((r) => r.pass === 'main').map((r) => [r.id, r]));
+
 /** The results written so far. A cut-off end (a stopped container) is dropped and the file is written again without it. */
 export function readResults(file) {
   if (!fs.existsSync(file)) return [];
@@ -104,7 +107,7 @@ if (!isMainThread && workerData && workerData.audit) {
 /** The numbers for docs/puzzles/audit.json: per category and band what was checked, what failed and by which rule. */
 export function auditReport(results, { classic, beginner, daily }) {
   const all = classic.concat(beginner);
-  const byId = new Map(results.filter((r) => r.pass === 'main').map((r) => [r.id, r]));
+  const byId = newestMain(results);
   const count = (list) => {
     const rs = list.map((p) => byId.get(p.id)).filter(Boolean);
     const failed = {};
@@ -236,8 +239,7 @@ if (isMainThread && isMain(import.meta.url)) {
     }
     if (report.total.failed || !argv.includes('--apply')) fs.writeFileSync(path.join(ROOT, 'docs', 'puzzles', 'audit.json'), JSON.stringify(report, null, 1) + '\n');
     if (argv.includes('--apply')) {
-      const main = results.filter((r) => r.pass === 'main');
-      const failed = new Map(main.filter((r) => !r.ok).map((r) => [r.id, auditReason(r)]));
+      const failed = new Map([...newestMain(results).values()].filter((r) => !r.ok).map((r) => [r.id, auditReason(r)]));
       const left = withdrawPuzzles(failed, { classicFile, beginnerFile, blockFile: readJson(BLOCKLIST_FILE), day: report.date });
       fs.writeFileSync(VERIFIED_FILE, verifiedText(left, report.date));
       log(`--apply: ${failed.size} puzzles withdrawn (puzzles/blocklist.json), ${left.length} left and recorded in puzzles/verified.json\n` +

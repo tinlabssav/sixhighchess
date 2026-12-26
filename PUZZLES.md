@@ -670,13 +670,13 @@ have addresses of their own: `#rush/3min` (its countdown starts at once, as `#ru
 | Easy | 966 | 228 | 23.6% | 31.7% |
 | Medium | 966 | 500 | 51.8% | 61.7% |
 | Hard | 661 | 500 | 75.6% | 82.3% |
-| Expert | 408 | 408 | 100% | 100% |
+| Expert | 410 | 410 | 100% | 100% |
 
 Long (`rushIsLong`): a Win with 3 or 4 own moves, or a Defend puzzle with more than one own move. The Defend
 puzzles of the second kind are the Expert band, all of them; in the other bands (1,093 defences of one move) every long
 puzzle is a Win.
 
-**Longest possible run**: 3 warm-ups + 3,001 = **3,004 puzzles**. Then the run ends with "You cleared the whole pool!" (also
+**Longest possible run**: 3 warm-ups + 3,003 = **3,006 puzzles**. Then the run ends with "You cleared the whole pool!" (also
 if one or two were missed on the way).
 
 **Ramp** (correct answers after the warm-ups, as in the 3-minute mode): Easy until the 10th, Medium until the 25th
@@ -753,16 +753,18 @@ how many are needed; the goal ("find the only move that does not lose") does not
 3-minute rush, never a daily puzzle. The page carries the first ones offline (at most 12 KB, apart from the 50 KB of the other
 bands).
 
-**The current band**: 408 puzzles from 120,000 self-play games (`docs/puzzles/expert-build.json`); the chains of 20,000 of them were
+**The current band**: 410 puzzles from 120,000 self-play games (`docs/puzzles/expert-build.json`); the chains of 20,000 of them were
 known from the study and were proved again by today's rules. The mining took 6 h 25 min on 4 threads. Nine shorter puzzles were
-replaced (1 Easy, 7 Medium, 1 Hard; 2 of them keep their id). Three candidates failed the audit and were left out.
+replaced (1 Easy, 7 Medium, 1 Hard; 2 of them keep their id). Two candidates failed the audit and were left out.
+The full check (`docs/puzzles/verify.json`) ran on 3,001 puzzles; the last two (`3dcf4956ab`, `2238ae5405`) were added after it and
+checked by the same command on their own.
 
 | Saving moves | Found (after overlaps) | In the band |
 |---|---|---|
-| 3 | 910 | 204 |
+| 3 | 910 | 205 |
 | 4 | 178 | 176 |
 | 5 | 22 | 22 |
-| 6 | 7 | 6 |
+| 6 | 7 | 7 |
 
 One puzzle per game at most (the longest chain of the game), no withdrawn one, and none that shares a position with another
 puzzle, mirror images and swapped colours counted as the same. **Of two overlapping puzzles the longer one stays**, also when the
@@ -772,7 +774,7 @@ shorter one was already served: it leaves its band once the longer one has passe
 just gets longer, and who solved the short one keeps it as solved. The daily puzzles of the past and of today are never
 replaced; for later days run `npm run daily:schedule -- --replace-withdrawn`. Defences of 3 saving moves that overlap nothing are
 taken first, so a served puzzle leaves only for one the band needs. Defences of 3 saving moves are at most half of the band; every longer one
-found is in it. 14 of them come from a game that also gives a puzzle of another band, from another part of it.
+found is in it, except the two that failed. 15 of them come from a game that also gives a puzzle of another band, from another part of it.
 Order: fewer saving moves first, then the smaller proof.
 
 **Making more.** The mined chains and the results of the checks are on the branch `data/expert-chains-1` (never merged into main).

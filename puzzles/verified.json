@@ -1,6 +1,6 @@
 {
  "about": "Served puzzles that passed the full audit: id -> hash of the puzzle data. Written by npm run puzzles:audit -- --apply; see PUZZLES.md, Audit.",
- "date": "2026-12-25",
+ "date": "2026-12-26",
  "rules": "audit 1, solver 1, N 4, K 4, defend 2: King 6, cap 0.6 at depth 5",
  "passed": {
   "0000108d98": "f34d3a133f",
@@ -1359,6 +1359,7 @@
   "22132f64e2": "6edd1c04bd",
   "221e40bc8a": "a929a87f85",
   "222957b1d4": "e00ddbde00",
+  "2238ae5405": "c837863d74",
   "223e15bf11": "39c27eb592",
   "223ee2a603": "2424107d73",
   "226c406c5c": "b98b99a0f2",
@@ -1757,6 +1758,7 @@
   "3da1f37c25": "1d94d29958",
   "3db6205934": "f22300dea6",
   "3dbf5b0f3b": "60b9a8b72e",
+  "3dcf4956ab": "69f43424d7",
   "3dd3f1b8e2": "973a813fad",
   "3dfbaf74e2": "de788a0b81",
   "3e0333762c": "39ac705f8a",
