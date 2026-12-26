@@ -19,8 +19,8 @@ export const auditRules = () =>
 
 /** 10 hex digits over everything about a puzzle that a check looks at (its place in the band is not). */
 export function puzzleHash(p) {
-  const { id, type, side, n, m, line, band, anyWin, config, moves, source } = p;
-  return crypto.createHash('sha256').update(JSON.stringify([id, type, side, n, m, line, band, anyWin, config, moves, source])).digest('hex').slice(0, 10);
+  const { id, type, side, n, m, line, band, anyWin, config, moves, source, mSteps } = p;
+  return crypto.createHash('sha256').update(JSON.stringify([id, type, side, n, m, line, band, anyWin, config, moves, source, ...(mSteps ? [mSteps] : [])])).digest('hex').slice(0, 10);
 }
 
 /** The file's text: one puzzle per line. */

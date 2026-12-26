@@ -5,13 +5,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   RUSH_RULES, RUSH_MODES, RUSH_SURVIVAL_RULES, STRIKE_REVEAL_MS, LONG_PUZZLE_WEIGHT, RushRun, rushBandFor, rushIsLong,
-  rushModePool, rushOwnMoves, rushRandom, rushWeightedOrder, rushSavedRun, rushAverageMs, rushElapsedText, rushRecord,
+  rushModePool, rushRandom, rushWeightedOrder, rushSavedRun, rushAverageMs, rushElapsedText, rushRecord,
   rushKeepLast, rushEndedRun, RUSH_SURVIVAL_KEY,
 } from '../src/rush.js';
+import { puzzleOwnMoves } from '../src/puzzles.js';
 import { WARMUP_COUNT, WARMUP_COUNTS_IN_RUSH_SCORE } from '../src/warmup.js';
 
 const read = (f) => JSON.parse(fs.readFileSync(new URL(`../puzzles/${f}`, import.meta.url), 'utf8')).puzzles;
-const puzzles = read('classic.json');
+// the bands before Expert are the shipped ones; Expert is the fixture (test/expert-band.test.js), so that these numbers do
+// not change with it
+const EXPERT = JSON.parse(fs.readFileSync(new URL('./fixtures/expert.json', import.meta.url), 'utf8')).puzzles;
+const puzzles = read('classic.json').filter((p) => p.band !== 'expert').concat(EXPERT);
 const warmup = read('beginner.json');
 const pool = rushModePool('survival', puzzles);
 
@@ -42,7 +46,7 @@ test('Survival rules: no time limit, 3 strikes, no countdown, the named constant
   assert.equal(STRIKE_REVEAL_MS, 1500);
   assert.equal(LONG_PUZZLE_WEIGHT, 1.5);
   assert.deepEqual({ ...RUSH_SURVIVAL_RULES }, {
-    mode: 'survival', durationMs: Infinity, strikes: 3, countdownMs: 0, revealMs: 1500, mediumFrom: 10, hardFrom: 25,
+    mode: 'survival', durationMs: Infinity, strikes: 3, countdownMs: 0, revealMs: 1500, mediumFrom: 10, hardFrom: 25, expertFrom: 40,
     warmups: WARMUP_COUNT, warmupsScore: WARMUP_COUNTS_IN_RUSH_SCORE, longWeight: 1.5,
   });
   assert.deepEqual({ ...RUSH_RULES }, {
@@ -53,21 +57,22 @@ test('Survival rules: no time limit, 3 strikes, no countdown, the named constant
 
 test('the Survival pool is the whole proved file (the numbers PUZZLES.md reports)', () => {
   const count = (band) => ({ total: pool[band].length, long: pool[band].filter(rushIsLong).length });
-  assert.deepEqual({ easy: count('easy'), medium: count('medium'), hard: count('hard') }, {
-    easy: { total: 967, long: 228 }, medium: { total: 973, long: 500 }, hard: { total: 662, long: 500 },
+  assert.deepEqual({ easy: count('easy'), medium: count('medium'), hard: count('hard'), expert: count('expert') }, {
+    easy: { total: 966, long: 228 }, medium: { total: 966, long: 500 }, hard: { total: 661, long: 500 }, expert: { total: EXPERT.length, long: EXPERT.length },
   });
-  assert.equal(puzzles.length, 2602);
-  // every long puzzle is a Win in 3 or 4: the file has no Defend puzzle with more than one own move
-  assert.ok(puzzles.filter(rushIsLong).every((p) => p.type === 'win' && (p.n === 3 || p.n === 4)));
+  assert.equal(puzzles.length, 2593 + EXPERT.length);
+  // every long puzzle is a Win in 3 or 4, or an Expert defence: no other Defend puzzle has more than one own move
+  assert.ok(puzzles.filter(rushIsLong).every((p) => p.band === 'expert' || p.type === 'win' && (p.n === 3 || p.n === 4)));
   assert.ok(rushIsLong({ type: 'defend', line: ['a1', 'b1', 'c1'] }), 'one with two own moves would be long');
-  assert.equal(rushOwnMoves({ type: 'defend', line: ['a1', 'b1', 'c1'] }), 2);
+  assert.equal(puzzleOwnMoves({ type: 'defend', line: ['a1', 'b1', 'c1'] }), 2);
   assert.ok(!rushIsLong({ type: 'win', n: 2, line: ['a1', 'b1', 'c1'] }));
 });
 
-test('the ramp: warm-ups, then Easy until the 10th solved, Medium until the 25th, then Hard; long puzzles from the start of Easy', () => {
-  const want = Array(WARMUP_COUNT).fill('warmup').concat(Array(10).fill('easy'), Array(15).fill('medium'), Array(12).fill('hard'));
+test('the ramp: warm-ups, then Easy until the 10th solved, Medium until the 25th, Hard until the 40th, then Expert; long puzzles from the start of Easy', () => {
+  const want = Array(WARMUP_COUNT).fill('warmup').concat(Array(10).fill('easy'), Array(15).fill('medium'), Array(15).fill('hard'), Array(12).fill('expert'));
   for (let seed = 0; seed < 20; seed++) assert.deepEqual(playOn(survival(seed), () => true, want.length).map((p) => p.band), want);
-  assert.equal(rushBandFor(9, RUSH_SURVIVAL_RULES), 'easy');
+  assert.deepEqual([9, 10, 25, 39, 40, 4000].map((n) => rushBandFor(n, RUSH_SURVIVAL_RULES)), ['easy', 'medium', 'hard', 'hard', 'expert', 'expert']);
+  assert.equal(rushBandFor(4000), 'hard', 'the 3-minute mode has no Expert');
   // a strike does not move it on
   const run = survival(3);
   playOn(run, (i) => i !== 5 && i !== 7, WARMUP_COUNT + 11);
@@ -101,7 +106,10 @@ test('the weighted draw: deterministic from the seed, a permutation, long puzzle
 test('the 3-minute mode does not use the weights: its order of quick puzzles is the plain shuffle, as before', () => {
   // the run was recorded before the first withdrawals, so with the withdrawn puzzles still in the pool
   const block = JSON.parse(fs.readFileSync(new URL('../puzzles/blocklist.json', import.meta.url), 'utf8'));
-  const then = puzzles.concat(block.defendRemoved.concat(block.removed || []).filter((p) => (block.withdrawn || {})[p.id]));
+  // (and with the two Medium defences that later became longer, with the same id, as they were)
+  const short = ['8ed87515e5', '9b0fa42a71'];
+  const before = read('classic.json').map((p) => (short.includes(p.id) ? { ...p, band: 'medium', line: p.line.slice(0, 1), mSteps: undefined } : p));
+  const then = before.concat(block.defendRemoved.concat(block.removed || []).filter((p) => (block.withdrawn || {})[p.id]));
   const run = new RushRun({ pool: rushModePool('time', then), warmup, seed: 1234 });
   run.start(-3000);
   run.tick(0);
@@ -235,4 +243,18 @@ test('resume: a changed puzzle file never repeats a puzzle, and unusable data is
   for (const bad of [null, 5, {}, { ...good, v: 2 }, { ...good, mode: 'time' }, { ...good, seed: -1 }, { ...good, ms: 'x' }, { ...good, cur: '<b>' }, { ...good, answers: 'x' }, { ...good, answers: [good.answers[0], good.answers[0]] }, { ...good, answers: [['x', 'easy', 1, 0, 0]] }]) {
     assert.equal(rushSavedRun(bad), null, JSON.stringify(bad));
   }
+});
+
+test('resume: a run stored before Expert existed keeps the Hard puzzle on the board, then goes on with Expert', () => {
+  const old = new RushRun({ pool: { ...pool, expert: [] }, warmup, seed: 31, rules: RUSH_SURVIVAL_RULES });
+  old.start(0);
+  old.tick(0);
+  playOn(old, () => true, WARMUP_COUNT + 60);
+  const cur = old.current();
+  assert.equal(cur.band, 'hard');
+  const back = reload(old, 2_000_000);
+  assert.deepEqual([back.current().id, back.current().band, back.shownAt], [cur.id, 'hard', old.shownAt]);
+  back.answer(6_000_000, true);
+  back.next(6_000_000);
+  assert.equal(back.current().band, 'expert');
 });

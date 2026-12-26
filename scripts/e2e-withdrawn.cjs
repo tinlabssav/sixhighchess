@@ -10,7 +10,8 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const DIST = path.join(__dirname, '..', 'dist');
-const BLOCKED = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'puzzles', 'blocklist.json'), 'utf8')).ids;
+const { ids, replaced = {} } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'puzzles', 'blocklist.json'), 'utf8'));
+const BLOCKED = ids.filter((id) => !replaced[id]);
 const LANGS = ['en', 'hu', 'de', 'fr', 'ru', 'es'];
 
 const server = http.createServer((req, res) => {
@@ -55,6 +56,15 @@ const server = http.createServer((req, res) => {
   await page.goto(`${base}#puzzle/0000000000`);
   await page.waitForFunction(() => /not found/.test(document.body.innerText));
   assert.ok(await page.locator('#withdrawn').isHidden());
+  // a puzzle that became a part of a longer one: its old link opens the longer one, with no window
+  for (const [old, by] of Object.entries(replaced).slice(0, 3)) {
+    const p = await browser.newPage();
+    await p.goto(`${base}#puzzle/${old}`);
+    await p.waitForFunction((x) => location.hash === `#puzzle/${x}`, by);
+    assert.ok(await p.locator('#withdrawn').isHidden());
+    await p.close();
+    console.log(`${old} -> ${by}`);
+  }
   await browser.close();
   server.close();
   console.log('ok');

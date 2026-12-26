@@ -1,0 +1,60 @@
+{
+ "date": "2026-12-26",
+ "games": 120000,
+ "stats": {
+  "scanned": 3507669,
+  "looked": 640212,
+  "defend": 74906,
+  "study": 20000,
+  "official": 4786,
+  "officialRefused": 559
+ },
+ "threadSeconds": 92099,
+ "chains": 1331,
+ "bestOfEachGame": {
+  "3": 955,
+  "4": 195,
+  "5": 22,
+  "6": 7
+ },
+ "dropped": {
+  "withdrawn": 10,
+  "sameAsServed": 0,
+  "duplicate": 61,
+  "sameGame": 143
+ },
+ "replacedShorter": {
+  "805d1f5d52": "6dc3cc7a6f",
+  "6807bd5037": "9df2380fa3",
+  "5f4f28ccf2": "baaf82908e",
+  "15940d2d6b": "2cb2c55c4c",
+  "646cc58891": "7de709e433",
+  "542e3f74d0": "82dab95285",
+  "8ed87515e5": "8ed87515e5",
+  "4be7de57bf": "45e1e8ad5b",
+  "9b0fa42a71": "9b0fa42a71"
+ },
+ "candidates": {
+  "3": 910,
+  "4": 178,
+  "5": 22,
+  "6": 7
+ },
+ "failedAudit": {
+  "judge": 1,
+  "A": 1
+ },
+ "band": 410,
+ "bySavingMoves": {
+  "3": 205,
+  "4": 176,
+  "5": 22,
+  "6": 7
+ },
+ "fromGamesWithAnotherPuzzle": 15,
+ "sides": {
+  "r": 192,
+  "w": 218
+ },
+ "kilobytes": 186
+}

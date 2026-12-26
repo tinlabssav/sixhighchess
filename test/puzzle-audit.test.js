@@ -12,6 +12,7 @@ import { FastSolver } from '../scripts/defend-chain-solver.mjs';
 import { checkDefendRules, defendProof, koAwareSearch, verifyForcedKing, DEFEND_PROOF_KINGS } from '../scripts/puzzle-defend-rules.mjs';
 import { judgeAccepts, solverAccepts, judgeCheck, replayCheck } from '../scripts/puzzle-judge.mjs';
 
+import { newestMain } from '../scripts/puzzles-audit.mjs';
 import { servedIssues } from '../scripts/puzzles-verify.mjs';
 import { readVerified, puzzleHash } from '../scripts/puzzle-verified.mjs';
 
@@ -131,4 +132,10 @@ test('a stored Survival run on a withdrawn puzzle goes on with another one, keep
   assert.equal(run.score, 1);
   assert.equal(run.phase, 'play');
   assert.ok(CLASSIC.some((p) => p.id === run.current().id));
+});
+
+test('a puzzle checked again counts with its newest result, whichever way it went', () => {
+  const r = (id, ok, pass = 'main') => ({ id, ok, pass });
+  const newest = newestMain([r('a', false), r('b', true), r('a', true), r('b', false), r('c', true), r('c', false, 'ko')]);
+  assert.deepEqual([...newest.values()].map((x) => [x.id, x.ok]), [['a', true], ['b', false], ['c', true]]);
 });

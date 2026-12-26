@@ -353,7 +353,7 @@ on to the puzzle objects; the token and the address are never stored.
   points share a rank), then puzzles solved, then who got there first. `me`: the asking browser's own row, also outside
   the top 50 or with its name hidden (its rank as if it were listed). The week starts on Monday 00:00 UTC.
 
-Points: Easy 1, Medium 2, Hard 3 (the band in the puzzle file at solve time), once per puzzle, for a solve with at most
+Points: Easy 1, Medium 2, Hard 3, Expert 5 (the band in the puzzle file at solve time), once per puzzle, for a solve with at most
 the first hint. The puzzle object sends them to the leaderboard after storing the result; a failed send is retried by
 its alarm (1, 2, 4 ... minutes, at most an hour apart). The leaderboard keeps `a:<hash>:<puzzle id>` for every award,
 so a repeated send never counts twice, and it counts a solve for the week of its solve time.

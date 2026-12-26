@@ -3,6 +3,8 @@
 How often must a defender find not one but several "only moves" in a row? A study, not a feature: no puzzle, id, blocklist,
 schedule, rush code, rule or page was changed.
 
+Later the same month the Expert band was made from such chains (PUZZLES.md, "Expert puzzles"), with the stricter Ko-aware rule B.
+
 ## In short
 - **Chains of 2 are common, chains of 3 or more are rare but minable, chains of 5 or more are very rare.** In 20,000
   self-play games 454 positions start a chain of 3 or more (22.7 per 1000 games), 118 one of 4 or more and 33 one of 5 or

@@ -32,16 +32,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { referenceCheckPuzzle, ReferenceSolver, ReferenceStuck } from './puzzle-reference.mjs';
 import { checkDefendRules } from './puzzle-defend-rules.mjs';
-import { judgeCheck, replayCheck } from './puzzle-judge.mjs';
+import { judgeCheck, refuteCheck, replayCheck } from './puzzle-judge.mjs';
 import { ROOT } from './game-store.mjs';
 import { createRng } from '../src/bot.js';
-import { legalMoves, formatMove } from '../src/engine.js';
+import { applyMove, legalMoves, formatMove } from '../src/engine.js';
 import { warmupIsWin, warmupObvious, WARMUP_FILE_VERSION, WARMUP_BAND } from '../src/warmup.js';
 import { solverAnalyzeWin, solverAnalyzeDefend, SolverError } from '../src/solver.js';
-import { puzzleId, puzzleState, puzzleSymmetryKey, puzzleCanonicalKey as puzzleCanonicalKey8, puzzleMoves, PUZZLE_FILE_VERSION, PUZZLE_MAX_N, PUZZLE_MAX_K, PUZZLE_BANDS } from '../src/puzzles.js';
+import { puzzleId, puzzleState, puzzleSymmetryKey, puzzleCanonicalKey as puzzleCanonicalKey8, puzzleMoves, PUZZLE_FILE_VERSION, PUZZLE_MAX_N, PUZZLE_MAX_K, PUZZLE_BANDS, PUZZLE_EXPERT, PUZZLE_EXPERT_MIN } from '../src/puzzles.js';
 import { PUZZLE_FILE, BLOCKLIST_FILE } from './puzzles-build.mjs';
 import { readVerified, unverified } from './puzzle-verified.mjs';
 import { RUSH_MODES, rushModePool } from '../src/rush.js';
+import { dailyEligible } from '../src/daily.js';
 
 /** The Beginner band's file (PUZZLES.md, "Beginner puzzles"). */
 export const BEGINNER_FILE = path.join(ROOT, 'puzzles', 'beginner.json');
@@ -123,11 +124,17 @@ export function servedIssues({ classic, beginner, block, days, record }) {
   for (const mode of Object.keys(RUSH_MODES)) {
     for (const p of Object.values(rushModePool(mode, served)).flat()) if (blocked.has(p.id)) out.push({ id: p.id, why: `withdrawn, but in the rush pool of ${mode}` });
   }
+  const all = new Set(served.map((p) => p.id));
+  for (const [id, by] of Object.entries(block.replaced || {})) {
+    if (!blocked.has(id)) out.push({ id, why: `replaced by ${by}, but not on the blocklist` });
+    if (!all.has(by) && !blocked.has(by)) out.push({ id, why: `replaced by ${by}, which is not served` });
+  }
   for (const [day, id] of Object.entries(days)) {
     // a day up to the withdrawal was played with the puzzle and stays (older entries have no date: before the first day)
     if (blocked.has(id)) {
       if (day > ((block.withdrawn || {})[id] || '')) out.push({ id, why: `withdrawn, but the daily puzzle of ${day}: npm run daily:schedule -- --replace-withdrawn` });
     } else if (!ids.has(id)) out.push({ id, why: `the daily puzzle of ${day}, but not in the served set` });
+    else if (!dailyEligible(classic.find((p) => p.id === id))) out.push({ id, why: `may not be a daily puzzle (its band), but is that of ${day}` });
   }
   return out;
 }
@@ -165,7 +172,12 @@ export function verifyPuzzleRule(p, blocked = new Set(), { reference = true, def
   if (legalMoves(s).length === 0) return fail('replay', 'no legal move');
   if (p.source && Number(p.source.split('@')[1]) !== puzzleMoves(p).length) return fail('replay', 'the stored moves do not stop at the puzzle ply');
   if (p.type === 'win' && p.line.length !== 2 * p.n - 1) return fail('data', `a King in ${p.n} needs ${2 * p.n - 1} plies, the line has ${p.line.length}`);
-  if (p.type === 'defend' && p.line.length !== 1) return fail('data', 'a defence is one move');
+  const steps = p.type === 'defend' && p.band === PUZZLE_EXPERT ? p.mSteps : [p.m];
+  if (p.band === PUZZLE_EXPERT) {
+    if (p.type !== 'defend') return fail('data', 'an Expert puzzle is a defence');
+    if (!Array.isArray(steps) || steps.length < PUZZLE_EXPERT_MIN || steps[0] !== p.m) return fail('data', `an Expert puzzle has ${PUZZLE_EXPERT_MIN} or more saving moves, each with its m`);
+    if (p.line.length !== 2 * steps.length - 1) return fail('data', `${steps.length} saving moves need ${2 * steps.length - 1} plies, the line has ${p.line.length}`);
+  } else if (p.type === 'defend' && p.line.length !== 1) return fail('data', 'a defence is one move');
   const replay = replayCheck(p);
   if (replay) return fail('replay', `replay: ${replay}`);
   if (defendRules && p.type === 'defend') {
@@ -182,13 +194,19 @@ export function verifyPuzzleRule(p, blocked = new Set(), { reference = true, def
         if (!a.ok) return fail(proof, `${history}: ${a.why}`);
         if (a.line.join(' ') !== p.line.join(' ')) return fail(proof, `${history}: main line ${a.line.join(' ')}, stored ${p.line.join(' ')}`);
       } else {
-        const d = solverAnalyzeDefend(s, { maxK: PUZZLE_MAX_K, maxWin: PUZZLE_MAX_N, history });
-        if (!d) return fail(proof, `${history}: not an only-move position`);
-        if (d.save !== p.line[0] || d.m !== p.m) return fail(proof, `${history}: only move ${d.save} within ${d.m}, stored ${p.line[0]} within ${p.m}`);
+        // rule A before every saving move
+        let at = s;
+        for (let i = 0; i < steps.length; i++) {
+          const step = steps.length > 1 ? `step ${i + 1}: ` : '';
+          const d = solverAnalyzeDefend(at, { maxK: PUZZLE_MAX_K, maxWin: PUZZLE_MAX_N, history });
+          if (!d) return fail(proof, `${step}${history}: not an only-move position`);
+          if (d.save !== p.line[2 * i] || d.m !== steps[i]) return fail(proof, `${step}${history}: only move ${d.save} within ${d.m}, stored ${p.line[2 * i]} within ${steps[i]}`);
+          if (i < steps.length - 1) at = applyMove(applyMove(at, p.line[2 * i]), p.line[2 * i + 1]);
+        }
       }
     }
     if (judge) {
-      const why = judgeCheck(p);
+      const why = judgeCheck(p) || (steps.length > 1 ? refuteCheck(p) : null);
       if (why) return fail('judge', `judge: ${why}`);
     }
   } catch (e) {

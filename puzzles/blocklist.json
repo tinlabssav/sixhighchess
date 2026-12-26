@@ -1192,7 +1192,14 @@
   "bcb746089e",
   "bb5de83265",
   "c655a0e732",
-  "3e8aa9ddbb"
+  "3e8aa9ddbb",
+  "15940d2d6b",
+  "5f4f28ccf2",
+  "805d1f5d52",
+  "4be7de57bf",
+  "6807bd5037",
+  "542e3f74d0",
+  "646cc58891"
  ],
  "reasons": {
   "1206904811": "failed rule C: the opponent's chance after the saving move is 64.2 % (cap 60 %)",
@@ -2386,7 +2393,14 @@
   "bcb746089e": "failed rule B: after the saving move the opponent has a forced King in 6 moves (c3-d3 2d3-e4 b4-a4 1a4-a3 +e3 +b4 2d3-b4 b4-d3 e3-d3 +a1 2d3-a3#)",
   "bb5de83265": "failed rule B: after the saving move the opponent has a forced King in 6 moves (1d3-c2 +d2 +e4 +a1 c3-d3 d2-d3 2d3-e4 +b1 e5-e4 +c1 3e4-d3#)",
   "c655a0e732": "failed rule B: after the saving move the opponent has a forced King in 6 moves (1c2-b2 1b2-a1 c2-c3 2b2-a4 1a4-c5 +b1 1a1-b3 1c3-b2 2c1-b3 +d1 b2-b3#)",
-  "3e8aa9ddbb": "failed rule B: after the saving move the opponent has a forced King in 6 moves (+b3 +a3 b3-b2 2b2-d2 +b1 +a1 2a2-b1 1b1-a3 a2-a3 +c1 3a3-b2#)"
+  "3e8aa9ddbb": "failed rule B: after the saving move the opponent has a forced King in 6 moves (+b3 +a3 b3-b2 2b2-d2 +b1 +a1 2a2-b1 1b1-a3 a2-a3 +c1 3a3-b2#)",
+  "15940d2d6b": "not faulty: a part of the longer puzzle 2cb2c55c4c",
+  "5f4f28ccf2": "not faulty: a part of the longer puzzle baaf82908e",
+  "805d1f5d52": "not faulty: a part of the longer puzzle 6dc3cc7a6f",
+  "4be7de57bf": "not faulty: a part of the longer puzzle 45e1e8ad5b",
+  "6807bd5037": "not faulty: a part of the longer puzzle 9df2380fa3",
+  "542e3f74d0": "not faulty: a part of the longer puzzle 82dab95285",
+  "646cc58891": "not faulty: a part of the longer puzzle 7de709e433"
  },
  "defendRemoved": [
   {"id":"158d93cf60","type":"defend","side":"w","m":2,"line":["d4-c4"],"band":"easy","rank":18,"level":0,"nodes":2084,"config":{"size":5,"firstPlayer":"r","drawOnThreefold":true},"moves":"+d3 +b1 +d4 +e5 +c3 +e4 +c4 +b4 +b2 b1-b2 +d2 +e2 d4-d3 e2-d2 b2-d2 d3-c3 2c3-e4 1e4-c3 c3-c4 1e4-c4 +b3 +d4 b4-b3","source":"20261217-180355-c1-pool-depth5/786@23","engine":"f82b51905782"},
@@ -3580,7 +3594,14 @@
   {"id":"bcb746089e","type":"defend","side":"w","m":8,"line":["+e4"],"band":"hard","rank":608,"level":3,"nodes":128454,"config":{"size":5,"firstPlayer":"r","drawOnThreefold":true},"moves":"+a3 +d5 +e5 +e1 +b3 +d1 +a4 +d2 +b4 +d3 e5-d5 +c5 d5-c5 +b5 b4-b5 1c5-a4 b5-c5 1c5-a3 +b4 d2-d3 +c3 e1-d1 2c5-a4 b3-a3 d1-d3","source":"20261217-181853-c3-hard120k/428@25","engine":"d0a213629963"},
   {"id":"bb5de83265","type":"defend","side":"w","m":8,"line":["e3-d3"],"band":"hard","rank":618,"level":3,"nodes":212967,"config":{"size":5,"firstPlayer":"r","drawOnThreefold":true},"moves":"+d5 +b3 +c3 +a5 +d3 +c4 +d4 +a4 d5-d4 c4-d4 +c4 a5-a4 2d4-b3 +c5 c3-b3 1b3-c4 c4-a4 b3-d4 1d4-c5 +a5 c5-a5 +c4 +c2 1a5-c4 2a4-c2 1c2-d4 1c4-a4 +c3 1c2-c3 c3-d3 +e5 a5-a4 2a4-c4 +e3 +c3","source":"20261217-180355-c1-pool-depth5/658@35","engine":"d0a213629963"},
   {"id":"c655a0e732","type":"defend","side":"r","m":8,"line":["+a4"],"band":"hard","rank":619,"level":3,"nodes":227987,"config":{"size":5,"firstPlayer":"r","drawOnThreefold":true},"moves":"+b1 +d3 +c5 +a2 +c1 +b2 +a1 +c2 a1-a2 1a2-b2 b2-c2 +c3 +c4 c3-c4 b1-c1 +b1 1c4-c5 b1-c1 1c1-d3 +c3 c4-c5 d3-c3 +b2 2c3-a2 +d1 2a2-c1 d1-c1 2c1-b2 +b1 a2-b2 3b2-c3 +a1 +b3 1c2-a1 1c3-b2 b1-b2","source":"20261217-173523-r6-fit-check/187@36","engine":"d0a213629963"},
-  {"id":"3e8aa9ddbb","type":"defend","side":"w","m":8,"line":["1b2-a2"],"band":"hard","rank":676,"level":4,"nodes":70818,"config":{"size":5,"firstPlayer":"r","drawOnThreefold":true},"moves":"+a1 +c2 +b1 +e3 +b2 +d2 +a2 +d3 +e2 e3-e2 +e3 e2-e3 1e3-c2 d3-e3 c2-b2 +c2 a1-a2 +a3 c2-b2 a3-a2 b1-b2","source":"cloud2-s522001-523000/5@21","engine":"d0a213629963"}
+  {"id":"3e8aa9ddbb","type":"defend","side":"w","m":8,"line":["1b2-a2"],"band":"hard","rank":676,"level":4,"nodes":70818,"config":{"size":5,"firstPlayer":"r","drawOnThreefold":true},"moves":"+a1 +c2 +b1 +e3 +b2 +d2 +a2 +d3 +e2 e3-e2 +e3 e2-e3 1e3-c2 d3-e3 c2-b2 +c2 a1-a2 +a3 c2-b2 a3-a2 b1-b2","source":"cloud2-s522001-523000/5@21","engine":"d0a213629963"},
+  {"id":"15940d2d6b","type":"defend","side":"w","m":4,"line":["d3-d2"],"band":"easy","rank":814,"level":1,"nodes":6067,"config":{"size":5,"firstPlayer":"r","drawOnThreefold":true},"moves":"+d1 +c5 +c1 +d3 +c3 +d2 +c2 +e3 d1-d2 1d2-c2 +e2 e3-e2 e2-d2 c2-c3 +c2 +b2 +d1 d3-c3 2c3-b2 +d3 1c3-d3 +c4 d1-d2 1d2-c1 c2-d2 1d2-c1 1d3-d2","source":"cloud1-s219001-220000/46@27","engine":"f82b51905782"},
+  {"id":"5f4f28ccf2","type":"defend","side":"w","m":6,"line":["2d1-e2"],"band":"medium","rank":66,"level":1,"nodes":58061,"config":{"size":5,"firstPlayer":"r","drawOnThreefold":true},"moves":"+e1 +c3 +d2 +d3 +e3 d3-d2 +d3 d2-d3 +d1 +c2 e1-d1 +d2 +b1 c3-d3 +e4 1d1-b1 2d3-c2 +c3 c2-e3 c3-d3 e4-e3 1e3-d2 d2-d1 1b1-d1 +e2","source":"20261219-013305-laptop2/3044@25","engine":"d0a213629963"},
+  {"id":"805d1f5d52","type":"defend","side":"r","m":4,"line":["1c3-e4"],"band":"medium","rank":425,"level":2,"nodes":4212,"config":{"size":5,"firstPlayer":"r","drawOnThreefold":true},"moves":"+c2 +b4 +c5 +b1 +c4 +d4 +b3 +c1 b1-c1 +c3 +e4 b3-c3 d4-c4 c3-c2 +e3 c1-c2 2c2-c4 +d3 +c3 d3-c3 1c3-e3 +d5 1c2-b4 2c4-d5 c5-d5 c4-c3 1c3-e4 1e4-b4 1b4-c2 1e3-c3","source":"20261219-013305-laptop2/1878@30","engine":"d0a213629963"},
+  {"id":"4be7de57bf","type":"defend","side":"w","m":8,"line":["3e3-c5"],"band":"medium","rank":610,"level":1,"nodes":13351,"config":{"size":5,"firstPlayer":"r","drawOnThreefold":true},"moves":"+d2 +c5 +b2 +d3 +b3 b3-b2 +e1 +a1 +c3 +e2 +c2 +d1 +b1 +a2 c3-d3 a1-b1 d2-e2 1b1-b2 +a1 d1-e1 1b2-d3 e1-e2 d3-c5 +e3 1b2-c2 c2-b2 2c5-e3 +e4 +a5 +b4 a2-b2 +e1 a1-b1 b1-e1 +a2 +c1 a2-b2 1b2-c1 c1-e1 2e1-b4 +c2 1c5-c2 2e3-c2 c2-e4 3e4-e3","source":"cloud2-s507001-508000/355@45","engine":"f82b51905782"},
+  {"id":"6807bd5037","type":"defend","side":"r","m":4,"line":["1c5-c4"],"band":"medium","rank":754,"level":2,"nodes":98442,"config":{"size":5,"firstPlayer":"r","drawOnThreefold":true},"moves":"+c3 +b5 +e3 +e4 e3-e4 +e1 +d4 +c5 +b3 1e4-d4 +c4 e4-d4 c4-d4 +d5 +e4 1d4-c3 e4-d4 1d4-c3 +d3 d5-d4 2c3-b5 d4-c5 1c5-b5 +a3 +d5 +c4 2b5-c4 2c5-a3 1a3-b5 2b5-a3","source":"20261219-013305-laptop2/1880@30","engine":"f82b51905782"},
+  {"id":"542e3f74d0","type":"defend","side":"w","m":6,"line":["1c3-d4"],"band":"medium","rank":863,"level":2,"nodes":43022,"config":{"size":5,"firstPlayer":"r","drawOnThreefold":true},"moves":"+c2 +b1 +d2 +d1 +c3 +c1 +d4 d1-d2 +d3 +b2 +c4 c1-c2 1c2-d2 b2-c2 1c2-d2 +e1 +d1 e1-d1 1d1-b1 +e3 d1-d2 1d2-e3 3d2-c3 +a1 c2-c3 1c3-d4 d3-c3 2c3-a1 c4-c3","source":"cloud1-s227001-228000/38@29","engine":"d0a213629963"},
+  {"id":"646cc58891","type":"defend","side":"w","m":8,"line":["e3-d3"],"band":"hard","rank":587,"level":3,"nodes":88959,"config":{"size":5,"firstPlayer":"r","drawOnThreefold":true},"moves":"+a2 +e2 +a4 +c2 +e5 +e1 +b1 +d1 +a5 +d3 +c3 c3-d3 +e3 1d3-e3 1e3-e2 +d2 a4-a5 1e2-e3 +c1 d1-c1 1c1-b1 +b5 1e3-e5 1b1-c1 1c1-c2 d2-d3 +c5 +e4 +a1 +b4 c5-b5 1b5-a5 e3-e4 +b2 a2-b2 +e3 b2-c2 1c2-b1 c1-c2 1c2-b1 a1-b1 2c2-b4 1d3-e3 1e3-e4 1e5-b5 b5-e5 +c1 3b1-c2 1b4-d3 2c2-b1 2e5-d3","source":"cloud1-s223001-224000/858@51","engine":"f82b51905782"}
  ],
  "withdrawn": {
   "0a112fdb74": "2026-12-25",
@@ -3660,7 +3681,23 @@
   "bcb746089e": "2026-12-25",
   "bb5de83265": "2026-12-25",
   "c655a0e732": "2026-12-25",
-  "3e8aa9ddbb": "2026-12-25"
+  "3e8aa9ddbb": "2026-12-25",
+  "15940d2d6b": "2026-12-26",
+  "5f4f28ccf2": "2026-12-26",
+  "805d1f5d52": "2026-12-26",
+  "4be7de57bf": "2026-12-26",
+  "6807bd5037": "2026-12-26",
+  "542e3f74d0": "2026-12-26",
+  "646cc58891": "2026-12-26"
  },
- "removed": []
+ "removed": [],
+ "replaced": {
+  "805d1f5d52": "6dc3cc7a6f",
+  "6807bd5037": "9df2380fa3",
+  "5f4f28ccf2": "baaf82908e",
+  "15940d2d6b": "2cb2c55c4c",
+  "646cc58891": "7de709e433",
+  "542e3f74d0": "82dab95285",
+  "4be7de57bf": "45e1e8ad5b"
+ }
 }

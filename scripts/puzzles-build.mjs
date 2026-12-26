@@ -36,7 +36,7 @@ import { virtualClock, POSITIONS_PER_MS } from './bot-match-lib.mjs';
 import { chooseMove, BOT_LEVEL_IDS } from '../src/bot.js';
 import { formatMove, parseMove, applyMove, squareIndex, legalMoves } from '../src/engine.js';
 import { SOLVER_VERSION, solverAnalyzeWin, solverAnalyzeDefend, SolverError } from '../src/solver.js';
-import { puzzleId, puzzleState, puzzleSymmetryKey, PuzzlePlay, PUZZLE_FILE_VERSION, PUZZLE_BANDS, PUZZLE_MAX_N, PUZZLE_MAX_K } from '../src/puzzles.js';
+import { puzzleId, puzzleState, puzzleSymmetryKey, PuzzlePlay, PUZZLE_FILE_VERSION, PUZZLE_BANDS as ALL_BANDS, PUZZLE_EXPERT, PUZZLE_MAX_N, PUZZLE_MAX_K } from '../src/puzzles.js';
 import { referenceCheckPuzzle } from './puzzle-reference.mjs';
 import { defendCacheEntry, defendVerdict, DEFEND_RULES_VERSION } from './puzzle-defend-rules.mjs';
 
@@ -125,6 +125,8 @@ if (!isMainThread && workerData === 'build') {
     parentPort.postMessage({ id: job.p.id, kind: job.kind, value });
   });
 }
+
+const PUZZLE_BANDS = ALL_BANDS.filter((b) => b !== PUZZLE_EXPERT); // the bands this build makes
 
 /** Length of a puzzle in the solver's moves (win: n) or the opponent's moves it holds off (defend: m / 2). */
 const lengthOf = (p) => (p.type === 'win' ? p.n : Math.max(1, Math.ceil(p.m / 2)));
@@ -423,7 +425,10 @@ if (isMainThread && isMain(import.meta.url)) {
 
   const blockFile = readJson(BLOCKLIST_FILE, { ids: [] });
   const blocklist = new Set(blockFile.ids || []);
-  const current = readJson(PUZZLE_FILE, { puzzles: [] }).puzzles;
+  // the Expert band is built by scripts/expert-build.mjs: here it is only kept, unchanged, and nothing new may be one of its positions
+  const whole = readJson(PUZZLE_FILE, { puzzles: [] }).puzzles;
+  const expert = whole.filter((p) => p.band === PUZZLE_EXPERT);
+  const current = whole.filter((p) => p.band !== PUZZLE_EXPERT);
   const ratings = readJson(RATINGS_FILE, {});
   const reference = readJson(REFERENCE_FILE, {});
   const defendRules = readJson(DEFEND_CACHE_FILE, {});
@@ -477,7 +482,7 @@ if (isMainThread && isMain(import.meta.url)) {
   // 2-3. candidates
   const { all, funnel } = await readCandidates(mined);
   report.mining = funnel;
-  let { candidates, drop, byType } = filterCandidates(all, { kept, blocklist, perGame });
+  let { candidates, drop, byType } = filterCandidates(all, { kept: kept.concat(expert), blocklist, perGame });
   log(`${all.length} candidates read; dropped ${JSON.stringify(drop)}; ${candidates.length} left\n`);
   report.candidates = { read: all.length, dropped: drop, left: candidates.length, byType };
   // the Defend rules B and C on every Defend candidate first (cached): only those that pass are rated and chosen
@@ -588,8 +593,8 @@ if (isMainThread && isMain(import.meta.url)) {
     solver: SOLVER_VERSION,
     mode: 'basic',
     built: report.built,
-    count: chosen.length,
-    puzzles: chosen.map((c) => shippedPuzzle(c, engine)),
+    count: chosen.length + expert.length,
+    puzzles: chosen.map((c) => shippedPuzzle(c, engine)).concat(expert),
   };
   fs.mkdirSync(path.dirname(PUZZLE_FILE), { recursive: true });
   const text = JSON.stringify(file, null, 0).replace(/\},\{"id"/g, '},\n{"id"') + '\n';

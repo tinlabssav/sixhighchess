@@ -12,9 +12,13 @@ import { contradictions, mirrorState } from '../scripts/analysis-consistency.mjs
 import { ReferenceSolver } from '../scripts/puzzle-reference.mjs';
 import { STRINGS } from '../src/i18n.js';
 
-const { puzzles } = JSON.parse(fs.readFileSync(new URL('../puzzles/classic.json', import.meta.url), 'utf8'));
-/** The tester's screenshot: Red to move, White forces a King in 6 (more than the solver finds alone in its budget). */
-const SHOT = puzzleState(puzzles.find((p) => p.id === '930c8df7f0'));
+const read = (f) => JSON.parse(fs.readFileSync(new URL(f, import.meta.url), 'utf8')).puzzles;
+const puzzles = read('../puzzles/classic.json');
+/**
+ * The tester's screenshot: Red to move, White forces a King in 6 (more than the solver finds alone in its budget). The
+ * puzzle audit withdrew it from the served set; the audit's fixture keeps it.
+ */
+const SHOT = puzzleState(read('./fixtures/faulty-defend-2026-12.json').find((p) => p.id === '930c8df7f0'));
 // Red to move, King in 2 with exactly two first moves (test/solver.test.js)
 const TWO_WINS = 'w,-,-,-,-/-,rr,-,-,-/-,r,-,rr,-/-,-,-,-,-/-,-,rwr,-,- r 0,0';
 const other = (c) => (c === 'r' ? 'w' : 'r');

@@ -1,5 +1,5 @@
 // The Beginner puzzle band in a real browser (PUZZLES.md, "Beginner puzzles"): a first visit opens the Puzzles screen
-// in Beginner, the band selector (Beginner, Easy, Medium, Hard) fits phone screens in all six languages and switching
+// in Beginner, the band selector (Beginner to Expert) fits phone screens in all six languages and switching
 // bands does not move the board, a Beginner puzzle is solved with another King than the stored one, a wrong move says
 // "That move does not build a King.", there is no Hint, Show solution says there may be other wins, a Beginner solve
 // sends nothing to the server (while an Easy solve does), and after 10 Beginner solves the screen opens in Easy; a band
@@ -108,7 +108,7 @@ async function run(engine, base) {
     await page.goto(`${base}/#puzzles`);
     await page.waitForSelector('.pzbands');
     assert.equal(await band(), 'beginner', `${tag}: a first visit is not in Beginner`);
-    assert.deepEqual(await page.$$eval('input[name="pzband"]', (x) => x.map((e) => e.value)), ['beginner', 'easy', 'medium', 'hard'], `${tag}: band order`);
+    assert.deepEqual(await page.$$eval('input[name="pzband"]', (x) => x.map((e) => e.value)), ['beginner', 'easy', 'medium', 'hard', 'expert'], `${tag}: band order`);
     const prog = await page.textContent('.pzprog');
     assert.match(prog, new RegExp(`0 of ${BEGINNER.length} solved`), `${tag}: Beginner progress`);
     assert.match(prog, /No points/, `${tag}: Beginner says it has no points`);
