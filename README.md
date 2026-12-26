@@ -184,7 +184,7 @@ The results have their own address, `#rush/results`: they survive a reload and t
 Puzzles screen opens them again, and a puzzle opened from a box has **Back to rush results**. This browser keeps the last
 run only, and a personal best for each mode.
 
-**Survival** (`#rush/survival`): no time limit, the run ends at the third strike. It uses all @TOTAL@ puzzles, also the
+**Survival** (`#rush/survival`): no time limit, the run ends at the third strike. It uses all 3,001 puzzles, also the
 wins in 3 and 4: three warm-ups, then Easy until the 10th correct answer, Medium until the 25th, Hard until the 40th, then Expert. After a strike
 the right move is shown for 1.5 s (a click, tap or key skips it) and the next puzzle comes. The time counts up, as
 information. A reload or leaving the page keeps the run: the start screen offers to go on. No leaderboard yet: everything

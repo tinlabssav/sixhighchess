@@ -66,7 +66,9 @@ test('curation: removed Defend puzzles are blocklisted with a reason and no long
   const shipped = new Set(FILE.puzzles.map((p) => p.id));
   for (const p of BLOCK.defendRemoved || []) {
     assert.ok(BLOCK.ids.includes(p.id), `${p.id} is in the blocklist`);
-    assert.ok(/rule B|rule C|unresolved|failed the audit/.test(BLOCK.reasons[p.id]), `${p.id} has a reason`);
+    const by = (BLOCK.replaced || {})[p.id];
+    if (by) assert.ok(shipped.has(by) && BLOCK.reasons[p.id] === `not faulty: a part of the longer puzzle ${by}`, `${p.id}: the longer puzzle is shipped`);
+    else assert.ok(/rule B|rule C|unresolved|failed the audit/.test(BLOCK.reasons[p.id]), `${p.id} has a reason`);
     assert.ok(!shipped.has(p.id), `${p.id} is not shipped`);
   }
   // a small fixed sample of shipped Defend puzzles that are quick to check

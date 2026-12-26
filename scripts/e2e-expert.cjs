@@ -55,6 +55,15 @@ async function wrongMove(p, plies) {
   return all.find((m) => m[0] === '+') || all[0];
 }
 
+/** The tower heights {square: disks} after `plies` plies of p's line. */
+async function heights(p, plies) {
+  const { puzzleState } = await import('../src/puzzles.js');
+  const { applyMove, squareName } = await import('../src/engine.js');
+  let s = puzzleState(p);
+  for (const m of p.line.slice(0, plies)) s = applyMove(s, m);
+  return Object.fromEntries(s.cells.map((t, i) => [squareName(i, s.config.size), t.length]).filter(([, n]) => n));
+}
+
 async function run(engine, base) {
   let browser;
   try {
@@ -125,7 +134,10 @@ async function run(engine, base) {
       const line = await text('.pzline');
       assert.deepEqual(line.match(/\d+/g), [String(i + 1)], `${tag}: the status line has only the right moves so far ("${line}")`);
       if (i === 0) await shot('step');
-      await page.waitForTimeout(1100); // the reply
+      await page.waitForTimeout(1100); // the reply: then the board is the stored position, however slow the machine
+      const want = await heights(p, 2 * i + 2);
+      await page.waitForFunction((w) => [...document.querySelectorAll('.cell')].every((c) => c.querySelectorAll('.disk').length === (w[c.dataset.sq] || 0)), want);
+      await page.waitForTimeout(400);
       assert.deepEqual(await boardBox(), box, `${tag}: the board moved`);
     }
     await page.waitForFunction(() => /Solved/.test(document.querySelector('#status').textContent));

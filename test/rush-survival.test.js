@@ -58,9 +58,9 @@ test('Survival rules: no time limit, 3 strikes, no countdown, the named constant
 test('the Survival pool is the whole proved file (the numbers PUZZLES.md reports)', () => {
   const count = (band) => ({ total: pool[band].length, long: pool[band].filter(rushIsLong).length });
   assert.deepEqual({ easy: count('easy'), medium: count('medium'), hard: count('hard'), expert: count('expert') }, {
-    easy: { total: 967, long: 228 }, medium: { total: 973, long: 500 }, hard: { total: 662, long: 500 }, expert: { total: EXPERT.length, long: EXPERT.length },
+    easy: { total: 966, long: 228 }, medium: { total: 966, long: 500 }, hard: { total: 661, long: 500 }, expert: { total: EXPERT.length, long: EXPERT.length },
   });
-  assert.equal(puzzles.length, 2602 + EXPERT.length);
+  assert.equal(puzzles.length, 2593 + EXPERT.length);
   // every long puzzle is a Win in 3 or 4, or an Expert defence: no other Defend puzzle has more than one own move
   assert.ok(puzzles.filter(rushIsLong).every((p) => p.band === 'expert' || p.type === 'win' && (p.n === 3 || p.n === 4)));
   assert.ok(rushIsLong({ type: 'defend', line: ['a1', 'b1', 'c1'] }), 'one with two own moves would be long');
@@ -106,7 +106,10 @@ test('the weighted draw: deterministic from the seed, a permutation, long puzzle
 test('the 3-minute mode does not use the weights: its order of quick puzzles is the plain shuffle, as before', () => {
   // the run was recorded before the first withdrawals, so with the withdrawn puzzles still in the pool
   const block = JSON.parse(fs.readFileSync(new URL('../puzzles/blocklist.json', import.meta.url), 'utf8'));
-  const then = puzzles.concat(block.defendRemoved.concat(block.removed || []).filter((p) => (block.withdrawn || {})[p.id]));
+  // (and with the two Medium defences that later became longer, with the same id, as they were)
+  const short = ['8ed87515e5', '9b0fa42a71'];
+  const before = read('classic.json').map((p) => (short.includes(p.id) ? { ...p, band: 'medium', line: p.line.slice(0, 1), mSteps: undefined } : p));
+  const then = before.concat(block.defendRemoved.concat(block.removed || []).filter((p) => (block.withdrawn || {})[p.id]));
   const run = new RushRun({ pool: rushModePool('time', then), warmup, seed: 1234 });
   run.start(-3000);
   run.tick(0);

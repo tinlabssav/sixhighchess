@@ -87,10 +87,15 @@ test('every shipped puzzle: the moves replay from the start and stop exactly at 
       });
       assert.ok(s.result && s.result.reason === 'king' && s.result.winner === p.side, `${p.id}: the line ends with the solver's King`);
     } else {
-      assert.equal(p.line.length, 1, `${p.id}: a defence is one move`);
-      assert.ok([1, 2, 4, 6, 8].includes(p.m), `${p.id}: m`);
-      s = applyMove(s, p.line[0]);
-      assert.ok(!s.result, `${p.id}: the saving move does not end the game`);
+      const ms = p.mSteps || [p.m];
+      assert.ok(p.band === 'expert' ? ms.length >= 3 : !p.mSteps, `${p.id}: one saving move, or 3 or more in Expert`);
+      assert.equal(p.line.length, 2 * ms.length - 1, `${p.id}: ${ms.length} saving moves and the replies between them`);
+      assert.equal(ms[0], p.m, `${p.id}: m is that of the first step`);
+      assert.ok(ms.every((m) => [1, 2, 4, 6, 8].includes(m)), `${p.id}: m`);
+      for (const m of p.line) {
+        s = applyMove(s, m);
+        assert.ok(!s.result, `${p.id}: ${m} does not end the game`);
+      }
     }
   }
 });

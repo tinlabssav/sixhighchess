@@ -298,8 +298,9 @@ Puzzles, Expert band (December 2026, PUZZLES.md "Expert puzzles"):
 - Decided (task): defences of 3 or more saving moves, each the only one, with the "most testing" reply; at most half of the band
   with 3; after Hard in the menu; not in the 3-minute rush, not a daily puzzle; late in Survival.
 - Chosen here: 5 points; Survival reaches Expert after 40 correct answers; order by the number of saving moves; "one puzzle per
-  game" is counted within the band, and a chain that shares a position with an existing puzzle is left out.
-- Decided (Bálint), next, in a pull request of its own after Expert: defences of exactly 2 saving moves go into Hard (which has 162
+  game" is counted within the band, and of two overlapping puzzles the longer one stays. Result: 408 puzzles
+  (204 of 3 saving moves, 176 of 4, 22 of 5, 6 of 6) from 120,000 games; 9 shorter puzzles replaced, 3,001 in all.
+- Decided (Bálint), next, in a pull request of its own after Expert: defences of exactly 2 saving moves go into Hard (which has 161
   Defend and 500 Win puzzles), at Hard's 3 points, from new positions; no existing id changes. An
   existing one-move defence leaves only by the overlap rule (next line).
 - Decided (Bálint): of two overlapping puzzles the shorter one is dropped, also if it is already served. Its old link opens the
