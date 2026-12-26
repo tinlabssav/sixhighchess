@@ -85,10 +85,11 @@ const moveName = (m) => (m ? `${m.from || ''}-${m.to}-${m.count || ''}` : '');
 
 export class ReferenceSolver {
   /** @param {{maxNodes?: number}} [o] stop with ReferenceBudget after this many applied moves (default: no limit) */
-  constructor({ maxNodes = Infinity } = {}) {
+  constructor({ maxNodes = Infinity, reorder = true } = {}) {
     this.memo = new Map();
     this.nodes = 0;
     this.maxNodes = maxNodes;
+    this.reorder = reorder;
     this.killers = new Map(); // "A3" / "D2", alone and with the move before it -> the move that last decided such a node (order only)
   }
 
@@ -129,6 +130,7 @@ export class ReferenceSolver {
    * kind after the same move, then the one that decided the last node of the same kind.
    */
   ordered(ms, s, tag) {
+    if (!this.reorder) return ms;
     let out = ms;
     for (const k of [this.killers.get(tag), this.killers.get(`${tag}|${moveName(s.last && s.last.move)}`)]) {
       if (k === undefined) continue;
@@ -308,8 +310,19 @@ export function referenceCheckDefend(s, save, m, { maxK = 4, maxWin = 4, ...opts
   return null;
 }
 
-/** Checks a stored puzzle (the shipped form) with the reference; `state` is its position. null if confirmed. */
+/**
+ * Checks a stored puzzle (the shipped form) with the reference; `state` is its position. null if confirmed. Which side lines
+ * are looked at depends on the order of the moves, so the faster order can meet a position with no legal move that the proof
+ * does not need. Then the check is made once more in the engine's own order, which decides (as before the faster order).
+ */
 export function referenceCheckPuzzle(p, state, opts = {}) {
+  const why = checkPuzzle(p, state, opts);
+  return why === STUCK && opts.reorder !== false ? checkPuzzle(p, state, { ...opts, reorder: false }) : why;
+}
+
+const STUCK = 'reference: a position with no legal move was reached';
+
+function checkPuzzle(p, state, opts) {
   try {
     if (state.turn !== p.side) return 'side to move differs';
     if (p.type === 'win') return referenceCheckWin(state, p.n, p.line, opts);
@@ -328,7 +341,7 @@ export function referenceCheckPuzzle(p, state, opts = {}) {
     }
     return 'unknown type';
   } catch (e) {
-    if (e instanceof ReferenceStuck) return 'reference: a position with no legal move was reached';
+    if (e instanceof ReferenceStuck) return STUCK;
     if (e instanceof ReferenceBudget) return 'reference: budget exhausted';
     throw e;
   }

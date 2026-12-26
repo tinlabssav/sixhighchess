@@ -375,7 +375,8 @@ What it confirms:
 - **Defend**: the side to move has no King of its own at once; after the stored move the opponent has no forced King
   within 4 of its moves, and that move is not itself a forced King of the defender within 4; every other move loses
   within 4 opponent moves, and the slowest loss takes exactly M plies. In an Expert puzzle: at every step.
-A position with no legal move stops it (the puzzle is then not confirmed). It takes about 0.01 s for a short win and
+A position with no legal move stops it (the puzzle is then not confirmed); if the fast move order met one, the check is made once
+more in the engine's own order, which decides. It takes about 0.01 s for a short win and
 1 to 40 s for a defence of 8 plies.
 
 ## Difficulty
