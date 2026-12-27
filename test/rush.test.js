@@ -561,3 +561,38 @@ test('the moment of a rush move is read before the page checks and draws it', ()
   assert.ok(submit.indexOf('rushNow()') > 0 && submit.indexOf('rushNow()') < submit.indexOf('session.submit('));
   assert.doesNotMatch(/function rushAfterMove[\s\S]*?\n}/.exec(ui)[0], /rushNow\(\)/);
 });
+
+test('the unfinished puzzle counts nowhere: score, accuracy, strikes, personal best, runs and share text', () => {
+  const play = (stop) => {
+    const run = warmStarted(8);
+    playRun(run, [true, true, true, true, false, false, true]);
+    if (!stop) run.puzzle = null; // as if the time ran out in a pause: the same run without an unfinished puzzle
+    run.tick(RUSH_RULES.durationMs);
+    return run.result();
+  };
+  const withIt = play(true);
+  const { unfinished, ...numbers } = withIt;
+  assert.ok(unfinished);
+  assert.deepEqual(numbers, play(false), 'everything else in the result is the same');
+  assert.deepEqual([withIt.score, withIt.answered, withIt.strikes, rushPercent(withIt.accuracy)], [5, 7, 2, 71]);
+  const rec = rushRecord(null);
+  rushKeepBest(rec, withIt, '2026-12-27');
+  assert.deepEqual(rec.best.time, { score: 5, accuracy: 5 / 7, day: '2026-12-27' });
+  assert.equal(rec.runs.time, 1);
+  assert.equal(rushShareText((key, v) => t(key, v, 'en'), { ...withIt, url: '' }), 'Turrifex Puzzle Rush: 5 solved in 3 minutes, 71% accuracy');
+  // a run that ended on its very first puzzle: a grey box 1, no accuracy, no best
+  const none = warmStarted(8);
+  none.tick(RUSH_RULES.durationMs);
+  const r = none.result();
+  assert.ok(r.unfinished);
+  assert.deepEqual([r.score, r.answered, r.puzzles.length], [0, 0, 0]);
+  assert.equal(rushKeepBest(rushRecord(null), r, '2026-12-27').best, false);
+});
+
+test('Puzzle Rush sends nothing to the server, so the unfinished puzzle is not sent either', () => {
+  const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  const part = ui.slice(ui.indexOf('\nconst RUSH_HASH = '), ui.indexOf('\n// The front page (front-page.js)'));
+  assert.ok(part.length > 10_000);
+  assert.doesNotMatch(part, /fetch\(|puzzleSocialPost|sendBeacon|\/api\//);
+  assert.doesNotMatch(fs.readFileSync(new URL('../src/rush.js', import.meta.url), 'utf8'), /fetch\(|\/api\//);
+});
