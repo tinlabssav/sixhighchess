@@ -469,3 +469,17 @@ test('the results boxes are plain links to a new tab: no click handler gets them
   assert.doesNotMatch(boxes, /data-rush/);
   assert.doesNotMatch(/function onRushClick[\s\S]*?\n}/.exec(ui)[0], /preventDefault/);
 });
+
+// ---- the puzzle the time ran out on (PUZZLES.md, "End screen"): a grey box, and nothing else ----
+
+test('time up in the middle of a puzzle: the result names it, after the answered ones', () => {
+  const run = warmStarted(8);
+  playRun(run, [true, true, true, true, false, false, true]);
+  const eighth = run.current();
+  assert.ok(run.tick(RUSH_RULES.durationMs));
+  const r = run.result();
+  assert.equal(r.reason, 'time');
+  assert.deepEqual(r.unfinished, { id: eighth.id, band: eighth.band });
+  assert.equal(r.puzzles.length, 7, 'so its number is 8');
+  assert.ok(!r.puzzles.some((p) => p.id === eighth.id));
+});

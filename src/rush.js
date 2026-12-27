@@ -242,6 +242,7 @@ export class RushRun {
     this.answers = []; // {id, band, right, ms, spent}: one per answered puzzle, ms from the clock's start to the answer, spent on this puzzle
     this.puzzle = null; // the puzzle on screen ({..., band}); null between puzzles and at the end
     this.shownAt = 0; // the clock time (ms since its start) the current puzzle was shown at
+    this.unfinished = null; // {id, band}: the puzzle on screen, not answered, when the time ran out; it counts nowhere
     this.endReason = null; // 'time' | 'strikes' | 'pool'
     this.endedAt = null; // ms on the run's clock when it ended (at most durationMs)
   }
@@ -356,6 +357,8 @@ export class RushRun {
       // every puzzle of the run in order, warm-ups included (the end screen's boxes link to each one's puzzle page)
       // (Survival: with the time spent on each)
       puzzles: this.answers.map((a) => ({ id: a.id, band: a.band, right: a.right, ...(this.mode === 'survival' ? { spent: a.spent } : {}) })),
+      // the puzzle the time ran out on: apart from `puzzles`, so nothing that counts answers can count it
+      ...(this.unfinished ? { unfinished: { ...this.unfinished } } : {}),
       reason: this.endReason,
       ms: this.endedAt === null ? 0 : this.endedAt,
     };
@@ -430,6 +433,7 @@ export class RushRun {
   _end(reason, ms) {
     if (this.phase === 'over') return;
     this.phase = 'over';
+    if (reason === 'time' && this.puzzle) this.unfinished = { id: this.puzzle.id, band: this.puzzle.band };
     this.puzzle = null;
     this.endReason = reason;
     this.endedAt = ms;
@@ -514,7 +518,7 @@ export function rushRecord(raw) {
 
 /**
  * A clean stored last run, or null if it is not usable: what RushRun.result() gave ({mode, score, strikes, answered,
- * accuracy, puzzles: [{id, band, right, spent (Survival)}], reason, ms}) and `best` (it was a new personal best when it ended). A run
+ * accuracy, puzzles: [{id, band, right, spent (Survival)}], unfinished? ({id, band}), reason, ms}) and `best` (it was a new personal best when it ended). A run
  * stored before Survival has no mode: it is a 3-minute one.
  */
 export function rushLast(raw) {
@@ -524,13 +528,18 @@ export function rushLast(raw) {
   if (!['time', 'strikes', 'pool'].includes(raw.reason)) return null;
   const mode = raw.mode === undefined ? 'time' : raw.mode;
   if (!Object.hasOwn(RUSH_MODES, mode)) return null;
+  const isId = (x) => typeof x === 'string' && /^[0-9a-f]{10}$/.test(x);
+  const isBand = (x) => ['warmup', 'easy', 'medium', 'hard', 'expert'].includes(x);
   const puzzles = [];
   for (const p of raw.puzzles) {
-    if (!p || !/^[0-9a-f]{10}$/.test(p.id) || !['warmup', 'easy', 'medium', 'hard', 'expert'].includes(p.band)) return null;
-    puzzles.push({ id: String(p.id), band: p.band, right: p.right === true, ...(mode === 'survival' ? { spent: Number.isFinite(p.spent) ? Math.max(0, p.spent) : 0 } : {}) });
+    if (!p || !isId(p.id) || !isBand(p.band)) return null;
+    puzzles.push({ id: p.id, band: p.band, right: p.right === true, ...(mode === 'survival' ? { spent: Number.isFinite(p.spent) ? Math.max(0, p.spent) : 0 } : {}) });
   }
   const ms = Number.isFinite(raw.ms) ? Math.max(0, Math.min(RUSH_MODES[mode].durationMs, raw.ms)) : 0;
-  return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, reason: raw.reason, ms, best: raw.best === true };
+  // only a run that ended by time can have one; a run stored before there was any, or a damaged one, loads without it
+  const u = raw.reason === 'time' && mode === 'time' ? raw.unfinished : null;
+  const unfinished = u && isId(u.id) && isBand(u.band) && !puzzles.some((p) => p.id === u.id) ? { unfinished: { id: u.id, band: u.band } } : {};
+  return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, ...unfinished, reason: raw.reason, ms, best: raw.best === true };
 }
 
 /** Keeps an ended run (RushRun.result()) as the last run; best: it is a new personal best. Changes `rec`. */
@@ -546,6 +555,7 @@ export function rushEndedRun(last) {
   run.score = last.score;
   run.strikes = last.strikes;
   run.answers = last.puzzles.map((p) => ({ ...p }));
+  run.unfinished = last.unfinished ? { ...last.unfinished } : null;
   run.endReason = last.reason;
   run.endedAt = last.ms;
   return run;

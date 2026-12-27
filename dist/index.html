@@ -1246,6 +1246,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 .rushcard .rushbox { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 44px; height: 44px; box-sizing: border-box; border-radius: 8px; border: 2px solid; text-decoration: none; font: 600 14px/1 var(--mono); font-variant-numeric: tabular-nums; }
 .rushcard .rushbox.ok { color: var(--good); border-color: var(--good); }
 .rushcard .rushbox.bad { color: var(--bad); border-color: var(--bad); }
+.rushcard .rushbox.unfinished { color: #cfcfcf; border-color: var(--muted); } /* the time ran out on it: a number, no mark */
 .rushcard .rushbox:focus-visible { outline: 3px solid var(--mk-hint); outline-offset: 1px; }
 /* Puzzle Rush start screen: the two modes */
 .rushcard .rushmode { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-height: 64px; margin: 0 0 10px; padding: 10px 12px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2); color: var(--ink); cursor: pointer; }
@@ -3444,6 +3445,7 @@ const STRINGS = {
     'rush.yourPuzzles': 'Your puzzles (open one to look at it again)',
     'rush.boxOk': 'Puzzle {n}: solved. Open it',
     'rush.boxBad': 'Puzzle {n}: missed. Open it',
+    'rush.boxUnfinished': 'Puzzle {n}, not finished',
     'rush.allPuzzles': 'All puzzles',
     'rush.open': 'Puzzle Rush',
     'rush.openSub': '3 minutes or Survival',
@@ -4159,6 +4161,7 @@ const STRINGS = {
     'rush.yourPuzzles': 'A feladványaid (nyisd meg, hogy újra megnézd)',
     'rush.boxOk': '{n}. feladvány: megoldva. Megnyitás',
     'rush.boxBad': '{n}. feladvány: elrontva. Megnyitás',
+    'rush.boxUnfinished': '{n}. feladvány, nincs befejezve',
     'rush.allPuzzles': 'Összes feladvány',
     'rush.open': 'Feladványroham',
     'rush.openSub': '3 perc vagy Túlélő mód',
@@ -4874,6 +4877,7 @@ const STRINGS = {
     'rush.yourPuzzles': 'Deine Aufgaben (öffne eine, um sie noch einmal anzusehen)',
     'rush.boxOk': 'Aufgabe {n}: gelöst. Öffnen',
     'rush.boxBad': 'Aufgabe {n}: verpasst. Öffnen',
+    'rush.boxUnfinished': 'Aufgabe {n}, nicht beendet',
     'rush.allPuzzles': 'Alle Rätsel',
     'rush.open': 'Rätsel-Sprint',
     'rush.openSub': '3 Minuten oder Überleben',
@@ -5589,6 +5593,7 @@ const STRINGS = {
     'rush.yourPuzzles': 'Vos problèmes (ouvrez-en un pour le revoir)',
     'rush.boxOk': 'Problème {n} : résolu. L’ouvrir',
     'rush.boxBad': 'Problème {n} : manqué. L’ouvrir',
+    'rush.boxUnfinished': 'Problème {n}, non terminé',
     'rush.allPuzzles': 'Tous les problèmes',
     'rush.open': 'Course aux problèmes',
     'rush.openSub': '3 minutes ou Survie',
@@ -6304,6 +6309,7 @@ const STRINGS = {
     'rush.yourPuzzles': 'Ваши задачи (откройте, чтобы посмотреть снова)',
     'rush.boxOk': 'Задача {n}: решена. Открыть',
     'rush.boxBad': 'Задача {n}: ошибка. Открыть',
+    'rush.boxUnfinished': 'Задача {n}, не закончена',
     'rush.allPuzzles': 'Все задачи',
     'rush.open': 'Штурм задач',
     'rush.openSub': '3 минуты или Выживание',
@@ -7019,6 +7025,7 @@ const STRINGS = {
     'rush.yourPuzzles': 'Tus problemas (abre uno para verlo otra vez)',
     'rush.boxOk': 'Problema {n}: resuelto. Abrirlo',
     'rush.boxBad': 'Problema {n}: fallado. Abrirlo',
+    'rush.boxUnfinished': 'Problema {n}, sin terminar',
     'rush.allPuzzles': 'Todos los problemas',
     'rush.open': 'Contrarreloj de problemas',
     'rush.openSub': '3 minutos o Supervivencia',
@@ -13522,6 +13529,7 @@ class RushRun {
     this.answers = []; // {id, band, right, ms, spent}: one per answered puzzle, ms from the clock's start to the answer, spent on this puzzle
     this.puzzle = null; // the puzzle on screen ({..., band}); null between puzzles and at the end
     this.shownAt = 0; // the clock time (ms since its start) the current puzzle was shown at
+    this.unfinished = null; // {id, band}: the puzzle on screen, not answered, when the time ran out; it counts nowhere
     this.endReason = null; // 'time' | 'strikes' | 'pool'
     this.endedAt = null; // ms on the run's clock when it ended (at most durationMs)
   }
@@ -13636,6 +13644,8 @@ class RushRun {
       // every puzzle of the run in order, warm-ups included (the end screen's boxes link to each one's puzzle page)
       // (Survival: with the time spent on each)
       puzzles: this.answers.map((a) => ({ id: a.id, band: a.band, right: a.right, ...(this.mode === 'survival' ? { spent: a.spent } : {}) })),
+      // the puzzle the time ran out on: apart from `puzzles`, so nothing that counts answers can count it
+      ...(this.unfinished ? { unfinished: { ...this.unfinished } } : {}),
       reason: this.endReason,
       ms: this.endedAt === null ? 0 : this.endedAt,
     };
@@ -13710,6 +13720,7 @@ class RushRun {
   _end(reason, ms) {
     if (this.phase === 'over') return;
     this.phase = 'over';
+    if (reason === 'time' && this.puzzle) this.unfinished = { id: this.puzzle.id, band: this.puzzle.band };
     this.puzzle = null;
     this.endReason = reason;
     this.endedAt = ms;
@@ -13794,7 +13805,7 @@ function rushRecord(raw) {
 
 /**
  * A clean stored last run, or null if it is not usable: what RushRun.result() gave ({mode, score, strikes, answered,
- * accuracy, puzzles: [{id, band, right, spent (Survival)}], reason, ms}) and `best` (it was a new personal best when it ended). A run
+ * accuracy, puzzles: [{id, band, right, spent (Survival)}], unfinished? ({id, band}), reason, ms}) and `best` (it was a new personal best when it ended). A run
  * stored before Survival has no mode: it is a 3-minute one.
  */
 function rushLast(raw) {
@@ -13804,13 +13815,18 @@ function rushLast(raw) {
   if (!['time', 'strikes', 'pool'].includes(raw.reason)) return null;
   const mode = raw.mode === undefined ? 'time' : raw.mode;
   if (!Object.hasOwn(RUSH_MODES, mode)) return null;
+  const isId = (x) => typeof x === 'string' && /^[0-9a-f]{10}$/.test(x);
+  const isBand = (x) => ['warmup', 'easy', 'medium', 'hard', 'expert'].includes(x);
   const puzzles = [];
   for (const p of raw.puzzles) {
-    if (!p || !/^[0-9a-f]{10}$/.test(p.id) || !['warmup', 'easy', 'medium', 'hard', 'expert'].includes(p.band)) return null;
-    puzzles.push({ id: String(p.id), band: p.band, right: p.right === true, ...(mode === 'survival' ? { spent: Number.isFinite(p.spent) ? Math.max(0, p.spent) : 0 } : {}) });
+    if (!p || !isId(p.id) || !isBand(p.band)) return null;
+    puzzles.push({ id: p.id, band: p.band, right: p.right === true, ...(mode === 'survival' ? { spent: Number.isFinite(p.spent) ? Math.max(0, p.spent) : 0 } : {}) });
   }
   const ms = Number.isFinite(raw.ms) ? Math.max(0, Math.min(RUSH_MODES[mode].durationMs, raw.ms)) : 0;
-  return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, reason: raw.reason, ms, best: raw.best === true };
+  // only a run that ended by time can have one; a run stored before there was any, or a damaged one, loads without it
+  const u = raw.reason === 'time' && mode === 'time' ? raw.unfinished : null;
+  const unfinished = u && isId(u.id) && isBand(u.band) && !puzzles.some((p) => p.id === u.id) ? { unfinished: { id: u.id, band: u.band } } : {};
+  return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, ...unfinished, reason: raw.reason, ms, best: raw.best === true };
 }
 
 /** Keeps an ended run (RushRun.result()) as the last run; best: it is a new personal best. Changes `rec`. */
@@ -13826,6 +13842,7 @@ function rushEndedRun(last) {
   run.score = last.score;
   run.strikes = last.strikes;
   run.answers = last.puzzles.map((p) => ({ ...p }));
+  run.unfinished = last.unfinished ? { ...last.unfinished } : null;
   run.endReason = last.reason;
   run.endedAt = last.ms;
   return run;
@@ -20267,7 +20284,7 @@ function renderRushBanner() {
     `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd>${times}</dl>` +
     `<div class="brow"><button type="button" class="primary" data-rush="again">${t('rush.again')}</button>` +
     `<button type="button" data-rush="share">${t('rush.share')}</button></div>` +
-    rushBoxesHtml(r.puzzles || []) +
+    rushBoxesHtml(r.puzzles || [], r.unfinished) +
     `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
   // Survival: a long run opens at its newest puzzles (the last strike); drawn anew, it stays where the player scrolled to
   const grid = r.mode === 'survival' && el.querySelector('.rbgrid');
@@ -20278,18 +20295,20 @@ function renderRushBanner() {
  * The results panel of the end screen: one box per puzzle of the run, in order (warm-ups included), solved or missed,
  * each a plain link to that puzzle's normal page (rushPuzzleUrl) that opens a new tab, so the results stay where they
  * are. No click handler touches these links (no data-rush): Ctrl or middle click, a long press and "copy link" are the
- * browser's own. In Survival each box shows the time spent on the puzzle too.
+ * browser's own. In Survival each box shows the time spent on the puzzle too. unfinished: the puzzle the time ran out
+ * on, a last, grey box with its number and no mark (the label says it in words).
  */
-function rushBoxesHtml(list) {
-  if (!list.length) return '';
-  const boxes = list
-    .map((p, i) => {
-      const time = Number.isFinite(p.spent) ? rushElapsedText(p.spent) : '';
-      const label = t(p.right ? 'rush.boxOk' : 'rush.boxBad', { n: i + 1 }) + (time && ` (${time})`);
-      return `<a class="rushbox ${p.right ? 'ok' : 'bad'}" href="${escapeAttr(rushPuzzleUrl(p.id))}" target="_blank" rel="noopener" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">` +
-        `<span class="rbn">${i + 1}</span><span class="rbm" aria-hidden="true">${p.right ? '\u2713' : '\u2717'}</span>${time && `<small>${time}</small>`}</a>`;
-    })
-    .join('');
+function rushBoxesHtml(list, unfinished = null) {
+  if (!list.length && !unfinished) return '';
+  const box = (p, i, kind, text, mark) => {
+    const time = Number.isFinite(p.spent) ? rushElapsedText(p.spent) : '';
+    const label = t(text, { n: i + 1 }) + (time && ` (${time})`);
+    return `<a class="rushbox ${kind}" href="${escapeAttr(rushPuzzleUrl(p.id))}" target="_blank" rel="noopener" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">` +
+      `<span class="rbn">${i + 1}</span>${mark && `<span class="rbm" aria-hidden="true">${mark}</span>`}${time && `<small>${time}</small>`}</a>`;
+  };
+  const boxes =
+    list.map((p, i) => (p.right ? box(p, i, 'ok', 'rush.boxOk', '\u2713') : box(p, i, 'bad', 'rush.boxBad', '\u2717'))).join('') +
+    (unfinished ? box(unfinished, list.length, 'unfinished', 'rush.boxUnfinished', '') : '');
   return `<div class="rushboxes"><p class="small muted">${t('rush.yourPuzzles')}</p><div class="rbgrid">${boxes}</div></div>`;
 }
 

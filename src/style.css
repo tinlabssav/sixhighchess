@@ -1211,6 +1211,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 .rushcard .rushbox { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 44px; height: 44px; box-sizing: border-box; border-radius: 8px; border: 2px solid; text-decoration: none; font: 600 14px/1 var(--mono); font-variant-numeric: tabular-nums; }
 .rushcard .rushbox.ok { color: var(--good); border-color: var(--good); }
 .rushcard .rushbox.bad { color: var(--bad); border-color: var(--bad); }
+.rushcard .rushbox.unfinished { color: #cfcfcf; border-color: var(--muted); } /* the time ran out on it: a number, no mark */
 .rushcard .rushbox:focus-visible { outline: 3px solid var(--mk-hint); outline-offset: 1px; }
 /* Puzzle Rush start screen: the two modes */
 .rushcard .rushmode { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-height: 64px; margin: 0 0 10px; padding: 10px 12px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2); color: var(--ink); cursor: pointer; }

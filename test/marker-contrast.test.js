@@ -145,3 +145,11 @@ test('every review mark colour reaches 3:1 on the move list, the review panel an
   assert.deepEqual(report, []);
   for (const kind of ['inaccuracy', 'mistake', 'blunder', 'king']) assert.ok(new RegExp(`\\.rv-${kind}\\s*\\{[^}]*var\\(--rv-${kind}\\)`).test(css), `.rv-${kind} does not use --rv-${kind}`);
 });
+
+test('the grey box of an unfinished rush puzzle: border at least 3:1, number at least 4.5:1 on the end screen', () => {
+  const rule = /\.rushcard \.rushbox\.unfinished \{ color: (#[0-9a-f]{6}); border-color: var\((--[a-z]+)\); \}/.exec(css);
+  assert.ok(rule, 'the rule of the grey box');
+  const card = hex(cssVar('--panel')); // .bcard's background
+  assert.ok(ratio(hex(rule[1]), card) >= 4.5, `number ${ratio(hex(rule[1]), card)}`);
+  assert.ok(ratio(hex(cssVar(rule[2])), card) >= 3, `border ${ratio(hex(cssVar(rule[2])), card)}`);
+});

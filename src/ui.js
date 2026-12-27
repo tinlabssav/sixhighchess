@@ -4376,7 +4376,7 @@ function renderRushBanner() {
     `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd>${times}</dl>` +
     `<div class="brow"><button type="button" class="primary" data-rush="again">${t('rush.again')}</button>` +
     `<button type="button" data-rush="share">${t('rush.share')}</button></div>` +
-    rushBoxesHtml(r.puzzles || []) +
+    rushBoxesHtml(r.puzzles || [], r.unfinished) +
     `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
   // Survival: a long run opens at its newest puzzles (the last strike); drawn anew, it stays where the player scrolled to
   const grid = r.mode === 'survival' && el.querySelector('.rbgrid');
@@ -4387,18 +4387,20 @@ function renderRushBanner() {
  * The results panel of the end screen: one box per puzzle of the run, in order (warm-ups included), solved or missed,
  * each a plain link to that puzzle's normal page (rushPuzzleUrl) that opens a new tab, so the results stay where they
  * are. No click handler touches these links (no data-rush): Ctrl or middle click, a long press and "copy link" are the
- * browser's own. In Survival each box shows the time spent on the puzzle too.
+ * browser's own. In Survival each box shows the time spent on the puzzle too. unfinished: the puzzle the time ran out
+ * on, a last, grey box with its number and no mark (the label says it in words).
  */
-function rushBoxesHtml(list) {
-  if (!list.length) return '';
-  const boxes = list
-    .map((p, i) => {
-      const time = Number.isFinite(p.spent) ? rushElapsedText(p.spent) : '';
-      const label = t(p.right ? 'rush.boxOk' : 'rush.boxBad', { n: i + 1 }) + (time && ` (${time})`);
-      return `<a class="rushbox ${p.right ? 'ok' : 'bad'}" href="${escapeAttr(rushPuzzleUrl(p.id))}" target="_blank" rel="noopener" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">` +
-        `<span class="rbn">${i + 1}</span><span class="rbm" aria-hidden="true">${p.right ? '\u2713' : '\u2717'}</span>${time && `<small>${time}</small>`}</a>`;
-    })
-    .join('');
+function rushBoxesHtml(list, unfinished = null) {
+  if (!list.length && !unfinished) return '';
+  const box = (p, i, kind, text, mark) => {
+    const time = Number.isFinite(p.spent) ? rushElapsedText(p.spent) : '';
+    const label = t(text, { n: i + 1 }) + (time && ` (${time})`);
+    return `<a class="rushbox ${kind}" href="${escapeAttr(rushPuzzleUrl(p.id))}" target="_blank" rel="noopener" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">` +
+      `<span class="rbn">${i + 1}</span>${mark && `<span class="rbm" aria-hidden="true">${mark}</span>`}${time && `<small>${time}</small>`}</a>`;
+  };
+  const boxes =
+    list.map((p, i) => (p.right ? box(p, i, 'ok', 'rush.boxOk', '\u2713') : box(p, i, 'bad', 'rush.boxBad', '\u2717'))).join('') +
+    (unfinished ? box(unfinished, list.length, 'unfinished', 'rush.boxUnfinished', '') : '');
   return `<div class="rushboxes"><p class="small muted">${t('rush.yourPuzzles')}</p><div class="rbgrid">${boxes}</div></div>`;
 }
 
