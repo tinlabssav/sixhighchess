@@ -106,6 +106,7 @@ async function adminSignIn(token) {
   if (!adminCheckAnswer(res)) return;
   adminEl('admin-login').hidden = true;
   adminEl('admin-main').hidden = false;
+  adminRushRender();
   adminEl('admin-login-msg').textContent = '';
   await adminLoad();
 }
@@ -251,6 +252,79 @@ async function adminAction(action, id) {
   admin.busy = false;
 }
 
+// The Puzzle Rush leaderboards: any board that is kept, whole, with a button to remove one entry or all of a player.
+const adminRush = { mode: 'time', period: 'week', weeks: [], entries: null, confirming: null };
+
+function adminRushOptions(id, options, value) {
+  adminEl(id).replaceChildren(...options.map(([v, text]) => {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = text;
+    o.selected = v === value;
+    return o;
+  }));
+}
+
+function adminRushRender() {
+  adminRushOptions('admin-rush-mode', ['time', 'survival'].map((m) => [m, t('rush.mode.' + m)]), adminRush.mode);
+  const weeks = [...new Set(adminRush.weeks.concat(['week', 'all'].includes(adminRush.period) ? [] : adminRush.period))];
+  adminRushOptions('admin-rush-period', [['week', t('lb.week')], ['all', t('lb.all')], ...weeks.map((w) => [w, t('admin.rush.week', { day: w })])], adminRush.period);
+  adminEl('admin-rush-list').replaceChildren(...(adminRush.entries || []).map((e) => {
+    const li = document.createElement('li');
+    li.className = 'areport';
+    const text = document.createElement('p');
+    text.className = 'atext';
+    const name = document.createElement('bdi');
+    name.textContent = e.name ? String(e.name) : t('rb.noName');
+    text.append(`${e.rank}. `, name, ` · ${t('rush.score')}: ${e.score} · ${new Date(Number(e.at)).toLocaleString()} · ${t('admin.rush.player', { id: String(e.player).slice(0, 8) })}`);
+    const row = document.createElement('div');
+    row.className = 'arow';
+    const button = (label, action, cls) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.dataset.rushAction = action;
+      b.dataset.player = String(e.player);
+      if (cls) b.className = cls;
+      return b;
+    };
+    if (adminRush.confirming === e.player) {
+      const ask = document.createElement('span');
+      ask.className = 'ask';
+      ask.textContent = t('admin.rush.removeAllAsk');
+      row.append(ask, button(t('admin.rush.removeAll'), 'all-yes', 'danger'), button(t('btn.cancel'), 'all-no'));
+    } else row.append(button(t('admin.removeEntry'), 'remove', 'danger'), button(t('admin.rush.removeAll'), 'all'));
+    li.append(text, row);
+    return li;
+  }));
+}
+
+async function adminRushLoad(message = '') {
+  adminRush.confirming = null;
+  const res = await adminFetch('/api/admin/rush/list', { mode: adminRush.mode, period: adminRush.period });
+  if (!adminCheckAnswer(res)) return;
+  adminRush.weeks = Array.isArray(res.data.weeks) ? res.data.weeks : [];
+  adminRush.entries = Array.isArray(res.data.entries) ? res.data.entries : [];
+  adminRushRender();
+  adminEl('admin-rush-msg').textContent = message || (adminRush.entries.length ? '' : t('admin.rush.empty'));
+}
+
+async function adminRushAction(action, player) {
+  if (admin.busy) return;
+  if (action === 'all' || action === 'all-no') {
+    adminRush.confirming = action === 'all' ? player : null;
+    adminRushRender();
+    return;
+  }
+  admin.busy = true;
+  const res = action === 'remove'
+    ? await adminFetch('/api/admin/rush/remove', { mode: adminRush.mode, period: adminRush.period, player })
+    : await adminFetch('/api/admin/rush/remove-player', { player });
+  admin.busy = false;
+  if (!adminCheckAnswer(res)) return;
+  await adminRushLoad(t('admin.rush.removed', { n: action === 'remove' ? Number(Boolean(res.data.existed)) : Number(res.data.removed) || 0 }));
+}
+
 /** Shows the admin view instead of the game. Called by ui.js at /admin. */
 export function startAdmin() {
   document.querySelector('.app').hidden = true;
@@ -271,6 +345,8 @@ export function startAdmin() {
     adminRemember(null);
     admin.reports = [];
     adminRender();
+    adminRush.entries = null;
+    adminRushRender();
     adminShowLogin('');
   });
   adminEl('admin-showHandled').addEventListener('change', (e) => {
@@ -280,6 +356,17 @@ export function startAdmin() {
   adminEl('admin-reports').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-action]');
     if (b) adminAction(b.dataset.action, b.dataset.id);
+  });
+  for (const [id, key] of [['admin-rush-mode', 'mode'], ['admin-rush-period', 'period']]) {
+    adminEl(id).addEventListener('change', (e) => {
+      adminRush[key] = e.target.value;
+      adminRushLoad();
+    });
+  }
+  adminEl('admin-rush-show').addEventListener('click', () => adminRushLoad());
+  adminEl('admin-rush-list').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-rush-action]');
+    if (b) adminRushAction(b.dataset.rushAction, b.dataset.player);
   });
   let saved = null;
   try {
@@ -294,5 +381,8 @@ export function startAdmin() {
 
 /** The admin view's texts again after a language change. */
 export function adminRefreshText() {
-  if (!adminEl('admin').hidden && !adminEl('admin-main').hidden) adminRender();
+  if (!adminEl('admin').hidden && !adminEl('admin-main').hidden) {
+    adminRender();
+    adminRushRender();
+  }
 }

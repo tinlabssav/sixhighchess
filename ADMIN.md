@@ -9,7 +9,8 @@ search engines are told not to index it. On it you can:
 - take a game down: its record is deleted for everyone, it leaves the lobby, and its link then says
   "This game no longer exists".
 - see reports about **names in puzzle lists and on the puzzle leaderboard** (reason "Offensive name in a puzzle list")
-  and remove such an entry.
+  and remove such an entry;
+- see and clean the **Puzzle Rush leaderboards**.
 
 The page is locked with a secret word, the **admin token**, that only you know. Until you set it, the page and
 everything behind it answer "Not found", as if they did not exist.
@@ -77,6 +78,26 @@ players. Every shown name has a small **Report** link. Such a report appears on 
 - To remove someone's puzzle results on request (for example, they cleared their browser and cannot use "Delete my
   puzzle results" any more): ask for the name they used. Find it in a puzzle list or on the leaderboard, report it
   yourself from the page, then remove the entry here.
+
+## Puzzle Rush leaderboards
+
+Below the reports is **Puzzle Rush leaderboards**. Choose the **Mode** (3 minutes or Survival) and the **Period** (this
+week, all time, or one of the earlier weeks that are still kept) and click **Show list**. You see every entry of that
+board: rank, name, score, the time the run was finished, and a **player code**. The code is the start of a scrambled
+form of the player's anonymous token: it tells you which entries are from the same browser, and nothing else.
+
+- **Remove entry** deletes that one entry from the board you are looking at. The same run is usually on two boards (the
+  week and all time), so look at both.
+- **Remove all of this player** deletes everything that player has, in both modes and all periods. It asks first.
+- Removing takes effect at once and cannot be undone. It is not a ban: the same person can play again.
+- A name that is only offensive can be removed in the same way; there is no Report link in the Rush lists.
+
+**What the server can and cannot catch.** The server hands out each run and checks every move, the order of the puzzles
+and the times, so typing in a score, sending a run twice or solving faster than a person can move does not work. But there
+are no accounts, and the game's own solver is in the page: someone who knows how can let it find the moves in the browser
+console and send them at a believable pace. Nothing on the server can tell that from a very good player. So look at the
+top of the boards now and then, and remove what cannot be true. Things to look for: a score far above everyone else's,
+or several new names with very high scores within a short time.
 
 ## Good to know
 

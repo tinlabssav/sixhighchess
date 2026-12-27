@@ -117,6 +117,9 @@ export function rushBoardConfig(mode, sequence) {
   return { mode, durationMs: Number.isFinite(r.durationMs) ? r.durationMs : null, countdownMs: r.countdownMs, strikes: r.strikes, warmups: r.warmups, sequence };
 }
 
+/** The key of the board a run counts for: 'all', or the week of `now`. */
+export const rushBoardPeriodKey = (period, now) => (period === 'all' ? 'all' : rushBoardWeek(now).key);
+
 const rushBoardFail = (code) => ({ ok: false, code });
 const rushBoardObject = (v, keys) => Boolean(v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).every((k) => keys.includes(k)));
 const rushBoardMode = (mode) => typeof mode === 'string' && Object.hasOwn(RUSH_MODES, mode);
@@ -126,6 +129,24 @@ export function rushBoardParseStart(body) {
   if (!rushBoardObject(body, ['mode']) || !rushBoardMode(body.mode)) return rushBoardFail('BAD_REQUEST');
   return { ok: true, mode: body.mode };
 }
+
+/** {token?, mode, period}: a board (the token only adds the asker's own place). */
+export function rushBoardParseBoard(body) {
+  if (!rushBoardObject(body, ['token', 'mode', 'period']) || !rushBoardMode(body.mode) || !RUSH_BOARD_PERIODS.includes(body.period)) return rushBoardFail('BAD_REQUEST');
+  if (body.token !== undefined && body.token !== null && (typeof body.token !== 'string' || !PUZZLE_RESULT_TOKEN.test(body.token))) return rushBoardFail('BAD_TOKEN');
+  return { ok: true, token: body.token || null, mode: body.mode, period: body.period };
+}
+
+/** The admin's requests: {mode, period} (a list) or {mode, period, player} (remove one entry); period: 'week', 'all' or a Monday's date. */
+export function rushBoardParseAdmin(body, { withPlayer = false } = {}) {
+  if (!rushBoardObject(body, withPlayer ? ['mode', 'period', 'player'] : ['mode', 'period']) || !rushBoardMode(body.mode)) return rushBoardFail('BAD_REQUEST');
+  if (!RUSH_BOARD_PERIODS.includes(body.period) && !rushBoardIsWeek(body.period)) return rushBoardFail('BAD_REQUEST');
+  if (withPlayer && !rushBoardIsPlayer(body.player)) return rushBoardFail('BAD_REQUEST');
+  return { ok: true, mode: body.mode, period: body.period, ...(withPlayer ? { player: body.player } : {}) };
+}
+
+/** A player as the server stores one: the keyed hash of the puzzle token (32 hex digits). Only the admin's list shows it. */
+export const rushBoardIsPlayer = (v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 
 /** Does the page's own copy of the game give the same run as the server's? `answer`: what /api/rush/start sent. */
 export function rushBoardStartUsable(answer, mode, sequence) {

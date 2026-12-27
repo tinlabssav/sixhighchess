@@ -37,4 +37,8 @@ export const RETENTION = Object.freeze({
   rushRunMs: 24 * RETENTION_HOUR,
   /** Puzzle Rush: requests counted per address hash, kept this long. */
   rushRequestCountMs: RETENTION_HOUR,
+  /** Puzzle Rush: a weekly board (keyed token hash, name, score, finish time per entry), deleted this long after its week ended. */
+  rushWeekMs: 8 * 7 * RETENTION_DAY,
+  /** Puzzle Rush: the all-time boards keep the entries of this rank or better (not a time); the others are deleted within the hour. */
+  rushAllTimeRanks: 100,
 });

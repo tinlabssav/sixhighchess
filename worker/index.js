@@ -128,6 +128,7 @@ async function moderation(request, env, path) {
             : kind === 'daily'
               ? (dailyIsDay(puzzleId) ? dailyStub(env, puzzleId).removeEntry(entry) : false)
               : leaderboardOf(env).removeEntry(entry)),
+        rush: rushOf(env),
         now,
       },
     );
@@ -151,6 +152,7 @@ async function puzzleApi(request, env, path) {
       puzzleExists: (id) => PUZZLES_BY_ID.has(id),
       puzzle: (id) => puzzleStub(env, id),
       leaderboard: leaderboardOf(env),
+      rush: rushOf(env),
       reports: reportsOf(env),
     },
   );
@@ -797,6 +799,26 @@ export class RushDO extends DurableObject {
 
   async finish(req) {
     return this.host.finish(req, Date.now());
+  }
+
+  async board(req) {
+    return this.host.board(req, Date.now());
+  }
+
+  async deletePlayer(hash) {
+    return this.host.deletePlayer(hash);
+  }
+
+  async hideName(hash) {
+    return this.host.hideName(hash);
+  }
+
+  async adminList(req) {
+    return this.host.adminList(req, Date.now());
+  }
+
+  async adminRemove(req) {
+    return this.host.adminRemove(req, Date.now());
   }
 
   async alarm() {

@@ -1410,6 +1410,14 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
     <p id="admin-msg" class="adminmsg" role="status"></p>
     <ol id="admin-reports" class="adminlist"></ol>
     <p id="admin-empty" class="muted"></p>
+    <div class="adminbar"><h2 data-i18n="admin.rush.title">Puzzle Rush leaderboards</h2></div>
+    <div class="arow">
+      <label><span data-i18n="admin.rush.mode">Mode</span> <select id="admin-rush-mode"></select></label>
+      <label><span data-i18n="admin.rush.period">Period</span> <select id="admin-rush-period"></select></label>
+      <button type="button" id="admin-rush-show" data-i18n="admin.rush.show">Show list</button>
+    </div>
+    <p id="admin-rush-msg" class="adminmsg" role="status"></p>
+    <ol id="admin-rush-list" class="adminlist"></ol>
   </div>
 </section>
 
@@ -3373,7 +3381,7 @@ const STRINGS = {
     'set.puzzleNames': 'Show my name in puzzle lists',
     'set.puzzleNamesHint': 'Players who finish a puzzle you solved, and the leaderboard, show your name. When it is off you are still counted, without your name.',
     'btn.deletePuzzleResults': 'Delete my puzzle results',
-    'set.deleteAsk': 'Delete your puzzle results and leaderboard points from the server? Your progress in this browser stays.',
+    'set.deleteAsk': 'Delete your puzzle results, leaderboard points and Rush leaderboard entries from the server? Your progress in this browser stays.',
     'set.deleteYes': 'Delete',
     'set.deleted': 'Your puzzle results were deleted from the server.',
     'set.deleteFailed': 'Deleting failed. Try again later.',
@@ -3466,6 +3474,17 @@ const STRINGS = {
     'rush.drop': 'Drop this run and start a new one',
     'rush.dropAsk': 'The run ({n} solved) will be lost. Drop it',
     'rush.loadFail': 'The puzzles of your run could not be loaded. The run is kept: check the connection and try again.',
+    'admin.rush.title': 'Puzzle Rush leaderboards',
+    'admin.rush.mode': 'Mode',
+    'admin.rush.period': 'Period',
+    'admin.rush.week': 'Week of {day}',
+    'admin.rush.show': 'Show list',
+    'admin.rush.empty': 'No entries on this board.',
+    'admin.rush.player': 'Player code {id}',
+    'admin.rush.removeAll': 'Remove all of this player',
+    'admin.rush.removeAllAsk': 'Remove every Rush entry of this player, in both modes and all periods?',
+    'admin.rush.removed': 'Entries removed: {n}',
+    'rb.noName': 'Name hidden',
     'home.rush.sub': 'Against the clock, or Survival with 3 strikes.',
   },
 
@@ -4089,7 +4108,7 @@ const STRINGS = {
     'set.puzzleNames': 'A nevem jelenjen meg a feladványlistákban',
     'set.puzzleNamesHint': 'Azok a játékosok, akik befejeznek egy általad megoldott feladványt, és a ranglista is látják a nevedet. Ha kikapcsolod, továbbra is beleszámítasz, de név nélkül.',
     'btn.deletePuzzleResults': 'Feladványeredményeim törlése',
-    'set.deleteAsk': 'Törlöd a feladványeredményeidet és a ranglistapontjaidat a szerverről? A böngészőben tárolt haladásod megmarad.',
+    'set.deleteAsk': 'Törlöd a feladványeredményeidet, a ranglistapontjaidat és a roham-ranglistákon lévő bejegyzéseidet a szerverről? A böngészőben tárolt haladásod megmarad.',
     'set.deleteYes': 'Törlés',
     'set.deleted': 'A feladványeredményeidet töröltük a szerverről.',
     'set.deleteFailed': 'A törlés nem sikerült. Próbáld újra később.',
@@ -4182,6 +4201,17 @@ const STRINGS = {
     'rush.drop': 'Roham eldobása, új kezdése',
     'rush.dropAsk': 'A roham ({n} megoldás) elvész. Eldobom',
     'rush.loadFail': 'A rohamod feladványait nem sikerült betölteni. A roham megmaradt: ellenőrizd a kapcsolatot, és próbáld újra.',
+    'admin.rush.title': 'Feladványroham-ranglisták',
+    'admin.rush.mode': 'Mód',
+    'admin.rush.period': 'Időszak',
+    'admin.rush.week': 'A(z) {day} napon kezdődő hét',
+    'admin.rush.show': 'Lista mutatása',
+    'admin.rush.empty': 'Nincs bejegyzés ezen a ranglistán.',
+    'admin.rush.player': 'Játékoskód: {id}',
+    'admin.rush.removeAll': 'A játékos összes bejegyzésének törlése',
+    'admin.rush.removeAllAsk': 'Törlöd a játékos minden roham-bejegyzését, mindkét módban és minden időszakban?',
+    'admin.rush.removed': 'Törölt bejegyzések: {n}',
+    'rb.noName': 'Rejtett név',
     'home.rush.sub': 'Időre, vagy Túlélő módban 3 hibáig.',
   },
 
@@ -4805,7 +4835,7 @@ const STRINGS = {
     'set.puzzleNames': 'Meinen Namen in Rätsellisten zeigen',
     'set.puzzleNamesHint': 'Spieler, die ein von dir gelöstes Rätsel beenden, und die Rangliste zeigen deinen Namen. Ist es aus, wirst du weiter mitgezählt, aber ohne Namen.',
     'btn.deletePuzzleResults': 'Meine Rätselergebnisse löschen',
-    'set.deleteAsk': 'Deine Rätselergebnisse und Ranglistenpunkte vom Server löschen? Dein Fortschritt in diesem Browser bleibt.',
+    'set.deleteAsk': 'Deine Rätselergebnisse, Ranglistenpunkte und Einträge auf den Sprint-Ranglisten vom Server löschen? Dein Fortschritt in diesem Browser bleibt.',
     'set.deleteYes': 'Löschen',
     'set.deleted': 'Deine Rätselergebnisse wurden vom Server gelöscht.',
     'set.deleteFailed': 'Löschen fehlgeschlagen. Versuche es später noch einmal.',
@@ -4898,6 +4928,17 @@ const STRINGS = {
     'rush.drop': 'Lauf verwerfen und neu beginnen',
     'rush.dropAsk': 'Der Lauf ({n} gelöst) geht verloren. Verwerfen',
     'rush.loadFail': 'Die Rätsel deines Laufs konnten nicht geladen werden. Der Lauf bleibt erhalten: Prüfe die Verbindung und versuche es noch einmal.',
+    'admin.rush.title': 'Sprint-Ranglisten',
+    'admin.rush.mode': 'Modus',
+    'admin.rush.period': 'Zeitraum',
+    'admin.rush.week': 'Woche ab {day}',
+    'admin.rush.show': 'Liste zeigen',
+    'admin.rush.empty': 'Keine Einträge auf dieser Rangliste.',
+    'admin.rush.player': 'Spielercode {id}',
+    'admin.rush.removeAll': 'Alle dieses Spielers entfernen',
+    'admin.rush.removeAllAsk': 'Alle Sprint-Einträge dieses Spielers entfernen, in beiden Modi und allen Zeiträumen?',
+    'admin.rush.removed': 'Entfernte Einträge: {n}',
+    'rb.noName': 'Name verborgen',
     'home.rush.sub': 'Gegen die Uhr oder Überleben mit 3 Fehlern.',
   },
 
@@ -5521,7 +5562,7 @@ const STRINGS = {
     'set.puzzleNames': 'Afficher mon nom dans les listes des problèmes',
     'set.puzzleNamesHint': 'Les joueurs qui terminent un problème que vous avez résolu, et le classement, affichent votre nom. Désactivé, vous êtes toujours compté, mais sans votre nom.',
     'btn.deletePuzzleResults': 'Supprimer mes résultats aux problèmes',
-    'set.deleteAsk': 'Supprimer vos résultats aux problèmes et vos points du classement sur le serveur ? Votre progression dans ce navigateur est conservée.',
+    'set.deleteAsk': 'Supprimer vos résultats aux problèmes, vos points du classement et vos entrées aux classements de la Course sur le serveur ? Votre progression dans ce navigateur est conservée.',
     'set.deleteYes': 'Supprimer',
     'set.deleted': 'Vos résultats aux problèmes ont été supprimés du serveur.',
     'set.deleteFailed': 'La suppression a échoué. Réessayez plus tard.',
@@ -5614,6 +5655,17 @@ const STRINGS = {
     'rush.drop': 'Abandonner cette partie et recommencer',
     'rush.dropAsk': 'La partie ({n} résolus) sera perdue. Abandonner',
     'rush.loadFail': 'Les problèmes de votre partie n’ont pas pu être chargés. La partie est conservée : vérifiez la connexion et réessayez.',
+    'admin.rush.title': 'Classements de la Course',
+    'admin.rush.mode': 'Mode',
+    'admin.rush.period': 'Période',
+    'admin.rush.week': 'Semaine du {day}',
+    'admin.rush.show': 'Afficher la liste',
+    'admin.rush.empty': 'Aucune entrée dans ce classement.',
+    'admin.rush.player': 'Code joueur {id}',
+    'admin.rush.removeAll': 'Retirer toutes celles de ce joueur',
+    'admin.rush.removeAllAsk': 'Retirer toutes les entrées de ce joueur, dans les deux modes et toutes les périodes ?',
+    'admin.rush.removed': 'Entrées retirées : {n}',
+    'rb.noName': 'Nom masqué',
     'home.rush.sub': 'Contre la montre, ou Survie avec 3 erreurs.',
   },
 
@@ -6237,7 +6289,7 @@ const STRINGS = {
     'set.puzzleNames': 'Показывать моё имя в списках задач',
     'set.puzzleNamesHint': 'Ваше имя видят игроки, закончившие решённую вами задачу, и рейтинг. Если выключить, вы всё равно учитываетесь, но без имени.',
     'btn.deletePuzzleResults': 'Удалить мои результаты задач',
-    'set.deleteAsk': 'Удалить ваши результаты задач и очки рейтинга с сервера? Ваш прогресс в этом браузере сохранится.',
+    'set.deleteAsk': 'Удалить ваши результаты задач, очки рейтинга и записи в рейтингах «Штурма» с сервера? Ваш прогресс в этом браузере сохранится.',
     'set.deleteYes': 'Удалить',
     'set.deleted': 'Ваши результаты задач удалены с сервера.',
     'set.deleteFailed': 'Не удалось удалить. Попробуйте позже.',
@@ -6330,6 +6382,17 @@ const STRINGS = {
     'rush.drop': 'Бросить этот штурм и начать новый',
     'rush.dropAsk': 'Штурм (решено {n}) будет потерян. Бросить',
     'rush.loadFail': 'Не удалось загрузить задачи вашего штурма. Он сохранён: проверьте соединение и попробуйте снова.',
+    'admin.rush.title': 'Рейтинги «Штурма»',
+    'admin.rush.mode': 'Режим',
+    'admin.rush.period': 'Период',
+    'admin.rush.week': 'Неделя с {day}',
+    'admin.rush.show': 'Показать список',
+    'admin.rush.empty': 'В этом рейтинге нет записей.',
+    'admin.rush.player': 'Код игрока {id}',
+    'admin.rush.removeAll': 'Удалить все записи игрока',
+    'admin.rush.removeAllAsk': 'Удалить все записи «Штурма» этого игрока, в обоих режимах и за все периоды?',
+    'admin.rush.removed': 'Удалено записей: {n}',
+    'rb.noName': 'Имя скрыто',
     'home.rush.sub': 'На время или Выживание до 3 ошибок.',
   },
 
@@ -6953,7 +7016,7 @@ const STRINGS = {
     'set.puzzleNames': 'Mostrar mi nombre en las listas de problemas',
     'set.puzzleNamesHint': 'Los jugadores que terminan un problema que resolviste, y la clasificación, muestran tu nombre. Si lo desactivas, sigues contando, pero sin tu nombre.',
     'btn.deletePuzzleResults': 'Eliminar mis resultados de problemas',
-    'set.deleteAsk': '¿Eliminar tus resultados de problemas y tus puntos de la clasificación del servidor? Tu progreso en este navegador se conserva.',
+    'set.deleteAsk': '¿Eliminar tus resultados de problemas, tus puntos de la clasificación y tus entradas de la Contrarreloj del servidor? Tu progreso en este navegador se conserva.',
     'set.deleteYes': 'Eliminar',
     'set.deleted': 'Tus resultados de problemas se eliminaron del servidor.',
     'set.deleteFailed': 'No se pudo eliminar. Inténtalo más tarde.',
@@ -7046,6 +7109,17 @@ const STRINGS = {
     'rush.drop': 'Abandonar esta partida y empezar otra',
     'rush.dropAsk': 'Se perderá la partida ({n} resueltos). Abandonar',
     'rush.loadFail': 'No se pudieron cargar los problemas de tu partida. La partida se conserva: comprueba la conexión e inténtalo de nuevo.',
+    'admin.rush.title': 'Clasificaciones de la Contrarreloj',
+    'admin.rush.mode': 'Modo',
+    'admin.rush.period': 'Periodo',
+    'admin.rush.week': 'Semana del {day}',
+    'admin.rush.show': 'Mostrar la lista',
+    'admin.rush.empty': 'No hay entradas en esta clasificación.',
+    'admin.rush.player': 'Código de jugador {id}',
+    'admin.rush.removeAll': 'Quitar todas las de este jugador',
+    'admin.rush.removeAllAsk': '¿Quitar todas las entradas de este jugador, en los dos modos y todos los periodos?',
+    'admin.rush.removed': 'Entradas quitadas: {n}',
+    'rb.noName': 'Nombre oculto',
     'home.rush.sub': 'Contra reloj, o Supervivencia con 3 fallos.',
   },
 };
@@ -7685,6 +7759,10 @@ const RETENTION = Object.freeze({
   rushRunMs: 24 * RETENTION_HOUR,
   /** Puzzle Rush: requests counted per address hash, kept this long. */
   rushRequestCountMs: RETENTION_HOUR,
+  /** Puzzle Rush: a weekly board (keyed token hash, name, score, finish time per entry), deleted this long after its week ended. */
+  rushWeekMs: 8 * 7 * RETENTION_DAY,
+  /** Puzzle Rush: the all-time boards keep the entries of this rank or better (not a time); the others are deleted within the hour. */
+  rushAllTimeRanks: 100,
 });
 
 /**
@@ -14019,6 +14097,9 @@ function rushBoardConfig(mode, sequence) {
   return { mode, durationMs: Number.isFinite(r.durationMs) ? r.durationMs : null, countdownMs: r.countdownMs, strikes: r.strikes, warmups: r.warmups, sequence };
 }
 
+/** The key of the board a run counts for: 'all', or the week of `now`. */
+const rushBoardPeriodKey = (period, now) => (period === 'all' ? 'all' : rushBoardWeek(now).key);
+
 const rushBoardFail = (code) => ({ ok: false, code });
 const rushBoardObject = (v, keys) => Boolean(v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).every((k) => keys.includes(k)));
 const rushBoardMode = (mode) => typeof mode === 'string' && Object.hasOwn(RUSH_MODES, mode);
@@ -14028,6 +14109,24 @@ function rushBoardParseStart(body) {
   if (!rushBoardObject(body, ['mode']) || !rushBoardMode(body.mode)) return rushBoardFail('BAD_REQUEST');
   return { ok: true, mode: body.mode };
 }
+
+/** {token?, mode, period}: a board (the token only adds the asker's own place). */
+function rushBoardParseBoard(body) {
+  if (!rushBoardObject(body, ['token', 'mode', 'period']) || !rushBoardMode(body.mode) || !RUSH_BOARD_PERIODS.includes(body.period)) return rushBoardFail('BAD_REQUEST');
+  if (body.token !== undefined && body.token !== null && (typeof body.token !== 'string' || !PUZZLE_RESULT_TOKEN.test(body.token))) return rushBoardFail('BAD_TOKEN');
+  return { ok: true, token: body.token || null, mode: body.mode, period: body.period };
+}
+
+/** The admin's requests: {mode, period} (a list) or {mode, period, player} (remove one entry); period: 'week', 'all' or a Monday's date. */
+function rushBoardParseAdmin(body, { withPlayer = false } = {}) {
+  if (!rushBoardObject(body, withPlayer ? ['mode', 'period', 'player'] : ['mode', 'period']) || !rushBoardMode(body.mode)) return rushBoardFail('BAD_REQUEST');
+  if (!RUSH_BOARD_PERIODS.includes(body.period) && !rushBoardIsWeek(body.period)) return rushBoardFail('BAD_REQUEST');
+  if (withPlayer && !rushBoardIsPlayer(body.player)) return rushBoardFail('BAD_REQUEST');
+  return { ok: true, mode: body.mode, period: body.period, ...(withPlayer ? { player: body.player } : {}) };
+}
+
+/** A player as the server stores one: the keyed hash of the puzzle token (32 hex digits). Only the admin's list shows it. */
+const rushBoardIsPlayer = (v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 
 /** Does the page's own copy of the game give the same run as the server's? `answer`: what /api/rush/start sent. */
 function rushBoardStartUsable(answer, mode, sequence) {
@@ -14924,7 +15023,7 @@ const SITE_CONFIG = Object.freeze({
  * licence, only on the served page). Placeholders are filled in by legalBlocks():
  *   {name} {address} {email} {date}     from src/site-config.js
  *   {finished} {unfinished} {aborted} {lobby} {report} {addr} {puzzle} {leaderboard} {opened} {daily} {dailyOpened}
- *   from src/retention.js, as
+ *   {rushRun} {rushWeek} {rushTop} from src/retention.js, as
  *   "365 days", "1 hour", ...
  * The privacy text must describe exactly what the code does; test/legal.test.js checks that every language has the same
  * blocks and placeholders, and that the retention periods come from src/retention.js.
@@ -14953,7 +15052,7 @@ const LEGAL_TEXTS = {
         'a random code that lets the list of open games (“Play online”) recognise your own game;',
         'your puzzle progress (which puzzles you solved, how many tries and hints they took, the difficulty you chose), a random puzzle code that links your puzzle results on the server to this browser, and, if you use the review mode, the puzzles you marked. The marks never leave your browser.',
         'your daily puzzle record (for each day: whether you solved the daily puzzle, on the first try or not, how long it took, and whether you showed the solution) and your longest streak.',
-        'your Puzzle Rush personal best in each mode (the highest score, its accuracy and date), how many runs you finished, your last run (its score and its puzzles, solved, missed or not finished, in Survival with the time each took), and a Survival run in progress (its puzzles, answers and times), so that a reload does not lose it. Puzzle Rush sends nothing to the server.',
+        'your Puzzle Rush personal best in each mode (the highest score, its accuracy and date), how many runs you finished, your last run (its score and its puzzles, solved, missed or not finished, in Survival with the time each took), and a Survival run in progress (its puzzles, answers and times), so that a reload does not lose it. For a run that is to be ranked, its puzzles, your moves and the time on each are sent to the server when it ends.',
       ]],
       ['p', 'The page sends your name and these codes to the server only when you play online, use “Play online”, or finish a puzzle on the site (the offline file sends nothing). You can remove all of it by clearing this site’s data in your browser.'],
       ['h', 'What the server stores'],
@@ -14965,12 +15064,14 @@ const LEGAL_TEXTS = {
         'The puzzle leaderboard: for the same hash, your latest name, whether it may be shown, your points, the puzzles you solved this week and in all, and which puzzles earned points (so that none counts twice). An entry is deleted {leaderboard} after its last change.',
         'Limits against abuse: to limit how many games, listings, reports and admin sign-in attempts come from one connection, the server keeps a scrambled code made from your internet address (a keyed hash, not the address itself) together with the times of your requests, for {addr}.',
         'Daily puzzle results, when you open or solve the daily puzzle on the site: for the same keyed hash of your puzzle code, the time you first opened the day’s puzzle (kept at most {dailyOpened}, to check the solving time), and when you solve it, the name you had at the time, whether it was on the first try, the solving time and when it was sent. One result per browser and day; the day’s totals (solvers, first-try solvers) are plain numbers. A day’s results are deleted {daily} after that day. These requests count towards the limits above.',
+        'Puzzle Rush, when you play it on the site: when a run starts, the server keeps a random run code, the mode, the order of the puzzles (a random number) and the start time, without anything about you, for {rushRun}. When the run ends, your browser sends your puzzle code, your name, the moves and the times; the server checks them and does not keep the moves or the times. For the Rush leaderboards it keeps only your best run, per mode, for each week and for all time: a keyed hash of your puzzle code, the score, the name you had in that run and when it ended. A weekly leaderboard is deleted {rushWeek} after its week; on the all-time leaderboards only the first {rushTop} places are kept, without a time limit. These requests count towards the limits above.',
       ]],
       ['h', 'What is not stored'],
       ['p', 'Turrifex does not store your internet address. The page loads nothing from other websites. Turrifex’s own error logs contain no names, codes, game contents or addresses.'],
       ['h', 'Who can see what'],
       ['p', 'Your opponent and spectators see your name and your moves during a game. Anyone who has a finished game’s link can see it as a replay: the names, the moves and the result, never the seat codes. The person who runs Turrifex can read reports and remove games. After you finish a puzzle you see how many players solved it or gave up, the share who solved it without hints, and the names of up to 10 recent solvers. The leaderboard shows the name, points and puzzles solved of the top 50. Your name appears in both only while “Show my name in puzzle lists” is on in Settings (it is on until you turn it off); when it is off you are counted without your name, and only you see your own rank. The names of players who gave up are never shown. Anyone can report a shown name, and the person who runs Turrifex can remove it.'],
       ['p', 'After you finish the daily puzzle you see how many players solved it and how many on the first try, and the names and times of the 10 fastest first-try solvers who show their name; only you see your own place. “Show my name in puzzle lists” applies here too, and a shown name can be reported and removed in the same way.'],
+      ['p', 'The Rush leaderboards show the names and scores of the players in the first 20 places. While “Show my name in puzzle lists” is off, your name is not sent and your score is listed without it; turning it off also removes your name from the runs already listed (it does not come back when you turn it on again). The person who runs Turrifex can remove entries.'],
       ['h', 'Hosting'],
       ['p', 'Turrifex runs on Cloudflare (Cloudflare, Inc.). As the hosting provider, Cloudflare receives every connection to the site, including your internet address, in order to deliver the page and protect the site against attacks, and processes it under its own privacy policy.'],
       ['h', 'Deleting your data'],
@@ -14980,6 +15081,7 @@ const LEGAL_TEXTS = {
         'The data in your browser: clear this site’s data in your browser’s settings.',
         'Anything else, or if you can no longer use the button (for example, on another device): write to {email} and include the game’s link.',
         'Your daily puzzle results: “Delete my puzzle results” deletes them too, for the days in this browser’s daily puzzle record (the last 400 days).',
+        'Your places on the Rush leaderboards: “Delete my puzzle results” deletes them too.',
       ]],
       ['h', 'Your rights'],
       ['p', 'Turrifex uses this data to provide the game you asked for and to protect it from abuse. Depending on where you live, you may have the right to see, correct or delete your personal data, to object to its use, and to complain to a data protection authority. To use these rights, write to {email}.'],
@@ -15004,7 +15106,7 @@ const LEGAL_TEXTS = {
         'egy véletlen kódot, amelyből a nyitott játszmák listája („Játék online”) felismeri a saját játszmádat;',
         'a feladványokban elért haladásodat (mely feladványokat oldottad meg, hány próbálkozással és segítséggel, melyik nehézséget választottad), egy véletlen feladványkódot, amely a szerveren tárolt feladványeredményeidet ehhez a böngészőhöz köti, és ha az ellenőrző módot használod, a megjelölt feladványokat. A jelölések sosem hagyják el a böngésződet.',
         'a napi feladványok naplója (minden napra: megoldottad-e a napi feladványt, elsőre-e, mennyi ideig tartott, és megnézted-e a megoldást) és a leghosszabb sorozatod.',
-        'a Feladványroham legjobb eredményed módonként (a legmagasabb pontszám, a pontossága és a dátuma), az, hogy hány rohamot fejeztél be, az utolsó rohamod (a pontszáma és a feladványai, megoldva, elrontva vagy befejezetlenül, Túlélő módban a rájuk fordított idővel), és a folyamatban lévő Túlélő módú rohamod (a feladványai, a válaszaid és az idők), hogy egy újratöltés miatt ne vesszen el. A Feladványroham semmit sem küld a szerverre.',
+        'a Feladványroham legjobb eredményed módonként (a legmagasabb pontszám, a pontossága és a dátuma), az, hogy hány rohamot fejeztél be, az utolsó rohamod (a pontszáma és a feladványai, megoldva, elrontva vagy befejezetlenül, Túlélő módban a rájuk fordított idővel), és a folyamatban lévő Túlélő módú rohamod (a feladványai, a válaszaid és az idők), hogy egy újratöltés miatt ne vesszen el. A ranglistára szánt roham végén a feladványai, a lépéseid és a rájuk fordított idők a szerverre kerülnek.',
       ]],
       ['p', 'Az oldal csak akkor küldi el a nevedet és ezeket a kódokat a szervernek, ha online játszol, a „Játék online” részt használod, vagy befejezel egy feladványt a weboldalon (az offline fájl semmit sem küld). Mindezt törölheted, ha a böngésződben törlöd ennek az oldalnak az adatait.'],
       ['h', 'Mit tárol a szerver'],
@@ -15016,12 +15118,14 @@ const LEGAL_TEXTS = {
         'A feladvány-ranglista: ugyanehhez a hash-hez a legutóbbi neved, hogy megjeleníthető-e, a pontjaid, az ezen a héten és összesen megoldott feladványaid száma, és hogy mely feladványokért kaptál pontot (hogy egyik se számítson kétszer). Egy bejegyzést az utolsó változása után {leaderboard} elteltével törlünk.',
         'Visszaélések elleni korlátok: hogy korlátozni lehessen, hány játszma, listabejegyzés, jelentés és adminbelépési kísérlet érkezik egy kapcsolatról, a szerver {addr} időtartamig megőriz egy, az internetcímedből képzett kódolt azonosítót (kulcsos hash-t, nem magát a címet) a kéréseid időpontjaival együtt.',
         'Napi feladvány eredmények, amikor a weboldalon megnyitod vagy megoldod a napi feladványt: ugyanahhoz a kulcsos hash-hez a napi feladvány első megnyitásának ideje (legfeljebb {dailyOpened} ideig őrizzük, a megoldási idő ellenőrzéséhez), és ha megoldod, az akkori neved, hogy elsőre sikerült-e, a megoldási idő és a beküldés ideje. Böngészőnként és naponként egy eredmény; a nap összesítései (megoldók, elsőre megoldók) csak számok. Egy nap eredményeit a nap után {daily} elteltével töröljük. Ezek a kérések is beleszámítanak a fenti korlátokba.',
+        'Feladványroham, amikor a weboldalon játszod: a roham indításakor a szerver egy véletlen rohamkódot, a módot, a feladványok sorrendjét (egy véletlen számot) és a kezdés idejét őrzi {rushRun} ideig, rólad semmit. A roham végén a böngésződ elküldi a feladványkódodat, a nevedet, a lépéseket és az időket; a szerver ellenőrzi őket, de a lépéseket és az időket nem őrzi meg. A roham-ranglistákhoz csak a legjobb rohamodat tárolja, módonként, minden hétre és mindenkorra: a feladványkódod kulcsos hash-ét, a pontszámot, az abban a rohamban használt nevedet és a befejezés idejét. A heti ranglistát a hét vége után {rushWeek} elteltével töröljük; a mindenkori ranglistákon csak az első {rushTop} hely marad meg, időkorlát nélkül. Ezek a kérések is beleszámítanak a fenti korlátokba.',
       ]],
       ['h', 'Mit nem tárolunk'],
       ['p', 'A Turrifex nem tárolja az internetcímedet. Az oldal semmit nem tölt be más webhelyekről. A Turrifex saját hibanaplói nem tartalmaznak neveket, kódokat, játszmatartalmat vagy címeket.'],
       ['h', 'Ki mit lát'],
       ['p', 'Játszma közben az ellenfeled és a nézők látják a nevedet és a lépéseidet. Egy befejezett játszmát visszajátszásként bárki megnézhet, akinek megvan a linkje: a neveket, a lépéseket és az eredményt, a helykódokat soha. A Turrifex üzemeltetője elolvashatja a jelentéseket, és eltávolíthat játszmákat. Ha befejezel egy feladványt, látod, hány játékos oldotta meg vagy adta fel, hányad részük oldotta meg segítség nélkül, és legfeljebb 10 friss megoldó nevét. A ranglista az első 50 játékos nevét, pontjait és megoldott feladványainak számát mutatja. A neved mindkettőben csak akkor jelenik meg, ha a Beállításokban be van kapcsolva „A nevem jelenjen meg a feladványlistákban” (amíg ki nem kapcsolod, be van kapcsolva); kikapcsolva név nélkül számítasz bele, és a saját helyezésedet csak te látod. A feladók nevét sosem mutatjuk. Bárki jelenthet egy megjelenített nevet, és a Turrifex üzemeltetője eltávolíthatja.'],
       ['p', 'Amikor befejezed a napi feladványt, látod, hányan oldották meg és hányan elsőre, valamint a 10 leggyorsabb elsőre megoldó nevét és idejét azok közül, akik megjelenítik a nevüket; a saját helyedet csak te látod. „A nevem jelenjen meg a feladványlistákban” itt is érvényes, és a megjelenített nevet ugyanúgy lehet jelenteni és eltávolítani.'],
+      ['p', 'A roham-ranglisták az első 20 helyen álló játékosok nevét és pontszámát mutatják. Amíg „A nevem jelenjen meg a feladványlistákban” ki van kapcsolva, a nevedet nem küldjük el, és a pontszámod név nélkül szerepel; a kikapcsolás a már listázott rohamokról is leveszi a nevedet (újbóli bekapcsoláskor nem kerül vissza). A Turrifex üzemeltetője eltávolíthat bejegyzéseket.'],
       ['h', 'Tárhelyszolgáltató'],
       ['p', 'A Turrifex a Cloudflare (Cloudflare, Inc.) szolgáltatásán fut. Tárhelyszolgáltatóként a Cloudflare megkap minden, az oldalra irányuló kapcsolatot, az internetcímedet is, hogy kiszolgálja az oldalt és megvédje a támadásoktól, és ezeket a saját adatvédelmi szabályai szerint kezeli.'],
       ['h', 'Az adataid törlése'],
@@ -15031,6 +15135,7 @@ const LEGAL_TEXTS = {
         'A böngésződben tárolt adatok: töröld ennek az oldalnak az adatait a böngésző beállításaiban.',
         'Minden más esetben, vagy ha már nem tudod használni a gombot (például másik eszközön): írj erre a címre: {email}, és küldd el a játszma linkjét.',
         'A napi feladvány eredményeid: a „Feladványeredményeim törlése” ezeket is törli, a böngésző napi feladvány naplójában szereplő napokra (az utolsó 400 nap).',
+        'A helyeid a roham-ranglistákon: a „Feladványeredményeim törlése” ezeket is törli.',
       ]],
       ['h', 'A jogaid'],
       ['p', 'A Turrifex ezeket az adatokat arra használja, hogy biztosítsa a kért játékot, és megvédje a visszaélésektől. Attól függően, hol élsz, jogod lehet a személyes adataidhoz hozzáférni, kijavíttatni vagy töröltetni őket, tiltakozni a kezelésük ellen, és panaszt tenni egy adatvédelmi hatóságnál. Ha élni szeretnél ezekkel a jogokkal, írj erre a címre: {email}.'],
@@ -15055,7 +15160,7 @@ const LEGAL_TEXTS = {
         'einen zufälligen Code, an dem die Liste offener Partien („Online spielen“) deine eigene Partie erkennt;',
         'deinen Fortschritt bei den Rätseln (welche Rätsel du gelöst hast, wie viele Versuche und Hinweise du gebraucht hast, welche Schwierigkeit du gewählt hast), einen zufälligen Rätselcode, der deine Rätselergebnisse auf dem Server mit diesem Browser verbindet, und, wenn du den Prüfmodus benutzt, die Rätsel, die du markiert hast. Die Markierungen verlassen deinen Browser nie.',
         'dein Tagesrätsel-Protokoll (für jeden Tag: ob du das Tagesrätsel gelöst hast, beim ersten Versuch oder nicht, wie lange es gedauert hat und ob du die Lösung angezeigt hast) und deine längste Serie.',
-        'deine Bestleistung im Rätsel-Sprint in jedem Modus (die höchste Punktzahl, ihre Genauigkeit und ihr Datum), wie viele Läufe du beendet hast, dein letzter Lauf (Punktzahl und Rätsel, gelöst, verpasst oder nicht beendet, im Modus Überleben mit der Zeit für jedes) und ein laufender Überleben-Lauf (seine Rätsel, Antworten und Zeiten), damit er beim Neuladen nicht verloren geht. Der Rätsel-Sprint sendet nichts an den Server.',
+        'deine Bestleistung im Rätsel-Sprint in jedem Modus (die höchste Punktzahl, ihre Genauigkeit und ihr Datum), wie viele Läufe du beendet hast, dein letzter Lauf (Punktzahl und Rätsel, gelöst, verpasst oder nicht beendet, im Modus Überleben mit der Zeit für jedes) und ein laufender Überleben-Lauf (seine Rätsel, Antworten und Zeiten), damit er beim Neuladen nicht verloren geht. Bei einem Lauf, der gewertet werden soll, werden am Ende seine Rätsel, deine Züge und die Zeit für jedes an den Server gesendet.',
       ]],
       ['p', 'Die Seite sendet deinen Namen und diese Codes nur dann an den Server, wenn du online spielst, „Online spielen“ benutzt oder auf der Website ein Rätsel beendest (die Offline-Datei sendet nichts). Du kannst alles entfernen, indem du die Daten dieser Website in deinem Browser löschst.'],
       ['h', 'Was der Server speichert'],
@@ -15067,12 +15172,14 @@ const LEGAL_TEXTS = {
         'Die Rätsel-Rangliste: zum selben Hash dein letzter Name, ob er gezeigt werden darf, deine Punkte, die diese Woche und insgesamt gelösten Rätsel und für welche Rätsel es Punkte gab (damit keines doppelt zählt). Ein Eintrag wird {leaderboard} nach seiner letzten Änderung gelöscht.',
         'Schutz vor Missbrauch: Um zu begrenzen, wie viele Partien, Listeneinträge, Meldungen und Admin-Anmeldeversuche von einer Verbindung kommen, speichert der Server {addr} lang einen aus deiner Internetadresse gebildeten verschlüsselten Code (einen Hash mit geheimem Schlüssel, nicht die Adresse selbst) zusammen mit den Zeiten deiner Anfragen.',
         'Tagesrätsel-Ergebnisse, wenn du das Tagesrätsel auf der Website öffnest oder löst: für denselben Hash mit geheimem Schlüssel deines Rätselcodes der Zeitpunkt, an dem du das Rätsel des Tages zuerst geöffnet hast (höchstens {dailyOpened} gespeichert, um die Lösungszeit zu prüfen), und wenn du es löst, dein damaliger Name, ob es beim ersten Versuch war, die Lösungszeit und wann sie gesendet wurde. Ein Ergebnis pro Browser und Tag; die Summen des Tages (Löser, Löser beim ersten Versuch) sind bloße Zahlen. Die Ergebnisse eines Tages werden {daily} nach diesem Tag gelöscht. Diese Anfragen zählen zu den Grenzen oben.',
+        'Rätsel-Sprint, wenn du ihn auf der Website spielst: Beim Start eines Laufs speichert der Server einen zufälligen Laufcode, den Modus, die Reihenfolge der Rätsel (eine Zufallszahl) und die Startzeit, nichts über dich, für {rushRun}. Am Ende des Laufs sendet dein Browser deinen Rätselcode, deinen Namen, die Züge und die Zeiten; der Server prüft sie und speichert die Züge und die Zeiten nicht. Für die Sprint-Ranglisten speichert er nur deinen besten Lauf, je Modus, für jede Woche und für alle Zeiten: einen Hash mit geheimem Schlüssel deines Rätselcodes, die Punktzahl, deinen Namen in diesem Lauf und wann er endete. Eine Wochenrangliste wird {rushWeek} nach ihrer Woche gelöscht; auf den Ranglisten aller Zeiten bleiben nur die ersten {rushTop} Plätze, ohne zeitliche Grenze. Diese Anfragen zählen zu den Grenzen oben.',
       ]],
       ['h', 'Was nicht gespeichert wird'],
       ['p', 'Turrifex speichert deine Internetadresse nicht. Die Seite lädt nichts von anderen Websites. Die eigenen Fehlerprotokolle von Turrifex enthalten keine Namen, Codes, Spielinhalte oder Adressen.'],
       ['h', 'Wer was sieht'],
       ['p', 'Dein Gegner und Zuschauer sehen während einer Partie deinen Namen und deine Züge. Wer den Link einer beendeten Partie hat, kann sie nachspielen: die Namen, die Züge und das Ergebnis, nie die Platzcodes. Die Person, die Turrifex betreibt, kann Meldungen lesen und Partien entfernen. Wenn du ein Rätsel beendest, siehst du, wie viele Spieler es gelöst oder aufgegeben haben, welcher Anteil es ohne Hinweis gelöst hat, und die Namen von bis zu 10 Spielern, die es zuletzt gelöst haben. Die Rangliste zeigt Name, Punkte und gelöste Rätsel der besten 50. Dein Name erscheint in beiden nur, solange „Meinen Namen in Rätsellisten zeigen“ in den Einstellungen an ist (es ist an, bis du es ausschaltest); ist es aus, wirst du ohne Namen mitgezählt, und deinen eigenen Platz siehst nur du. Die Namen von Spielern, die aufgegeben haben, werden nie gezeigt. Jeder kann einen gezeigten Namen melden, und der Betreiber von Turrifex kann ihn entfernen.'],
       ['p', 'Wenn du das Tagesrätsel beendet hast, siehst du, wie viele Spieler es gelöst haben und wie viele beim ersten Versuch, sowie die Namen und Zeiten der 10 Schnellsten beim ersten Versuch, die ihren Namen zeigen; deinen eigenen Platz siehst nur du. „Meinen Namen in Rätsellisten zeigen“ gilt auch hier, und ein gezeigter Name kann auf dieselbe Weise gemeldet und entfernt werden.'],
+      ['p', 'Die Sprint-Ranglisten zeigen Namen und Punktzahl der Spieler auf den ersten 20 Plätzen. Solange „Meinen Namen in Rätsellisten zeigen“ aus ist, wird dein Name nicht gesendet und deine Punktzahl ohne ihn aufgeführt; das Ausschalten entfernt deinen Namen auch von schon aufgeführten Läufen (beim Einschalten kommt er nicht zurück). Wer Turrifex betreibt, kann Einträge entfernen.'],
       ['h', 'Hosting'],
       ['p', 'Turrifex läuft bei Cloudflare (Cloudflare, Inc.). Als Hosting-Anbieter erhält Cloudflare jede Verbindung zur Website, einschließlich deiner Internetadresse, um die Seite auszuliefern und die Website vor Angriffen zu schützen, und verarbeitet sie nach seiner eigenen Datenschutzerklärung.'],
       ['h', 'Deine Daten löschen'],
@@ -15082,6 +15189,7 @@ const LEGAL_TEXTS = {
         'Die Daten in deinem Browser: Lösche die Daten dieser Website in den Einstellungen deines Browsers.',
         'Alles andere, oder wenn du die Schaltfläche nicht mehr benutzen kannst (zum Beispiel auf einem anderen Gerät): Schreib an {email} und füge den Link der Partie bei.',
         'Deine Tagesrätsel-Ergebnisse: „Meine Rätselergebnisse löschen“ löscht auch diese, für die Tage im Tagesrätsel-Protokoll dieses Browsers (die letzten 400 Tage).',
+        'Deine Plätze auf den Sprint-Ranglisten: „Meine Rätselergebnisse löschen“ löscht auch diese.',
       ]],
       ['h', 'Deine Rechte'],
       ['p', 'Turrifex nutzt diese Daten, um das gewünschte Spiel bereitzustellen und vor Missbrauch zu schützen. Je nachdem, wo du lebst, hast du möglicherweise das Recht, deine personenbezogenen Daten einzusehen, berichtigen oder löschen zu lassen, der Verarbeitung zu widersprechen und dich bei einer Datenschutzbehörde zu beschweren. Schreib dafür an {email}.'],
@@ -15106,7 +15214,7 @@ const LEGAL_TEXTS = {
         'un code aléatoire qui permet à la liste des parties ouvertes (« Jouer en ligne ») de reconnaître votre propre partie ;',
         'votre progression dans les problèmes (ceux que vous avez résolus, le nombre d’essais et d’indices, la difficulté choisie), un code de problèmes aléatoire qui relie vos résultats sur le serveur à ce navigateur et, si vous utilisez le mode de relecture, les problèmes que vous avez marqués. Les marques ne quittent jamais votre navigateur.',
         'votre historique des problèmes du jour (pour chaque jour : si vous avez résolu le problème du jour, du premier coup ou non, le temps passé et si vous avez affiché la solution) et votre plus longue série.',
-        'votre record personnel à la Course aux problèmes dans chaque mode (le meilleur score, sa précision et sa date), le nombre de parties terminées, votre dernière partie (son score et ses problèmes, résolus, manqués ou non terminés, avec le temps passé sur chacun en mode Survie) et une partie de Survie en cours (ses problèmes, vos réponses et les temps), pour qu’un rechargement ne la perde pas. La Course aux problèmes n’envoie rien au serveur.',
+        'votre record personnel à la Course aux problèmes dans chaque mode (le meilleur score, sa précision et sa date), le nombre de parties terminées, votre dernière partie (son score et ses problèmes, résolus, manqués ou non terminés, avec le temps passé sur chacun en mode Survie) et une partie de Survie en cours (ses problèmes, vos réponses et les temps), pour qu’un rechargement ne la perde pas. Pour une partie à classer, ses problèmes, vos coups et le temps passé sur chacun sont envoyés au serveur à la fin.',
       ]],
       ['p', 'La page n’envoie votre nom et ces codes au serveur que lorsque vous jouez en ligne, utilisez « Jouer en ligne » ou terminez un problème sur le site (le fichier hors ligne n’envoie rien). Vous pouvez tout effacer en supprimant les données de ce site dans votre navigateur.'],
       ['h', 'Ce que le serveur enregistre'],
@@ -15118,12 +15226,14 @@ const LEGAL_TEXTS = {
         'Le classement des problèmes : pour la même empreinte, votre dernier nom, s’il peut être affiché, vos points, les problèmes résolus cette semaine et au total, et les problèmes qui ont rapporté des points (pour qu’aucun ne compte deux fois). Une entrée est supprimée {leaderboard} après sa dernière modification.',
         'Limites contre les abus : pour limiter le nombre de parties, d’annonces, de signalements et de tentatives de connexion à l’administration venant d’une même connexion, le serveur garde pendant {addr} un code brouillé calculé à partir de votre adresse internet (une empreinte avec clé secrète, pas l’adresse elle-même), avec les heures de vos requêtes.',
         'Résultats des problèmes du jour, quand vous ouvrez ou résolvez le problème du jour sur le site : pour la même empreinte avec clé secrète de votre code de problèmes, l’heure à laquelle vous avez ouvert pour la première fois le problème du jour (gardée au plus {dailyOpened}, pour vérifier le temps de résolution), et quand vous le résolvez, le nom que vous aviez alors, si c’était du premier coup, le temps de résolution et l’heure d’envoi. Un résultat par navigateur et par jour ; les totaux du jour (joueurs qui l’ont résolu, dont du premier coup) sont de simples nombres. Les résultats d’un jour sont supprimés {daily} après ce jour. Ces requêtes comptent dans les limites ci-dessus.',
+        'Course aux problèmes, quand vous y jouez sur le site : au début d’une partie, le serveur garde un code de partie aléatoire, le mode, l’ordre des problèmes (un nombre aléatoire) et l’heure de début, sans rien sur vous, pendant {rushRun}. À la fin, votre navigateur envoie votre code de problèmes, votre nom, les coups et les temps ; le serveur les vérifie et ne garde ni les coups ni les temps. Pour les classements de la Course, il ne garde que votre meilleure partie, par mode, pour chaque semaine et pour toujours : une empreinte avec clé secrète de votre code de problèmes, le score, le nom que vous aviez dans cette partie et l’heure de fin. Un classement hebdomadaire est supprimé {rushWeek} après sa semaine ; dans les classements de tous les temps, seules les {rushTop} premières places sont gardées, sans limite de durée. Ces requêtes comptent dans les limites ci-dessus.',
       ]],
       ['h', 'Ce qui n’est pas enregistré'],
       ['p', 'Turrifex n’enregistre pas votre adresse internet. La page ne charge rien depuis d’autres sites. Les journaux d’erreurs de Turrifex ne contiennent ni noms, ni codes, ni contenu de partie, ni adresses.'],
       ['h', 'Qui voit quoi'],
       ['p', 'Pendant une partie, votre adversaire et les spectateurs voient votre nom et vos coups. Toute personne qui a le lien d’une partie terminée peut la revoir : les noms, les coups et le résultat, jamais les codes de place. La personne qui gère Turrifex peut lire les signalements et retirer des parties. Après avoir terminé un problème, vous voyez combien de joueurs l’ont résolu ou ont abandonné, la part de ceux qui l’ont résolu sans indice, et les noms d’au plus 10 joueurs l’ayant résolu récemment. Le classement montre le nom, les points et les problèmes résolus des 50 premiers. Votre nom n’apparaît dans les deux que si « Afficher mon nom dans les listes des problèmes » est activé dans les Paramètres (activé tant que vous ne le désactivez pas) ; désactivé, vous êtes compté sans votre nom et vous seul voyez votre rang. Les noms des joueurs qui ont abandonné ne sont jamais affichés. Chacun peut signaler un nom affiché, et la personne qui gère Turrifex peut le retirer.'],
       ['p', 'Après avoir terminé le problème du jour, vous voyez combien de joueurs l’ont résolu et combien du premier coup, ainsi que les noms et les temps des 10 plus rapides du premier coup qui affichent leur nom ; vous seul voyez votre propre place. « Afficher mon nom dans les listes des problèmes » s’applique aussi ici, et un nom affiché peut être signalé et retiré de la même façon.'],
+      ['p', 'Les classements de la Course montrent les noms et les scores des joueurs aux 20 premières places. Tant que « Afficher mon nom dans les listes des problèmes » est désactivé, votre nom n’est pas envoyé et votre score est listé sans lui ; le désactiver retire aussi votre nom des parties déjà listées (il ne revient pas si vous le réactivez). La personne qui gère Turrifex peut retirer des entrées.'],
       ['h', 'Hébergement'],
       ['p', 'Turrifex fonctionne chez Cloudflare (Cloudflare, Inc.). En tant qu’hébergeur, Cloudflare reçoit chaque connexion au site, y compris votre adresse internet, afin de livrer la page et de protéger le site contre les attaques, et la traite selon sa propre politique de confidentialité.'],
       ['h', 'Supprimer vos données'],
@@ -15133,6 +15243,7 @@ const LEGAL_TEXTS = {
         'Les données de votre navigateur : effacez les données de ce site dans les réglages du navigateur.',
         'Pour tout le reste, ou si vous ne pouvez plus utiliser le bouton (par exemple sur un autre appareil) : écrivez à {email} en indiquant le lien de la partie.',
         'Vos résultats aux problèmes du jour : « Supprimer mes résultats aux problèmes » les supprime aussi, pour les jours de l’historique des problèmes du jour de ce navigateur (les 400 derniers jours).',
+        'Vos places aux classements de la Course : « Supprimer mes résultats aux problèmes » les supprime aussi.',
       ]],
       ['h', 'Vos droits'],
       ['p', 'Turrifex utilise ces données pour fournir le jeu que vous avez demandé et le protéger contre les abus. Selon l’endroit où vous vivez, vous pouvez avoir le droit d’accéder à vos données personnelles, de les faire rectifier ou effacer, de vous opposer à leur utilisation et de porter plainte auprès d’une autorité de protection des données. Pour exercer ces droits, écrivez à {email}.'],
@@ -15157,7 +15268,7 @@ const LEGAL_TEXTS = {
         'случайный код, по которому список открытых партий («Играть онлайн») узнаёт вашу собственную партию;',
         'ваш прогресс в задачах (какие задачи вы решили, сколько понадобилось попыток и подсказок, какую сложность вы выбрали), случайный код задач, который связывает ваши результаты на сервере с этим браузером, и, если вы используете режим проверки, отмеченные вами задачи. Отметки никогда не покидают ваш браузер.',
         'ваш журнал задач дня (для каждого дня: решили ли вы задачу дня, с первой попытки или нет, сколько времени это заняло и смотрели ли вы решение) и ваша самая длинная серия.',
-        'ваш личный рекорд в «Штурме задач» в каждом режиме (лучший результат, его точность и дата), число завершённых попыток, последняя попытка (её счёт и задачи, решённые или нет, в режиме «Выживание» — со временем на каждую) и незавершённая попытка в режиме «Выживание» (её задачи, ответы и время), чтобы она не пропала при перезагрузке. «Штурм задач» ничего не отправляет на сервер.',
+        'ваш личный рекорд в «Штурме задач» в каждом режиме (лучший результат, его точность и дата), число завершённых попыток, последняя попытка (её счёт и задачи, решённые или нет, в режиме «Выживание» — со временем на каждую) и незавершённая попытка в режиме «Выживание» (её задачи, ответы и время), чтобы она не пропала при перезагрузке. В конце попытки, которая идёт в рейтинг, её задачи, ваши ходы и время на каждую отправляются на сервер.',
       ]],
       ['p', 'Страница отправляет ваше имя и эти коды на сервер только когда вы играете онлайн, пользуетесь разделом «Играть онлайн» или заканчиваете задачу на сайте (офлайн-файл ничего не отправляет). Всё это можно удалить, очистив данные этого сайта в браузере.'],
       ['h', 'Что хранит сервер'],
@@ -15169,12 +15280,14 @@ const LEGAL_TEXTS = {
         'Рейтинг по задачам: для того же хеша ваше последнее имя, можно ли его показывать, ваши очки, число задач, решённых на этой неделе и всего, и за какие задачи начислены очки (чтобы ни одна не засчитывалась дважды). Запись удаляется через {leaderboard} после последнего изменения.',
         'Защита от злоупотреблений: чтобы ограничить число партий, записей в списке, жалоб и попыток входа в администрирование с одного подключения, сервер хранит зашифрованный код, полученный из вашего интернет-адреса (хеш с секретным ключом, а не сам адрес), вместе со временем ваших запросов. Срок хранения — {addr}.',
         'Результаты задач дня, когда вы открываете или решаете задачу дня на сайте: для того же хеша вашего кода задач с секретным ключом время, когда вы впервые открыли задачу дня (хранится не дольше {dailyOpened}, чтобы проверить время решения), а когда вы её решаете, ваше имя на тот момент, была ли это первая попытка, время решения и время отправки. Один результат на браузер и день; итоги дня (сколько решили, сколько с первой попытки) остаются просто числами. Результаты дня удаляются через {daily} после этого дня. Эти запросы учитываются в ограничениях выше.',
+        '«Штурм задач», когда вы играете на сайте: в начале попытки сервер сохраняет случайный код попытки, режим, порядок задач (случайное число) и время начала, без каких-либо данных о вас; срок хранения: {rushRun}. В конце браузер отправляет ваш код задач, имя, ходы и время; сервер проверяет их и не хранит ни ходы, ни время. Для рейтингов «Штурма» он хранит только вашу лучшую попытку в каждом режиме за каждую неделю и за всё время: хеш вашего кода задач с секретным ключом, счёт, ваше имя в этой попытке и время её окончания. Недельный рейтинг удаляется после окончания недели; срок: {rushWeek}. В рейтингах за всё время остаются только места с 1 по {rushTop}, без ограничения срока. Эти запросы учитываются в ограничениях выше.',
       ]],
       ['h', 'Что не хранится'],
       ['p', 'Turrifex не хранит ваш интернет-адрес. Страница ничего не загружает с других сайтов. Собственные журналы ошибок Turrifex не содержат имён, кодов, содержания партий или адресов.'],
       ['h', 'Кто что видит'],
       ['p', 'Во время партии соперник и зрители видят ваше имя и ваши ходы. Любой, у кого есть ссылка на законченную партию, может пересмотреть её: имена, ходы и результат, но никогда не коды мест. Человек, который ведёт Turrifex, может читать жалобы и удалять партии. Закончив задачу, вы видите, сколько игроков её решили или сдались, долю решивших без подсказок и имена до 10 недавно решивших. Рейтинг показывает имя, очки и число решённых задач первых 50 игроков. Ваше имя появляется в обоих случаях, только пока в Настройках включено «Показывать моё имя в списках задач» (включено, пока вы его не выключите); если выключено, вы учитываетесь без имени, и своё место видите только вы. Имена сдавшихся игроков никогда не показываются. Любой может пожаловаться на показанное имя, и тот, кто управляет Turrifex, может его удалить.'],
       ['p', 'Закончив задачу дня, вы видите, сколько игроков её решили и сколько с первой попытки, а также имена и время 10 самых быстрых решивших с первой попытки, которые показывают своё имя; своё место видите только вы. «Показывать моё имя в списках задач» действует и здесь, и о показанном имени можно так же сообщить, и его можно удалить.'],
+      ['p', 'Рейтинги «Штурма» показывают имена и счёт игроков на местах с 1 по 20. Пока «Показывать моё имя в списках задач» выключено, ваше имя не отправляется, а счёт показан без него; выключение убирает ваше имя и из уже показанных попыток (при включении оно не вернётся). Тот, кто управляет Turrifex, может удалять записи.'],
       ['h', 'Хостинг'],
       ['p', 'Turrifex работает на Cloudflare (Cloudflare, Inc.). Как хостинг-провайдер Cloudflare получает каждое подключение к сайту, включая ваш интернет-адрес, чтобы доставлять страницу и защищать сайт от атак, и обрабатывает эти данные по своей политике конфиденциальности.'],
       ['h', 'Удаление ваших данных'],
@@ -15184,6 +15297,7 @@ const LEGAL_TEXTS = {
         'Данные в браузере: очистите данные этого сайта в настройках браузера.',
         'Во всех остальных случаях или если вы больше не можете воспользоваться кнопкой (например, на другом устройстве): напишите на {email} и приложите ссылку на партию.',
         'Ваши результаты задач дня: «Удалить мои результаты задач» удаляет и их, для дней из журнала задач дня в этом браузере (последние 400 дней).',
+        'Ваши места в рейтингах «Штурма»: «Удалить мои результаты задач» удаляет и их.',
       ]],
       ['h', 'Ваши права'],
       ['p', 'Turrifex использует эти данные, чтобы предоставить игру, которую вы выбрали, и защитить её от злоупотреблений. В зависимости от того, где вы живёте, у вас может быть право получить доступ к своим персональным данным, исправить или удалить их, возразить против их использования и подать жалобу в орган по защите данных. Чтобы воспользоваться этими правами, напишите на {email}.'],
@@ -15208,7 +15322,7 @@ const LEGAL_TEXTS = {
         'un código aleatorio con el que la lista de partidas abiertas («Jugar en línea») reconoce tu propia partida;',
         'tu progreso en los problemas (cuáles resolviste, cuántos intentos y pistas necesitaste y la dificultad que elegiste), un código de problemas aleatorio que vincula tus resultados en el servidor con este navegador y, si usas el modo de revisión, los problemas que marcaste. Las marcas nunca salen de tu navegador.',
         'tu registro de problemas del día (para cada día: si resolviste el problema del día, al primer intento o no, cuánto tardaste y si mostraste la solución) y tu racha más larga.',
-        'tu mejor marca en la Contrarreloj de problemas en cada modo (la puntuación más alta, su precisión y su fecha), cuántas partidas terminaste, tu última partida (su puntuación y sus problemas, resueltos, fallados o sin terminar, en Supervivencia con el tiempo de cada uno) y una partida de Supervivencia en curso (sus problemas, tus respuestas y los tiempos), para que no se pierda al recargar. La Contrarreloj de problemas no envía nada al servidor.',
+        'tu mejor marca en la Contrarreloj de problemas en cada modo (la puntuación más alta, su precisión y su fecha), cuántas partidas terminaste, tu última partida (su puntuación y sus problemas, resueltos, fallados o sin terminar, en Supervivencia con el tiempo de cada uno) y una partida de Supervivencia en curso (sus problemas, tus respuestas y los tiempos), para que no se pierda al recargar. En una partida que se va a clasificar, sus problemas, tus jugadas y el tiempo de cada uno se envían al servidor al terminar.',
       ]],
       ['p', 'La página envía tu nombre y estos códigos al servidor solo cuando juegas en línea, usas «Jugar en línea» o terminas un problema en el sitio (el archivo sin conexión no envía nada). Puedes borrarlo todo eliminando los datos de este sitio en tu navegador.'],
       ['h', 'Qué guarda el servidor'],
@@ -15220,12 +15334,14 @@ const LEGAL_TEXTS = {
         'La clasificación de problemas: para el mismo hash, tu último nombre, si puede mostrarse, tus puntos, los problemas resueltos esta semana y en total, y qué problemas dieron puntos (para que ninguno cuente dos veces). Una entrada se elimina {leaderboard} después de su último cambio.',
         'Límites contra el abuso: para limitar cuántas partidas, anuncios, denuncias e intentos de acceso a la administración llegan desde una misma conexión, el servidor guarda durante {addr} un código cifrado obtenido de tu dirección de internet (un hash con clave secreta, no la dirección en sí) junto con las horas de tus solicitudes.',
         'Resultados de problemas del día, cuando abres o resuelves el problema del día en el sitio: para el mismo hash con clave secreta de tu código de problemas, la hora en que abriste por primera vez el problema del día (se guarda como máximo {dailyOpened}, para comprobar el tiempo de resolución), y cuando lo resuelves, el nombre que tenías entonces, si fue al primer intento, el tiempo de resolución y cuándo se envió. Un resultado por navegador y día; los totales del día (quienes lo resolvieron, y al primer intento) son simples números. Los resultados de un día se eliminan {daily} después de ese día. Estas solicitudes cuentan para los límites de arriba.',
+        'Contrarreloj de problemas, cuando la juegas en el sitio: al empezar una partida, el servidor guarda un código de partida aleatorio, el modo, el orden de los problemas (un número aleatorio) y la hora de inicio, sin nada sobre ti, durante {rushRun}. Al terminar, tu navegador envía tu código de problemas, tu nombre, las jugadas y los tiempos; el servidor los comprueba y no guarda ni las jugadas ni los tiempos. Para las clasificaciones de la Contrarreloj guarda solo tu mejor partida, por modo, de cada semana y de siempre: un hash con clave secreta de tu código de problemas, la puntuación, el nombre que tenías en esa partida y cuándo terminó. Una clasificación semanal se elimina {rushWeek} después de su semana; en las de siempre solo se guardan los primeros {rushTop} puestos, sin límite de tiempo. Estas solicitudes cuentan para los límites de arriba.',
       ]],
       ['h', 'Qué no se guarda'],
       ['p', 'Turrifex no guarda tu dirección de internet. La página no carga nada de otros sitios web. Los registros de errores propios de Turrifex no contienen nombres, códigos, contenido de partidas ni direcciones.'],
       ['h', 'Quién ve qué'],
       ['p', 'Durante una partida, tu rival y los espectadores ven tu nombre y tus jugadas. Cualquiera que tenga el enlace de una partida terminada puede verla de nuevo: los nombres, las jugadas y el resultado, nunca los códigos de asiento. La persona que gestiona Turrifex puede leer las denuncias y retirar partidas. Al terminar un problema ves cuántos jugadores lo resolvieron o se rindieron, la parte que lo resolvió sin pistas y los nombres de hasta 10 jugadores que lo resolvieron recientemente. La clasificación muestra el nombre, los puntos y los problemas resueltos de los 50 primeros. Tu nombre aparece en ambos solo mientras «Mostrar mi nombre en las listas de problemas» esté activado en Ajustes (lo está hasta que lo desactives); si está desactivado, cuentas sin tu nombre y solo tú ves tu puesto. Los nombres de quienes se rindieron nunca se muestran. Cualquiera puede denunciar un nombre mostrado, y quien gestiona Turrifex puede quitarlo.'],
       ['p', 'Al terminar el problema del día ves cuántos jugadores lo resolvieron y cuántos al primer intento, y los nombres y tiempos de los 10 más rápidos al primer intento que muestran su nombre; solo tú ves tu propio puesto. «Mostrar mi nombre en las listas de problemas» también se aplica aquí, y un nombre mostrado puede denunciarse y eliminarse de la misma manera.'],
+      ['p', 'Las clasificaciones de la Contrarreloj muestran los nombres y las puntuaciones de los jugadores en los 20 primeros puestos. Mientras «Mostrar mi nombre en las listas de problemas» está desactivado, tu nombre no se envía y tu puntuación aparece sin él; al desactivarlo también se quita tu nombre de las partidas ya listadas (no vuelve al activarlo de nuevo). Quien gestiona Turrifex puede quitar entradas.'],
       ['h', 'Alojamiento'],
       ['p', 'Turrifex funciona en Cloudflare (Cloudflare, Inc.). Como proveedor de alojamiento, Cloudflare recibe cada conexión al sitio, incluida tu dirección de internet, para entregar la página y proteger el sitio contra ataques, y la trata según su propia política de privacidad.'],
       ['h', 'Eliminar tus datos'],
@@ -15235,6 +15351,7 @@ const LEGAL_TEXTS = {
         'Los datos de tu navegador: borra los datos de este sitio en los ajustes del navegador.',
         'Para todo lo demás, o si ya no puedes usar el botón (por ejemplo, en otro dispositivo): escribe a {email} e incluye el enlace de la partida.',
         'Tus resultados de problemas del día: «Eliminar mis resultados de problemas» también los elimina, para los días del registro de problemas del día de este navegador (los últimos 400 días).',
+        'Tus puestos en las clasificaciones de la Contrarreloj: «Eliminar mis resultados de problemas» también los elimina.',
       ]],
       ['h', 'Tus derechos'],
       ['p', 'Turrifex usa estos datos para ofrecerte el juego que pediste y protegerlo del abuso. Según dónde vivas, puedes tener derecho a acceder a tus datos personales, rectificarlos o suprimirlos, oponerte a su uso y presentar una reclamación ante una autoridad de protección de datos. Para ejercer estos derechos, escribe a {email}.'],
@@ -15493,12 +15610,15 @@ function legalValues(lang, site = SITE_CONFIG) {
     aborted: legalDuration(RETENTION.abortedGameMs, lang),
     lobby: legalDuration(RETENTION.lobbyListingMs, lang),
     report: legalDuration(RETENTION.reportMs, lang),
-    addr: legalDuration(Math.max(RETENTION.addressCountMs, RETENTION.reportAddressMs, RETENTION.puzzleRequestCountMs), lang),
+    addr: legalDuration(Math.max(RETENTION.addressCountMs, RETENTION.reportAddressMs, RETENTION.puzzleRequestCountMs, RETENTION.rushRequestCountMs), lang),
     puzzle: legalDuration(RETENTION.puzzleRecordMs, lang),
     leaderboard: legalDuration(RETENTION.leaderboardEntryMs, lang),
     opened: legalDuration(RETENTION.puzzleOpenedMs, lang),
     daily: legalDuration(RETENTION.dailyResultMs, lang),
     dailyOpened: legalDuration(RETENTION.dailyOpenedMs, lang),
+    rushRun: legalDuration(RETENTION.rushRunMs, lang),
+    rushWeek: legalDuration(RETENTION.rushWeekMs, lang),
+    rushTop: RETENTION.rushAllTimeRanks,
   };
 }
 
@@ -15620,6 +15740,7 @@ async function adminSignIn(token) {
   if (!adminCheckAnswer(res)) return;
   adminEl('admin-login').hidden = true;
   adminEl('admin-main').hidden = false;
+  adminRushRender();
   adminEl('admin-login-msg').textContent = '';
   await adminLoad();
 }
@@ -15765,6 +15886,79 @@ async function adminAction(action, id) {
   admin.busy = false;
 }
 
+// The Puzzle Rush leaderboards: any board that is kept, whole, with a button to remove one entry or all of a player.
+const adminRush = { mode: 'time', period: 'week', weeks: [], entries: null, confirming: null };
+
+function adminRushOptions(id, options, value) {
+  adminEl(id).replaceChildren(...options.map(([v, text]) => {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = text;
+    o.selected = v === value;
+    return o;
+  }));
+}
+
+function adminRushRender() {
+  adminRushOptions('admin-rush-mode', ['time', 'survival'].map((m) => [m, t('rush.mode.' + m)]), adminRush.mode);
+  const weeks = [...new Set(adminRush.weeks.concat(['week', 'all'].includes(adminRush.period) ? [] : adminRush.period))];
+  adminRushOptions('admin-rush-period', [['week', t('lb.week')], ['all', t('lb.all')], ...weeks.map((w) => [w, t('admin.rush.week', { day: w })])], adminRush.period);
+  adminEl('admin-rush-list').replaceChildren(...(adminRush.entries || []).map((e) => {
+    const li = document.createElement('li');
+    li.className = 'areport';
+    const text = document.createElement('p');
+    text.className = 'atext';
+    const name = document.createElement('bdi');
+    name.textContent = e.name ? String(e.name) : t('rb.noName');
+    text.append(`${e.rank}. `, name, ` · ${t('rush.score')}: ${e.score} · ${new Date(Number(e.at)).toLocaleString()} · ${t('admin.rush.player', { id: String(e.player).slice(0, 8) })}`);
+    const row = document.createElement('div');
+    row.className = 'arow';
+    const button = (label, action, cls) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.dataset.rushAction = action;
+      b.dataset.player = String(e.player);
+      if (cls) b.className = cls;
+      return b;
+    };
+    if (adminRush.confirming === e.player) {
+      const ask = document.createElement('span');
+      ask.className = 'ask';
+      ask.textContent = t('admin.rush.removeAllAsk');
+      row.append(ask, button(t('admin.rush.removeAll'), 'all-yes', 'danger'), button(t('btn.cancel'), 'all-no'));
+    } else row.append(button(t('admin.removeEntry'), 'remove', 'danger'), button(t('admin.rush.removeAll'), 'all'));
+    li.append(text, row);
+    return li;
+  }));
+}
+
+async function adminRushLoad(message = '') {
+  adminRush.confirming = null;
+  const res = await adminFetch('/api/admin/rush/list', { mode: adminRush.mode, period: adminRush.period });
+  if (!adminCheckAnswer(res)) return;
+  adminRush.weeks = Array.isArray(res.data.weeks) ? res.data.weeks : [];
+  adminRush.entries = Array.isArray(res.data.entries) ? res.data.entries : [];
+  adminRushRender();
+  adminEl('admin-rush-msg').textContent = message || (adminRush.entries.length ? '' : t('admin.rush.empty'));
+}
+
+async function adminRushAction(action, player) {
+  if (admin.busy) return;
+  if (action === 'all' || action === 'all-no') {
+    adminRush.confirming = action === 'all' ? player : null;
+    adminRushRender();
+    return;
+  }
+  admin.busy = true;
+  const res = action === 'remove'
+    ? await adminFetch('/api/admin/rush/remove', { mode: adminRush.mode, period: adminRush.period, player })
+    : await adminFetch('/api/admin/rush/remove-player', { player });
+  admin.busy = false;
+  if (!adminCheckAnswer(res)) return;
+  await adminRushLoad(t('admin.rush.removed', { n: action === 'remove' ? Number(Boolean(res.data.existed)) : Number(res.data.removed) || 0 }));
+}
+
 /** Shows the admin view instead of the game. Called by ui.js at /admin. */
 function startAdmin() {
   document.querySelector('.app').hidden = true;
@@ -15785,6 +15979,8 @@ function startAdmin() {
     adminRemember(null);
     admin.reports = [];
     adminRender();
+    adminRush.entries = null;
+    adminRushRender();
     adminShowLogin('');
   });
   adminEl('admin-showHandled').addEventListener('change', (e) => {
@@ -15794,6 +15990,17 @@ function startAdmin() {
   adminEl('admin-reports').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-action]');
     if (b) adminAction(b.dataset.action, b.dataset.id);
+  });
+  for (const [id, key] of [['admin-rush-mode', 'mode'], ['admin-rush-period', 'period']]) {
+    adminEl(id).addEventListener('change', (e) => {
+      adminRush[key] = e.target.value;
+      adminRushLoad();
+    });
+  }
+  adminEl('admin-rush-show').addEventListener('click', () => adminRushLoad());
+  adminEl('admin-rush-list').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-rush-action]');
+    if (b) adminRushAction(b.dataset.rushAction, b.dataset.player);
   });
   let saved = null;
   try {
@@ -15808,7 +16015,10 @@ function startAdmin() {
 
 /** The admin view's texts again after a language change. */
 function adminRefreshText() {
-  if (!adminEl('admin').hidden && !adminEl('admin-main').hidden) adminRender();
+  if (!adminEl('admin').hidden && !adminEl('admin-main').hidden) {
+    adminRender();
+    adminRushRender();
+  }
 }
 
 // Milestone 14: the page side of puzzle results and the leaderboard. Requests to /api/puzzles/* and /api/leaderboard,

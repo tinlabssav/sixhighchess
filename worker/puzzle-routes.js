@@ -19,6 +19,7 @@
  *   puzzleExists(id) -> boolean
  *   puzzle(id) -> {open(hash, now), result(req, now), stats(hash), deleteToken(hash), setShow(hash, show, now), entryName(entry)}
  *   leaderboard: {board(hash, period, now), deleteToken(hash), setShow(hash, show, name, now), entryName(entry)}
+ *   rush?: {deletePlayer(hash), hideName(hash)}                                   (RushDO: the Rush leaderboard's entries go too)
  *   reports: {addNameReport(report, now)}                                         (ReportsDO)
  * }
  */
@@ -74,9 +75,11 @@ export async function puzzleRouteResponse({ method, path, contentType, text }, d
     if (withShow) {
       for (const id of ids) await deps.puzzle(id).setShow(g.hash, req.show, deps.now);
       await deps.leaderboard.setShow(g.hash, req.show, req.name, deps.now);
+      if (!req.show && deps.rush) await deps.rush.hideName(g.hash); // the Rush leaderboard keeps the scores, without the name
     } else {
       for (const id of ids) await deps.puzzle(id).deleteToken(g.hash);
       await deps.leaderboard.deleteToken(g.hash);
+      if (deps.rush) await deps.rush.deletePlayer(g.hash);
     }
     return ok();
   }
