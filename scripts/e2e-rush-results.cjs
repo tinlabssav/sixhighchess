@@ -50,7 +50,8 @@ const PROJECTS = [
   { name: 'phone-320', viewport: { width: 320, height: 568 }, touch: true },
 ];
 
-/** Plays a short rush (the first warm-up solved, the second missed, then the time runs out). Returns the ids, in order. */
+/** Plays a short rush (the first warm-up solved, the second missed, then the time runs out). Returns the ids, in order:
+ * the last one is the puzzle the time ran out on (the grey box). */
 async function finishRush(page, project) {
   const hit = (sel) => (project.touch ? page.tap(sel, { force: true }) : page.click(sel, { force: true }));
   const current = () => page.$eval('#board', (b) => b.dataset.rushPuzzle);
@@ -69,9 +70,10 @@ async function finishRush(page, project) {
   const second = await current();
   await hit(`.cell[data-sq="${await page.$eval('.cell.empty', (x) => x.dataset.sq)}"] rect.sq`); // a disk there makes no King
   await page.waitForFunction((old) => document.querySelector('#board').dataset.rushPuzzle !== old, second);
+  const third = await current();
   await page.evaluate(() => window.__advance(181_000));
   await page.waitForSelector('#banner:not([hidden]) .rushcard .rushbox');
-  return [first, second];
+  return [first, second, third];
 }
 
 /** What must not change in the tab with the results: its address, the card and where everything is. */

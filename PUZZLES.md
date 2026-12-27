@@ -623,6 +623,19 @@ be studied, tried again and shared (44 px boxes; the row scrolls after about thr
 boxes: Ctrl or middle click, a long press and "copy link" are the browser's own. Share result uses the phone's share menu (Web Share API) or the clipboard:
 "Turrifex Puzzle Rush: 12 solved in 3 minutes, 86% accuracy" and the link `/#rush`; no puzzle, no move.
 
+**The puzzle the time ran out on** gets one more box after the last result: grey, with its number and no mark ("Puzzle 8,
+not finished" as label and tooltip), the same size and the same kind of link. It is `unfinished: {id, band}` in the result
+and in the stored last run, apart from `puzzles`, so it counts nowhere: not in the score, the accuracy, the strikes, the
+best, the number of runs or the share text (and nothing about a rush is sent). When:
+- only if the run ended by time while a puzzle was on screen without an answer (also after right moves of a longer one);
+- not after three strikes, not when the time ran out while the right move was shown after a strike or in the pause after a
+  solve (no new puzzle was shown), not if the page slept from the countdown to the end, never in Survival (no time limit).
+
+**Solved before the time ran out**: the run's clock is read at the moment the last move of the solution is made (the click or
+tap that completes it), before the page checks and draws it. Less than 3:00.000 since the end of the countdown: solved, even
+if the end screen comes a moment later. At 3:00.000 or later: too late, the puzzle is unfinished. A wrong move follows the
+same rule (before: a strike; after: unfinished).
+
 **Back to the results**: the end screen has its own address, `#rush/results`. The run is stored when it ends (`last`
 below), and the address draws the end screen from it, so the results are still there after a reload, with the Back
 button and in another tab. Ways to it:
@@ -637,7 +650,7 @@ Only the last run is kept: after another rush, every way leads to the newer one.
 that the page knows without loading a file. Without a stored run, `#rush/results` opens the Puzzles screen with a note.
 
 **Personal best and last run**: in the browser only, `turrifex.rush.v2` ("Survival" below), each best
-`{score, accuracy, day} | null`; `last` = `{mode, score, strikes, answered, accuracy, puzzles: [{id, band, right}], reason, ms, best}`
+`{score, accuracy, day} | null`; `last` = `{mode, score, strikes, answered, accuracy, puzzles: [{id, band, right}], unfinished?: {id, band}, reason, ms, best}`
 (`rushKeepLast`, `rushLast`; the record is read again when another tab changed it) (`rushRecord`, `rushKeepBest`): a higher score replaces it, a tie keeps the earlier one, a score of 0 is no best.
 Nothing about a rush is sent to the server (the Privacy Policy lists the key).
 
@@ -654,7 +667,9 @@ the personal best, the share text and six-language parity), `test/rush-pool.test
 strike shown under a second, time up while the clock is moved on as by a hidden tab, three strikes, the end screen,
 Share result, 44 px targets, phones at 320, 360, 393 px and sideways, Hungarian), and `npm run test:e2e:rush-results`
 (`scripts/e2e-rush-results.cjs`: Chromium, Firefox and WebKit, desktop and phones: a box opens a new tab, Ctrl and middle
-click, the results tab unchanged, a reload, Back, Last run, Back to rush results only on pages opened from a rush).
+click, the results tab unchanged, a reload, Back, Last run, Back to rush results only on pages opened from a rush), and
+`npm run test:e2e:rush-unfinished` (`scripts/e2e-rush-unfinished.cjs`: the grey box, when it appears and when not, a solve
+at the last moment, nothing sent, the layout of the boxes on desktop, 390 and 360 px, six languages).
 
 ### Survival (the second mode)
 No time limit; the run ends after 3 strikes. Rules in `RUSH_SURVIVAL_RULES`, the same `RushRun` as the 3-minute mode,

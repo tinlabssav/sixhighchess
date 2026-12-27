@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  RUSH_RULES, RushRun, rushBandFor, rushPool, rushRandom, rushOrder, rushSeed, rushClockText,
+  RUSH_RULES, RUSH_SURVIVAL_RULES, RushRun, rushBandFor, rushPool, rushRandom, rushOrder, rushSeed, rushClockText,
   rushRecord, rushKeepBest, rushKeepLast, rushEndedRun, rushIsFrom, rushSearch, rushPercent, rushShareText, RUSH_STORAGE_KEY,
 } from '../src/rush.js';
 import { LANGUAGES, STRINGS, t } from '../src/i18n.js';
@@ -468,4 +468,131 @@ test('the results boxes are plain links to a new tab: no click handler gets them
   assert.match(boxes, /<a class="rushbox [^\n]*target="_blank" rel="noopener"/);
   assert.doesNotMatch(boxes, /data-rush/);
   assert.doesNotMatch(/function onRushClick[\s\S]*?\n}/.exec(ui)[0], /preventDefault/);
+});
+
+// ---- the puzzle the time ran out on (PUZZLES.md, "End screen"): a grey box, and nothing else ----
+
+test('time up in the middle of a puzzle: the result names it, after the answered ones', () => {
+  const run = warmStarted(8);
+  playRun(run, [true, true, true, true, false, false, true]);
+  const eighth = run.current();
+  assert.ok(run.tick(RUSH_RULES.durationMs));
+  const r = run.result();
+  assert.equal(r.reason, 'time');
+  assert.deepEqual(r.unfinished, { id: eighth.id, band: eighth.band });
+  assert.equal(r.puzzles.length, 7, 'so its number is 8');
+  assert.ok(!r.puzzles.some((p) => p.id === eighth.id));
+});
+
+test('the unfinished puzzle in the stored last run: it survives a reload, and older or damaged runs still load', () => {
+  // as every run was stored before the grey box: no `unfinished`
+  const old = { mode: 'time', score: 1, strikes: 1, answered: 2, accuracy: 0.5, reason: 'time', ms: 180000, best: false, puzzles: [{ id: '0123456789', band: 'warmup', right: true }, { id: 'abcdef0123', band: 'easy', right: false }] };
+  const read = (last) => rushRecord(JSON.parse(JSON.stringify({ v: 2, best: {}, runs: {}, last }))).last;
+  assert.deepEqual(read(old), old);
+  assert.equal(rushEndedRun(read(old)).result().unfinished, undefined);
+  const unfinished = { id: '00000000ff', band: 'medium' };
+  assert.deepEqual(read({ ...old, unfinished }), { ...old, unfinished });
+  assert.deepEqual(rushEndedRun(read({ ...old, unfinished })).result().unfinished, unfinished);
+  // a damaged one, one that was answered, or one in a run that did not end by time: the run loads without it
+  for (const bad of [null, 5, {}, { id: '"><img>', band: 'easy' }, { id: ['00000000ff'], band: 'easy' }, { id: '00000000ff', band: 'x' }, { id: '0123456789', band: 'easy' }]) assert.deepEqual(read({ ...old, unfinished: bad }), old, JSON.stringify(bad));
+  assert.equal(read({ ...old, reason: 'strikes', unfinished }).unfinished, undefined);
+  assert.equal(read({ ...old, mode: 'survival', unfinished }).unfinished, undefined);
+});
+
+test('the unfinished puzzle: only one that was on screen, not answered, when the time ran out', () => {
+  const end = RUSH_RULES.durationMs;
+  const at = (fn) => {
+    const run = warmStarted(8);
+    playRun(run, [true, false]);
+    fn(run);
+    return run.result();
+  };
+  // a move at 3:00.000 or later is too late: the puzzle stays unfinished, right or wrong
+  for (const right of [true, false]) {
+    const r = at((run) => assert.deepEqual(run.answer(end, right), { ok: false, over: true }));
+    assert.equal(r.unfinished && r.puzzles.length, 2);
+    assert.deepEqual([r.score, r.strikes], [1, 1]);
+  }
+  // solved one millisecond before: it counts, and the time runs out in the pause before the next puzzle
+  const solved = at((run) => {
+    assert.deepEqual(run.answer(end - 1, true), { ok: true, over: false });
+    assert.equal(run.next(end + 249), null);
+  });
+  assert.deepEqual([solved.reason, solved.score, solved.puzzles.length, solved.unfinished], ['time', 2, 3, undefined]);
+  // the time runs out while the right move is shown after a strike: that puzzle is missed, no other was shown
+  const strike = at((run) => {
+    run.answer(end - 500, false);
+    run.tick(end);
+  });
+  assert.deepEqual([strike.reason, strike.strikes, strike.puzzles.length, strike.unfinished], ['time', 2, 3, undefined]);
+  // three strikes, also when the third one is the last thing before the time runs out
+  const three = at((run) => {
+    run.answer(end - 2, false);
+    run.next(end - 1);
+    run.answer(end - 1, false);
+    run.tick(end + 1);
+  });
+  assert.deepEqual([three.reason, three.strikes, three.unfinished], ['strikes', 3, undefined]);
+  // no puzzle left
+  const empty = new RushRun({ pool: {}, seed: 1 });
+  empty.start(0);
+  assert.deepEqual([empty.result().reason, empty.result().unfinished], ['pool', undefined]);
+  // the page slept from the countdown to the end: the first puzzle never came out of its cover
+  const slept = new RushRun({ pool: fakePool(), warmup: fakeWarmups(), seed: 8 });
+  slept.start(0);
+  slept.tick(RUSH_RULES.countdownMs + end);
+  assert.deepEqual([slept.result().reason, slept.result().unfinished], ['time', undefined]);
+});
+
+test('Survival never has an unfinished puzzle: no time runs out', () => {
+  const run = new RushRun({ pool: fakePool(), warmup: fakeWarmups(), seed: 8, rules: RUSH_SURVIVAL_RULES });
+  run.start(0);
+  run.tick(0);
+  assert.ok(run.current());
+  run.tick(1e12);
+  assert.equal(run.phase, 'play');
+  playRun(run, [true, false, false, false]);
+  assert.deepEqual([run.result().reason, run.result().unfinished], ['strikes', undefined]);
+});
+
+test('the moment of a rush move is read before the page checks and draws it', () => {
+  const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  const submit = /function submitMove[\s\S]*?\n}/.exec(ui)[0];
+  assert.ok(submit.indexOf('rushNow()') > 0 && submit.indexOf('rushNow()') < submit.indexOf('session.submit('));
+  assert.doesNotMatch(/function rushAfterMove[\s\S]*?\n}/.exec(ui)[0], /rushNow\(\)/);
+});
+
+test('the unfinished puzzle counts nowhere: score, accuracy, strikes, personal best, runs and share text', () => {
+  const play = (stop) => {
+    const run = warmStarted(8);
+    playRun(run, [true, true, true, true, false, false, true]);
+    if (!stop) run.puzzle = null; // as if the time ran out in a pause: the same run without an unfinished puzzle
+    run.tick(RUSH_RULES.durationMs);
+    return run.result();
+  };
+  const withIt = play(true);
+  const { unfinished, ...numbers } = withIt;
+  assert.ok(unfinished);
+  assert.deepEqual(numbers, play(false), 'everything else in the result is the same');
+  assert.deepEqual([withIt.score, withIt.answered, withIt.strikes, rushPercent(withIt.accuracy)], [5, 7, 2, 71]);
+  const rec = rushRecord(null);
+  rushKeepBest(rec, withIt, '2026-12-27');
+  assert.deepEqual(rec.best.time, { score: 5, accuracy: 5 / 7, day: '2026-12-27' });
+  assert.equal(rec.runs.time, 1);
+  assert.equal(rushShareText((key, v) => t(key, v, 'en'), { ...withIt, url: '' }), 'Turrifex Puzzle Rush: 5 solved in 3 minutes, 71% accuracy');
+  // a run that ended on its very first puzzle: a grey box 1, no accuracy, no best
+  const none = warmStarted(8);
+  none.tick(RUSH_RULES.durationMs);
+  const r = none.result();
+  assert.ok(r.unfinished);
+  assert.deepEqual([r.score, r.answered, r.puzzles.length], [0, 0, 0]);
+  assert.equal(rushKeepBest(rushRecord(null), r, '2026-12-27').best, false);
+});
+
+test('Puzzle Rush sends nothing to the server, so the unfinished puzzle is not sent either', () => {
+  const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  const part = ui.slice(ui.indexOf('\nconst RUSH_HASH = '), ui.indexOf('\n// The front page (front-page.js)'));
+  assert.ok(part.length > 10_000);
+  assert.doesNotMatch(part, /fetch\(|puzzleSocialPost|sendBeacon|\/api\//);
+  assert.doesNotMatch(fs.readFileSync(new URL('../src/rush.js', import.meta.url), 'utf8'), /fetch\(|\/api\//);
 });

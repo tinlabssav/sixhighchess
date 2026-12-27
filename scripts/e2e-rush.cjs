@@ -240,9 +240,10 @@ async function run(engine, base) {
     assert.equal(stored.best.time.score, 2, `${tag}: best stored`);
     assert.equal(stored.runs.time, 1, `${tag}: runs stored`);
     if (project.touch) assert.deepEqual(await smallTargets(page, '#banner'), [], `${tag}: small targets on the end screen`);
-    // the results boxes: one per puzzle in order (two warm-ups solved, one strike), each a link to its puzzle page
-    const boxes = await page.$$eval('#banner .rushbox', (x) => x.map((a) => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel, ok: a.classList.contains('ok'), w: a.getBoundingClientRect().width, h: a.getBoundingClientRect().height })));
-    assert.deepEqual(boxes.map((b) => b.ok), [true, true, false], `${tag}: result boxes`);
+    // the results boxes: one per puzzle in order (two warm-ups solved, one strike, and the one the
+    // time ran out on), each a link to its puzzle page
+    const boxes = await page.$$eval('#banner .rushbox', (x) => x.map((a) => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel, kind: a.className.replace('rushbox ', ''), w: a.getBoundingClientRect().width, h: a.getBoundingClientRect().height })));
+    assert.deepEqual(boxes.map((b) => b.kind), ['ok', 'ok', 'bad', 'unfinished'], `${tag}: result boxes`);
     assert.equal(boxes[0].href, `${base}/?from=rush#puzzle/${w1}`, `${tag}: the first box links to the first warm-up's page`);
     for (const b of boxes) assert.deepEqual([b.target, b.rel], ['_blank', 'noopener'], `${tag}: a result box does not open a new tab`);
     for (const b of boxes) assert.ok(b.w >= 44 && b.h >= 44, `${tag}: a result box is smaller than 44 px`);

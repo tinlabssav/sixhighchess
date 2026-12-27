@@ -1246,6 +1246,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 .rushcard .rushbox { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 44px; height: 44px; box-sizing: border-box; border-radius: 8px; border: 2px solid; text-decoration: none; font: 600 14px/1 var(--mono); font-variant-numeric: tabular-nums; }
 .rushcard .rushbox.ok { color: var(--good); border-color: var(--good); }
 .rushcard .rushbox.bad { color: var(--bad); border-color: var(--bad); }
+.rushcard .rushbox.unfinished { color: #cfcfcf; border-color: var(--muted); } /* the time ran out on it: a number, no mark */
 .rushcard .rushbox:focus-visible { outline: 3px solid var(--mk-hint); outline-offset: 1px; }
 /* Puzzle Rush start screen: the two modes */
 .rushcard .rushmode { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-height: 64px; margin: 0 0 10px; padding: 10px 12px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2); color: var(--ink); cursor: pointer; }
@@ -3444,6 +3445,7 @@ const STRINGS = {
     'rush.yourPuzzles': 'Your puzzles (open one to look at it again)',
     'rush.boxOk': 'Puzzle {n}: solved. Open it',
     'rush.boxBad': 'Puzzle {n}: missed. Open it',
+    'rush.boxUnfinished': 'Puzzle {n}, not finished',
     'rush.allPuzzles': 'All puzzles',
     'rush.open': 'Puzzle Rush',
     'rush.openSub': '3 minutes or Survival',
@@ -4159,6 +4161,7 @@ const STRINGS = {
     'rush.yourPuzzles': 'A feladványaid (nyisd meg, hogy újra megnézd)',
     'rush.boxOk': '{n}. feladvány: megoldva. Megnyitás',
     'rush.boxBad': '{n}. feladvány: elrontva. Megnyitás',
+    'rush.boxUnfinished': '{n}. feladvány, nincs befejezve',
     'rush.allPuzzles': 'Összes feladvány',
     'rush.open': 'Feladványroham',
     'rush.openSub': '3 perc vagy Túlélő mód',
@@ -4874,6 +4877,7 @@ const STRINGS = {
     'rush.yourPuzzles': 'Deine Aufgaben (öffne eine, um sie noch einmal anzusehen)',
     'rush.boxOk': 'Aufgabe {n}: gelöst. Öffnen',
     'rush.boxBad': 'Aufgabe {n}: verpasst. Öffnen',
+    'rush.boxUnfinished': 'Aufgabe {n}, nicht beendet',
     'rush.allPuzzles': 'Alle Rätsel',
     'rush.open': 'Rätsel-Sprint',
     'rush.openSub': '3 Minuten oder Überleben',
@@ -5589,6 +5593,7 @@ const STRINGS = {
     'rush.yourPuzzles': 'Vos problèmes (ouvrez-en un pour le revoir)',
     'rush.boxOk': 'Problème {n} : résolu. L’ouvrir',
     'rush.boxBad': 'Problème {n} : manqué. L’ouvrir',
+    'rush.boxUnfinished': 'Problème {n}, non terminé',
     'rush.allPuzzles': 'Tous les problèmes',
     'rush.open': 'Course aux problèmes',
     'rush.openSub': '3 minutes ou Survie',
@@ -6304,6 +6309,7 @@ const STRINGS = {
     'rush.yourPuzzles': 'Ваши задачи (откройте, чтобы посмотреть снова)',
     'rush.boxOk': 'Задача {n}: решена. Открыть',
     'rush.boxBad': 'Задача {n}: ошибка. Открыть',
+    'rush.boxUnfinished': 'Задача {n}, не закончена',
     'rush.allPuzzles': 'Все задачи',
     'rush.open': 'Штурм задач',
     'rush.openSub': '3 минуты или Выживание',
@@ -7019,6 +7025,7 @@ const STRINGS = {
     'rush.yourPuzzles': 'Tus problemas (abre uno para verlo otra vez)',
     'rush.boxOk': 'Problema {n}: resuelto. Abrirlo',
     'rush.boxBad': 'Problema {n}: fallado. Abrirlo',
+    'rush.boxUnfinished': 'Problema {n}, sin terminar',
     'rush.allPuzzles': 'Todos los problemas',
     'rush.open': 'Contrarreloj de problemas',
     'rush.openSub': '3 minutos o Supervivencia',
@@ -13522,6 +13529,7 @@ class RushRun {
     this.answers = []; // {id, band, right, ms, spent}: one per answered puzzle, ms from the clock's start to the answer, spent on this puzzle
     this.puzzle = null; // the puzzle on screen ({..., band}); null between puzzles and at the end
     this.shownAt = 0; // the clock time (ms since its start) the current puzzle was shown at
+    this.unfinished = null; // {id, band}: the puzzle on screen, not answered, when the time ran out; it counts nowhere
     this.endReason = null; // 'time' | 'strikes' | 'pool'
     this.endedAt = null; // ms on the run's clock when it ended (at most durationMs)
   }
@@ -13570,7 +13578,10 @@ class RushRun {
   tick(now) {
     const before = this.phase;
     if (this.phase === 'countdown' && now >= this.clockStart) this.phase = 'play';
-    if (this.phase === 'play' && now - this.clockStart >= this.rules.durationMs) this._end('time', this.rules.durationMs);
+    if (this.phase === 'play' && now - this.clockStart >= this.rules.durationMs) {
+      if (before === 'countdown') this.puzzle = null; // the page slept through the whole run: the puzzle never came out of its cover
+      this._end('time', this.rules.durationMs);
+    }
     return this.phase !== before;
   }
 
@@ -13636,6 +13647,8 @@ class RushRun {
       // every puzzle of the run in order, warm-ups included (the end screen's boxes link to each one's puzzle page)
       // (Survival: with the time spent on each)
       puzzles: this.answers.map((a) => ({ id: a.id, band: a.band, right: a.right, ...(this.mode === 'survival' ? { spent: a.spent } : {}) })),
+      // the puzzle the time ran out on: apart from `puzzles`, so nothing that counts answers can count it
+      ...(this.unfinished ? { unfinished: { ...this.unfinished } } : {}),
       reason: this.endReason,
       ms: this.endedAt === null ? 0 : this.endedAt,
     };
@@ -13710,6 +13723,7 @@ class RushRun {
   _end(reason, ms) {
     if (this.phase === 'over') return;
     this.phase = 'over';
+    if (reason === 'time' && this.puzzle) this.unfinished = { id: this.puzzle.id, band: this.puzzle.band };
     this.puzzle = null;
     this.endReason = reason;
     this.endedAt = ms;
@@ -13794,7 +13808,7 @@ function rushRecord(raw) {
 
 /**
  * A clean stored last run, or null if it is not usable: what RushRun.result() gave ({mode, score, strikes, answered,
- * accuracy, puzzles: [{id, band, right, spent (Survival)}], reason, ms}) and `best` (it was a new personal best when it ended). A run
+ * accuracy, puzzles: [{id, band, right, spent (Survival)}], unfinished? ({id, band}), reason, ms}) and `best` (it was a new personal best when it ended). A run
  * stored before Survival has no mode: it is a 3-minute one.
  */
 function rushLast(raw) {
@@ -13804,13 +13818,18 @@ function rushLast(raw) {
   if (!['time', 'strikes', 'pool'].includes(raw.reason)) return null;
   const mode = raw.mode === undefined ? 'time' : raw.mode;
   if (!Object.hasOwn(RUSH_MODES, mode)) return null;
+  const isId = (x) => typeof x === 'string' && /^[0-9a-f]{10}$/.test(x);
+  const isBand = (x) => ['warmup', 'easy', 'medium', 'hard', 'expert'].includes(x);
   const puzzles = [];
   for (const p of raw.puzzles) {
-    if (!p || !/^[0-9a-f]{10}$/.test(p.id) || !['warmup', 'easy', 'medium', 'hard', 'expert'].includes(p.band)) return null;
-    puzzles.push({ id: String(p.id), band: p.band, right: p.right === true, ...(mode === 'survival' ? { spent: Number.isFinite(p.spent) ? Math.max(0, p.spent) : 0 } : {}) });
+    if (!p || !isId(p.id) || !isBand(p.band)) return null;
+    puzzles.push({ id: p.id, band: p.band, right: p.right === true, ...(mode === 'survival' ? { spent: Number.isFinite(p.spent) ? Math.max(0, p.spent) : 0 } : {}) });
   }
   const ms = Number.isFinite(raw.ms) ? Math.max(0, Math.min(RUSH_MODES[mode].durationMs, raw.ms)) : 0;
-  return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, reason: raw.reason, ms, best: raw.best === true };
+  // only a run that ended by time can have one; a run stored before there was any, or a damaged one, loads without it
+  const u = raw.reason === 'time' && mode === 'time' ? raw.unfinished : null;
+  const unfinished = u && isId(u.id) && isBand(u.band) && !puzzles.some((p) => p.id === u.id) ? { unfinished: { id: u.id, band: u.band } } : {};
+  return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, ...unfinished, reason: raw.reason, ms, best: raw.best === true };
 }
 
 /** Keeps an ended run (RushRun.result()) as the last run; best: it is a new personal best. Changes `rec`. */
@@ -13826,6 +13845,7 @@ function rushEndedRun(last) {
   run.score = last.score;
   run.strikes = last.strikes;
   run.answers = last.puzzles.map((p) => ({ ...p }));
+  run.unfinished = last.unfinished ? { ...last.unfinished } : null;
   run.endReason = last.reason;
   run.endedAt = last.ms;
   return run;
@@ -14739,7 +14759,7 @@ const LEGAL_TEXTS = {
         'a random code that lets the list of open games (“Play online”) recognise your own game;',
         'your puzzle progress (which puzzles you solved, how many tries and hints they took, the difficulty you chose), a random puzzle code that links your puzzle results on the server to this browser, and, if you use the review mode, the puzzles you marked. The marks never leave your browser.',
         'your daily puzzle record (for each day: whether you solved the daily puzzle, on the first try or not, how long it took, and whether you showed the solution) and your longest streak.',
-        'your Puzzle Rush personal best in each mode (the highest score, its accuracy and date), how many runs you finished, your last run (its score and its puzzles, solved or missed, in Survival with the time each took), and a Survival run in progress (its puzzles, answers and times), so that a reload does not lose it. Puzzle Rush sends nothing to the server.',
+        'your Puzzle Rush personal best in each mode (the highest score, its accuracy and date), how many runs you finished, your last run (its score and its puzzles, solved, missed or not finished, in Survival with the time each took), and a Survival run in progress (its puzzles, answers and times), so that a reload does not lose it. Puzzle Rush sends nothing to the server.',
       ]],
       ['p', 'The page sends your name and these codes to the server only when you play online, use “Play online”, or finish a puzzle on the site (the offline file sends nothing). You can remove all of it by clearing this site’s data in your browser.'],
       ['h', 'What the server stores'],
@@ -14790,7 +14810,7 @@ const LEGAL_TEXTS = {
         'egy véletlen kódot, amelyből a nyitott játszmák listája („Játék online”) felismeri a saját játszmádat;',
         'a feladványokban elért haladásodat (mely feladványokat oldottad meg, hány próbálkozással és segítséggel, melyik nehézséget választottad), egy véletlen feladványkódot, amely a szerveren tárolt feladványeredményeidet ehhez a böngészőhöz köti, és ha az ellenőrző módot használod, a megjelölt feladványokat. A jelölések sosem hagyják el a böngésződet.',
         'a napi feladványok naplója (minden napra: megoldottad-e a napi feladványt, elsőre-e, mennyi ideig tartott, és megnézted-e a megoldást) és a leghosszabb sorozatod.',
-        'a Feladványroham legjobb eredményed módonként (a legmagasabb pontszám, a pontossága és a dátuma), az, hogy hány rohamot fejeztél be, az utolsó rohamod (a pontszáma és a feladványai, megoldva vagy elrontva, Túlélő módban a rájuk fordított idővel), és a folyamatban lévő Túlélő módú rohamod (a feladványai, a válaszaid és az idők), hogy egy újratöltés miatt ne vesszen el. A Feladványroham semmit sem küld a szerverre.',
+        'a Feladványroham legjobb eredményed módonként (a legmagasabb pontszám, a pontossága és a dátuma), az, hogy hány rohamot fejeztél be, az utolsó rohamod (a pontszáma és a feladványai, megoldva, elrontva vagy befejezetlenül, Túlélő módban a rájuk fordított idővel), és a folyamatban lévő Túlélő módú rohamod (a feladványai, a válaszaid és az idők), hogy egy újratöltés miatt ne vesszen el. A Feladványroham semmit sem küld a szerverre.',
       ]],
       ['p', 'Az oldal csak akkor küldi el a nevedet és ezeket a kódokat a szervernek, ha online játszol, a „Játék online” részt használod, vagy befejezel egy feladványt a weboldalon (az offline fájl semmit sem küld). Mindezt törölheted, ha a böngésződben törlöd ennek az oldalnak az adatait.'],
       ['h', 'Mit tárol a szerver'],
@@ -14841,7 +14861,7 @@ const LEGAL_TEXTS = {
         'einen zufälligen Code, an dem die Liste offener Partien („Online spielen“) deine eigene Partie erkennt;',
         'deinen Fortschritt bei den Rätseln (welche Rätsel du gelöst hast, wie viele Versuche und Hinweise du gebraucht hast, welche Schwierigkeit du gewählt hast), einen zufälligen Rätselcode, der deine Rätselergebnisse auf dem Server mit diesem Browser verbindet, und, wenn du den Prüfmodus benutzt, die Rätsel, die du markiert hast. Die Markierungen verlassen deinen Browser nie.',
         'dein Tagesrätsel-Protokoll (für jeden Tag: ob du das Tagesrätsel gelöst hast, beim ersten Versuch oder nicht, wie lange es gedauert hat und ob du die Lösung angezeigt hast) und deine längste Serie.',
-        'deine Bestleistung im Rätsel-Sprint in jedem Modus (die höchste Punktzahl, ihre Genauigkeit und ihr Datum), wie viele Läufe du beendet hast, dein letzter Lauf (Punktzahl und Rätsel, gelöst oder verpasst, im Modus Überleben mit der Zeit für jedes) und ein laufender Überleben-Lauf (seine Rätsel, Antworten und Zeiten), damit er beim Neuladen nicht verloren geht. Der Rätsel-Sprint sendet nichts an den Server.',
+        'deine Bestleistung im Rätsel-Sprint in jedem Modus (die höchste Punktzahl, ihre Genauigkeit und ihr Datum), wie viele Läufe du beendet hast, dein letzter Lauf (Punktzahl und Rätsel, gelöst, verpasst oder nicht beendet, im Modus Überleben mit der Zeit für jedes) und ein laufender Überleben-Lauf (seine Rätsel, Antworten und Zeiten), damit er beim Neuladen nicht verloren geht. Der Rätsel-Sprint sendet nichts an den Server.',
       ]],
       ['p', 'Die Seite sendet deinen Namen und diese Codes nur dann an den Server, wenn du online spielst, „Online spielen“ benutzt oder auf der Website ein Rätsel beendest (die Offline-Datei sendet nichts). Du kannst alles entfernen, indem du die Daten dieser Website in deinem Browser löschst.'],
       ['h', 'Was der Server speichert'],
@@ -14892,7 +14912,7 @@ const LEGAL_TEXTS = {
         'un code aléatoire qui permet à la liste des parties ouvertes (« Jouer en ligne ») de reconnaître votre propre partie ;',
         'votre progression dans les problèmes (ceux que vous avez résolus, le nombre d’essais et d’indices, la difficulté choisie), un code de problèmes aléatoire qui relie vos résultats sur le serveur à ce navigateur et, si vous utilisez le mode de relecture, les problèmes que vous avez marqués. Les marques ne quittent jamais votre navigateur.',
         'votre historique des problèmes du jour (pour chaque jour : si vous avez résolu le problème du jour, du premier coup ou non, le temps passé et si vous avez affiché la solution) et votre plus longue série.',
-        'votre record personnel à la Course aux problèmes dans chaque mode (le meilleur score, sa précision et sa date), le nombre de parties terminées, votre dernière partie (son score et ses problèmes, résolus ou manqués, avec le temps passé sur chacun en mode Survie) et une partie de Survie en cours (ses problèmes, vos réponses et les temps), pour qu’un rechargement ne la perde pas. La Course aux problèmes n’envoie rien au serveur.',
+        'votre record personnel à la Course aux problèmes dans chaque mode (le meilleur score, sa précision et sa date), le nombre de parties terminées, votre dernière partie (son score et ses problèmes, résolus, manqués ou non terminés, avec le temps passé sur chacun en mode Survie) et une partie de Survie en cours (ses problèmes, vos réponses et les temps), pour qu’un rechargement ne la perde pas. La Course aux problèmes n’envoie rien au serveur.',
       ]],
       ['p', 'La page n’envoie votre nom et ces codes au serveur que lorsque vous jouez en ligne, utilisez « Jouer en ligne » ou terminez un problème sur le site (le fichier hors ligne n’envoie rien). Vous pouvez tout effacer en supprimant les données de ce site dans votre navigateur.'],
       ['h', 'Ce que le serveur enregistre'],
@@ -14994,7 +15014,7 @@ const LEGAL_TEXTS = {
         'un código aleatorio con el que la lista de partidas abiertas («Jugar en línea») reconoce tu propia partida;',
         'tu progreso en los problemas (cuáles resolviste, cuántos intentos y pistas necesitaste y la dificultad que elegiste), un código de problemas aleatorio que vincula tus resultados en el servidor con este navegador y, si usas el modo de revisión, los problemas que marcaste. Las marcas nunca salen de tu navegador.',
         'tu registro de problemas del día (para cada día: si resolviste el problema del día, al primer intento o no, cuánto tardaste y si mostraste la solución) y tu racha más larga.',
-        'tu mejor marca en la Contrarreloj de problemas en cada modo (la puntuación más alta, su precisión y su fecha), cuántas partidas terminaste, tu última partida (su puntuación y sus problemas, resueltos o fallados, en Supervivencia con el tiempo de cada uno) y una partida de Supervivencia en curso (sus problemas, tus respuestas y los tiempos), para que no se pierda al recargar. La Contrarreloj de problemas no envía nada al servidor.',
+        'tu mejor marca en la Contrarreloj de problemas en cada modo (la puntuación más alta, su precisión y su fecha), cuántas partidas terminaste, tu última partida (su puntuación y sus problemas, resueltos, fallados o sin terminar, en Supervivencia con el tiempo de cada uno) y una partida de Supervivencia en curso (sus problemas, tus respuestas y los tiempos), para que no se pierda al recargar. La Contrarreloj de problemas no envía nada al servidor.',
       ]],
       ['p', 'La página envía tu nombre y estos códigos al servidor solo cuando juegas en línea, usas «Jugar en línea» o terminas un problema en el sitio (el archivo sin conexión no envía nada). Puedes borrarlo todo eliminando los datos de este sitio en tu navegador.'],
       ['h', 'Qué guarda el servidor'],
@@ -19951,7 +19971,7 @@ async function openRush(mode) {
 
 /**
  * The end screen of the last run (#rush/results), from the browser's record: the same card as when the run ended. Behind
- * it is the run's last puzzle that is known without loading anything. Without a stored run: the Puzzles screen.
+ * it is the run's last puzzle (the one the time ran out on, if any) that is known without loading anything. Without a stored run: the Puzzles screen.
  */
 function openRushResults() {
   const last = rushRecordGet().last;
@@ -19967,7 +19987,7 @@ function openRushResults() {
   resignOpen = false;
   abortOpen = false;
   const known = new Map(puzzlesKnown().map((p) => [p.id, p]));
-  const shown = last.puzzles.filter((p) => known.has(p.id)).pop();
+  const shown = last.puzzles.concat(last.unfinished || []).filter((p) => known.has(p.id)).pop();
   rushShow(shown ? { ...known.get(shown.id), band: shown.band } : puzzlesKnown()[0]);
   navGo();
 }
@@ -20027,12 +20047,14 @@ function rushTick() {
   if (rushSurvivalOn() && rushView.away.since === null && rushRealNow() - rushView.savedAt >= RUSH_SAVE_MS && !rushSurvivalStale()) rushSurvivalStore(run);
 }
 
-/** After the player's move in a rush (PuzzleSession.submit's result). */
-function rushAfterMove(res) {
+/**
+ * After the player's move in a rush (PuzzleSession.submit's result). now: the run's time when the move was made: a solve
+ * made before the time ran out counts, however long the page took to check and draw it.
+ */
+function rushAfterMove(res, now) {
   const v = rushView;
   const s = session;
   if (rushSurvivalStale()) return rushSurvivalTakeOver();
-  const now = rushNow();
   if (!res.right) {
     // a strike: the right move is shown for at most RUSH_RULES.revealMs, then the next puzzle (or the end screen)
     const r = v.run.answer(now, false);
@@ -20267,7 +20289,7 @@ function renderRushBanner() {
     `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd>${times}</dl>` +
     `<div class="brow"><button type="button" class="primary" data-rush="again">${t('rush.again')}</button>` +
     `<button type="button" data-rush="share">${t('rush.share')}</button></div>` +
-    rushBoxesHtml(r.puzzles || []) +
+    rushBoxesHtml(r.puzzles || [], r.unfinished) +
     `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
   // Survival: a long run opens at its newest puzzles (the last strike); drawn anew, it stays where the player scrolled to
   const grid = r.mode === 'survival' && el.querySelector('.rbgrid');
@@ -20278,18 +20300,20 @@ function renderRushBanner() {
  * The results panel of the end screen: one box per puzzle of the run, in order (warm-ups included), solved or missed,
  * each a plain link to that puzzle's normal page (rushPuzzleUrl) that opens a new tab, so the results stay where they
  * are. No click handler touches these links (no data-rush): Ctrl or middle click, a long press and "copy link" are the
- * browser's own. In Survival each box shows the time spent on the puzzle too.
+ * browser's own. In Survival each box shows the time spent on the puzzle too. unfinished: the puzzle the time ran out
+ * on, a last, grey box with its number and no mark (the label says it in words).
  */
-function rushBoxesHtml(list) {
-  if (!list.length) return '';
-  const boxes = list
-    .map((p, i) => {
-      const time = Number.isFinite(p.spent) ? rushElapsedText(p.spent) : '';
-      const label = t(p.right ? 'rush.boxOk' : 'rush.boxBad', { n: i + 1 }) + (time && ` (${time})`);
-      return `<a class="rushbox ${p.right ? 'ok' : 'bad'}" href="${escapeAttr(rushPuzzleUrl(p.id))}" target="_blank" rel="noopener" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">` +
-        `<span class="rbn">${i + 1}</span><span class="rbm" aria-hidden="true">${p.right ? '\u2713' : '\u2717'}</span>${time && `<small>${time}</small>`}</a>`;
-    })
-    .join('');
+function rushBoxesHtml(list, unfinished = null) {
+  if (!list.length && !unfinished) return '';
+  const box = (p, i, kind, text, mark) => {
+    const time = Number.isFinite(p.spent) ? rushElapsedText(p.spent) : '';
+    const label = t(text, { n: i + 1 }) + (time && ` (${time})`);
+    return `<a class="rushbox ${kind}" href="${escapeAttr(rushPuzzleUrl(p.id))}" target="_blank" rel="noopener" aria-label="${escapeAttr(label)}" title="${escapeAttr(label)}">` +
+      `<span class="rbn">${i + 1}</span>${mark && `<span class="rbm" aria-hidden="true">${mark}</span>`}${time && `<small>${time}</small>`}</a>`;
+  };
+  const boxes =
+    list.map((p, i) => (p.right ? box(p, i, 'ok', 'rush.boxOk', '\u2713') : box(p, i, 'bad', 'rush.boxBad', '\u2717'))).join('') +
+    (unfinished ? box(unfinished, list.length, 'unfinished', 'rush.boxUnfinished', '') : '');
   return `<div class="rushboxes"><p class="small muted">${t('rush.yourPuzzles')}</p><div class="rbgrid">${boxes}</div></div>`;
 }
 
@@ -21574,9 +21598,10 @@ function setNotice(text, ok = false) {
 
 function submitMove(move) {
   if (rushView && !rushPlaying()) return; // the countdown, the pause between puzzles, the end screen
+  const at = rushView ? rushNow() : 0; // Puzzle Rush: the moment of the move, before the page checks and draws it
   const res = session.submit(move);
   if (res.ok && puzzleView) puzzleAfterMove(res);
-  if (res.ok && rushView) rushAfterMove(res);
+  if (res.ok && rushView) rushAfterMove(res, at);
   if (!res.ok) {
     setNotice(errText(res.code));
     selection = null;
