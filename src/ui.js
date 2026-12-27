@@ -4060,7 +4060,7 @@ async function openRush(mode) {
 
 /**
  * The end screen of the last run (#rush/results), from the browser's record: the same card as when the run ended. Behind
- * it is the run's last puzzle that is known without loading anything. Without a stored run: the Puzzles screen.
+ * it is the run's last puzzle (the one the time ran out on, if any) that is known without loading anything. Without a stored run: the Puzzles screen.
  */
 function openRushResults() {
   const last = rushRecordGet().last;
@@ -4076,7 +4076,7 @@ function openRushResults() {
   resignOpen = false;
   abortOpen = false;
   const known = new Map(puzzlesKnown().map((p) => [p.id, p]));
-  const shown = last.puzzles.filter((p) => known.has(p.id)).pop();
+  const shown = last.puzzles.concat(last.unfinished || []).filter((p) => known.has(p.id)).pop();
   rushShow(shown ? { ...known.get(shown.id), band: shown.band } : puzzlesKnown()[0]);
   navGo();
 }

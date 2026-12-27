@@ -483,3 +483,18 @@ test('time up in the middle of a puzzle: the result names it, after the answered
   assert.equal(r.puzzles.length, 7, 'so its number is 8');
   assert.ok(!r.puzzles.some((p) => p.id === eighth.id));
 });
+
+test('the unfinished puzzle in the stored last run: it survives a reload, and older or damaged runs still load', () => {
+  // as every run was stored before the grey box: no `unfinished`
+  const old = { mode: 'time', score: 1, strikes: 1, answered: 2, accuracy: 0.5, reason: 'time', ms: 180000, best: false, puzzles: [{ id: '0123456789', band: 'warmup', right: true }, { id: 'abcdef0123', band: 'easy', right: false }] };
+  const read = (last) => rushRecord(JSON.parse(JSON.stringify({ v: 2, best: {}, runs: {}, last }))).last;
+  assert.deepEqual(read(old), old);
+  assert.equal(rushEndedRun(read(old)).result().unfinished, undefined);
+  const unfinished = { id: '00000000ff', band: 'medium' };
+  assert.deepEqual(read({ ...old, unfinished }), { ...old, unfinished });
+  assert.deepEqual(rushEndedRun(read({ ...old, unfinished })).result().unfinished, unfinished);
+  // a damaged one, one that was answered, or one in a run that did not end by time: the run loads without it
+  for (const bad of [null, 5, {}, { id: '"><img>', band: 'easy' }, { id: ['00000000ff'], band: 'easy' }, { id: '00000000ff', band: 'x' }, { id: '0123456789', band: 'easy' }]) assert.deepEqual(read({ ...old, unfinished: bad }), old, JSON.stringify(bad));
+  assert.equal(read({ ...old, reason: 'strikes', unfinished }).unfinished, undefined);
+  assert.equal(read({ ...old, mode: 'survival', unfinished }).unfinished, undefined);
+});
