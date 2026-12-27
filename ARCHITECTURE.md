@@ -634,7 +634,8 @@ strikes, end), the browser record `turrifex.rush.v2` (`rushRecord`, `rushKeepBes
 (ui.js, "Puzzle Rush") puts each puzzle in a normal `PuzzleSession` (the shared solver checks moves) and draws the top
 bar (`#rushbar`) and the countdown cover (`#rushcover`); `rushView` is set while it is on screen (screen kind `rush`,
 addresses `#rush` for the start screen, whose run stays `idle`, and `#rush/3min` or `#rush/survival` for a run). When a run ends its history entry becomes `#rush/results` (`navRushEnded`), which `openRushResults()`
-draws from the stored last run (`rushEndedRun`). A puzzle page opened from a results box has `?from=rush` in its address
+draws from the stored last run (`rushEndedRun`). `RushRun.unfinished` is the puzzle the time ran out on (a grey box, counted nowhere);
+`submitMove` reads the run's time before it checks and draws a move, and passes it to `rushAfterMove`. A puzzle page opened from a results box has `?from=rush` in its address
 (`rushSearch`, `rushIsFrom`, `puzzleView.fromRush`); `navBase()` drops the mark for every other screen. Nothing is sent to the server; a later stage can hand out the seed and replay the answers.
 Survival (PUZZLES.md "Survival") is the same `RushRun` with `RUSH_SURVIVAL_RULES` (`RUSH_MODES`): `rushModePool`, the weighted
 `rushWeightedOrder`, and `save` / `rushSavedRun` / `RushRun.restore` for a reload. The page stores the run
