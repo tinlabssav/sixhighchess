@@ -11,6 +11,8 @@
 //                     (LeaderboardDO, one for now); see worker/puzzle-routes.js
 //   GET /api/daily, POST /api/daily/*   the daily puzzle: the server's UTC day, its number, puzzle id and time left,
 //                     and the day's results (DailyDO, one per day); see worker/daily-routes.js
+//   POST /api/rush/*   the Puzzle Rush leaderboard: runs started and checked by the server (RushDO, one); see
+//                     worker/rush-routes.js
 // Every response the Worker makes carries the security headers (worker/headers.js); static files get the same from
 // dist/_headers. Errors are logged without tokens, names, game contents or addresses (worker/log.js).
 import { DurableObject } from 'cloudflare:workers';
@@ -34,9 +36,12 @@ import { LeaderboardHost } from './leaderboard-host.js';
 import { isPuzzleRoute, puzzleRouteBodyMax, puzzleRouteResponse } from './puzzle-routes.js';
 import PUZZLE_FILE from '../puzzles/classic.json';
 import { puzzleResultServerSet } from '../src/puzzle-results.js';
+import BEGINNER_FILE from '../puzzles/beginner.json';
 import DAILY_FILE from '../puzzles/daily.json';
 import { isDailyRoute, dailyRouteBodyMax, dailyRouteResponse } from './daily-routes.js';
 import { DailyHost } from './daily-host.js';
+import { isRushRoute, rushRouteBodyMax, rushRouteResponse } from './rush-routes.js';
+import { RushHost } from './rush-host.js';
 import { dailyIsDay, dailyDay, dailyNumber } from '../src/daily.js';
 import { previewKind, previewLanguage, previewPage } from './preview.js';
 
@@ -73,6 +78,8 @@ const puzzleOf = (env, id) => env.PUZZLE.getByName(id);
 const leaderboardOf = (env) => env.LEADERBOARD.getByName('global');
 /** The daily puzzle: one object per UTC day, named by the day ('YYYY-MM-DD'). */
 const dailyOf = (env, day) => env.DAILY.getByName(day);
+/** The Puzzle Rush leaderboard: one object for both modes. */
+const rushOf = (env) => env.RUSH.getByName('global');
 const clientHash = (request, env) => limiterOf(env).hash(request.headers.get('CF-Connecting-IP'));
 
 /** A body of at most `max` bytes as text, or null. */
@@ -173,6 +180,24 @@ async function dailyApi(request, env, path) {
   return answer;
 }
 
+/** The Puzzle Rush leaderboard (worker/rush-routes.js). The run is checked inside RushDO, not here. */
+async function rushApi(request, env, path) {
+  const text = request.method === 'POST' ? await smallBody(request, rushRouteBodyMax(path)) : '';
+  if (text === null) return json({ error: 'BAD_REQUEST' }, 413);
+  const res = await rushRouteResponse(
+    { method: request.method, path, contentType: request.headers.get('Content-Type'), text },
+    {
+      now: Date.now(),
+      addr: await clientHash(request, env),
+      gate: (token, addr, now) => leaderboardOf(env).gate(token, addr, now),
+      rush: rushOf(env),
+    },
+  );
+  const answer = json(res.body, res.status);
+  if (res.retryAfterMs) answer.headers.set('Retry-After', String(Math.ceil(res.retryAfterMs / 1000)));
+  return answer;
+}
+
 /** Creates a game with GameRoom `options` under a fresh random id; the id, or null after 3 taken ids. */
 async function createWithFreshId(env, options) {
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -249,6 +274,7 @@ function routeName(path) {
   if (path === '/api/leaderboard') return 'leaderboard';
   if (path.startsWith('/api/puzzles/')) return 'puzzle-api';
   if (path === '/api/daily' || path.startsWith('/api/daily/')) return 'daily-api';
+  if (path.startsWith('/api/rush/')) return 'rush-api';
   if (path === '/admin') return 'admin-page';
   if (path.startsWith('/ws/g/')) return 'game-socket';
   if (path === '/ws/lobby') return 'lobby-socket';
@@ -298,6 +324,7 @@ async function route(request, env, url) {
     if (mod) return mod;
     if (isPuzzleRoute(path)) return puzzleApi(request, env, path);
     if (isDailyRoute(path)) return dailyApi(request, env, path);
+    if (isRushRoute(path)) return rushApi(request, env, path);
     if (path === '/api/games') return createGame(request, env);
     let r = /^\/api\/games\/([^/]+)$/.exec(path);
     if (r) {
@@ -750,4 +777,23 @@ function dailyStub(env, day) {
     entryName: (entry) => stub.entryName(entry),
     removeEntry: (entry) => stub.removeEntry(entry),
   };
+}
+
+/**
+ * The Puzzle Rush leaderboard (worker/rush-host.js): the runs the server started and the boards of both modes. One
+ * instance ('global'). Stores keyed hashes of puzzle tokens and of addresses, never a token or an address.
+ */
+export class RushDO extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.host = new RushHost({ storage: ctx.storage, puzzles: PUZZLE_FILE.puzzles, warmup: BEGINNER_FILE.puzzles });
+  }
+
+  async start(req) {
+    return this.host.start(req, Date.now());
+  }
+
+  async alarm() {
+    await this.host.cleanup(Date.now());
+  }
 }

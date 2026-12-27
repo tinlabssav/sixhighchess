@@ -33,4 +33,8 @@ export const RETENTION = Object.freeze({
   dailyResultMs: 400 * RETENTION_DAY,
   /** The daily puzzle: the time a browser first opened the day's puzzle (to check the solving time), kept this long at most. */
   dailyOpenedMs: 48 * RETENTION_HOUR,
+  /** Puzzle Rush: a run started by the server (its random id, seed, mode and start time; whether it was used), deleted this long after its start. */
+  rushRunMs: 24 * RETENTION_HOUR,
+  /** Puzzle Rush: requests counted per address hash, kept this long. */
+  rushRequestCountMs: RETENTION_HOUR,
 });
