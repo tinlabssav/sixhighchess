@@ -13519,9 +13519,10 @@ function rushWarmupPool(puzzles) {
  * check: the same seed and answers give the same sequence).
  */
 class RushRun {
-  constructor({ pool, warmup = [], seed, rules = RUSH_RULES }) {
+  constructor({ pool, warmup = [], seed, rules = RUSH_RULES, server = null }) {
     this.rules = rules;
     this.seed = seed >>> 0;
+    this.server = server; // {id, at}: a run the server started (rush-board.js), with the page's time of its start; null: a local run
     this.order = rushOrder({ ...pool, warmup: rushWarmupPool(warmup) }, this.seed, rules.longWeight);
     this.taken = { easy: 0, medium: 0, hard: 0, expert: 0, warmup: 0 }; // how many of each band's order have been handed out
     this.warmupRight = 0; // warm-ups answered correctly: never in the ramp; in the score only if rules.warmupsScore
@@ -13596,14 +13597,15 @@ class RushRun {
 
   /**
    * The player answered the current puzzle: right (solved it) or wrong (a strike). A move after the time is up is not
-   * counted (the run ends by time). Returns {ok, over} (over: the run has ended with this answer).
+   * counted (the run ends by time). moves: what was played on the puzzle (both sides, notation, a wrong move last), kept for
+   * the server's check only. Returns {ok, over} (over: the run has ended with this answer).
    */
-  answer(now, right) {
+  answer(now, right, moves = null) {
     this.tick(now);
     if (this.phase !== 'play' || !this.puzzle) return { ok: false, over: this.phase === 'over' };
     const ms = this.elapsed(now);
     const warm = this.puzzle.band === 'warmup';
-    this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms, spent: Math.max(0, ms - this.shownAt) });
+    this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms, spent: Math.max(0, ms - this.shownAt), ...(moves ? { moves: moves.join(' ') } : {}) });
     if (!right) this.strikes++; // a wrong warm-up is a strike too
     else if (warm) this.warmupRight++;
     else this.rampRight++;
@@ -13665,7 +13667,8 @@ class RushRun {
   save(now) {
     return {
       v: 1, mode: this.mode, seed: this.seed, ms: Math.round(this.elapsed(now)), cur: this.puzzle ? this.puzzle.id : null, shownAt: Math.round(this.shownAt),
-      answers: this.answers.map((a) => [a.id, a.band, a.right ? 1 : 0, Math.round(a.ms), Math.round(a.spent)]),
+      answers: this.answers.map((a) => [a.id, a.band, a.right ? 1 : 0, Math.round(a.ms), Math.round(a.spent), ...(this.server && a.moves ? [a.moves] : [])]),
+      ...(this.server ? { server: { ...this.server } } : {}),
     };
   }
 
@@ -13675,7 +13678,7 @@ class RushRun {
    * changed since. A wrong answer whose right move was still being shown is simply answered: the next puzzle comes.
    */
   static restore(saved, { pool, warmup = [], now }) {
-    const run = new RushRun({ pool, warmup, seed: saved.seed, rules: RUSH_MODES[saved.mode] });
+    const run = new RushRun({ pool, warmup, seed: saved.seed, rules: RUSH_MODES[saved.mode], server: saved.server || null });
     run.answers = saved.answers.map((a) => ({ ...a }));
     for (const band of Object.keys(run.order)) {
       const used = run.answers.filter((a) => a.band === band);
@@ -13762,10 +13765,13 @@ function rushSavedRun(raw) {
   const answers = [];
   for (const a of raw.answers) {
     if (!Array.isArray(a) || !id(a[0]) || !['warmup', 'easy', 'medium', 'hard', 'expert'].includes(a[1]) || !time(a[3]) || !time(a[4])) return null;
-    answers.push({ id: a[0], band: a[1], right: a[2] === 1, ms: a[3], spent: a[4] });
+    answers.push({ id: a[0], band: a[1], right: a[2] === 1, ms: a[3], spent: a[4], ...(typeof a[5] === 'string' ? { moves: a[5] } : {}) });
   }
   if (new Set(answers.map((a) => a.id)).size !== answers.length) return null;
-  return { v: 1, mode: 'survival', seed: raw.seed, ms: raw.ms, cur: raw.cur, shownAt: Math.min(raw.shownAt, raw.ms), answers };
+  // a run the server started stays one only while every answer has its moves
+  const sv = raw.server;
+  const server = sv && typeof sv.id === 'string' && /^[0-9a-f]{32}$/.test(sv.id) && Number.isFinite(sv.at) && answers.every((a) => a.moves) ? { server: { id: sv.id, at: sv.at } } : {};
+  return { v: 1, mode: 'survival', seed: raw.seed, ms: raw.ms, cur: raw.cur, shownAt: Math.min(raw.shownAt, raw.ms), answers, ...server };
 }
 
 /** The average time per puzzle of an ended run whose puzzles have their times (Survival), in ms; null without any. */
@@ -13974,9 +13980,20 @@ const RUSH_BOARD_HOUR_MS = 60 * 60 * 1000;
 
 const RUSH_BOARD_LIMITS = Object.freeze({
   startBodyMax: 256, // bytes of a start or board request
+  finishBodyMax: 256 * 1024, // bytes of a finished run (the longest possible Survival run fits: test/rush-check.test.js)
+  answersMax: 4000, // answers in a run (all puzzles and warm-ups are about 3,000)
+  movesMax: 200, // characters of one answer's moves
   // requests an hour per client address hash (starts and finishes counted apart); a shared address (a school) fits too
   startsPerAddress: Object.freeze({ max: 240, windowMs: RETENTION.rushRequestCountMs }),
   finishesPerAddress: Object.freeze({ max: 240, windowMs: RETENTION.rushRequestCountMs }),
+  // the 3-minute run, from the start request to the finish request by the server's clock: its countdown and its 180 s, and
+  // this much more for the two requests' way and the page's work
+  graceMs: 5000,
+  // clocks may differ by this much when the server checks that a run's times fit into the time that has really passed
+  toleranceMs: 1000,
+  // the shortest believable solve: minSolveMs, and minSolvePerMoveMs for each of the player's own moves (rushBoardMinMs)
+  minSolveMs: 250,
+  minSolvePerMoveMs: 250,
   survivalExpiryMs: 3 * RUSH_BOARD_HOUR_MS, // a Survival run counts only if it is finished within this time
 });
 
@@ -14019,6 +14036,57 @@ function rushBoardStartUsable(answer, mode, sequence) {
     answer.config && answer.config.mode === mode && answer.config.sequence === sequence,
   );
 }
+
+// ---------------------------------------------------------------------------------------------
+// Finished runs
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The shortest time a solve of puzzle p can take, in ms: 500 for one move, 750 for two, 1250 for four. No person sees a new
+ * position, decides and makes the move faster. For solves only: a miss in no time is an accident (a double click), and
+ * gains nothing.
+ */
+const rushBoardMinMs = (p) => RUSH_BOARD_LIMITS.minSolveMs + RUSH_BOARD_LIMITS.minSolvePerMoveMs * puzzleOwnMoves(p);
+
+/** An ended run's answers as the server takes them: [[puzzle id, 'move move ...', ms on this puzzle, 1 solved | 0 missed], ...]. */
+function rushBoardAnswers(answers) {
+  return answers.map((a) => [a.id, a.moves || '', Math.round(a.spent), a.right ? 1 : 0]);
+}
+
+/** {token, run, name?, answers}: a finished run. The name is checked later (src/names.js); here only its type and length. */
+function rushBoardParseFinish(body) {
+  const L = RUSH_BOARD_LIMITS;
+  if (!rushBoardObject(body, ['token', 'run', 'name', 'answers'])) return rushBoardFail('BAD_REQUEST');
+  if (typeof body.token !== 'string' || !PUZZLE_RESULT_TOKEN.test(body.token)) return rushBoardFail('BAD_TOKEN');
+  if (typeof body.run !== 'string' || !RUSH_BOARD_RUN_ID.test(body.run)) return rushBoardFail('BAD_REQUEST');
+  if (body.name !== undefined && body.name !== null && (typeof body.name !== 'string' || body.name.length > 400)) return rushBoardFail('BAD_REQUEST');
+  if (!Array.isArray(body.answers) || body.answers.length > L.answersMax) return rushBoardFail('BAD_REQUEST');
+  const answers = [];
+  for (const a of body.answers) {
+    if (!Array.isArray(a) || a.length !== 4 || typeof a[0] !== 'string' || !/^[0-9a-f]{10}$/.test(a[0])) return rushBoardFail('BAD_REQUEST');
+    if (typeof a[1] !== 'string' || !a[1] || a[1].length > L.movesMax || !Number.isInteger(a[2]) || a[2] < 0 || a[2] > 1e9 || (a[3] !== 0 && a[3] !== 1)) return rushBoardFail('BAD_REQUEST');
+    answers.push({ id: a[0], moves: a[1].split(' '), ms: a[2], right: a[3] === 1 });
+  }
+  return { ok: true, token: body.token, run: body.run, name: body.name || null, answers };
+}
+
+/** Refusal codes of the Rush routes (also in PROTOCOL.md); the page says only "Not ranked". */
+const RUSH_BOARD_ERROR_CODES = Object.freeze([
+  'BAD_REQUEST', // not JSON, too large, or a field of the wrong type
+  'BAD_TOKEN', // the puzzle token is missing or not a token
+  'TOO_MANY_REQUESTS', // the limit per address (or per token) was reached
+  'NO_SUCH_RUN', // the run id is unknown, or was deleted after a day
+  'RUN_USED', // a result was already sent for this run id
+  'RUN_EXPIRED', // a Survival run finished more than 3 hours after its start
+  'RUN_TOO_LONG', // a 3-minute run finished later than its time and the grace
+  'RUN_NOT_OVER', // the run had not ended: strikes left, and time (or puzzles) too
+  'RUN_AFTER_END', // an answer after the third strike or after the time was up
+  'WRONG_SEQUENCE', // a puzzle that is not the next one of this run
+  'BAD_MOVES', // moves that are not a whole answer, or not legal
+  'NOT_SOLVED', // said to be solved, but the moves do not solve it
+  'NOT_MISSED', // said to be missed, but the moves solve it
+  'TOO_FAST', // a solve below the minimum time, or more time claimed than has passed since the start
+]);
 
 
 /**

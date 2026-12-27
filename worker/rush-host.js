@@ -8,15 +8,18 @@
  *
  * Stored (ARCHITECTURE.md, "Retention"), never a token and never an address:
  *   run:<id>   {mode, seed, at}: a run started here and not finished; {mode, at, used: true} once its result was sent
+ *   f:<addr>   finish request times of an address hash (an hour)
  *   s:<addr>   start request times of an address hash (an hour)
  */
 import { rateLimit } from '../src/protocol.js';
 import { RETENTION } from '../src/retention.js';
 import { rushModePool } from '../src/rush.js';
+import { rushCheckRun } from '../server/rush-check.js';
 import { RUSH_BOARD_LIMITS, rushBoardConfig, rushBoardSequence } from '../src/rush-board.js';
 
 const RUN = 'run:';
 const START_COUNT = 's:';
+const FINISH_COUNT = 'f:';
 const HOUR = 60 * 60 * 1000;
 
 const isHash = (h) => typeof h === 'string' && /^[0-9a-f]{32}$/.test(h);
@@ -66,12 +69,33 @@ export class RushHost {
     return { ok: true, run, seed, config };
   }
 
+  /**
+   * A finished run of the player `hash`. The run id is used up first, whatever the check says; the check never writes, so
+   * a run that is refused, or whose check is cut off by a CPU limit or an error, leaves nothing on any board.
+   * @returns {{ok: true, score, accuracy} | {ok: false, code}}
+   */
+  async finish({ run, answers, hash, addr }, now) {
+    if (!isHash(hash)) return { ok: false, code: 'BAD_TOKEN' };
+    const refused = await this._limited(FINISH_COUNT, addr, this.limits.finishesPerAddress, now);
+    if (refused) return refused;
+    const started = await this.storage.get(RUN + run);
+    if (!started) return { ok: false, code: 'NO_SUCH_RUN' };
+    if (started.used) return { ok: false, code: 'RUN_USED' };
+    await this.storage.put(RUN + run, { mode: started.mode, at: started.at, used: true });
+    const { pool, warmup } = this._mode(started.mode);
+    const res = rushCheckRun(started, answers, now, { pool, warmup, limits: this.limits });
+    if (!res.ok) return res;
+    return { ok: true, score: res.score, accuracy: res.accuracy };
+  }
+
   /** Alarm (hourly while anything is stored): old request counts and runs. */
   async cleanup(now) {
     let left = 0;
-    for (const [k, times] of await this.storage.list({ prefix: START_COUNT })) {
-      if (times.some((t) => now - t < RETENTION.rushRequestCountMs)) left++;
-      else await this.storage.delete(k);
+    for (const prefix of [START_COUNT, FINISH_COUNT]) {
+      for (const [k, times] of await this.storage.list({ prefix })) {
+        if (times.some((t) => now - t < RETENTION.rushRequestCountMs)) left++;
+        else await this.storage.delete(k);
+      }
     }
     for (const [k, r] of await this.storage.list({ prefix: RUN })) {
       if (now - r.at >= RETENTION.rushRunMs) await this.storage.delete(k);

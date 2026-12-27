@@ -10,6 +10,7 @@ import { rushRouteResponse } from '../worker/rush-routes.js';
 import { RUSH_MODES, rushModePool } from '../src/rush.js';
 import { RUSH_BOARD_LIMITS, rushBoardSequence, rushBoardStartUsable } from '../src/rush-board.js';
 import { RETENTION } from '../src/retention.js';
+import { playRun } from './helpers/rush-run.js';
 
 const read = (f) => JSON.parse(fs.readFileSync(new URL(`../puzzles/${f}`, import.meta.url), 'utf8')).puzzles;
 const PUZZLES = read('classic.json');
@@ -17,6 +18,7 @@ const WARMUP = read('beginner.json');
 const SEC = 1000;
 const HOUR = 3600 * SEC;
 const NOON = Date.UTC(2026, 11, 23, 12); // a Wednesday
+const TOK = { a: 'a'.repeat(24), b: 'b'.repeat(24), c: 'c'.repeat(24) };
 const ADDR = { a: 'a'.repeat(32), b: 'b'.repeat(32) };
 
 function makeWorld() {
@@ -28,9 +30,17 @@ function makeWorld() {
       now: w.now,
       addr,
       gate: (token, a, now) => w.lb.gate(token, a, now),
-      rush: { start: (req) => w.host.start(req, w.now) },
+      rush: { start: (req) => w.host.start(req, w.now), finish: (req) => w.host.finish(req, w.now) },
     });
   w.start = async (mode, opts) => (await w.call('/api/rush/start', { mode }, opts)).body;
+  /** A whole Survival run: started, played for `score` solves and 3 strikes, finished. The answer {status, body}. */
+  w.play = async (token, score, { name = 'Ann', spent = 3000, change = (a) => a, addr, late = 0 } = {}) => {
+    const s = await w.start('survival', { addr });
+    const { answers, ms } = playRun({ mode: 'survival', seed: s.seed, puzzles: PUZZLES, warmup: WARMUP, right: (i) => i < score, spent });
+    w.now += ms + late;
+    w.last = { token, run: s.run, name, answers: change(answers) };
+    return w.call('/api/rush/finish', w.last, { addr });
+  };
   return w;
 }
 
@@ -66,4 +76,21 @@ test('start: bad requests, and the limit per address hash with nothing but the h
   assert.equal((await w.call('/api/rush/start', { mode: 'time' }, { addr: ADDR.b })).status, 200);
   w.now += HOUR;
   assert.equal((await w.call('/api/rush/start', { mode: 'time' })).status, 200);
+});
+
+test('finish: the server\'s own score comes back, and a run id works once, whatever the result was', async () => {
+  const w = makeWorld();
+  const res = await w.play(TOK.a, 5);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.score, 5);
+  assert.equal(res.body.accuracy, 5 / 8);
+  assert.deepEqual(await w.call('/api/rush/finish', w.last), { status: 409, body: { error: 'RUN_USED' } });
+  assert.equal(w.storage.data.get('run:' + w.last.run).seed, undefined);
+  // a refused run uses its id up too: no second try with better answers
+  let good;
+  const bad = await w.play(TOK.a, 5, { change: (a) => ((good = a), a.slice(1)) });
+  assert.deepEqual(bad, { status: 422, body: { error: 'WRONG_SEQUENCE' } });
+  assert.equal((await w.call('/api/rush/finish', { ...w.last, answers: good })).body.error, 'RUN_USED');
+  assert.deepEqual(await w.call('/api/rush/finish', { ...w.last, run: 'f'.repeat(32) }), { status: 404, body: { error: 'NO_SUCH_RUN' } });
+  assert.deepEqual(await w.play(TOK.a, 5, { late: 3 * HOUR }), { status: 410, body: { error: 'RUN_EXPIRED' } });
 });

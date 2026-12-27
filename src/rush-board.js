@@ -7,10 +7,10 @@
  * Each player (a browser's anonymous puzzle token, of which the server keeps only a keyed hash) is on a board once, with
  * the best result of that period.
  */
-import { LEADERBOARD_PERIODS, leaderboardWeekStart } from './puzzle-results.js';
+import { LEADERBOARD_PERIODS, PUZZLE_RESULT_TOKEN, leaderboardWeekStart } from './puzzle-results.js';
 import { RETENTION } from './retention.js';
 import { RUSH_MODES, rushWarmupPool } from './rush.js';
-import { puzzleId } from './puzzles.js';
+import { puzzleId, puzzleOwnMoves } from './puzzles.js';
 
 /** The periods of a board: 'week' and 'all'. */
 export const RUSH_BOARD_PERIODS = LEADERBOARD_PERIODS;
@@ -78,9 +78,20 @@ const RUSH_BOARD_HOUR_MS = 60 * 60 * 1000;
 
 export const RUSH_BOARD_LIMITS = Object.freeze({
   startBodyMax: 256, // bytes of a start or board request
+  finishBodyMax: 256 * 1024, // bytes of a finished run (the longest possible Survival run fits: test/rush-check.test.js)
+  answersMax: 4000, // answers in a run (all puzzles and warm-ups are about 3,000)
+  movesMax: 200, // characters of one answer's moves
   // requests an hour per client address hash (starts and finishes counted apart); a shared address (a school) fits too
   startsPerAddress: Object.freeze({ max: 240, windowMs: RETENTION.rushRequestCountMs }),
   finishesPerAddress: Object.freeze({ max: 240, windowMs: RETENTION.rushRequestCountMs }),
+  // the 3-minute run, from the start request to the finish request by the server's clock: its countdown and its 180 s, and
+  // this much more for the two requests' way and the page's work
+  graceMs: 5000,
+  // clocks may differ by this much when the server checks that a run's times fit into the time that has really passed
+  toleranceMs: 1000,
+  // the shortest believable solve: minSolveMs, and minSolvePerMoveMs for each of the player's own moves (rushBoardMinMs)
+  minSolveMs: 250,
+  minSolvePerMoveMs: 250,
   survivalExpiryMs: 3 * RUSH_BOARD_HOUR_MS, // a Survival run counts only if it is finished within this time
 });
 
@@ -123,3 +134,54 @@ export function rushBoardStartUsable(answer, mode, sequence) {
     answer.config && answer.config.mode === mode && answer.config.sequence === sequence,
   );
 }
+
+// ---------------------------------------------------------------------------------------------
+// Finished runs
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The shortest time a solve of puzzle p can take, in ms: 500 for one move, 750 for two, 1250 for four. No person sees a new
+ * position, decides and makes the move faster. For solves only: a miss in no time is an accident (a double click), and
+ * gains nothing.
+ */
+export const rushBoardMinMs = (p) => RUSH_BOARD_LIMITS.minSolveMs + RUSH_BOARD_LIMITS.minSolvePerMoveMs * puzzleOwnMoves(p);
+
+/** An ended run's answers as the server takes them: [[puzzle id, 'move move ...', ms on this puzzle, 1 solved | 0 missed], ...]. */
+export function rushBoardAnswers(answers) {
+  return answers.map((a) => [a.id, a.moves || '', Math.round(a.spent), a.right ? 1 : 0]);
+}
+
+/** {token, run, name?, answers}: a finished run. The name is checked later (src/names.js); here only its type and length. */
+export function rushBoardParseFinish(body) {
+  const L = RUSH_BOARD_LIMITS;
+  if (!rushBoardObject(body, ['token', 'run', 'name', 'answers'])) return rushBoardFail('BAD_REQUEST');
+  if (typeof body.token !== 'string' || !PUZZLE_RESULT_TOKEN.test(body.token)) return rushBoardFail('BAD_TOKEN');
+  if (typeof body.run !== 'string' || !RUSH_BOARD_RUN_ID.test(body.run)) return rushBoardFail('BAD_REQUEST');
+  if (body.name !== undefined && body.name !== null && (typeof body.name !== 'string' || body.name.length > 400)) return rushBoardFail('BAD_REQUEST');
+  if (!Array.isArray(body.answers) || body.answers.length > L.answersMax) return rushBoardFail('BAD_REQUEST');
+  const answers = [];
+  for (const a of body.answers) {
+    if (!Array.isArray(a) || a.length !== 4 || typeof a[0] !== 'string' || !/^[0-9a-f]{10}$/.test(a[0])) return rushBoardFail('BAD_REQUEST');
+    if (typeof a[1] !== 'string' || !a[1] || a[1].length > L.movesMax || !Number.isInteger(a[2]) || a[2] < 0 || a[2] > 1e9 || (a[3] !== 0 && a[3] !== 1)) return rushBoardFail('BAD_REQUEST');
+    answers.push({ id: a[0], moves: a[1].split(' '), ms: a[2], right: a[3] === 1 });
+  }
+  return { ok: true, token: body.token, run: body.run, name: body.name || null, answers };
+}
+
+/** Refusal codes of the Rush routes (also in PROTOCOL.md); the page says only "Not ranked". */
+export const RUSH_BOARD_ERROR_CODES = Object.freeze([
+  'BAD_REQUEST', // not JSON, too large, or a field of the wrong type
+  'BAD_TOKEN', // the puzzle token is missing or not a token
+  'TOO_MANY_REQUESTS', // the limit per address (or per token) was reached
+  'NO_SUCH_RUN', // the run id is unknown, or was deleted after a day
+  'RUN_USED', // a result was already sent for this run id
+  'RUN_EXPIRED', // a Survival run finished more than 3 hours after its start
+  'RUN_TOO_LONG', // a 3-minute run finished later than its time and the grace
+  'RUN_NOT_OVER', // the run had not ended: strikes left, and time (or puzzles) too
+  'RUN_AFTER_END', // an answer after the third strike or after the time was up
+  'WRONG_SEQUENCE', // a puzzle that is not the next one of this run
+  'BAD_MOVES', // moves that are not a whole answer, or not legal
+  'NOT_SOLVED', // said to be solved, but the moves do not solve it
+  'NOT_MISSED', // said to be missed, but the moves solve it
+  'TOO_FAST', // a solve below the minimum time, or more time claimed than has passed since the start
+]);

@@ -793,6 +793,10 @@ export class RushDO extends DurableObject {
     return this.host.start(req, Date.now());
   }
 
+  async finish(req) {
+    return this.host.finish(req, Date.now());
+  }
+
   async alarm() {
     await this.host.cleanup(Date.now());
   }
