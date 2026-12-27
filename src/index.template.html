@@ -383,6 +383,24 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
   </div>
 </div>
 
+<div id="rushboard" class="overlay" hidden>
+  <div class="card wide" role="dialog" aria-labelledby="rushboard-title">
+    <div class="cardhead"><h2 id="rushboard-title" data-i18n="rb.title">Rush leaderboard</h2><button type="button" id="rushboard-close" data-i18n="btn.close">Close</button></div>
+    <div class="seg" role="radiogroup" aria-labelledby="rushboard-title">
+      <label><input type="radio" name="rkmode" value="time" checked><span data-i18n="rush.mode.time">3 minutes</span></label>
+      <label><input type="radio" name="rkmode" value="survival"><span data-i18n="rush.mode.survival">Survival</span></label>
+    </div>
+    <div class="seg" role="radiogroup" aria-labelledby="rushboard-title">
+      <label><input type="radio" name="rkperiod" value="week" checked><span data-i18n="lb.week">This week</span></label>
+      <label><input type="radio" name="rkperiod" value="all"><span data-i18n="lb.all">All time</span></label>
+    </div>
+    <p id="rushboard-reset" class="muted small rkline"></p>
+    <div id="rushboard-list" class="rklist" tabindex="0" role="region" aria-labelledby="rushboard-title"></div>
+    <p id="rushboard-me" class="rkline rkme" role="status"></p>
+    <p class="muted small" data-i18n="rb.rules"></p>
+  </div>
+</div>
+
 <div id="gamesettings" class="overlay" hidden>
   <div class="card" role="dialog" aria-labelledby="gamesettings-title">
     <div class="cardhead"><h2 id="gamesettings-title" data-i18n="btn.gameSettings">Game settings</h2><button type="button" id="gamesettings-back" class="primary" data-i18n="btn.back">Back</button></div>

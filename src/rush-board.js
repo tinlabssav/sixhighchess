@@ -28,6 +28,12 @@ export function rushBoardWeek(now) {
   return { key: new Date(start).toISOString().slice(0, 10), start, end: start + 7 * RUSH_BOARD_DAY_MS };
 }
 
+/** The time left until a board starts anew: whole days, and the rest in ms (less than a day). */
+export function rushBoardCountdown(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000)) * 1000;
+  return { days: Math.floor(s / RUSH_BOARD_DAY_MS), rest: s % RUSH_BOARD_DAY_MS };
+}
+
 /** Is `key` the date of a Monday, as rushBoardWeek gives it? */
 export function rushBoardIsWeek(key) {
   if (typeof key !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(key)) return false;

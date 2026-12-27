@@ -548,7 +548,9 @@ export function rushLast(raw) {
   // only a run that ended by time can have one; a run stored before there was any, or a damaged one, loads without it
   const u = raw.reason === 'time' && mode === 'time' ? raw.unfinished : null;
   const unfinished = u && isId(u.id) && isBand(u.band) && !puzzles.some((p) => p.id === u.id) ? { unfinished: { id: u.id, band: u.band } } : {};
-  return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, ...unfinished, reason: raw.reason, ms, best: raw.best === true };
+  // a run the server started: its id, and whether it was put on the leaderboard (unknown until the server has answered)
+  const ranked = typeof raw.run === 'string' && /^[0-9a-f]{32}$/.test(raw.run) ? { run: raw.run, ...(typeof raw.ranked === 'boolean' ? { ranked: raw.ranked } : {}) } : {};
+  return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, ...unfinished, reason: raw.reason, ms, best: raw.best === true, ...ranked };
 }
 
 /** Keeps an ended run (RushRun.result()) as the last run; best: it is a new personal best. Changes `rec`. */

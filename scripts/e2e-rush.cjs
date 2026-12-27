@@ -6,6 +6,7 @@
 //   node build.mjs && npm run test:e2e:rush
 //   ENGINES=chromium,webkit   other engines, if installed (default: chromium)
 //   SHOTS=<folder>            also save screenshots there
+//   SIZE=phone-360            one size only (several can run side by side)
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
@@ -97,7 +98,7 @@ async function run(engine, base) {
     { name: 'phone-393', viewport: { width: 393, height: 851 }, touch: true },
     { name: 'phone-landscape', viewport: { width: 740, height: 360 }, touch: true },
   ];
-  for (const project of projects) {
+  for (const project of projects.filter((p) => !process.env.SIZE || p.name === process.env.SIZE)) {
     const tag = `${engine}/${project.name}`;
     const ctx = await browser.newContext({
       viewport: project.viewport,
@@ -295,6 +296,7 @@ async function run(engine, base) {
     // 10. a result box opens the normal puzzle page of that puzzle in a new tab, a warm-up too (the Beginner band); a
     // fresh load (more about the boxes: e2e-rush-results.cjs)
     await page.goto(`${base}/?again#rush/3min`);
+    await page.waitForSelector('#rushcover:not([hidden])'); // the page asks the server for a run first
     await page.waitForSelector('#rushcover', { state: 'hidden', timeout: 6000 });
     const first = await current();
     for (let i = 0; i < 3; i++) {

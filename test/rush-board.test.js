@@ -1,7 +1,7 @@
 // The Rush leaderboard's ranking and weeks (src/rush-board.js): pure, no storage.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rushBoardRanked, rushBoardView, rushBoardWeek, rushBoardIsWeek, RUSH_BOARD_RANKS_SHOWN, RUSH_BOARD_ROWS_MAX } from '../src/rush-board.js';
+import { rushBoardCountdown, rushBoardRanked, rushBoardView, rushBoardWeek, rushBoardIsWeek, RUSH_BOARD_RANKS_SHOWN, RUSH_BOARD_ROWS_MAX } from '../src/rush-board.js';
 
 const entry = (player, score, name = 'P' + player, more = {}) => ({ player, score, name, ...more });
 const ranks = (list) => list.map((e) => e.rank);
@@ -52,4 +52,10 @@ test('the week is Monday 00:00 to Sunday 24:00 UTC', () => {
   assert.equal(rushBoardWeek(Date.UTC(2027, 0, 3, 23, 59, 59, 999)).key, '2026-12-28');
   assert.ok(rushBoardIsWeek('2026-12-28'));
   for (const bad of ['2026-12-27', '2026-13-40', 'week', null, '2026-02-30']) assert.equal(rushBoardIsWeek(bad), false);
+});
+
+test('the countdown to the reset: whole days and the rest', () => {
+  assert.deepEqual(rushBoardCountdown(7 * 86_400_000), { days: 7, rest: 0 });
+  assert.deepEqual(rushBoardCountdown(2 * 86_400_000 + 3_600_001), { days: 2, rest: 3_601_000 });
+  assert.deepEqual(rushBoardCountdown(-5), { days: 0, rest: 0 });
 });

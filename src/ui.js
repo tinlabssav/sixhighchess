@@ -29,7 +29,8 @@ import { RushRun, RUSH_BANDS, RUSH_SURVIVAL_BANDS, rushModePool, rushSeed, rushC
 import { RESULT_DELAY_MS, resultDelayWanted, resultPerspective } from './result-view.js';
 import { watchViewport } from './viewport.js';
 import { towerBadgeMode, towerBadgeInner, towerBadgePiece } from './tower-badge.js';
-import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard, puzzleSocialRenderDaily } from './puzzle-social.js';
+import { RUSH_BOARD_LIMITS, RUSH_BOARD_START_WAIT_MS, rushBoardAnswers, rushBoardCountdown, rushBoardSequence, rushBoardStartUsable } from './rush-board.js';
+import { puzzleSocialPost, puzzleSocialRenderStats, puzzleSocialRenderBoard, puzzleSocialRenderDaily, puzzleSocialRenderRush } from './puzzle-social.js';
 import {
   DailyClock, DailyStopwatch, dailyProgress, dailyRecord, dailyFinished, dailyAdopt, dailyAddTime, dailySpoil, dailyShown, dailySolved, dailyStatus,
   dailyNumber, dailyFallbackId, dailyIsDay, dailyTimeText, dailyCountdownText, dailyStreak, dailyKeepBest, dailyShareText, DAILY_STORAGE_KEY,
@@ -58,7 +59,7 @@ const DISK = {
 // name: the player's name for online games (a guest name such as Guest4821 until one is chosen); nameSeen: the browser
 // has a confirmed name (saved, or the "Your name" window dismissed), so that window does not open again.
 const DEFAULT_SETTINGS = { firstPlayer: 'r', drawOnThreefold: true, language: null, arrowUpMore: false, name: null, nameSeen: false, newGame: null, towerBadge: 'number', settingsVersion: SETTINGS_VERSION };
-const OVERLAYS = ['newgame', 'namepop', 'withdrawn', 'leavegame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'playon', 'report', 'delgame', 'legal', 'leaderboard'];
+const OVERLAYS = ['newgame', 'namepop', 'withdrawn', 'leavegame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'playon', 'report', 'delgame', 'legal', 'leaderboard', 'rushboard'];
 const LIFT = 26; // how far selected disks rise above the tower
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -547,7 +548,7 @@ let navBooting = true; // boot sets the first entry itself
 let navLeaveBack = false; // "Leave this game?" was opened by Back
 let navForce = false; // Back once more after "Leave" was confirmed there: do not ask again
 // windows Back closes (the confirmations "Leave this game?" and "Your name" are not entries of their own)
-const NAV_OVERLAYS = new Set(['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'playon', 'report', 'delgame', 'legal', 'leaderboard']);
+const NAV_OVERLAYS = new Set(['newgame', 'settings', 'gamesettings', 'rules', 'lobby', 'loadgame', 'playon', 'report', 'delgame', 'legal', 'leaderboard', 'rushboard']);
 const navOk = () => typeof history !== 'undefined' && typeof location !== 'undefined' && !isAdminPath(location.pathname);
 
 /** The screen shown now. */
@@ -4009,10 +4010,23 @@ function rushRevealSkip() {
   rushNext();
 }
 
+let rushAsking = null; // {mode, ticket}: the server is being asked for a run
+
+/** Asks the server for a run: {run, seed, config}, or null (no answer in time, refused, or it has other puzzles than this page). */
+async function rushAskServer(mode, pool) {
+  const late = new Promise((resolve) => setTimeout(resolve, RUSH_BOARD_START_WAIT_MS, null));
+  const res = await Promise.race([puzzleSocialPost('/api/rush/start', { mode }), late]);
+  return res && res.status === 200 && rushBoardStartUsable(res.data, mode, rushBoardSequence(mode, pool, rushWarmupEmbedded())) ? res.data : null;
+}
+
+/** Will this run count for the leaderboard? (Started by the server; Survival: not longer ago than the server accepts.) */
+const rushRanked = (run) => Boolean(run.server) && (run.mode !== 'survival' || Date.now() - run.server.at < RUSH_BOARD_LIMITS.survivalExpiryMs);
+
 /** Starts a run of `mode`: every band it uses is loaded first (a rush ramps through them all), then the 3-2-1 countdown (3 minutes only).
  * A Survival run in progress (a reload, or left for another screen) goes on where it was. */
 async function openRush(mode) {
-  const wait = puzzleLoadAll(mode === 'survival' ? RUSH_SURVIVAL_BANDS : RUSH_BANDS);
+  const bands = mode === 'survival' ? RUSH_SURVIVAL_BANDS : RUSH_BANDS;
+  const wait = puzzleLoadAll(bands);
   if (wait) {
     if (homeView) setNotice(t('pz.loading'), true);
     else byId('status').innerHTML = `<strong>${t('pz.loading')}</strong>`;
@@ -4025,6 +4039,17 @@ async function openRush(mode) {
     setNotice(t('pz.none'));
     return;
   }
+  // a new run is started by the server, which gives its seed; without an answer it is a local run, "not ranked"
+  let server = null;
+  if (onlineAvailable() && !puzzleLoadAll(bands) && !(mode === 'survival' && rushSurvivalStored())) {
+    const ticket = openTicket;
+    if (rushAsking && rushAsking.mode === mode && rushAsking.ticket === ticket) return; // a double click
+    rushAsking = { mode, ticket };
+    if (!homeView) byId('status').innerHTML = `<strong>${t('rush.ready')}</strong>`;
+    server = await rushAskServer(mode, pool);
+    if (ticket !== openTicket) return; // another screen was opened meanwhile
+    rushAsking = null;
+  }
   leaveOnline(); // also ends a rush still on screen (a Survival run is stored)
   closeOverlays();
   const saved = mode === 'survival' ? rushSurvivalStored() : null;
@@ -4035,7 +4060,7 @@ async function openRush(mode) {
     return;
   }
   const now = rushNow();
-  const run = saved ? RushRun.restore(saved, { pool, warmup: rushWarmupEmbedded(), now }) : new RushRun({ pool, warmup: rushWarmupEmbedded(), seed: rushSeed(), rules: RUSH_MODES[mode] });
+  const run = saved ? RushRun.restore(saved, { pool, warmup: rushWarmupEmbedded(), now }) : new RushRun({ pool, warmup: rushWarmupEmbedded(), seed: server ? server.seed : rushSeed(), rules: RUSH_MODES[mode], server: server && { id: server.run, at: Date.now() } });
   if (!saved) run.start(now);
   run.tick(now); // without a countdown the run begins at once
   rushView = { run, timer: 0, tick: 0, line: null, result: null, best: null };
@@ -4071,7 +4096,7 @@ function openRushResults() {
   }
   leaveOnline();
   closeOverlays();
-  rushView = { run: rushEndedRun(last), timer: 0, tick: 0, line: null, result: last, best: { best: last.best } };
+  rushView = { run: rushEndedRun(last), timer: 0, tick: 0, line: null, result: last, best: { best: last.best }, place: last.run && last.ranked !== false ? '' : 'unranked' };
   setNotice('');
   resignOpen = false;
   abortOpen = false;
@@ -4079,6 +4104,7 @@ function openRushResults() {
   const shown = last.puzzles.concat(last.unfinished || []).filter((p) => known.has(p.id)).pop();
   rushShow(shown ? { ...known.get(shown.id), band: shown.band } : puzzlesKnown()[0]);
   navGo();
+  if (rushView.place === '') rushAskPlace(rushView, last);
 }
 
 /** The warm-up puzzles embedded in the page (build.mjs, puzzles/warmup.json): the first of every run. */
@@ -4146,7 +4172,7 @@ function rushAfterMove(res, now) {
   if (rushSurvivalStale()) return rushSurvivalTakeOver();
   if (!res.right) {
     // a strike: the right move is shown for at most RUSH_RULES.revealMs, then the next puzzle (or the end screen)
-    const r = v.run.answer(now, false);
+    const r = v.run.answer(now, false, s.wrongMove ? [...s.wrongMove.played, s.wrongMove.move] : null);
     if (!r.ok) return rushFinish(); // the time was already up
     if (rushSurvivalOn()) {
       rushSurvivalStore(v.run); // before the right move is shown: a reload cannot take the strike back
@@ -4160,7 +4186,7 @@ function rushAfterMove(res, now) {
     return;
   }
   if (s.solved) {
-    const r = v.run.answer(now, true);
+    const r = v.run.answer(now, true, s.play.played.slice());
     if (!r.ok) return rushFinish();
     if (rushSurvivalOn()) rushSurvivalStore(v.run);
     v.line = { kind: 'ok' };
@@ -4192,8 +4218,66 @@ function rushRecordRun(v) {
   v.result = v.run.result();
   v.best = rushKeepBest(rushRecordGet(), v.result, new Date().toISOString().slice(0, 10));
   rushKeepLast(rushRecordGet(), v.result, v.best.best); // stored now, at the end of the run, for #rush/results
+  const ranked = onlineAvailable() && rushRanked(v.run);
+  if (ranked) rushRecordGet().last.run = v.run.server.id;
   rushRecordSave();
   if (v.away) rushSurvivalStore(null);
+  v.place = ranked ? 'sending' : 'unranked';
+  if (ranked) rushSubmit(v);
+}
+
+/**
+ * Sends an ended run the server started: its answers with their moves. The server works out the score itself
+ * (server/rush-check.js). A few more tries if it cannot be reached; whatever goes wrong, the page says only "Not ranked".
+ */
+async function rushSubmit(v) {
+  const last = rushRecordGet().last;
+  const { id } = v.run.server;
+  const body = { token: puzzleToken(), run: id, name: settings.puzzleNames ? myName() : null, answers: rushBoardAnswers(v.run.answers) };
+  const keepalive = JSON.stringify(body).length < 60_000; // goes on if the page is closed now (browsers allow 64 KB)
+  let res = null;
+  for (const wait of [0, 700, 1500]) {
+    if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+    res = await puzzleSocialPost('/api/rush/finish', body, { keepalive });
+    if (res.status && res.status < 500) break;
+  }
+  // an earlier try may have arrived although its answer did not: then the board knows
+  if (res.status === 409) return rushAskPlace(v, last);
+  const ok = res.status === 200 && Boolean(res.data);
+  rushKeepRanked(id, ok);
+  rushSetPlace(v, (ok && res.data.week) || 'unranked');
+}
+
+/** Remembers with the last run whether it was put on the leaderboard (unless another run has ended since). */
+function rushKeepRanked(id, ranked) {
+  const { last } = rushRecordGet();
+  if (!last || last.run !== id) return;
+  last.ranked = ranked;
+  rushRecordSave();
+}
+
+/** The end screen's place, from the board of this week: the run was sent earlier, or its answer got lost. */
+async function rushAskPlace(v, last) {
+  const { token } = puzzleProgressGet();
+  const res = token ? await puzzleSocialPost('/api/rush/board', { token, mode: last.mode, period: 'week' }) : null;
+  const me = res && res.status === 200 && res.data ? res.data.me : null;
+  // no place: a run of an earlier week was ranked then, and nothing is said about it now
+  rushSetPlace(v, me && me.score >= last.score ? me : last.ranked ? '' : 'unranked');
+}
+
+/** place: 'sending', 'unranked', '' or {rank, tied}. Only the text of the line changes (it has a fixed height). */
+function rushSetPlace(v, place) {
+  v.place = place;
+  if (rushView !== v) return;
+  const el = byId('rush-place');
+  if (!el) return;
+  el.textContent = rushPlaceText(v);
+  el.classList.toggle('rushunranked', place === 'unranked');
+}
+
+function rushPlaceText(v) {
+  if (v.place && v.place.rank) return t(v.place.tied ? 'rb.weekTied' : 'rb.week', { rank: v.place.rank });
+  return v.place ? t('rb.' + v.place) : '';
 }
 
 /** The run has ended (time, strikes or no puzzle left): the end screen. */
@@ -4291,7 +4375,7 @@ function renderRushPanel() {
   const number = v.run.answers.length + (v.result ? 0 : 1);
   top.innerHTML =
     `<div class="nameline"><span class="disc"></span><b>${counting ? t('rush.ready') : puzzleTaskText(p)}</b></div>` + you +
-    `<p class="pzprog muted small"><span>${t('rush.title')} · ${rushModeName(v.run.mode)}</span>` +
+    `<p class="pzprog muted small"><span>${t('rush.title')} · ${rushModeName(v.run.mode)}${!v.result && !rushRanked(v.run) ? ` · <b class="rushlocal">${t('rb.unranked')}</b>` : ''}</span>` +
     (counting || v.result ? '' : `<span>${t('rush.puzzle', { n: number, band: t('pz.band.' + (p.band === 'warmup' ? PUZZLE_BEGINNER : p.band)) })}</span>`) + `</p>`;
   const hands = counting
     ? ''
@@ -4332,6 +4416,9 @@ const rushModeName = (mode) => t('rush.mode.' + mode);
 /** Why the run ended; in Survival "no more puzzles" means that the player has been through every one there is. */
 const rushOverText = (r) => t(r.mode === 'survival' && r.reason === 'pool' ? 'rush.over.cleared' : 'rush.over.' + r.reason);
 
+/** The Leaderboard button of the start and end screens (not in the offline file). */
+const rushBoardButton = () => (onlineAvailable() ? `<button type="button" data-rush="board">${t('btn.leaderboard')}</button>` : '');
+
 /** The start screen: the two modes, each with its rule and its personal best. */
 function rushStartHtml() {
   const rec = rushRecordGet();
@@ -4344,7 +4431,7 @@ function rushStartHtml() {
     `<button type="button" class="rushmode" data-rush="run" data-mode="${m}"><b>${rushModeName(m)}</b><small>${m === 'survival' && saved ? t('rush.continue', { n: right, s: saved.answers.length - right }) : t(m === 'survival' ? 'rush.survivalSub' : 'rush.timeSub')}</small>` +
     (rec.best[m] ? `<small class="rushhomebest">${t('rush.bestShort', { n: rec.best[m].score })}</small>` : '') + `</button>`;
   return `<div class="bcard rushcard rushstart"><h2>${t('rush.title')}</h2><p>${t('rush.choose')}</p>${Object.keys(RUSH_MODES).map(mode).join('')}${drop}` +
-    `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
+    `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button>${rushBoardButton()}</div></div>`;
 }
 
 /** The end screen, over the board; before a run, the start screen. */
@@ -4374,12 +4461,13 @@ function renderRushBanner() {
   el.innerHTML =
     `<div class="bcard rushcard ${r.mode}"><h2>${rushOverText(r)}</h2><p class="rushmodeline">${rushModeName(r.mode)}</p>` +
     `<p class="rushscore"><b class="rnum">${r.score}</b><span>${t('rush.solved', { n: r.score })}</span></p>` +
+    `<p id="rush-place" class="rushplace${rushView.place === 'unranked' ? ' rushunranked' : ''}" role="status">${rushPlaceText(rushView)}</p>` +
     (isNew ? `<p class="rushbest"><span aria-hidden="true">\u2605 </span>${t('rush.newBest')}</p>` : '') +
     `<dl>${best === null ? '' : `<dt>${t('rush.best')}</dt><dd>${best}</dd>`}<dt>${t('rush.accuracy')}</dt><dd>${acc}</dd>${times}</dl>` +
     `<div class="brow"><button type="button" class="primary" data-rush="again">${t('rush.again')}</button>` +
     `<button type="button" data-rush="share">${t('rush.share')}</button></div>` +
     rushBoxesHtml(r.puzzles || [], r.unfinished) +
-    `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button></div></div>`;
+    `<div class="brow"><button type="button" data-rush="puzzles">${t('rush.allPuzzles')}</button>${rushBoardButton()}</div></div>`;
   // Survival: a long run opens at its newest puzzles (the last strike); drawn anew, it stays where the player scrolled to
   const grid = r.mode === 'survival' && el.querySelector('.rbgrid');
   if (grid) grid.scrollTop = scrolled === null ? grid.scrollHeight : scrolled;
@@ -4426,9 +4514,66 @@ function onRushClick(b) {
   else if (what === 'again') openRush(rushView.run.mode);
   else if (what === 'share') shareResultText(rushShareGet());
   else if (what === 'puzzles') openPuzzles();
+  else if (what === 'board') openRushBoard(rushView && !rushChoosing() ? rushView.run.mode : rushBoardShown.mode);
   else if (what === 'results') {
     openRushResults();
     window.scrollTo(0, 0); // "Last run" is below the board on phones
+  }
+}
+
+// The Rush leaderboard window (PUZZLES.md, "Rush leaderboard"): two modes, two periods. skew: the server's clock minus this
+// one's; weekEnd: when this week's board starts anew
+const rushBoardShown = { mode: 'time', period: 'week', seq: 0, skew: 0, weekEnd: 0, timer: 0 };
+
+function openRushBoard(mode) {
+  if (!onlineAvailable()) return;
+  rushBoardShown.mode = mode;
+  showOverlay('rushboard');
+  loadRushBoard();
+  clearInterval(rushBoardShown.timer);
+  rushBoardShown.timer = setInterval(renderRushBoardReset, 1000);
+}
+
+async function loadRushBoard() {
+  const b = rushBoardShown;
+  const seq = ++b.seq;
+  for (const [name, value] of [['rkmode', b.mode], ['rkperiod', b.period]]) document.querySelectorAll(`input[name="${name}"]`).forEach((el) => (el.checked = el.value === value));
+  const list = byId('rushboard-list');
+  const note = (text) => {
+    const p = document.createElement('p');
+    p.className = 'muted';
+    p.textContent = text;
+    list.replaceChildren(p);
+  };
+  note(t('lb.loading'));
+  byId('rushboard-me').textContent = '';
+  b.weekEnd = 0;
+  renderRushBoardReset();
+  const { token } = puzzleProgressGet();
+  const res = await puzzleSocialPost('/api/rush/board', { mode: b.mode, period: b.period, ...(token ? { token } : {}) });
+  if (seq !== b.seq) return;
+  const { data } = res;
+  if (res.status !== 200 || !data || !Array.isArray(data.top)) return note(t('lb.failed'));
+  b.skew = data.now - Date.now();
+  b.weekEnd = data.weekEnd;
+  renderRushBoardReset();
+  puzzleSocialRenderRush(list, data);
+  list.scrollTop = 0;
+  byId('rushboard-me').textContent = data.me ? t(data.me.tied ? 'rb.placeTied' : 'rb.place', { rank: data.me.rank, score: data.me.score }) : t('rb.noPlace');
+}
+
+/** The countdown to Monday 00:00 UTC; then the new week's board is loaded. */
+function renderRushBoardReset() {
+  const b = rushBoardShown;
+  if (byId('rushboard').hidden) return clearInterval(b.timer);
+  const el = byId('rushboard-reset');
+  if (b.period === 'all') el.textContent = t('rb.allNote');
+  else if (!b.weekEnd) el.textContent = '';
+  else {
+    const left = b.weekEnd - b.skew - Date.now();
+    if (left <= 0) return void loadRushBoard();
+    const { days, rest } = rushBoardCountdown(left);
+    el.textContent = t('rb.resets', { time: (days ? t('rb.days', { d: days }) + ' ' : '') + dailyCountdownText(rest) });
   }
 }
 
@@ -6170,6 +6315,13 @@ function bindEvents() {
   byId('btn-pzdel-no').addEventListener('click', () => (byId('pzdel-ask').hidden = true));
   byId('btn-pzdel-yes').addEventListener('click', deletePuzzleResults);
   byId('lb-close').addEventListener('click', closeOverlays);
+  byId('rushboard-close').addEventListener('click', closeOverlays);
+  for (const [name, key] of [['rkmode', 'mode'], ['rkperiod', 'period']]) {
+    document.querySelectorAll(`input[name="${name}"]`).forEach((el) => el.addEventListener('change', () => {
+      rushBoardShown[key] = el.value;
+      loadRushBoard();
+    }));
+  }
   document.querySelectorAll('input[name="lbperiod"]').forEach((el) => el.addEventListener('change', () => loadLeaderboard(el.value)));
   // Your name: checked and saved when the field is left, Enter is pressed or Settings is closed (commitName)
   byId('playerName').addEventListener('input', () => {
