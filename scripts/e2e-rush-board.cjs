@@ -1,7 +1,7 @@
 // The Rush leaderboard in a real browser (PUZZLES.md, "Rush leaderboard"): runs started and checked by the real server code
 // (worker/rush-host.js and its routes, in this process, with a fake storage), the end screen's place, the leaderboard window
 // (ties, the own row, nothing moves when the data arrives, 44 px targets), the fallback to a local run ("Not ranked") when
-// the server does not answer and in the offline file, and that the new lines fit in all six languages.
+// the server does not answer and in the offline file, that the new lines fit in all six languages, and the admin page.
 // Not part of `npm test` (needs a browser). Serves dist/ itself.
 //   node build.mjs && npm run test:e2e:rush-board
 //   ENGINES=chromium,webkit   other engines, if installed (default: chromium)
@@ -26,6 +26,7 @@ const SIZES = [
   { name: 'phone-390', viewport: { width: 390, height: 844 }, touch: true },
   { name: 'phone-360', viewport: { width: 360, height: 740 }, touch: true },
 ];
+const ADMIN = 'an-admin-token-for-this-test-only';
 const LANGS = ['en', 'hu', 'de', 'fr', 'ru', 'es'];
 // other players on both Survival boards: 1, 2, 2, 4, ... and a long and a hidden name
 const OTHERS = [[60, 'Anna'], [41, 'Wwwwwwwwwwwwwwwwwwww'], [41, 'Béla'], [30, null], ...Array.from({ length: 14 }, (_, i) => [29 - i, 'Player' + i]), [1, 'Lena'], [1, 'Otto']];
@@ -33,8 +34,8 @@ const OTHERS = [[60, 'Anna'], [41, 'Wwwwwwwwwwwwwwwwwwww'], [41, 'Béla'], [30, 
 /** The server: dist/ and /api/rush/* by the real code. control: {down, delay}; log: what was asked. */
 async function serve() {
   const load = (f) => import(pathToFileURL(path.join(ROOT, f)).href);
-  const [{ RushHost, rushHostModes }, { rushRouteResponse }, { LeaderboardHost }, { FakeStorage }, { rushBoardWeek }] = await Promise.all(
-    ['worker/rush-host.js', 'worker/rush-routes.js', 'worker/leaderboard-host.js', 'test/helpers/cloud.js', 'src/rush-board.js'].map(load),
+  const [{ RushHost, rushHostModes }, { rushRouteResponse }, { LeaderboardHost }, { FakeStorage }, { rushBoardWeek }, { adminResponse }] = await Promise.all(
+    ['worker/rush-host.js', 'worker/rush-routes.js', 'worker/leaderboard-host.js', 'test/helpers/cloud.js', 'src/rush-board.js', 'worker/moderation.js'].map(load),
   );
   const storage = new FakeStorage();
   const host = new RushHost({ storage, modes: rushHostModes(CLASSIC, WARMUPS) });
@@ -59,7 +60,18 @@ async function serve() {
       res.writeHead(out.status, { 'content-type': 'application/json' });
       return res.end(JSON.stringify(out.body));
     }
-    const file = path.join(DIST, p === '/' ? 'index.html' : p);
+    if (p.startsWith('/api/admin/')) {
+      let text = '';
+      for await (const c of req) text += c;
+      const now = Date.now();
+      const out = await adminResponse(
+        { method: req.method, path: p, authorization: req.headers.authorization, contentType: req.headers['content-type'], text, addr: 'f'.repeat(32) },
+        { secret: ADMIN, now, reports: { adminAllowed: async () => ({ ok: true }), adminFailed: async () => {}, list: async () => [] }, rush: { adminList: (r) => host.adminList(r, now), adminRemove: (r) => host.adminRemove(r, now), deletePlayer: (h) => host.deletePlayer(h) } },
+      );
+      res.writeHead(out.status, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify(out.body));
+    }
+    const file = path.join(DIST, p === '/' || p === '/admin' ? 'index.html' : p);
     if (p.startsWith('/api/') || !file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       res.writeHead(404, { 'content-type': 'application/json' });
       return res.end('{"error":"NOT_FOUND"}');
@@ -283,6 +295,28 @@ async function check(engine, browser, size) {
     assert.deepEqual(p.errors, []);
     await p.context().close();
   }));
+
+  // 9. the admin page: a board, one entry removed, then everything of a player after a question
+  const a = await context();
+  await a.goto(`${s.base}/admin`);
+  await a.fill('#adminToken', ADMIN);
+  await a.press('#adminToken', 'Enter');
+  await a.waitForSelector('#admin-main:not([hidden])');
+  await a.selectOption('#admin-rush-mode', 'survival');
+  const listed = (n) => a.waitForFunction((k) => document.querySelectorAll('#admin-rush-list > li').length === k, n);
+  await listed(OTHERS.length + 1);
+  assert.match(await a.textContent('#admin-rush-list > li'), /1\. Anna · Score: 60 · .* · Player code 00000000/);
+  await a.click('#admin-rush-list [data-rush-action="remove"]');
+  await listed(OTHERS.length);
+  await a.click('#admin-rush-list [data-rush-action="all"]'); // Béla: both boards
+  assert.match(await a.textContent('#admin-rush-list .ask'), /both modes and all periods/);
+  await a.click('#admin-rush-list [data-rush-action="all-yes"]');
+  await listed(OTHERS.length - 1);
+  assert.equal(await a.textContent('#admin-rush-msg'), 'Entries removed: 2');
+  await a.selectOption('#admin-rush-period', 'all');
+  await listed(OTHERS.length); // Anna's all-time entry is still there
+  assert.equal(await sideways(a), 0, `${tag}: the admin page scrolls sideways`);
+  assert.deepEqual(a.errors, []);
   s.close();
   console.log(`ok ${tag}`);
 }

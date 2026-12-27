@@ -38,6 +38,7 @@ src/solver.js            puzzles: exhaustive proof search (forced King in N, onl
 src/puzzles.js           puzzles: format, ids, symmetry, move check, order and progress (pure)
 src/puzzle-session.js    PuzzleSession: one puzzle on the board, with the LocalSession interface
 src/rush.js              Puzzle Rush: quick-puzzle pool, seeded order, run clock and strikes, personal best, last run, share text (pure)
+src/rush-board.js        Rush leaderboard: weeks, ranks, limits, request parsing, codes (pure, shared with the server)
 src/warmup.js            Beginner puzzles (also the Rush warm-ups): the "obvious King in one" rule, the judge, order, patterns (pure)
 src/daily.js             daily puzzle: UTC days, fallback pick, server-synced clock, stopwatch, streak, share text (pure)
 src/daily-results.js     daily puzzle results on the server: request checks, minimum solve time, limits (pure)
@@ -70,6 +71,8 @@ worker/game-record-route.js  GET /api/games/<id>: the replay of a finished game
 worker/game-host.js      what the game's Durable Object does (storage, alarms, sockets), testable without Cloudflare
 worker/daily-routes.js   /api/daily and /api/daily/*: the day, open, result, stats, delete, visibility, report
 worker/daily-host.js     what a day's Durable Object (DailyDO) does: results, counts, the fastest, retention alarm
+worker/rush-routes.js    /api/rush/start, finish and board
+worker/rush-host.js      what the Rush leaderboard's Durable Object (RushDO) does: runs, boards, limits, retention alarm
 worker/preview.js        link previews: Open Graph and Twitter tags for / and /daily, written by the Worker
 worker/create-limiter.js counts game creations per client without storing addresses
 worker/lobby-host.js     what the lobby's Durable Object does (storage, alarm, sockets), testable without Cloudflare
@@ -80,8 +83,10 @@ scripts/mobile-shots.cjs contact sheets of the phone screens: docs/mobile/contac
 scripts/e2e-layout.cjs   layout, keyboard and clarity checks in Chromium, Firefox and WebKit (npm run test:e2e:layout)
 scripts/e2e-rush.cjs     browser test of Puzzle Rush: countdown, top bar, strikes, end screen, phones (npm run test:e2e:rush)
 scripts/e2e-survival.cjs  browser test of the Survival mode: strikes, reload, two tabs, long runs, end of the pool, phones (npm run test:e2e:survival)
+scripts/e2e-rush-board.cjs  browser test of the Rush leaderboard with the real server code (npm run test:e2e:rush-board)
 scripts/e2e-rush-results.cjs  browser test of the Rush results in Chromium, Firefox and WebKit: boxes open new tabs, reload, Back (npm run test:e2e:rush-results)
 scripts/e2e-beginner.cjs browser test of the Beginner band: first visit, band selector on phones, no server call (npm run test:e2e:beginner)
+server/rush-check.js     checks a finished Puzzle Rush run by replaying it with the server's seed (pure)
 server/reports.js        milestone 9: the rules for a report and for deleting a game (pure)
 server/admin-auth.js     milestone 9: the admin token check (constant-time comparison)
 worker/reports-host.js   milestone 9: what the reports Durable Object does (storage, limits, 90-day cleanup)
@@ -187,8 +192,14 @@ run only, and a personal best for each mode.
 **Survival** (`#rush/survival`): no time limit, the run ends at the third strike. It uses all 3,003 puzzles, also the
 wins in 3 and 4: three warm-ups, then Easy until the 10th correct answer, Medium until the 25th, Hard until the 40th, then Expert. After a strike
 the right move is shown for 1.5 s (a click, tap or key skips it) and the next puzzle comes. The time counts up, as
-information. A reload or leaving the page keeps the run: the start screen offers to go on. No leaderboard yet: everything
-stays in this browser. Browser check: `node build.mjs && npm run test:e2e:survival` (PUZZLES.md "Survival").
+information. A reload or leaving the page keeps the run: the start screen offers to go on.
+Browser check: `node build.mjs && npm run test:e2e:survival` (PUZZLES.md "Survival").
+
+**Rush leaderboard** (button on the start and end screens): this week (Monday to Sunday, UTC) and all time, for each mode. The
+server starts each run and checks it; ranks depend on the score only, equal scores share a rank. Without the server, and in the
+offline file, a run is "Not ranked" and only the personal best counts. No accounts: another browser is another player. The checks
+stop casual cheating, not a determined cheater (PUZZLES.md "Rush leaderboard"; cleaning the boards: ADMIN.md). Browser check:
+`node build.mjs && npm run test:e2e:rush-board`; CPU cost of a check: `npm run rush:cost`.
 
 ```
 npm run puzzles:mine -- --minutes 60   # find puzzle candidates in the stored bot games (data/selfplay/)

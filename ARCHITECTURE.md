@@ -636,7 +636,7 @@ bar (`#rushbar`) and the countdown cover (`#rushcover`); `rushView` is set while
 addresses `#rush` for the start screen, whose run stays `idle`, and `#rush/3min` or `#rush/survival` for a run). When a run ends its history entry becomes `#rush/results` (`navRushEnded`), which `openRushResults()`
 draws from the stored last run (`rushEndedRun`). `RushRun.unfinished` is the puzzle the time ran out on (a grey box, counted nowhere);
 `submitMove` reads the run's time before it checks and draws a move, and passes it to `rushAfterMove`. A puzzle page opened from a results box has `?from=rush` in its address
-(`rushSearch`, `rushIsFrom`, `puzzleView.fromRush`); `navBase()` drops the mark for every other screen. Nothing is sent to the server; a later stage can hand out the seed and replay the answers.
+(`rushSearch`, `rushIsFrom`, `puzzleView.fromRush`); `navBase()` drops the mark for every other screen. The leaderboard is below.
 Survival (PUZZLES.md "Survival") is the same `RushRun` with `RUSH_SURVIVAL_RULES` (`RUSH_MODES`): `rushModePool`, the weighted
 `rushWeightedOrder`, and `save` / `rushSavedRun` / `RushRun.restore` for a reload. The page stores the run
 (`rushSurvivalStore`) at its start, after every answer, every 5 s and when it is hidden; `rushSurvivalStale` notices that
@@ -687,6 +687,16 @@ One puzzle per UTC day for everybody (PUZZLES.md "Daily puzzle"; requests in PRO
 - Tests: `test/daily-schedule.test.js`, `test/daily.test.js`, `test/daily-streak.test.js`, `test/daily-results.test.js`,
   `test/daily-share.test.js`, `test/preview.test.js`; browser: `npm run test:e2e:daily`.
 
+## Rush leaderboard
+PUZZLES.md "Rush leaderboard" has the rules, PROTOCOL.md the routes. `src/rush-board.js` (pure, shared): weeks, ranks, the list, limits,
+request parsing, codes, the sequence fingerprint. `server/rush-check.js` (pure): replays a run with `RushRun` and the server's seed.
+`worker/rush-host.js` (`RushHost`, in the single `RushDO`, tested with a fake storage): the runs, the boards, limits, cleanup by an
+hourly alarm. `worker/rush-routes.js`: the HTTP routes; the token goes through `LeaderboardDO.gate` and becomes a keyed hash. The
+puzzle pools are made once when the Worker starts (`rushHostModes`). A run id is marked used before the check, the check writes nothing,
+and the boards are written after it, so a run that is cut off changes no board. On the page (ui.js): `rushAskServer`,
+`rushSubmit` (from `rushRecordRun`, where every ended run passes), `rushAskPlace`, `openRushBoard`; names are drawn by
+`puzzleSocialRenderRush` with textContent only.
+
 ## Retention
 Every period is in `src/retention.js` (`RETENTION`), the one place the privacy policy should quote:
 
@@ -706,6 +716,10 @@ Every period is in `src/retention.js` (`RETENTION`), the one place the privacy p
 | Puzzle request counts per token hash and per address hash | 1 hour | `puzzleRequestCountMs` |
 | A daily puzzle result: keyed hash of the puzzle token, public entry id, name at the time, show flag, first try, time (`DailyDO`, one per day), and the counts of the day | 400 days after the day | `dailyResultMs` |
 | The time the daily puzzle was opened (to check the solve time) | 48 hours after the day | `dailyOpenedMs` |
+| A Puzzle Rush run started by the server: mode, seed, start time (`RushDO`); once its result was sent, only that it is used | 24 hours after its start | `rushRunMs` |
+| A weekly Rush leaderboard entry: keyed hash of the puzzle token, score, name in that run, finish time (`RushDO`) | 8 weeks after the week ended | `rushWeekMs` |
+| An all-time Rush leaderboard entry (the same fields) | while it is among the first 100 ranks | `rushAllTimeRanks` |
+| Rush start and finish counts per address hash | 1 hour | `rushRequestCountMs` |
 
 Not on a timer, for completeness: the lobby's per-socket data (browser token, address hash, Play now entry) lives in the
 socket's attachment and goes when the socket closes. In the browser (not on the server), settings and seat tokens
