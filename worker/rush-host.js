@@ -13,7 +13,7 @@
  */
 import { rateLimit } from '../src/protocol.js';
 import { RETENTION } from '../src/retention.js';
-import { rushModePool } from '../src/rush.js';
+import { RUSH_MODES, rushModePool } from '../src/rush.js';
 import { rushCheckRun } from '../server/rush-check.js';
 import { RUSH_BOARD_LIMITS, rushBoardConfig, rushBoardSequence } from '../src/rush-board.js';
 
@@ -25,23 +25,23 @@ const HOUR = 60 * 60 * 1000;
 const isHash = (h) => typeof h === 'string' && /^[0-9a-f]{32}$/.test(h);
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 
+/**
+ * The pool, the warm-ups and the config of every mode, made with the page's own functions (src/rush.js). The Worker makes
+ * them once, when it starts (worker/index.js), so that no request pays for it.
+ */
+export function rushHostModes(puzzles, warmup) {
+  return Object.fromEntries(Object.keys(RUSH_MODES).map((mode) => {
+    const pool = rushModePool(mode, puzzles);
+    return [mode, { pool, warmup, config: rushBoardConfig(mode, rushBoardSequence(mode, pool, warmup)) }];
+  }));
+}
+
 export class RushHost {
-  constructor({ storage, puzzles, warmup, randomBytes = (n) => crypto.getRandomValues(new Uint8Array(n)), limits = RUSH_BOARD_LIMITS }) {
+  constructor({ storage, modes, randomBytes = (n) => crypto.getRandomValues(new Uint8Array(n)), limits = RUSH_BOARD_LIMITS }) {
     this.storage = storage;
-    this.puzzles = puzzles;
-    this.warmup = warmup;
+    this.modes = modes;
     this.randomBytes = randomBytes;
     this.limits = limits;
-    this.modes = new Map(); // mode -> {pool, warmup, config}: made when first needed, kept while the object is loaded
-  }
-
-  /** The pool, the warm-ups and the config of a mode: the same functions as the page's (src/rush.js). */
-  _mode(mode) {
-    if (!this.modes.has(mode)) {
-      const pool = rushModePool(mode, this.puzzles);
-      this.modes.set(mode, { pool, warmup: this.warmup, config: rushBoardConfig(mode, rushBoardSequence(mode, pool, this.warmup)) });
-    }
-    return this.modes.get(mode);
   }
 
   async _ensureAlarm(now) {
@@ -62,7 +62,7 @@ export class RushHost {
   async start({ mode, addr }, now) {
     const refused = await this._limited(START_COUNT, addr, this.limits.startsPerAddress, now);
     if (refused) return refused;
-    const { config } = this._mode(mode);
+    const { config } = this.modes[mode];
     const run = hex(this.randomBytes(16));
     const seed = parseInt(hex(this.randomBytes(4)), 16);
     await this.storage.put(RUN + run, { mode, seed, at: now });
@@ -82,7 +82,7 @@ export class RushHost {
     if (!started) return { ok: false, code: 'NO_SUCH_RUN' };
     if (started.used) return { ok: false, code: 'RUN_USED' };
     await this.storage.put(RUN + run, { mode: started.mode, at: started.at, used: true });
-    const { pool, warmup } = this._mode(started.mode);
+    const { pool, warmup } = this.modes[started.mode];
     const res = rushCheckRun(started, answers, now, { pool, warmup, limits: this.limits });
     if (!res.ok) return res;
     return { ok: true, score: res.score, accuracy: res.accuracy };

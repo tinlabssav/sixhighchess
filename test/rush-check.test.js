@@ -2,12 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { rushCheckAnswer, rushCheckRun } from '../server/rush-check.js';
+import { rushCheckAnswer, rushCheckPosition, rushCheckRun } from '../server/rush-check.js';
 import { RUSH_MODES, RushRun, rushModePool, rushSavedRun } from '../src/rush.js';
 import { RUSH_BOARD_LIMITS, rushBoardMinMs, rushBoardParseFinish } from '../src/rush-board.js';
 import { playRun, wrongMove } from './helpers/rush-run.js';
-import { PuzzlePlay } from '../src/puzzles.js';
-import { legalMoves, formatMove } from '../src/engine.js';
+import { PuzzlePlay, puzzleState } from '../src/puzzles.js';
+import { applyMove, legalMoves, formatMove } from '../src/engine.js';
 
 const read = (f) => JSON.parse(fs.readFileSync(new URL(`../puzzles/${f}`, import.meta.url), 'utf8')).puzzles;
 const puzzles = read('classic.json');
@@ -150,6 +150,22 @@ test('the stored line is the only right answer on the page too (a sample; puzzle
     const accepted = legalMoves(start).map((m) => formatMove(start, m)).filter((m) => new PuzzlePlay(p).check(m).ok);
     assert.deepEqual(accepted, [p.line[0]], p.id);
   }
+});
+
+test('the quick position is the engine\'s own, for every puzzle and at every step', () => {
+  const same = (quick, state, id) => {
+    for (const k of ['cells', 'turn', 'reserve', 'prevKey', 'plies', 'config', 'result']) assert.deepEqual(quick[k], state[k], `${id} ${k}`);
+  };
+  for (const p of puzzles.concat(warmup)) {
+    let state = puzzleState(p);
+    same(rushCheckPosition(p), state, p.id);
+    for (let i = 1; i < p.line.length; i++) {
+      state = applyMove(state, p.line[i - 1]);
+      if (i % 2 === 0) same(rushCheckPosition(p, p.line.slice(0, i)), state, p.id);
+    }
+  }
+  const ko = puzzles.slice(0, 400).find((p) => legalMoves({ ...puzzleState(p), prevKey: null }).length > legalMoves(puzzleState(p)).length);
+  if (ko) assert.deepEqual(legalMoves(rushCheckPosition(ko)), legalMoves(puzzleState(ko))); // Ko counts
 });
 
 test('a Survival run keeps its run id and moves over a reload; one without all its moves is a local run', () => {

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { FakeStorage } from './helpers/cloud.js';
-import { RushHost } from '../worker/rush-host.js';
+import { RushHost, rushHostModes } from '../worker/rush-host.js';
 import { LeaderboardHost } from '../worker/leaderboard-host.js';
 import { rushRouteResponse } from '../worker/rush-routes.js';
 import { RUSH_MODES, rushModePool } from '../src/rush.js';
@@ -15,6 +15,7 @@ import { playRun } from './helpers/rush-run.js';
 const read = (f) => JSON.parse(fs.readFileSync(new URL(`../puzzles/${f}`, import.meta.url), 'utf8')).puzzles;
 const PUZZLES = read('classic.json');
 const WARMUP = read('beginner.json');
+const MODES = rushHostModes(PUZZLES, WARMUP);
 const SEC = 1000;
 const HOUR = 3600 * SEC;
 const NOON = Date.UTC(2026, 11, 23, 12); // a Wednesday
@@ -23,7 +24,7 @@ const ADDR = { a: 'a'.repeat(32), b: 'b'.repeat(32) };
 
 function makeWorld() {
   const w = { now: NOON, storage: new FakeStorage(), lb: new LeaderboardHost({ storage: new FakeStorage() }) };
-  w.load = () => (w.host = new RushHost({ storage: w.storage, puzzles: PUZZLES, warmup: WARMUP }));
+  w.load = () => (w.host = new RushHost({ storage: w.storage, modes: MODES }));
   w.load();
   w.call = (path, body, { method = 'POST', addr = ADDR.a, contentType = 'application/json' } = {}) =>
     rushRouteResponse({ method, path, contentType, text: typeof body === 'string' ? body : JSON.stringify(body) }, {

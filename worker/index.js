@@ -41,7 +41,7 @@ import DAILY_FILE from '../puzzles/daily.json';
 import { isDailyRoute, dailyRouteBodyMax, dailyRouteResponse } from './daily-routes.js';
 import { DailyHost } from './daily-host.js';
 import { isRushRoute, rushRouteBodyMax, rushRouteResponse } from './rush-routes.js';
-import { RushHost } from './rush-host.js';
+import { RushHost, rushHostModes } from './rush-host.js';
 import { dailyIsDay, dailyDay, dailyNumber } from '../src/daily.js';
 import { previewKind, previewLanguage, previewPage } from './preview.js';
 
@@ -51,6 +51,8 @@ const PUZZLES_BY_ID = puzzleResultServerSet(PUZZLE_FILE.puzzles);
 /** The daily puzzle: its schedule and the pool for the fallback pick (src/daily.js). */
 const DAILY_SCHEDULE = DAILY_FILE.days || {};
 const DAILY_POOL = (PUZZLE_FILE.puzzles || []).map((p) => ({ id: p.id, band: p.band }));
+/** Puzzle Rush: the puzzles each mode draws from; made at start-up, outside the CPU time of any request. */
+const RUSH_HOST_MODES = rushHostModes(PUZZLE_FILE.puzzles, BEGINNER_FILE.puzzles);
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -786,7 +788,7 @@ function dailyStub(env, day) {
 export class RushDO extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.host = new RushHost({ storage: ctx.storage, puzzles: PUZZLE_FILE.puzzles, warmup: BEGINNER_FILE.puzzles });
+    this.host = new RushHost({ storage: ctx.storage, modes: RUSH_HOST_MODES });
   }
 
   async start(req) {

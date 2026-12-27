@@ -107,7 +107,7 @@ export const RUSH_BOARD_RUN_ID = /^[0-9a-f]{32}$/;
  * of the puzzles plays "not ranked" from the start instead of being refused at the end.
  */
 export function rushBoardSequence(mode, pool, warmup) {
-  const list = (puzzles) => puzzles.map((p) => `${p.id}${p.type}${p.n || ''}${p.line.join('')}`).join();
+  const list = (puzzles) => puzzles.map((p) => p.id).join(''); // an id is a hash of the puzzle's whole game (src/puzzles.js puzzleId)
   return puzzleId({}, [mode, JSON.stringify(RUSH_MODES[mode]), ...Object.keys(pool).sort().map((b) => b + list(pool[b])), list(rushWarmupPool(warmup))].join('|'));
 }
 
