@@ -291,7 +291,10 @@ export class RushRun {
   tick(now) {
     const before = this.phase;
     if (this.phase === 'countdown' && now >= this.clockStart) this.phase = 'play';
-    if (this.phase === 'play' && now - this.clockStart >= this.rules.durationMs) this._end('time', this.rules.durationMs);
+    if (this.phase === 'play' && now - this.clockStart >= this.rules.durationMs) {
+      if (before === 'countdown') this.puzzle = null; // the page slept through the whole run: the puzzle never came out of its cover
+      this._end('time', this.rules.durationMs);
+    }
     return this.phase !== before;
   }
 

@@ -4136,12 +4136,14 @@ function rushTick() {
   if (rushSurvivalOn() && rushView.away.since === null && rushRealNow() - rushView.savedAt >= RUSH_SAVE_MS && !rushSurvivalStale()) rushSurvivalStore(run);
 }
 
-/** After the player's move in a rush (PuzzleSession.submit's result). */
-function rushAfterMove(res) {
+/**
+ * After the player's move in a rush (PuzzleSession.submit's result). now: the run's time when the move was made: a solve
+ * made before the time ran out counts, however long the page took to check and draw it.
+ */
+function rushAfterMove(res, now) {
   const v = rushView;
   const s = session;
   if (rushSurvivalStale()) return rushSurvivalTakeOver();
-  const now = rushNow();
   if (!res.right) {
     // a strike: the right move is shown for at most RUSH_RULES.revealMs, then the next puzzle (or the end screen)
     const r = v.run.answer(now, false);
@@ -5685,9 +5687,10 @@ function setNotice(text, ok = false) {
 
 function submitMove(move) {
   if (rushView && !rushPlaying()) return; // the countdown, the pause between puzzles, the end screen
+  const at = rushView ? rushNow() : 0; // Puzzle Rush: the moment of the move, before the page checks and draws it
   const res = session.submit(move);
   if (res.ok && puzzleView) puzzleAfterMove(res);
-  if (res.ok && rushView) rushAfterMove(res);
+  if (res.ok && rushView) rushAfterMove(res, at);
   if (!res.ok) {
     setNotice(errText(res.code));
     selection = null;
