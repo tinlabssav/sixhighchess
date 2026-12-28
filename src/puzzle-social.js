@@ -5,10 +5,10 @@
 // the page puts every source file into one scope. Nothing here runs in the offline single file (no server).
 import { t } from './i18n.js';
 
-/** POSTs JSON to one of the puzzle routes: {status, data}; status 0 when the server could not be reached. */
-export async function puzzleSocialPost(path, body) {
+/** POSTs JSON to one of the puzzle routes: {status, data}; status 0 when the server could not be reached. options: more for fetch. */
+export async function puzzleSocialPost(path, body, options = {}) {
   try {
-    const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
+    const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), cache: 'no-store', ...options });
     let data = null;
     try {
       data = await res.json();
@@ -142,4 +142,37 @@ export function puzzleSocialRenderDaily(container, stats, opts) {
     container.appendChild(list);
   }
   if (stats.me && stats.me.rank) container.appendChild(puzzleSocialEl('p', 'small', t('dls.rank', { rank: stats.me.rank })));
+}
+
+/**
+ * A Rush leaderboard (/api/rush/board): rank, name and score, the browser's own row marked. In a group of tied players only
+ * the first row shows the rank; for screen readers every row has it ("Rank 2, tied").
+ */
+export function puzzleSocialRenderRush(container, board) {
+  if (!board.top.length) {
+    container.replaceChildren(puzzleSocialEl('p', 'muted', t('rb.empty')));
+    return;
+  }
+  const table = puzzleSocialEl('table', 'rktable');
+  const head = puzzleSocialEl('tr');
+  for (const [k, cls] of [['lb.rank', 'rkrank'], ['lb.name', ''], ['rush.score', 'rkscore']]) {
+    const th = puzzleSocialEl('th', cls, t(k));
+    th.scope = 'col';
+    head.appendChild(th);
+  }
+  table.appendChild(puzzleSocialEl('thead')).appendChild(head);
+  const body = table.appendChild(puzzleSocialEl('tbody'));
+  let before = 0;
+  for (const r of board.top) {
+    const tr = body.appendChild(puzzleSocialEl('tr', r.me ? 'me' : ''));
+    const rank = tr.appendChild(puzzleSocialEl('td', 'rkrank'));
+    if (r.rank !== before) rank.appendChild(puzzleSocialEl('span', '', r.rank)).setAttribute('aria-hidden', 'true');
+    rank.appendChild(puzzleSocialEl('span', 'sr', t(r.tied ? 'rb.rankTiedSr' : 'rb.rankSr', { rank: r.rank })));
+    before = r.rank;
+    const name = tr.appendChild(puzzleSocialEl('td', 'rkname'));
+    if (r.me) name.appendChild(puzzleSocialEl('span', 'rkyou', t('lb.you') + ' · '));
+    name.appendChild(puzzleSocialEl('bdi', r.name ? 'pname' : 'rkhidden', r.name || t('rb.noName')));
+    tr.appendChild(puzzleSocialEl('td', 'rkscore', r.score));
+  }
+  container.replaceChildren(table);
 }

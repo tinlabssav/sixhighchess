@@ -11,6 +11,8 @@
 //                     (LeaderboardDO, one for now); see worker/puzzle-routes.js
 //   GET /api/daily, POST /api/daily/*   the daily puzzle: the server's UTC day, its number, puzzle id and time left,
 //                     and the day's results (DailyDO, one per day); see worker/daily-routes.js
+//   POST /api/rush/*   the Puzzle Rush leaderboard: runs started and checked by the server (RushDO, one); see
+//                     worker/rush-routes.js
 // Every response the Worker makes carries the security headers (worker/headers.js); static files get the same from
 // dist/_headers. Errors are logged without tokens, names, game contents or addresses (worker/log.js).
 import { DurableObject } from 'cloudflare:workers';
@@ -34,9 +36,12 @@ import { LeaderboardHost } from './leaderboard-host.js';
 import { isPuzzleRoute, puzzleRouteBodyMax, puzzleRouteResponse } from './puzzle-routes.js';
 import PUZZLE_FILE from '../puzzles/classic.json';
 import { puzzleResultServerSet } from '../src/puzzle-results.js';
+import BEGINNER_FILE from '../puzzles/beginner.json';
 import DAILY_FILE from '../puzzles/daily.json';
 import { isDailyRoute, dailyRouteBodyMax, dailyRouteResponse } from './daily-routes.js';
 import { DailyHost } from './daily-host.js';
+import { isRushRoute, rushRouteBodyMax, rushRouteResponse } from './rush-routes.js';
+import { RushHost, rushHostModes } from './rush-host.js';
 import { dailyIsDay, dailyDay, dailyNumber } from '../src/daily.js';
 import { previewKind, previewLanguage, previewPage } from './preview.js';
 
@@ -46,6 +51,8 @@ const PUZZLES_BY_ID = puzzleResultServerSet(PUZZLE_FILE.puzzles);
 /** The daily puzzle: its schedule and the pool for the fallback pick (src/daily.js). */
 const DAILY_SCHEDULE = DAILY_FILE.days || {};
 const DAILY_POOL = (PUZZLE_FILE.puzzles || []).map((p) => ({ id: p.id, band: p.band }));
+/** Puzzle Rush: the puzzles each mode draws from; made at start-up, outside the CPU time of any request. */
+const RUSH_HOST_MODES = rushHostModes(PUZZLE_FILE.puzzles, BEGINNER_FILE.puzzles);
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -73,6 +80,8 @@ const puzzleOf = (env, id) => env.PUZZLE.getByName(id);
 const leaderboardOf = (env) => env.LEADERBOARD.getByName('global');
 /** The daily puzzle: one object per UTC day, named by the day ('YYYY-MM-DD'). */
 const dailyOf = (env, day) => env.DAILY.getByName(day);
+/** The Puzzle Rush leaderboard: one object for both modes. */
+const rushOf = (env) => env.RUSH.getByName('global');
 const clientHash = (request, env) => limiterOf(env).hash(request.headers.get('CF-Connecting-IP'));
 
 /** A body of at most `max` bytes as text, or null. */
@@ -119,6 +128,7 @@ async function moderation(request, env, path) {
             : kind === 'daily'
               ? (dailyIsDay(puzzleId) ? dailyStub(env, puzzleId).removeEntry(entry) : false)
               : leaderboardOf(env).removeEntry(entry)),
+        rush: rushOf(env),
         now,
       },
     );
@@ -142,6 +152,7 @@ async function puzzleApi(request, env, path) {
       puzzleExists: (id) => PUZZLES_BY_ID.has(id),
       puzzle: (id) => puzzleStub(env, id),
       leaderboard: leaderboardOf(env),
+      rush: rushOf(env),
       reports: reportsOf(env),
     },
   );
@@ -166,6 +177,24 @@ async function dailyApi(request, env, path) {
       gate: (token, addr, now) => leaderboardOf(env).gate(token, addr, now),
       day: (day) => dailyStub(env, day),
       reports: reportsOf(env),
+    },
+  );
+  const answer = json(res.body, res.status);
+  if (res.retryAfterMs) answer.headers.set('Retry-After', String(Math.ceil(res.retryAfterMs / 1000)));
+  return answer;
+}
+
+/** The Puzzle Rush leaderboard (worker/rush-routes.js). The run is checked inside RushDO, not here. */
+async function rushApi(request, env, path) {
+  const text = request.method === 'POST' ? await smallBody(request, rushRouteBodyMax(path)) : '';
+  if (text === null) return json({ error: 'BAD_REQUEST' }, 413);
+  const res = await rushRouteResponse(
+    { method: request.method, path, contentType: request.headers.get('Content-Type'), text },
+    {
+      now: Date.now(),
+      addr: await clientHash(request, env),
+      gate: (token, addr, now) => leaderboardOf(env).gate(token, addr, now),
+      rush: rushOf(env),
     },
   );
   const answer = json(res.body, res.status);
@@ -249,6 +278,7 @@ function routeName(path) {
   if (path === '/api/leaderboard') return 'leaderboard';
   if (path.startsWith('/api/puzzles/')) return 'puzzle-api';
   if (path === '/api/daily' || path.startsWith('/api/daily/')) return 'daily-api';
+  if (path.startsWith('/api/rush/')) return 'rush-api';
   if (path === '/admin') return 'admin-page';
   if (path.startsWith('/ws/g/')) return 'game-socket';
   if (path === '/ws/lobby') return 'lobby-socket';
@@ -298,6 +328,7 @@ async function route(request, env, url) {
     if (mod) return mod;
     if (isPuzzleRoute(path)) return puzzleApi(request, env, path);
     if (isDailyRoute(path)) return dailyApi(request, env, path);
+    if (isRushRoute(path)) return rushApi(request, env, path);
     if (path === '/api/games') return createGame(request, env);
     let r = /^\/api\/games\/([^/]+)$/.exec(path);
     if (r) {
@@ -750,4 +781,47 @@ function dailyStub(env, day) {
     entryName: (entry) => stub.entryName(entry),
     removeEntry: (entry) => stub.removeEntry(entry),
   };
+}
+
+/**
+ * The Puzzle Rush leaderboard (worker/rush-host.js): the runs the server started and the boards of both modes. One
+ * instance ('global'). Stores keyed hashes of puzzle tokens and of addresses, never a token or an address.
+ */
+export class RushDO extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.host = new RushHost({ storage: ctx.storage, modes: RUSH_HOST_MODES });
+  }
+
+  async start(req) {
+    return this.host.start(req, Date.now());
+  }
+
+  async finish(req) {
+    return this.host.finish(req, Date.now());
+  }
+
+  async board(req) {
+    return this.host.board(req, Date.now());
+  }
+
+  async deletePlayer(hash) {
+    return this.host.deletePlayer(hash);
+  }
+
+  async hideName(hash) {
+    return this.host.hideName(hash);
+  }
+
+  async adminList(req) {
+    return this.host.adminList(req, Date.now());
+  }
+
+  async adminRemove(req) {
+    return this.host.adminRemove(req, Date.now());
+  }
+
+  async alarm() {
+    await this.host.cleanup(Date.now());
+  }
 }

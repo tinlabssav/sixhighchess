@@ -9,6 +9,8 @@ import {
 import { LANGUAGES, STRINGS, t } from '../src/i18n.js';
 import { WARMUP_COUNT, WARMUP_COUNTS_IN_RUSH_SCORE } from '../src/warmup.js';
 import fs from 'node:fs';
+import { rushLast } from '../src/rush.js';
+import { playRun as playWhole } from './helpers/rush-run.js';
 
 const langs = LANGUAGES.map((l) => l.code);
 
@@ -589,10 +591,29 @@ test('the unfinished puzzle counts nowhere: score, accuracy, strikes, personal b
   assert.equal(rushKeepBest(rushRecord(null), r, '2026-12-27').best, false);
 });
 
-test('Puzzle Rush sends nothing to the server, so the unfinished puzzle is not sent either', () => {
+test('the page sends a run only through rushBoardAnswers, which never holds the unfinished puzzle', () => {
   const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   const part = ui.slice(ui.indexOf('\nconst RUSH_HASH = '), ui.indexOf('\n// The front page (front-page.js)'));
   assert.ok(part.length > 10_000);
-  assert.doesNotMatch(part, /fetch\(|puzzleSocialPost|sendBeacon|\/api\//);
+  assert.doesNotMatch(part, /fetch\(|sendBeacon/);
+  assert.deepEqual([...new Set(part.match(/\/api\/[a-z/]+/g))].sort(), ['/api/rush/board', '/api/rush/finish', '/api/rush/start']);
+  assert.equal(part.split('answers: rushBoardAnswers(v.run.answers)').length, 2);
+  const read = (f) => JSON.parse(fs.readFileSync(new URL(`../puzzles/${f}`, import.meta.url), 'utf8')).puzzles;
+  const { run, answers } = playWhole({ mode: 'time', seed: 7, puzzles: read('classic.json'), warmup: read('beginner.json'), spent: 25_000 });
+  assert.equal(run.endReason, 'time');
+  assert.ok(run.unfinished && !answers.some((a) => a[0] === run.unfinished.id));
   assert.doesNotMatch(fs.readFileSync(new URL('../src/rush.js', import.meta.url), 'utf8'), /fetch\(|\/api\//);
+});
+
+test('the stored last run keeps its server run id and whether it was ranked, and only clean values', () => {
+  const id = 'ab'.repeat(16);
+  const base = { mode: 'time', score: 0, strikes: 0, answered: 0, puzzles: [], reason: 'time', ms: 1000 };
+  const cleaned = (x) => {
+    const { run, ranked } = rushLast({ ...base, ...x });
+    return { run, ranked };
+  };
+  assert.deepEqual(cleaned({ run: id, ranked: true }), { run: id, ranked: true });
+  assert.deepEqual(cleaned({ run: id, ranked: 'yes' }), { run: id, ranked: undefined });
+  assert.deepEqual(cleaned({ run: '<b>', ranked: true }), { run: undefined, ranked: undefined });
+  assert.ok(!('run' in rushLast(base)));
 });

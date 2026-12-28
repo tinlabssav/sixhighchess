@@ -11,6 +11,9 @@
  *   POST /api/admin/puzzle-entries/remove  {kind, puzzleId?, entry}  -> 200 {ok: true, existed}  (milestone 14: a
  *        reported name in a puzzle list (kind 'puzzle'), on the leaderboard (kind 'leaderboard') or in a daily puzzle's
  *        list (kind 'daily', puzzleId: the day) is removed)
+ *   POST /api/admin/rush/list    {mode, period}            -> 200 {weeks, entries}  (a whole Puzzle Rush board)
+ *   POST /api/admin/rush/remove  {mode, period, player}    -> 200 {ok: true, existed}  (one entry)
+ *   POST /api/admin/rush/remove-player  {player}           -> 200 {ok: true, removed}  (every entry of that player)
  * Admin routes need `Authorization: Bearer <ADMIN_TOKEN>` (server/admin-auth.js); without a configured ADMIN_TOKEN they
  * answer 404. Request bodies are JSON (a cross-site form cannot send that content type without the browser asking).
  */
@@ -18,6 +21,7 @@ import { GAME_ID_PATTERN } from '../server/create.js';
 import { parseReportRequest, parseDeleteRequest, REPORT_LIMITS } from '../server/reports.js';
 import { adminConfigured, bearerToken, tokenMatches } from '../server/admin-auth.js';
 import { PUZZLE_RESULT_ENTRY, PUZZLE_RESULT_ID } from '../src/puzzle-results.js';
+import { rushBoardIsPlayer, rushBoardParseAdmin } from '../src/rush-board.js';
 import { dailyIsDay } from '../src/daily.js';
 
 const fail = (status, error, extra = {}) => ({ status, body: { error }, ...extra });
@@ -71,7 +75,8 @@ export async function deleteResponse({ method, gameId, contentType, text }, deps
 /**
  * Every /api/admin/* request.
  * deps: { secret (env.ADMIN_TOKEN), reports: {list, setHandled, adminAllowed, adminFailed, markEntryRemoved},
- *         takedown(gameId) -> bool, removeFromLobby(gameId), removePuzzleEntry(kind, puzzleId, entry) -> bool, now }
+ *         takedown(gameId) -> bool, removeFromLobby(gameId), removePuzzleEntry(kind, puzzleId, entry) -> bool, now,
+ *         rush: {adminList, adminRemove, deletePlayer} }
  */
 export async function adminResponse({ method, path, authorization, contentType, text, addr }, deps) {
   if (!adminConfigured(deps.secret)) return fail(404, 'NOT_FOUND'); // as if the admin pages did not exist
@@ -106,6 +111,19 @@ export async function adminResponse({ method, path, authorization, contentType, 
     const existed = await deps.removePuzzleEntry(kind, puzzleId, body.entry);
     await deps.reports.markEntryRemoved(kind, puzzleId, body.entry);
     return { status: 200, body: { ok: true, existed: Boolean(existed) } };
+  }
+  m = /^\/api\/admin\/rush\/(list|remove|remove-player)$/.exec(path);
+  if (m) {
+    if (method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED');
+    const body = jsonBody(contentType, text, 256);
+    if (m[1] === 'remove-player') {
+      if (!body || !rushBoardIsPlayer(body.player)) return fail(400, 'BAD_REQUEST');
+      return { status: 200, body: { ok: true, removed: await deps.rush.deletePlayer(body.player) } };
+    }
+    const req = rushBoardParseAdmin(body, { withPlayer: m[1] === 'remove' });
+    if (!req.ok) return fail(400, req.code);
+    if (m[1] === 'list') return { status: 200, body: await deps.rush.adminList(req) };
+    return { status: 200, body: { ok: true, existed: await deps.rush.adminRemove(req) } };
   }
   m = /^\/api\/admin\/games\/([^/]+)\/takedown$/.exec(path);
   if (m) {

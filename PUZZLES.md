@@ -569,7 +569,7 @@ committed. Game pages `/g/<id>` have no preview tags and stay noindex.
 Browser check: `node build.mjs && npm run test:e2e:daily` (card states, solve, share text, stats, phone sizes).
 
 ## Puzzle Rush
-Two modes (src/rush.js): **3 minutes**, as many quick puzzles as possible against the clock, described first, and **Survival**,
+Leaderboards: "Rush leaderboard" below. Two modes (src/rush.js): **3 minutes**, as many quick puzzles as possible against the clock, described first, and **Survival**,
 no time limit (its own section below).
 
 **Pool.** Only quick puzzles: a Win with at most 2 of the player's own moves (`n` ≤ 2, `RUSH_MAX_WIN_N`) and a Defend
@@ -626,7 +626,7 @@ boxes: Ctrl or middle click, a long press and "copy link" are the browser's own.
 **The puzzle the time ran out on** gets one more box after the last result: grey, with its number and no mark ("Puzzle 8,
 not finished" as label and tooltip), the same size and the same kind of link. It is `unfinished: {id, band}` in the result
 and in the stored last run, apart from `puzzles`, so it counts nowhere: not in the score, the accuracy, the strikes, the
-best, the number of runs or the share text (and nothing about a rush is sent). When:
+best, the number of runs or the share text (and it is never sent to the server). When:
 - only if the run ended by time while a puzzle was on screen without an answer (also after right moves of a longer one);
 - not after three strikes, not when the time ran out while the right move was shown after a strike or in the pause after a
   solve (no new puzzle was shown), not if the page slept from the countdown to the end, never in Survival (no time limit).
@@ -652,7 +652,7 @@ that the page knows without loading a file. Without a stored run, `#rush/results
 **Personal best and last run**: in the browser only, `turrifex.rush.v2` ("Survival" below), each best
 `{score, accuracy, day} | null`; `last` = `{mode, score, strikes, answered, accuracy, puzzles: [{id, band, right}], unfinished?: {id, band}, reason, ms, best}`
 (`rushKeepLast`, `rushLast`; the record is read again when another tab changed it) (`rushRecord`, `rushKeepBest`): a higher score replaces it, a tie keeps the earlier one, a score of 0 is no best.
-Nothing about a rush is sent to the server (the Privacy Policy lists the key).
+A run the server started also has `run` (its id) and `ranked`. A local run is never sent (the Privacy Policy lists the key).
 
 **Entries**: the front page box **Puzzle Rush** (with the bests once there are any: "Best: 12 (3 minutes) · 30 (Survival)"), the **Puzzle Rush** button on the
 Puzzles screen (the same bests), and the address `#rush`: all lead to the start screen (also in the offline file, which has
@@ -733,19 +733,75 @@ height, scrolls inside, newest in view). The boxes are not links until the run i
 **Stored**: `turrifex.rush.v2` = `{v: 2, best: {time, survival}, runs: {time, survival}, last?}`, `last` with its `mode`. As long as
 there is no version 2, version 1 is read and its best becomes the 3-minute best; the old key is left as it is.
 
-**No leaderboard yet.** The Rush top 20 was never built, for either mode, so Survival is local too and sends nothing. When it
-comes, Survival needs its own weekly and all-time list, and the server can regenerate a run with `RushRun` from the seed and
-the answers (the test "what a server would regenerate" does so), with a check of the time per puzzle and a run token that
-expires after 3 hours. Without accounts it cannot stop a determined cheater: the solver is in the page and can be run in the
-browser's console.
+**Leaderboard**: "Rush leaderboard" below. A Survival run counts if it ends within 3 hours of its start.
 
 Tests: `test/rush-survival.test.js` and `npm run test:e2e:survival` (`scripts/e2e-survival.cjs`: desktop and phones, all
 languages at 320 px).
 
-### Later (separate stage)
-A weekly and an all-time top 20 with a server-started run (seed kept on the server) and a
-server-side replay of the answers with the shared solver (it must take the warm-ups from `puzzles/beginner.json` too, and follow `WARMUP_COUNTS_IN_RUSH_SCORE`).
-Not built yet.
+### Rush leaderboard
+Four boards: each mode has **This week** and **All time**. `src/rush-board.js` holds the rules shared by the page and the server,
+`server/rush-check.js` the check of a run, `worker/rush-host.js` what the Durable Object does (PROTOCOL.md, "Puzzle Rush
+leaderboard"). The way a run is played and scored on the page is the same as before.
+
+**The week** is the UTC week, Monday 00:00 to Sunday 24:00; the window counts down to its end. A run counts for the week in
+which its result reaches the server.
+
+**Who is a player.** A browser's anonymous puzzle token (the one of the puzzle results). There are no accounts: somebody who
+clears the browser's data or plays on another device is a new player. The server keeps only a keyed hash of the token. Every
+player is on a board once, with the best result of that period and the guest name used in that run; an equal or worse run
+changes nothing, the name included. The one exception: turning off "Show my name in puzzle lists" takes the name off the
+player's entries (shown as "Name hidden"; the score stays), and turning it on again does not bring it back.
+
+**The rank depends on the score only.** There is no tie-break of any kind: not the accuracy, not the time, not who was first,
+not how the run ended. Equal scores share a rank and the next ranks are skipped (1, 2, 2, 4). Within a tied group the rows are
+in alphabetical order, then by the player's hash, only so that the list looks the same at every request: **that order carries
+no meaning**. The list has every player of rank 20 or better, so a tie at the edge is never cut, with a safety cap of
+`RUSH_BOARD_ROWS_MAX` = 100 rows. A score of 0 is not listed.
+
+**A run.** The page asks the server for a run; the server makes a random run id and the seed, notes its own time, and keeps
+them. The page waits at most 2.5 s (`RUSH_BOARD_START_WAIT_MS`). Without an answer, in the offline file, or when the page has
+other puzzles than the server (an old tab after an update: the two compare a fingerprint, `rushBoardSequence`), the run is
+played locally, says **Not ranked** from the start, and only the personal best is updated. At the end the page sends the run id
+and every answer (puzzle, moves, time, solved or missed); the puzzle the time ran out on is never sent.
+
+**What the server checks** (`rushCheckRun`): it plays the same `RushRun` with its own seed. A run id works once, whatever the
+result of the check. The puzzles must be exactly the first ones of that sequence (warm-ups, ramp, long-puzzle weight and Expert
+band included). A solve must be the puzzle's stored solution, move by move: every shipped Win puzzle has exactly one right move at
+every step ("Unique at every step"), so no solver is needed; the engine judges only the wrong moves and the Beginner
+warm-ups, which accept any King. A miss must be a legal move that is wrong. The run must have ended, and nothing may follow the
+third strike or the end of the time. The server counts the score and the accuracy itself.
+
+| Time check | Value |
+| --- | --- |
+| 3 minutes: from the start to the result, by the server's clock | at most 180 s + 3 s countdown + 5 s grace = 188 s |
+| Shortest solve (`rushBoardMinMs`) | 0.25 s + 0.25 s for each own move: 0.5 s for one move, 1.25 s for four |
+| Times claimed in the run | not more than has really passed, with 1 s of tolerance |
+| Survival | finished within 3 hours of its start |
+
+The shortest solve is far below what a person needs, on purpose: a fast player must never be refused. A miss has no minimum (a
+double click is an accident and gains nothing). A refused run stores nothing; the page says only "Not ranked".
+
+**What this does not stop.** Without accounts, and with the solver in the page, a determined cheater can let the solver find the
+moves in the browser's console and send them at a believable pace; or start again and again as a new player. The checks
+stop casual cheating (typing in a score, sending a run twice, changing the puzzles, playing on after three strikes) and
+impossible results, and nothing more. So the boards are for fun, not proof, and they are easy to clean: ADMIN.md, "Puzzle Rush
+leaderboards".
+
+**Cost.** CPU time of one check (`npm run rush:cost`; Node on a cloud machine in December 2026, the first check after a start /
+later ones, reading the request not included): 3 minutes with 20 puzzles 6.7 / 0.7 ms, Survival with 100 puzzles 11.9 / 1.9 ms, all 3,006
+puzzles 18.6 / 3.2 ms (its request: 140 KB, 6.5 ms to read). Cloudflare's machines may be slower. Limits assumed: 10 ms of CPU per
+request on the [Workers Free plan](https://developers.cloudflare.com/workers/platform/limits/), 30 s by default in a
+[Durable Object](https://developers.cloudflare.com/durable-objects/platform/limits/); whether the free plan's 10 ms also holds inside a
+Durable Object is not clear from those pages. If a limit is hit, the request ends with an error: the run id is used up at most, no
+board has changed (the check writes nothing, the boards are written after it), and the page says "Not ranked".
+
+**Kept** (`src/retention.js`): weekly boards until 8 weeks after their week, all time the first 100 ranks (ties included), run ids
+24 hours, the request counts per address hash an hour.
+
+Tests: `test/rush-board.test.js` (weeks, ranks, the list), `test/rush-check.test.js` (the check, the page and the server get the same
+sequence), `test/rush-server.test.js` (routes, limits, boards, retention, admin) and, in a browser with the real server code,
+`npm run test:e2e:rush-board` (`scripts/e2e-rush-board.cjs`: the window and the end screen at 1280, 390 and 360 px, nothing moves
+when the data arrives, all languages, the local run without a server, the offline file, the admin page).
 
 ## Expert puzzles
 The band **Expert** (after Hard in the menu, with its own count) has defences in which **3 or more saving moves** have to be

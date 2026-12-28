@@ -23,7 +23,7 @@ no chat at launch; server is authoritative for rules and clocks.
 | 15 | Analysis board, stage 1: variation tree, Analyze on finished games, replays and puzzles, Load game opens there (ANALYSIS.md) | A finished game can be explored with variations | Done |
 | 16 | Analysis board, stage 2: engine analysis for Classic (up to three lines, estimate bar, proved forced Kings, arrows) | The engine explains a position, in the browser | Done |
 | 17 | Analysis board, stage 3: game review: inaccuracies, mistakes, blunders and proven "allowed" / "missed a forced King" marks in a finished or loaded game (ANALYSIS.md) | Players see their decisive mistakes | Built; confirm on real phones |
-| 19 | Puzzle Rush: 3 minutes, 3 strikes, quick puzzles only, difficulty ramps with the score, personal best in the browser, Share result; second mode Survival: no time limit, 3 strikes, every puzzle (PUZZLES.md "Puzzle Rush", "Survival") | Players have a fast, replayable puzzle mode | Built (stage 1, no server); a top 20 with a server check is the next stage |
+| 19 | Puzzle Rush: 3 minutes, 3 strikes, quick puzzles only, difficulty ramps with the score, personal best in the browser, Share result; second mode Survival: no time limit, 3 strikes, every puzzle (PUZZLES.md "Puzzle Rush", "Survival") | Players have a fast, replayable puzzle mode | Built, with the leaderboard (weekly and all time per mode, runs started and checked by the server); confirm on the live site |
 | 18 | Daily puzzle: one puzzle per UTC day for everybody, streak, daily stats with the 10 fastest first-try solvers, Share result, link previews for `/` and `/daily` (PUZZLES.md) | Players come back every day and share their result | Built; confirm on the live site and in real Discord, WhatsApp and Facebook posts |
 
 Notes on milestone 1:
@@ -276,15 +276,21 @@ Notes on milestone 19 (Puzzle Rush, PUZZLES.md "Puzzle Rush"):
   right move for 0.9 s; the goal is shown at once (no hints in a rush); no opening animation, 0.2 s for the defender's
   reply and 0.25 s to the next puzzle; accuracy rounded down; the share link is `/#rush`.
 - Open: Medium and Hard rushes are all Defend puzzles (there are no quick wins in those bands); more quick Hard
-  puzzles need more mining. Stage 2: the weekly and all-time top 20 with a server check.
+  puzzles need more mining. Stage 2, the leaderboard, is built (notes below).
 - Survival (December 2026, PUZZLES.md "Survival"). Decided (task): a second mode chosen on a start screen, bests per mode, no
   time limit, 3 strikes, the right move for `STRIKE_REVEAL_MS` = 1500 (a click, tap or key skips it), the whole pool (2,602 and
   3 warm-ups: at most 2,605 in a run), long puzzles drawn with `LONG_PUZZLE_WEIGHT` = 1.5, a reload resumes the run.
 - Survival, chosen here: Easy until the 10th correct answer after the warm-ups, Medium until the 25th, then Hard; no
   countdown; the time counts only while the page is in view; leaving keeps the run, dropping it asks first; `#rush` is the
   start screen now, `#rush/3min` and `#rush/survival` the runs; a mistake later in a long win shows the right move there.
-- Survival, open: its leaderboard. No Rush top 20 exists yet for either mode, so both stay in the browser; stage 2 must build
-  both lists (separate per mode, the server regenerates the run from the seed). Whether the ramp feels right.
+- Survival, open: whether the ramp feels right.
+- Rush leaderboard (December 2026, PUZZLES.md "Rush leaderboard"). Decided (task): a list per mode for the UTC week and for all time; one entry
+  per anonymous token with its best run and that run's name; the rank by the score only, shared by equal scores, no tie-break;
+  every player of rank 20 or better, at most 100 rows; runs started and checked by the server; a local run is "Not ranked".
+- Rush leaderboard, chosen here: one Durable Object for both modes; shortest solve 0.25 s + 0.25 s per own move; 5 s of grace after
+  countdown and 3 minutes; a run counts for the week it ends in; a score of 0 is not listed; hidden names are listed as "Name hidden".
+- Rush leaderboard, open: the CPU time on Cloudflare's machines (measured only locally); whether the limits suit fast players; a
+  determined cheater can only be removed by hand (/admin) until there are accounts.
 - Warm-ups (December 2026, PUZZLES.md "Warm-up puzzles"): every run starts with `WARMUP_COUNT` = 3 warm-ups, a
   King in one that is easy to see, from a separate pool (`puzzles/warmup.json`, 240 positions mined from the Classic
   self-play games of `data/selfplay-cloud-1`; 7,976 passed the rule). The existing set had only 17 Win puzzles with
@@ -307,7 +313,7 @@ Puzzles, Expert band (December 2026, PUZZLES.md "Expert puzzles"):
   longer one; daily puzzles of the past and of today stay, later days get another one (PUZZLES.md, "Expert puzzles").
 - For that pull request: the daily puzzle of 1 January 2027 (`33a53498d8`, Medium, one saving move) goes on to a second only move
   (b5-b1, then c2-c4; rule B only quickly tested so far), so it can become a 2-move defence with the same id.
-- Open: whether 5 points and 40 are right; when the Rush leaderboard is built, its server must use the same ramp (`RushRun`).
+- Open: whether 5 points and 40 are right; the Rush leaderboard's server uses the same ramp (`RushRun`).
 
 Puzzles, Beginner band (December 2026, PUZZLES.md "Beginner puzzles"):
 - Decided (task): the 240 warm-ups become the band Beginner, first in the Puzzles menu, normal ids, page and

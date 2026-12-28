@@ -401,6 +401,31 @@ shows only `TOO_FAST` ("not counted on the server").
 Pages: `GET /` and `GET /daily` are answered by the Worker with the page and its link-preview tags
 (`worker/preview.js`); `/daily` opens the daily puzzle.
 
+## Puzzle Rush leaderboard
+One Durable Object (`RushDO`, `worker/rush-host.js`) for both modes: a finished run touches one mode only, but the limits, "Delete
+my puzzle results" and the admin's list concern both, and the data is small. The rules are in PUZZLES.md, "Rush leaderboard". Three
+routes, JSON over POST, same origin only; limits per address hash and hour (240 starts, 240 finishes; the token's own limit of the
+puzzle routes applies too). `mode`: `time` (3 minutes) or `survival`.
+
+- `POST /api/rush/start` `{mode}`: `200 {run, seed, config}`. `run`: 32 hex digits, single use; `seed`: a whole number below 2^32;
+  `config` = `{mode, durationMs (null: no limit), countdownMs, strikes, warmups, sequence}`, `sequence` a fingerprint of the rules and
+  puzzles: a page whose own differs plays a local run. The server keeps the mode, the seed and its own time.
+- `POST /api/rush/finish` `{token, run, name?, answers}`: `answers` = `[[puzzle id, 'move move ...', ms, 1 | 0], ...]`, in order: the
+  moves of both sides (FORMAT.md; the wrong move last), the time on the puzzle, solved or missed. At most 256 KB. `name`: the guest
+  name, or null to be listed as hidden. `200 {ok, score, accuracy, week, all}`; `week`, `all` = `{rank, tied, score}`, the player's
+  place by their best run, or null (a score of 0). The page's own score is never sent.
+- `POST /api/rush/board` `{token?, mode, period: 'week' | 'all'}`: `200 {mode, period, now, weekEnd, top: [{rank, tied, name, score, me?}],
+  me}`: every player of rank 20 or better (at most 100 rows), and the asker's own place, or null.
+
+Refusals `{error}`: 400 `BAD_REQUEST`, `BAD_TOKEN`; 404 `NO_SUCH_RUN`; 409 `RUN_USED`; 429 `TOO_MANY_REQUESTS` (with Retry-After); 422 for a
+run that fails the check: `RUN_EXPIRED`, `RUN_TOO_LONG`, `RUN_NOT_OVER`, `RUN_AFTER_END`, `WRONG_SEQUENCE`, `BAD_MOVES`, `NOT_SOLVED`,
+`NOT_MISSED`, `TOO_FAST` (each explained in `RUSH_BOARD_ERROR_CODES`, src/rush-board.js). The page says only "Not ranked".
+
+`/api/puzzles/delete` also deletes the token's Rush entries, and `/api/puzzles/visibility` with `show: false` takes the name off them.
+Admin (the same sign-in as above): `POST /api/admin/rush/list` `{mode, period}` (period also a kept week's Monday, `2026-12-21`):
+`200 {weeks, entries: [{player, rank, tied, name, score, at}]}`; `POST /api/admin/rush/remove` `{mode, period, player}`: `200 {ok, existed}`;
+`POST /api/admin/rush/remove-player` `{player}`: `200 {ok, removed}`.
+
 ## Rules the server enforces
 - A move is checked in this order: sender is a player (`NOT_A_PLAYER`), game not over (`GAME_OVER`), `ply` follows the
   server's move list (`OUT_OF_SYNC`, followed by a fresh `snapshot`), sender's turn (`NOT_YOUR_TURN`), then the engine

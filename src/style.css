@@ -1249,3 +1249,20 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
 .rushcard.survival dl { margin-bottom: 10px; }
 .rushcard.survival .rushscore { margin: 0 0 6px; }
 @media (max-width: 699.98px), (orientation: landscape) and (max-height: 499.98px) and (max-width: 1099.98px) { .rushcard.survival { width: 100%; } }
+
+/* The Rush leaderboard (PUZZLES.md, "Rush leaderboard"): lines, rows and the list area have fixed heights, so nothing moves
+   when the data arrives; the list scrolls inside its area. */
+.rkline { height: 22px; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.rkme { display: flex; align-items: center; height: 40px; line-height: 20px; white-space: normal; font-weight: 600; } /* room for two lines */
+.rklist { height: clamp(170px, calc(100vh - 420px), 440px); height: clamp(170px, calc(var(--vvh, 100dvh) - 420px), 440px); overflow: hidden auto; scrollbar-gutter: stable; border: 1px solid var(--line); border-radius: var(--r); box-sizing: border-box; }
+.rklist:focus-visible { outline: 3px solid var(--mk-hint); outline-offset: 1px; }
+.rklist > p { margin: 0; padding: 12px; }
+.rktable { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 15px; }
+.rktable th, .rktable td { position: relative; box-sizing: border-box; height: 40px; padding: 0 10px; border-bottom: 1px solid var(--line); text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rktable th { position: sticky; top: 0; z-index: 1; background: var(--panel); color: var(--muted); font-weight: 500; font-size: 14px; }
+.rktable .rkrank { width: 96px; text-align: right; font-variant-numeric: tabular-nums; }
+.rktable .rkscore { width: 110px; text-align: right; font-variant-numeric: tabular-nums; }
+.rktable tr.me td { background: var(--panel-2); color: var(--accent); font-weight: 600; }
+.rkhidden { color: var(--muted); font-style: italic; }
+.rushplace { display: flex; align-items: center; justify-content: center; height: 40px; margin: 0 0 8px; line-height: 20px; font-weight: 600; } /* room for two lines, also while empty */
+.rushunranked { color: var(--muted); }

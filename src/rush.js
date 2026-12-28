@@ -228,9 +228,10 @@ export function rushWarmupPool(puzzles) {
  * check: the same seed and answers give the same sequence).
  */
 export class RushRun {
-  constructor({ pool, warmup = [], seed, rules = RUSH_RULES }) {
+  constructor({ pool, warmup = [], seed, rules = RUSH_RULES, server = null }) {
     this.rules = rules;
     this.seed = seed >>> 0;
+    this.server = server; // {id, at}: a run the server started (rush-board.js), with the page's time of its start; null: a local run
     this.order = rushOrder({ ...pool, warmup: rushWarmupPool(warmup) }, this.seed, rules.longWeight);
     this.taken = { easy: 0, medium: 0, hard: 0, expert: 0, warmup: 0 }; // how many of each band's order have been handed out
     this.warmupRight = 0; // warm-ups answered correctly: never in the ramp; in the score only if rules.warmupsScore
@@ -305,14 +306,15 @@ export class RushRun {
 
   /**
    * The player answered the current puzzle: right (solved it) or wrong (a strike). A move after the time is up is not
-   * counted (the run ends by time). Returns {ok, over} (over: the run has ended with this answer).
+   * counted (the run ends by time). moves: what was played on the puzzle (both sides, notation, a wrong move last), kept for
+   * the server's check only. Returns {ok, over} (over: the run has ended with this answer).
    */
-  answer(now, right) {
+  answer(now, right, moves = null) {
     this.tick(now);
     if (this.phase !== 'play' || !this.puzzle) return { ok: false, over: this.phase === 'over' };
     const ms = this.elapsed(now);
     const warm = this.puzzle.band === 'warmup';
-    this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms, spent: Math.max(0, ms - this.shownAt) });
+    this.answers.push({ id: this.puzzle.id, band: this.puzzle.band, right: Boolean(right), ms, spent: Math.max(0, ms - this.shownAt), ...(moves ? { moves: moves.join(' ') } : {}) });
     if (!right) this.strikes++; // a wrong warm-up is a strike too
     else if (warm) this.warmupRight++;
     else this.rampRight++;
@@ -374,7 +376,8 @@ export class RushRun {
   save(now) {
     return {
       v: 1, mode: this.mode, seed: this.seed, ms: Math.round(this.elapsed(now)), cur: this.puzzle ? this.puzzle.id : null, shownAt: Math.round(this.shownAt),
-      answers: this.answers.map((a) => [a.id, a.band, a.right ? 1 : 0, Math.round(a.ms), Math.round(a.spent)]),
+      answers: this.answers.map((a) => [a.id, a.band, a.right ? 1 : 0, Math.round(a.ms), Math.round(a.spent), ...(this.server && a.moves ? [a.moves] : [])]),
+      ...(this.server ? { server: { ...this.server } } : {}),
     };
   }
 
@@ -384,7 +387,7 @@ export class RushRun {
    * changed since. A wrong answer whose right move was still being shown is simply answered: the next puzzle comes.
    */
   static restore(saved, { pool, warmup = [], now }) {
-    const run = new RushRun({ pool, warmup, seed: saved.seed, rules: RUSH_MODES[saved.mode] });
+    const run = new RushRun({ pool, warmup, seed: saved.seed, rules: RUSH_MODES[saved.mode], server: saved.server || null });
     run.answers = saved.answers.map((a) => ({ ...a }));
     for (const band of Object.keys(run.order)) {
       const used = run.answers.filter((a) => a.band === band);
@@ -471,10 +474,13 @@ export function rushSavedRun(raw) {
   const answers = [];
   for (const a of raw.answers) {
     if (!Array.isArray(a) || !id(a[0]) || !['warmup', 'easy', 'medium', 'hard', 'expert'].includes(a[1]) || !time(a[3]) || !time(a[4])) return null;
-    answers.push({ id: a[0], band: a[1], right: a[2] === 1, ms: a[3], spent: a[4] });
+    answers.push({ id: a[0], band: a[1], right: a[2] === 1, ms: a[3], spent: a[4], ...(typeof a[5] === 'string' ? { moves: a[5] } : {}) });
   }
   if (new Set(answers.map((a) => a.id)).size !== answers.length) return null;
-  return { v: 1, mode: 'survival', seed: raw.seed, ms: raw.ms, cur: raw.cur, shownAt: Math.min(raw.shownAt, raw.ms), answers };
+  // a run the server started stays one only while every answer has its moves
+  const sv = raw.server;
+  const server = sv && typeof sv.id === 'string' && /^[0-9a-f]{32}$/.test(sv.id) && Number.isFinite(sv.at) && answers.every((a) => a.moves) ? { server: { id: sv.id, at: sv.at } } : {};
+  return { v: 1, mode: 'survival', seed: raw.seed, ms: raw.ms, cur: raw.cur, shownAt: Math.min(raw.shownAt, raw.ms), answers, ...server };
 }
 
 /** The average time per puzzle of an ended run whose puzzles have their times (Survival), in ms; null without any. */
@@ -542,7 +548,9 @@ export function rushLast(raw) {
   // only a run that ended by time can have one; a run stored before there was any, or a damaged one, loads without it
   const u = raw.reason === 'time' && mode === 'time' ? raw.unfinished : null;
   const unfinished = u && isId(u.id) && isBand(u.band) && !puzzles.some((p) => p.id === u.id) ? { unfinished: { id: u.id, band: u.band } } : {};
-  return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, ...unfinished, reason: raw.reason, ms, best: raw.best === true };
+  // a run the server started: its id, and whether it was put on the leaderboard (unknown until the server has answered)
+  const ranked = typeof raw.run === 'string' && /^[0-9a-f]{32}$/.test(raw.run) ? { run: raw.run, ...(typeof raw.ranked === 'boolean' ? { ranked: raw.ranked } : {}) } : {};
+  return { mode, score: raw.score, strikes: raw.strikes, answered: raw.answered, accuracy: raw.answered ? raw.score / raw.answered : 1, puzzles, ...unfinished, reason: raw.reason, ms, best: raw.best === true, ...ranked };
 }
 
 /** Keeps an ended run (RushRun.result()) as the last run; best: it is a new personal best. Changes `rec`. */
