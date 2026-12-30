@@ -264,7 +264,8 @@ test('cache: a position keeps its deepest analysis; proved and finished ones cou
   assert.equal(c.isFinal('a', 2), true);
   assert.equal(c.isFinal('a', 3), false, 'more lines asked for: not final');
   c.put('b', snap(1, { proof: { kind: 'win', n: 2 } }));
-  assert.equal(c.isFinal('b', 3), true);
+  assert.equal(c.isFinal('b', 2), true);
+  assert.equal(c.isFinal('b', 3), false, 'a proved win too: a third line needs a search');
   c.put('c', snap(1));
   c.put('d', snap(1));
   assert.equal(c.get('a'), null, 'the oldest goes above the size');

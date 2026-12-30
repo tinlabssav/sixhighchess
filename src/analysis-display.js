@@ -149,73 +149,50 @@ export function analysisVolatile(data, chance = analysisWinChance) {
 }
 
 /**
- * Which engine lines are worth showing (tester feedback: "Lines 2 and 3" often showed nothing new). Every line is a
- * different first move. When the side to move can build a King at once, only such moves are shown. When it is proved to
- * force a King, only other moves proved to do so; when the search has only found one, only other lines with a King. Otherwise a further
- * line is shown only if it is not a forced King for the opponent (unless every line is) and its estimated chance is at
- * least `minChance`, or its score is at most `nearBest` points below the best line's (so that in a lost position the
- * best defences can still be compared). A move that looked good to the search but is proved to allow a forced King goes
- * to the end of the list, if there is room, and says so.
- */
-export const ANALYSIS_LINE_RULE = Object.freeze({ minChance: 0.1, nearBest: 150 });
-
-/**
+ * The engine lines on the screen: as many as the person chose (1, 2 or 3), limited only by the number of legal moves,
+ * each a different first move, best first, however bad the later ones are (the owner's decision, December 2026):
+ *   1. moves that force a King: the proved line, then other proved ones, the fastest first (a King at once comes from the
+ *      rules: `kingMoves`);
+ *   2. the moves with an estimate, as the search orders them;
+ *   3. moves proved to allow the opponent a forced King, the longest resistance first.
+ * When every move loses by proof, they are all of the third kind.
+ *
  * @param data   a settled snapshot (or null)
  * @param o      {wanted: lines the person chose, legal: number of legal moves, kingMoves: notations of the moves that
- *               build a King for the side to move at once, chance: score -> estimated chance of the side to move}
- * @returns      {lines: [{score, pv, proof?}], max: the most lines this position can show (for the Lines choice),
- *               worse: other legal moves exist, but they are left out because they are much worse}
+ *               build a King for the side to move at once, running: the engine is working on this position}
+ * @returns      {lines: [{score, pv, proof?, won?, lost?}], max: the most lines this position can show (for the Lines
+ *               choice), pending: lines still being searched (the page keeps their rows)}
  */
-export function analysisLinesToShow(data, { wanted = 3, legal = 3, kingMoves = [], chance = analysisWinChance } = {}) {
-  const cap = Math.max(0, Math.min(3, legal));
-  if (kingMoves.length) {
-    // a King at once: only the moves that build it (the search's line for each, else the move alone)
-    const found = data ? [].concat(data.proof && data.proof.kind === 'win' ? [{ proof: true, score: MATE - 1, pv: data.proof.line }] : [], data.lines) : [];
-    const order = [];
-    const add = (m) => kingMoves.includes(m) && !order.includes(m) && order.push(m);
-    found.forEach((l) => l.pv && add(l.pv[0])); // the proof's move first, then the search's order
-    kingMoves.forEach(add);
-    const lines = order.slice(0, cap).map((m) => ({ score: MATE - 1, pv: [m], won: 1 })); // the rules say so: as good as a proof
-    return { lines: data ? lines.slice(0, wanted) : [], max: Math.max(1, Math.min(cap, kingMoves.length)), worse: legal > kingMoves.length };
-  }
-  if (!data) return { lines: [], max: cap, worse: false };
+export function analysisLinesToShow(data, { wanted = 3, legal = 3, kingMoves = [], running = false } = {}) {
+  const max = Math.max(0, Math.min(3, legal));
+  const want = Math.min(wanted, max);
+  const result = (lines) => ({ lines, max, pending: running ? want - lines.length : 0 });
+  if (!data) return result([]);
   const proof = data.proof || null;
   const refuted = analysisRefuted(data);
-  const first = proof && proof.line && proof.line.length ? [{ proof: true, score: data.lines[0] ? data.lines[0].score : 0, pv: proof.line }] : [];
   const seen = new Set();
-  const distinct = first.concat(data.lines).filter((l) => l.pv && l.pv.length && !seen.has(l.pv[0]) && seen.add(l.pv[0]));
-  if (!distinct.length) return { lines: [], max: cap, worse: false };
+  const distinct = (lines) => lines.filter((l) => l.pv && l.pv.length && !seen.has(l.pv[0]) && seen.add(l.pv[0]));
+  const proved = proof && proof.line && proof.line.length ? [{ proof: true, score: data.lines[0] ? data.lines[0].score : 0, pv: proof.line }] : [];
   const lostIn = (l) => l.lost || (refuted.has(l.pv[0]) ? refuted.get(l.pv[0]).n : 0);
-  const win = (l) => l.score > MATE_NEAR;
-  const lost = (l) => l.score < -MATE_NEAR;
-  let keep;
   if (proof && proof.kind === 'loss') {
     // every move loses: the longest defence first
-    const left = (l) => (l.proof ? Infinity : lostIn(l) || proof.n);
-    keep = distinct.map((l) => (l.proof ? l : { ...l, lost: Math.min(proof.n, lostIn(l) || proof.n) })).sort((a, b) => (left(a) === left(b) ? 0 : left(b) - left(a)));
-  } else if (proof) {
-    // a forced King: the proved line, then the other moves with a proof of their own, the fastest first
-    const won = data.lines.filter((l) => l.won).concat((proof.winners || []).map((w) => ({ score: MATE - 2 * w.n + 1, pv: w.pv, won: w.n })));
-    const more = won.filter((l, i) => l.pv && l.pv.length && won.findIndex((x) => x.pv && x.pv[0] === l.pv[0]) === i && !(first.length && first[0].pv[0] === l.pv[0]));
-    keep = first.concat(more.sort((a, b) => a.won - b.won)).slice(0, cap);
-    return { lines: keep.slice(0, wanted), max: Math.max(1, keep.length), worse: Math.max(1, keep.length) < cap && !proof.open };
-  } else {
-    const open = distinct.filter((l) => !lostIn(l));
-    const best = open[0];
-    if (best && win(best)) keep = open.filter(win);
-    else if (best) keep = open.filter((l, i) => i === 0 || lost(best) || (!lost(l) && (chance(l.score) >= ANALYSIS_LINE_RULE.minChance || l.score >= best.score - ANALYSIS_LINE_RULE.nearBest)));
-    else keep = [];
-    if (!best || !win(best)) {
-      // proved to lose: at the end, the longest resistance first, unless the search had given them up anyway
-      const surprise = [...refuted.values()].filter((r) => !best || (typeof r.was === 'number' && r.was > -MATE_NEAR && chance(r.was) >= ANALYSIS_LINE_RULE.minChance));
-      keep = keep.concat(surprise.sort((a, b) => b.n - a.n).map((r) => ({ score: -(MATE - 2 * r.n), pv: r.pv, lost: r.n })));
-    }
+    const left = (l) => (l.proof ? Infinity : l.lost);
+    const all = distinct(proved.concat(data.lines)).map((l) => (l.proof ? l : { ...l, lost: Math.min(proof.n, lostIn(l) || proof.n) }));
+    return result(all.sort((a, b) => (left(a) === left(b) ? 0 : left(b) - left(a))).slice(0, want));
   }
-  keep = keep.slice(0, cap);
-  // fewer lines than were searched for: the others are not worth showing, so asking for more cannot show more
-  const searched = Math.min(cap, data.linesAsked || 1);
-  const max = keep.length < searched ? Math.max(1, keep.length) : cap;
-  return { lines: keep.slice(0, wanted), max, worse: max < cap && !proof };
+  const winners = (kingMoves.length ? kingMoves.map((m) => ({ score: MATE - 1, pv: [m], won: 1 })) : [])
+    .concat(data.lines.filter((l) => l.won), ((proof && proof.winners) || []).map((w) => ({ score: MATE - 2 * w.n + 1, pv: w.pv, won: w.n })));
+  const won = distinct(proved).concat(distinct(winners).sort((a, b) => a.won - b.won));
+  if (proof && !won.length) return result([]); // proved, but its first move is not known yet
+  // beside a proof the first numbers of the other lines come from very few plies: they wait, like the first line does
+  const settled = !running || !proof || !proof.open || data.depth >= ANALYSIS_STABLE.desktop.minDepth;
+  const rest = distinct(data.lines);
+  const open = settled ? rest.filter((l) => !lostIn(l)).sort((a, b) => b.score - a.score) : [];
+  // refuted moves that are no longer among the lines fill up only a search for as many lines
+  const others = (data.linesAsked || 1) >= want ? [...refuted.values()].map((r) => ({ pv: r.pv })) : [];
+  const lost = rest.filter(lostIn).concat(distinct(others)).map((l) => ({ pv: l.pv, lost: lostIn(l) }));
+  const last = settled ? lost.map((l) => ({ ...l, score: -(MATE - 2 * l.lost) })).sort((a, b) => b.lost - a.lost) : [];
+  return result(won.concat(open, last).slice(0, want));
 }
 
 /**
@@ -223,7 +200,9 @@ export function analysisLinesToShow(data, { wanted = 3, legal = 3, kingMoves = [
  * (AnalysisSearch.estimateScore: the mean of the last two depths), so line 1 agrees with the bar.
  */
 export function analysisEstimateOf(data, score) {
-  const best = data.lines.length ? data.lines[0].score : score;
+  // beside a proved win: the best line that is not proved itself (AnalysisSearch.othersScore)
+  const ref = data.proof ? data.lines.find((l) => !l.won && !l.lost) : data.lines[0];
+  const best = ref ? ref.score : score;
   if (typeof data.estimateScore !== 'number' || analysisKingDistance(score) || analysisKingDistance(best)) return score;
   return score + (data.estimateScore - best);
 }
@@ -236,7 +215,7 @@ export function analysisEstimateOf(data, score) {
 function analysisLineEval(data, l, turn) {
   const opp = turn === 'r' ? 'w' : 'r';
   if (l.proof) return { kind: 'king', side: data.proof.side, n: data.proof.n };
-  if (l.lost) return { kind: 'king', side: opp, n: l.lost, ...(data.proof ? {} : { refuted: true }) };
+  if (l.lost) return { kind: 'king', side: opp, n: l.lost, ...(data.proof && data.proof.kind === 'loss' ? {} : { refuted: true }) };
   if (l.won) return { kind: 'king', side: turn, n: l.won };
   return { kind: 'chance', side: turn, p: analysisWinChance(analysisEstimateOf(data, l.score)) };
 }
@@ -244,18 +223,19 @@ function analysisLineEval(data, l, turn) {
 /**
  * Everything the page shows of one result object (AnalysisJob.snapshot, settled; or null: nothing yet), as plain data.
  * src/ui.js only draws it; scripts/analysis-consistency.mjs checks it. A proof wins everywhere: with a proof of the
- * position the bar is 0 or 100 % and every line says who gets the King; otherwise the bar is the evaluation of the
- * best line that is not refuted, the very number line 1 shows.
- * @param o  {turn, wanted, legal, kingMoves} (see analysisLinesToShow), posKey: the position on the screen (a result of
+ * position the bar is 0 or 100 % and line 1 says who gets the King (when every move loses, every line does; beside a
+ * forced King the other lines keep their own, worse results); otherwise the bar is the evaluation of the best line that
+ * is not refuted, the very number line 1 shows.
+ * @param o  {turn, wanted, legal, kingMoves, running} (see analysisLinesToShow), posKey: the position on the screen (a result of
  *           another position is not shown)
  * Without a label the bar is an estimate, 1 to 99 %; with one it is 0 or 100 % and line 1 has the label's n.
  * @returns  {red: Red's chance (0..1) or null, label: null | {kind: 'win'|'loss', side, n}, lines: [{pv, ev}],
- *            arrows: first moves (not of refuted lines), max, worse (see analysisLinesToShow), volatile: the estimate
+ *            arrows: first moves (not of refuted lines), max, pending (see analysisLinesToShow), volatile: the estimate
  *            depends on the search depth (analysisVolatile)}
  */
-export function analysisScreen(data, { turn, wanted = 3, legal = 3, kingMoves = [], posKey = null }) {
+export function analysisScreen(data, { turn, wanted = 3, legal = 3, kingMoves = [], running = false, posKey = null }) {
   const d = data && posKey && data.posKey && data.posKey !== posKey ? null : data;
-  const pick = analysisLinesToShow(d, { wanted, legal, kingMoves, chance: (score) => analysisWinChance(analysisEstimateOf(d, score)) });
+  const pick = analysisLinesToShow(d, { wanted, legal, kingMoves, running });
   const lines = pick.lines.map((l) => ({ pv: l.pv, ev: analysisLineEval(d, l, turn) }));
   const proof = d && kingMoves.length ? { kind: 'win', side: turn, n: 1 } : d && d.proof;
   const label = proof ? { kind: proof.kind, side: proof.side, n: proof.n } : null;
@@ -266,7 +246,7 @@ export function analysisScreen(data, { turn, wanted = 3, legal = 3, kingMoves = 
     lines,
     arrows: lines.filter((l) => !l.ev.refuted).map((l) => l.pv[0]),
     max: pick.max,
-    worse: pick.worse,
+    pending: pick.pending,
     volatile: !label && analysisVolatile(d),
   };
 }

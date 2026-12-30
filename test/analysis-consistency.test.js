@@ -27,11 +27,11 @@ test('a proved loss: bar, label and every line say so, whatever the search think
   assert.equal(analysisScreen(d, { turn: 'r', legal: 20 }).lines.every((l) => l.ev.kind === 'king'), true);
 });
 
-test('a proved win: 100 % in the bar, the proved line first, no line claims a faster King or the other side', () => {
+test('a proved win: 100 % in the bar, the proved line first, then the other lines with their own results', () => {
   const d = data([L('+a1', -600), L('+b2', MATE - 3), L('+c3', MATE - 7, { won: 4 })], { proof: { kind: 'win', n: 3, side: 'w', line: ['+d4', '+a5'] }, stopped: 'proof' });
   const s = analysisScreen(d, { turn: 'w', legal: 20 });
   assert.equal(s.red, 0);
-  assert.deepEqual(texts(s), ['+d4 w King in 3', '+c3 w King in 4']);
+  assert.deepEqual(texts(s), ['+d4 w King in 3', '+c3 w King in 4', '+b2 99 %'], 'a King that only the search has found is not called one');
   assert.deepEqual(contradictions(s, 'w'), []);
 });
 

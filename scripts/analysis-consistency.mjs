@@ -95,7 +95,7 @@ export function visit(state, memory, { ms, lines = 3, before = null, onScreen = 
   const cache = new AnalysisCache();
   const smoother = new AnalysisSmoother(ANALYSIS_STABLE.desktop);
   const f = facts(state);
-  let screen = analysisScreen(null, { ...f, wanted: lines });
+  let screen = analysisScreen(null, { ...f, wanted: lines, running: true });
   let first = null;
   let data = null;
   let reported = 0;
@@ -105,7 +105,7 @@ export function visit(state, memory, { ms, lines = 3, before = null, onScreen = 
     const carried = D.analysisCarry(before.shown, before.move);
     if (carried) {
       shown = smoother.update(cache.put('p', carried));
-      screen = analysisScreen(shown, { ...f, wanted: lines });
+      screen = analysisScreen(shown, { ...f, wanted: lines, running: true });
       first = { red: screen.red, depth: shown.depth, ms: 0 };
       onScreen(screen, shown);
     }
@@ -116,7 +116,7 @@ export function visit(state, memory, { ms, lines = 3, before = null, onScreen = 
     reported = job.elapsed;
     data = cache.put('p', { ...job.snapshot(), linesAsked: lines });
     shown = smoother.update(data);
-    screen = analysisScreen(shown, { ...f, wanted: lines });
+    screen = analysisScreen(shown, { ...f, wanted: lines, running: true });
     if (screen.red !== null && !first) first = { red: screen.red, depth: shown.depth, ms: Math.round(job.elapsed) };
     onScreen(screen, shown);
   }
@@ -134,21 +134,21 @@ export function contradictions(screen, turn) {
   if (!screen.label && screen.lines.some((l) => l.ev.kind === 'king' && !l.ev.refuted)) out.push('king-unproved');
   if (screen.label && screen.lines.length && screen.lines[0].ev.n !== screen.label.n) out.push('label-line1-n');
   const redOf = (ev) => (ev.kind === 'king' ? (ev.side === 'r' ? 1 : 0) : ev.side === 'r' ? ev.p : 1 - ev.p);
+  const better = (x, y) => (turn === 'r' ? redOf(x) - redOf(y) : redOf(y) - redOf(x)) > 0.011; // for the side to move
   if (screen.label) {
     const win = screen.label.side === 'r' ? 1 : 0;
     if (screen.red !== win) out.push('label-bar');
     screen.lines.forEach((l, i) => {
       if (l.ev.kind === 'king' && l.ev.side === screen.label.side) return;
-      // a line shown without its own proof: its text says something the label excludes
+      if (i === 0) out.push('label-line1');
+      // beside a forced King for the side to move the other lines may be anything; when every move loses, none may
+      if (screen.label.kind === 'win' && i > 0) return;
       if (l.ev.kind === 'king') out.push('label-line-king');
       else out.push('label-line-pct', ...(Math.abs(redOf(l.ev) - win) > 0.5 ? ['label-line-pct-other-side'] : []));
-      if (i === 0) out.push('label-line1');
     });
-  } else if (screen.lines.length && screen.red !== null) {
-    const l = redOf(screen.lines[0].ev);
-    if (Math.abs(l - screen.red) > 0.011) out.push('bar-line1');
-    if (screen.lines.slice(1).some((x) => (turn === 'r' ? redOf(x.ev) - l : l - redOf(x.ev)) > 0.011)) out.push('order');
-  }
+  } else if (screen.lines.length && screen.red !== null && Math.abs(redOf(screen.lines[0].ev) - screen.red) > 0.011) out.push('bar-line1');
+  if (screen.lines.some((l, i) => i > 0 && better(l.ev, screen.lines[i - 1].ev))) out.push('order');
+  if (new Set(screen.lines.map((l) => l.pv[0])).size !== screen.lines.length) out.push('duplicate');
   return out;
 }
 
@@ -249,7 +249,6 @@ function mirrorCheck(state, d) {
     lines: sc.lines.map((l) => ({ pv: l.pv, ev: { ...l.ev, side: other(l.ev.side) } })),
     ...(sc.arrows ? { arrows: sc.arrows } : {}),
     max: sc.max,
-    worse: sc.worse,
     volatile: sc.volatile,
   });
   const norm = (sc) => JSON.stringify(sc, (k, v) => (typeof v === 'number' ? Math.round(v * 1e9) / 1e9 : v));
