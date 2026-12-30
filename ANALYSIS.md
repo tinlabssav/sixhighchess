@@ -114,17 +114,15 @@ are violet, the engine's arrows gold; both are shown together.
   was searched; it was neither cut off nor a duplicate. Now a result asked for with more lines replaces one with fewer
   (`AnalysisCache.put`). Searching more lines costs time: to depth 6 on 8 open positions, 2 lines took 1.24 times and
   3 lines 1.69 times as long as one line (the search itself is unchanged).
-  What is shown (`analysisLinesToShow`, `src/analysis-display.js`): different first moves only; never more lines than
-  legal moves; when the side to move can build a King at once, only the moves that do (from the legal moves, about
-  0.6 ms once per position); when a forced King is proved, only other proved ones ("Lines 2 and 3 after a proof"; while
-  the search has only found one, only other lines with a King);
-  otherwise a further line only if it is not a forced King for the opponent (unless every line is) and its estimated
-  chance is at least **10 %** or its score at most **150 points** below the best line's (so the best defences in a lost
-  position can still be compared). The Lines choice offers only what can be shown: none with one legal move; 2 and 3
-  are disabled when the position cannot show them. The note says why (`worse`): "The other moves are much worse" when
-  legal moves are left out by the rules above (a single King in one, or fewer lines worth showing than were searched),
-  "No other lines in this position" only when every legal move is on the screen. The person's choice is kept and used again
-  where it makes sense.
+  What is shown (`analysisLinesToShow`, `src/analysis-display.js`): **as many lines as the person chose, limited only by
+  the number of legal moves**, each with a different first move, best first, however bad the later ones are (the owner's
+  decision, December 2026). An earlier version hid lines that were clearly worse (below 10 % and more than 150 points
+  behind, or anything but winning moves beside a forced King) and said "The other moves are much worse"; that rule, its
+  thresholds and the text are gone. The order: moves that force a King (the proved line, then the fastest), moves with
+  an estimate, moves proved to allow the opponent a King (the longest resistance first; no arrow).
+  The Lines choice offers 2 and 3 whenever there are at least 2 or 3 legal moves. "No other lines in this position"
+  appears only with a single legal move, with 2 and 3 disabled. A line still being searched keeps its row ("…", the
+  same height) until it is filled in; when the engine is not running there is no such row.
 - With the engine off, nothing that needs it is shown (Lines, Show arrows, Analyse/Stop, the expand button on phones);
   the panel keeps its height, so the board and the step buttons do not move. (There is no "Show errors" option.)
 , off with one line on a touch device; **Lines** (1, 2, 3), **Show
@@ -142,9 +140,9 @@ consistency harness and the tests check the same function the page uses.
 
 **A proof always wins over the estimate, everywhere at once:**
 1. *The position is proved* (forced King for the side to move, or every move loses): the bar is 100 or 0 %, the label
-   says it, and every line says "King in n" for the proved side. A percentage is never shown next to a proof. When every
-   move loses, the longest defence comes first; when the side to move wins, the proved line comes first, then only other
-   forced Kings, none faster than the proof (the proof has excluded faster ones).
+   says it, and line 1 says "King in n" for the proved side (when every move loses, every line does). When every
+   move loses, the longest defence comes first; when the side to move wins, the proved line comes first, then the other
+   lines with their own results ("Lines 2 and 3 after a proof").
 2. *A line's first move is proved to allow a forced King* (**new**): after each finished depth from depth 2 on, the
    first move of every line on the screen is given to the solver: "can the opponent force a King within n moves after
    it?", n = 1, 2, ... up to 6, always as far as the question about the whole position has got (win n, **lines n**, loss
@@ -153,7 +151,7 @@ consistency harness and the tests check the same function the page uses.
    sorted again at once and the bar follows the best line that is left (with one line, or when all of them are
    refuted, the search first repeats its last depth without them). If there is room the refuted line stays at
    the end as "White: King in n" (its title says "This move allows White to force a King in n moves"), without an
-   arrow. Moves the search itself already saw losing are not listed.
+   arrow; as soon as the search has a better move for its place, that one is shown instead.
 3. *No proof:* the bar is the chance of line 1, the very same number, 1 to 99 %. A King that only the search has found
    is an estimate like any other: 99 % in the bar **and** in the line, never "King in n" ("A King found by the search").
 
@@ -186,12 +184,38 @@ Tester report (December 2026, after the consistency fix): 1 % against 99 % "esti
   the screen (`worse`, `volatile`) that it did not carry over; repaired, it finds 0 differences.
 - A proof passes the smoothing at once, is never averaged, and an estimate that comes later never replaces it.
 
-**Lines 2 and 3 after a proof.** A win: the other first moves that force a King as well, each with a proof of its own
-(`stepOthers`: every legal move is asked at the proof's N, the search's lines also at N + 1 and N + 2 and at the number
-the search claims; at most 100,000 positions per move and a quarter of the proof budget in all). When there is none, 2 and
-3 are disabled with "The other moves are much worse". The proof is on the screen meanwhile. A loss: every move loses, so
-the lines compare the defences, each with its own N; choosing more lines than were searched now searches again (before,
-a proved position counted as finished, and 2 and 3 could be chosen without showing anything).
+**Lines 2 and 3 after a proof.** *A loss:* every move loses, so the lines compare the defences, each with its own N.
+*A win:* the proved line stays first; the others are the best of the other moves, with their own results
+(`AnalysisJob.stepOthers`). Three things happen in the same slices, and only when more than one line is chosen:
+- other moves that force a King as well are looked for, each with a proof of its own (every legal move at the proof's N,
+  the search's lines also at N + 1 and N + 2 and at the number the search claims; at most 100,000 positions per move and
+  a quarter of the proof budget in all). They come before the estimates;
+- the search, which used to stop at the win, goes on for the other lines up to **depth 6** (`extraDepth`). Their
+  estimate is the mean of two depths too (`othersScore`). Until depth 4 their rows wait;
+- a **shallow** proof for these lines: does the move allow the opponent a King within **3** moves (`extraProofN`), or
+  within the number the search has seen? Then the line says "White: King in 2". A longer one that nobody has seen stays
+  an estimate (often 1 %). Without a proved win the lines are asked up to 6 moves, as before.
+
+All of this ends after **1.5 s** of searching at the latest (`extraMs`). Choosing more lines than were searched searches
+again; the proof itself is remembered.
+
+**What more lines cost** (`node scripts/analysis-lines-time.mjs --runs 3`, median, December 2026, one fast computer, desktop
+limits; milliseconds):
+
+| Position | Measured until | 1 line | 2 lines | 3 lines |
+|---|---|---|---|---|
+| quiet, 4 disks | depth 6 | 293 | 394 | 546 |
+| tactical | depth 6 | 449 | 1174 | 1074 |
+| tempo-rich | depth 6 | 910 | 894 | 1473 |
+| tempo-rich, two of the lines lose | depth 6 | 190 | 242 | 244 |
+| forced King in 1 | finished | 1 | 8 | 13 |
+| forced King in 2 | finished | 1 | 17 | 26 |
+| forced King in 3 | finished | 3 | 99 | 96 |
+| forced King in 4 | finished | 7 | 29 | 35 |
+
+With three lines, 62 shipped puzzles with a forced King (in 2 to 4) finished in 36 ms (median) and 545 ms (slowest). A
+position without a proof goes on searching to its time limit as before; its first numbers still wait for the settling
+rule (0.7 to 2.5 s, or until depth 4, if that takes longer).
 
 **Proofs are remembered** (`AnalysisMemory`, in the worker, while the board is open): a proof also holds for the
 positions along its line, so after playing a move of a proved line the proof is there at once instead of an estimate;
@@ -199,7 +223,9 @@ and a forced King found after a move refutes that move in the position before (s
 
 **A move of a line on the screen** starts with what that line already said (`analysisCarry`): the same chance, now seen
 from the other side, instead of the first shallow depths of a new search. It stays until the new search is as deep as
-the line was after its first move, or has taken as long; a proof replaces it at once.
+the line was after its first move, or has taken as long; a proof replaces it at once, and so does a proof that its move
+loses. Lines 2 and 3 come from the new search from depth 4 on, never above the line carried over
+(`analysisCarryLines`).
 
 **Smoothing** still delays an ordinary change of the best move, but it holds or replaces a whole result object, and it
 never holds a result whose line has been refuted meanwhile.
