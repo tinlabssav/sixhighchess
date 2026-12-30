@@ -5805,7 +5805,16 @@ function hintFor(sq) {
 /** On a touch screen the "hovered" square is only the last one tapped: with a tower in hand the hint says what to do. */
 const hintNow = () => (hoverSquare && !(selection && lastPointer === 'touch') ? hintFor(hoverSquare) : defaultHint());
 
+/** The longest text the hint can have on the analysis board, for its reserved height; elsewhere two rows are enough. */
+function hintRest() {
+  if (!analysisView) return '';
+  const own = touchFirst() ? t('an.hintTouch') : `${t('an.hint')} ${t('an.hintDraw')}`;
+  const draw = t('an.drawHint');
+  return draw.length > own.length ? draw : own;
+}
+
 function renderHint() {
+  byId('hintbox').dataset.rest = hintRest();
   byId('hint').textContent = hintNow();
   byId('notice').textContent = noticeText;
 }

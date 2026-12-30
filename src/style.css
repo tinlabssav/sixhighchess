@@ -215,7 +215,10 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .brow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 
 .notice { min-height: 20px; color: var(--bad); font-size: 14px; width: 100%; }
-.hint { min-height: 22px; color: var(--muted); font-size: 14px; width: 100%; }
+/* the hint always has two rows; `data-rest` (its longest text on this board) keeps more of them where that needs more */
+.hint { display: grid; align-content: start; min-height: calc(2 * 1.45em); color: var(--muted); font-size: 14px; width: 100%; }
+.hint > *, .hint::before { grid-area: 1 / 1; min-width: 0; }
+.hint::before { content: attr(data-rest); visibility: hidden; }
 
 .panel, .player { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
 .panelhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
@@ -764,7 +767,7 @@ label.stacked { display: block; margin: 12px 0 6px; }
 .wordmark a:hover { color: #fff; }
 .wordmark a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .app:not(.home) .homepanel { display: none; }
-.app.home .pside, .app.home .movespanel, .app.home .statusrow, .app.home #hint { display: none; }
+.app.home .pside, .app.home .movespanel, .app.home .statusrow, .app.home #hintbox { display: none; }
 .app.home #board { pointer-events: none; }
 .homepanel { display: flex; flex-direction: column; gap: 10px; }
 .homebox {
@@ -918,7 +921,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .stepbar { order: 3; }
   #side-bottom { order: 4; }
   .movespanel { order: 5; }
-  #hint { order: 6; }
+  #hintbox { order: 6; }
   .homepanel { order: 1; }
   .boardwrap { justify-self: center; min-width: 0; width: min(100%, max(220px, calc(100vh - 304px))); width: min(100%, max(220px, calc(var(--stable-h, 100svh) - 304px))); }
   /* Puzzle Rush has no drawing buttons: its row and its board keep their sizes */
@@ -928,6 +931,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .status strong { font-size: 16px; }
   .status .evt { font-size: 14px; }
   .hint { font-size: 14px; }
+  .hint::before { content: none; } /* the last thing on the page: two rows are enough */
   .netbar { font-size: 14px; }
 
   /* error and confirmation notices float over the bottom of the screen, so they are seen */
@@ -1004,7 +1008,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .rvact { font-size: 14px; }
   .rvcount { font-size: 14px; }
   .mtoggle .mcur .rvsym { margin-left: 2px; }
-  .app.analysis #hint { order: 8; }
+  .app.analysis #hintbox { order: 8; }
   .engtoggle { min-height: 44px; }
   .engrun { min-height: 44px; }
   .enginepanel > .engrow { overflow: visible; }
@@ -1110,7 +1114,7 @@ html.ingame, html.ingame body { overscroll-behavior-y: contain; } /* pulling dow
   .app.puzzle .pzbands, .app.puzzle .pzlastrun { order: 7; }
   .app.puzzle .pzprog, .app.puzzle .pznote { order: 8; }
   .app.puzzle #side-bottom { order: 6; }
-  .app.puzzle #hint { order: 9; }
+  .app.puzzle #hintbox { order: 9; }
   .app.puzzle .mnav { display: none; }
   .app.puzzle.pzover .mnav { display: flex; } /* over: step through the moves (the actions are in the result bar) */
   .resultbar { order: 3; max-width: none; padding: 4px 4px 4px 10px; }
