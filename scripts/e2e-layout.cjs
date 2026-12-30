@@ -501,8 +501,11 @@ checks.engine = async ({ newPage, project, tag }) => {
       await page.evaluate((d) => window.__feed(d), f);
       await page.waitForTimeout(60);
       same(first, await boxes(), `${expanded ? 'expanded, ' : ''}feed ${i + 1}`);
-      const rows = await page.evaluate(() => [...document.querySelectorAll('#enginepanel .eline')].filter((l) => l.getClientRects().length).map((l) => Math.round(l.getBoundingClientRect().height)));
+      const rows = await page.evaluate(() => [...document.querySelectorAll('#enginepanel .eline, #enginepanel .epend')].filter((l) => l.getClientRects().length).map((l) => Math.round(l.getBoundingClientRect().height)));
       assert.ok(new Set(rows).size <= 1, `${tag}: engine lines of different heights ${rows}`);
+      // three lines chosen: three rows, the ones still being searched as placeholders; (feed 5 stops the engine)
+      const count = await page.evaluate(() => ['.eline', '.epend'].map((c) => document.querySelectorAll(`#enginepanel ${c}`).length));
+      if (!expanded && i < 4) assert.equal(count[0] + count[1], 3, `${tag}: rows after feed ${i + 1}: ${count}`);
     }
     // the engine switched off and on again
     await page.click('label:has(> #an-engine)');
@@ -759,9 +762,10 @@ function gameText(moves) {
 const TWO_MOVES = '+c1 +e2 +b3 +e4 +a2 +d5 +a4 +d3 +c4 +b5 +e1 +a1 +b2 a2-b2 +e5 b2-e2 e2-c1 +a2 +c2 e5-e4 +e2 e4-c4 +e4 +a5 c2-c1 1c1-a1 b5-a5 e1-e2 +c5 2c4-a5 +e3 e3-e2 a2-a1 c5-d5 1d5-d3 +a3 1e2-c1 +a2 1c1-a1 a3-b3 +b1 b3-b1 e2-e4 1d3-d5 +b3 +d4 d4-d5 +e2 +c2 +b5 c2-c1 1c1-c4 c4-a4 +c4'.split(' ');
 const ONE_MOVE = '+d2 +e4 +e5 +b5 +e1 +b1 +a4 +b3 +c1 +a2 +c2 c2-d2 d2-a2 +d3 a2-c1 +a2 +c2 +c4 c2-c1 1c1-e1 +c2 e1-e4 +e2 +d1 +a1 +d5 +c3 c3-d3 +b2 b2-b1 a1-b1 +e1 d3-d1 +c5 +a5 e4-c5 +d3 a5-a4 +e4 1a4-a2 a2-c2 c2-e1 e5-d5 +b4 +d2 b4-a4 d2-e2 a4-c4 1e2-e4 e4-c4 2c4-b5 +a2 1d5-d3 d3-d5'.split(' ');
 
-// 11. Engine controls and Lines: with the engine off no engine-only control is shown; Lines offers only what exists
-// (a King in one: one line, 2 and 3 disabled with "No other lines in this position"; two legal moves: at most two
-// lines; one legal move: no Lines choice), and stepping between positions updates what is offered. Real engine.
+// 11. Engine controls and Lines: with the engine off no engine-only control is shown; as many lines as chosen, whatever
+// they are worth (a King in one: that move and two others), limited only by the legal moves (two: two lines, 3 disabled;
+// one: one line, 2 and 3 disabled with "No other lines in this position"); the board, the step buttons and the panel
+// stay in place from one choice to the next. Real engine.
 checks.lines = async ({ newPage, project, tag }) => {
   const page = await newPage();
   await page.addInitScript(() => {
@@ -805,32 +809,39 @@ checks.lines = async ({ newPage, project, tag }) => {
   await page.waitForFunction(() => document.querySelectorAll('#moves .amv:not(.aroot)').length === 2);
   await page.waitForFunction(() => document.querySelector('#an-proof') && document.querySelectorAll('#enginepanel .eline').length, null, { timeout: 20000 });
   o = await offered();
-  assert.deepEqual(o.buttons, ['on', 'off', 'off'], `${tag}: King in one ${JSON.stringify(o)}`);
-  assert.equal(o.lines.length, 1, `${tag}: King in one shows ${o.lines.length} lines`);
-  assert.equal(o.note, 'The other moves are much worse'); // other legal moves exist, but only one builds the King
-  // stepping back and forward updates what is offered
-  await press('#nav-prev');
-  await page.waitForFunction(() => document.querySelectorAll('#enginepanel [data-lines]:not(:disabled)').length === 3, null, { timeout: 20000 });
-  await press('#nav-next');
-  await page.waitForFunction(() => document.querySelectorAll('#enginepanel [data-lines]:not(:disabled)').length === 1);
+  const lines = (n) => page.waitForFunction((k) => document.querySelectorAll('#enginepanel .eline').length === k && !document.querySelector('#enginepanel .epend'), n, { timeout: 20000 });
+  await lines(3);
+  o = await offered();
+  assert.deepEqual([o.buttons, o.note], [['on', 'on', 'on'], ''], `${tag}: King in one ${JSON.stringify(o)}`);
+  assert.equal(new Set(o.lines).size, 3, `${tag}: King in one: three different moves ${o.lines}`);
+  assert.ok(!/much worse/.test(await page.textContent('#enginepanel')));
+  // choosing 1, 2 and 3 lines moves nothing (page coordinates: a tap may scroll)
+  const places = () => page.evaluate(() => ['.boardwrap', '#nav-prev', '#nav-next', '#enginepanel'].map((q) => document.querySelector(q).getBoundingClientRect()).map((r) => [r.x, r.y + scrollY, r.width, r.height].map(Math.round)));
+  // off the board first: there the hint below it describes the square under the mouse, in one row instead of two
+  if (!project.touch) await page.hover('#enginepanel [data-lines="3"]');
+  const before = await places();
+  for (const n of [1, 2, 3]) {
+    await press(`#enginepanel [data-lines="${n}"]`);
+    assert.deepEqual(await places(), before, `${tag}: ${n} lines, at once`);
+    await lines(n);
+    assert.deepEqual(await places(), before, `${tag}: ${n} lines`);
+  }
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `lines-${tag.replace(/\W/g, '-')}.png`) });
   // the engine off: no engine-only control at all; on again: back
   await press('label:has(> #an-engine)');
   await page.waitForTimeout(100);
   assert.deepEqual(await visibleEngineControls(), [], `${tag}: engine off`);
   await press('label:has(> #an-engine)');
   await page.waitForSelector('#enginepanel [data-lines]', { state: 'attached' });
-  // two legal moves: at most two lines, 3 disabled; one legal move: no Lines choice
   await openLoadedGame(page, gameText(TWO_MOVES));
-  await page.waitForFunction(() => document.querySelectorAll('#enginepanel .eline').length > 0, null, { timeout: 20000 });
+  await lines(2);
   o = await offered();
-  assert.ok(o.lines.length <= 2 && new Set(o.lines).size === o.lines.length, `${tag}: two legal moves ${JSON.stringify(o)}`);
-  assert.equal(o.buttons[2], 'off', `${tag}: 3 lines offered with two legal moves`);
-  assert.equal(o.note, o.lines.length === 2 ? 'No other lines in this position' : 'The other moves are much worse', `${tag}: two legal moves ${JSON.stringify(o)}`);
+  assert.deepEqual([o.buttons, o.note, new Set(o.lines).size], [['on', 'on', 'off'], '', 2], `${tag}: two legal moves ${JSON.stringify(o)}`);
   await openLoadedGame(page, gameText(ONE_MOVE));
-  await page.waitForTimeout(300);
+  await lines(1);
   o = await offered();
-  assert.equal(o.buttons.length, 0, `${tag}: Lines offered with one legal move ${JSON.stringify(o)}`);
-  return 'engine off hides its controls; Lines limited to real lines (King in one, two and one legal moves), updated when stepping';
+  assert.deepEqual([o.buttons, o.note], [['on', 'off', 'off'], 'No other lines in this position'], `${tag}: one legal move ${JSON.stringify(o)}`);
+  return 'engine off hides its controls; as many lines as chosen (King in one, two and one legal moves), nothing moves';
 };
 
 // 9. The person's own arrows and circles: mouse right-drag and right click on a desktop, the pencil (drag, tap) on a

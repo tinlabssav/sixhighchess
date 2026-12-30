@@ -1387,14 +1387,12 @@ function renderEngine() {
   const disp = block ? { live: null, shown: null } : analysisDisplayed();
   const data = disp.shown; // the settled analysis (null while it settles: "Thinking…")
   const live = disp.live; // the newest snapshot (depth and speed in the head)
-  // the lines worth showing (src/analysis-display.js): different moves only, only winning moves when there is a forced
-  // King, never more than the legal moves; `max` is what the Lines choice can offer here
-  const facts = block ? { legal: 0, kingMoves: [] } : analysisPositionFacts(st);
-  const pick = analysisScreen(data, { turn: st.turn, wanted: prefs.lines, legal: facts.legal, kingMoves: facts.kingMoves, posKey: analysisPositionKey(st) });
-  const shownLines = pick.lines;
-  // why fewer than three lines are on offer: the rest is much worse, or there really is no other legal move
-  const otherLines = t(pick.worse ? 'an.othersWorse' : 'an.noOtherLines');
   const running = Boolean(analysisRun) && analysisRun.posKey === analysisPositionKey(st);
+  // the lines (src/analysis-display.js): as many as chosen, different moves, best first, never more than the legal moves;
+  // `max` is what the Lines choice can offer here, `pending` the lines still being searched
+  const facts = block ? { legal: 0, kingMoves: [] } : analysisPositionFacts(st);
+  const pick = analysisScreen(data, { turn: st.turn, wanted: prefs.lines, legal: facts.legal, kingMoves: facts.kingMoves, running, posKey: analysisPositionKey(st) });
+  const shownLines = pick.lines;
   const red = pick.red;
   const volatile = !block && red !== null && pick.volatile;
   if (!volatile || analysisVolatileOpen !== analysisPositionKey(st)) analysisVolatileOpen = null;
@@ -1442,21 +1440,20 @@ function renderEngine() {
       });
       html += '</li>';
     });
-    // why 2 or 3 lines are not offered here: in the first free line row (the rows are there anyway)
-    // ("no other lines" only when every legal move is on the screen)
-    if (shownLines.length && shownLines.length < 3 && (pick.worse || shownLines.length >= facts.legal)) html += `<li class="enote muted" id="an-nolines">${otherLines}</li>`;
+    // a line still being searched keeps its row (same height), so nothing moves when it is filled in
+    for (let i = 0; i < pick.pending; i++) html += `<li class="epend muted l${shownLines.length + i + 1}" aria-hidden="true">…</li>`;
+    // a single legal move: said in the second line's row, which is free (the rows are there anyway)
+    if (facts.legal === 1) html += `<li class="enote muted" id="an-nolines">${t('an.noOtherLines')}</li>`;
   }
   html += '</ol><div class="engopts">';
   if (!block) {
-    // engine options only while the engine can run (its row keeps its height, so nothing moves). Lines: only as many
-    // as this position can show; the person's choice is kept and comes back where it makes sense.
-    if (facts.legal > 1) {
-      const on = Math.min(prefs.lines, pick.max);
-      html += `<span class="lab">${t('an.lines')}</span>`;
-      for (const n of [1, 2, 3]) {
-        const off = n > pick.max;
-        html += `<button type="button" class="engn${n === on ? ' on' : ''}" data-lines="${n}" aria-pressed="${n === on}"${off ? ` disabled${pick.worse || n > facts.legal ? ` title="${escapeAttr(otherLines)}"` : ''}` : ''}>${n}</button>`;
-      }
+    // engine options only while the engine can run (its row keeps its height, so nothing moves). Lines: up to the number
+    // of legal moves; the person's choice is kept and comes back where there are enough.
+    const on = Math.min(prefs.lines, pick.max);
+    html += `<span class="lab">${t('an.lines')}</span>`;
+    for (const n of [1, 2, 3]) {
+      const why = facts.legal === 1 && n > 1 ? ` title="${escapeAttr(t('an.noOtherLines'))}"` : '';
+      html += `<button type="button" class="engn${n === on ? ' on' : ''}" data-lines="${n}" aria-pressed="${n === on}"${n > pick.max ? ' disabled' : ''}${why}>${n}</button>`;
     }
     html += `<label class="engtoggle"><input type="checkbox" id="an-arrows"${prefs.arrows ? ' checked' : ''}> <span>${t('an.arrows')}</span></label>`;
   }

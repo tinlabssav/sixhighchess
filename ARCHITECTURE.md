@@ -500,7 +500,8 @@ involved.
   and evaluation from `src/bot.js`, iterative deepening with up to three exact lines, resumable in time slices),
   `AnalysisProof` (`src/solver.js`: a forced King for the side to move within N moves, or a forced King for the
   opponent against every move, N = 1..6; the same after each displayed line's first move; a King found by the search is
-  checked first, `setClaim`; after a proof, the other winning moves, `stepOthers`), `AnalysisJob` (both in one
+  checked first, `setClaim`; after a proof, the other winning moves, `stepOthers`, and
+  a shallow check of the lines that do not win, `stepUnproved`), `AnalysisJob` (both in one
   time budget; its `snapshot()` is the one result object, with the search's id and the position's key),
   `AnalysisMemory` (the proofs found, kept while the board is open; the search table is not), `analysisAccept` (drops
   an answer of another search or position), `AnalysisCache`, and the estimate curve `analysisWinChance`. `src/bot.js`
