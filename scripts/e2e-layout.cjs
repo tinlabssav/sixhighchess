@@ -940,6 +940,67 @@ checks.draw = async ({ newPage, project, tag }) => {
   return 'own arrows and circles (green), toggled, per position, with the engine arrows, Clear drawings, no moves while drawing';
 };
 
+// 12. The hint under the board changes with the square under the mouse: the board, the step buttons and the engine panel
+// stay exactly in place when the mouse goes onto the board and off it, on both kinds of analysis board, in every language;
+// on the desktop in narrower windows too, where the texts need more rows.
+checks.hint = async ({ newPage, project, tag }) => {
+  const sizes = project.name === 'desktop' ? [project.viewport, { width: 1101, height: 700 }, { width: 900, height: 800 }] : [project.viewport];
+  let moves = 0;
+  let rows = 0;
+  for (const language of ['en', 'hu', 'de', 'fr', 'ru', 'es']) {
+    const page = await newPage({ init: FAKE_WORKER });
+    await page.addInitScript((l) => {
+      if (!/^https?:$/.test(location.protocol)) return;
+      const s = JSON.parse(localStorage.getItem('turrifex.settings.v1') || '{}');
+      localStorage.setItem('turrifex.settings.v1', JSON.stringify({ ...s, language: l, analysis: { engine: true, lines: 3, arrows: true } }));
+    }, language);
+    const check = async (where, watch) => {
+      for (const size of sizes) {
+        await page.setViewportSize(size);
+        await page.mouse.move(1, 1);
+        await page.waitForTimeout(80);
+        // in page coordinates: hovering may scroll, which is not a layout change
+        const look = () => page.evaluate((sels) => ({
+          boxes: sels.map((q) => document.querySelector(q).getBoundingClientRect()).map((r) => [r.x + scrollX, r.y + scrollY, r.width, r.height]),
+          text: document.getElementById('hint').textContent,
+          height: document.getElementById('hintbox').getBoundingClientRect().height,
+          fits: document.getElementById('hint').getBoundingClientRect().height,
+        }), watch);
+        const off = await look();
+        assert.ok(off.height >= 40, `${tag}/${language} ${where}: two rows, ${off.height} px`);
+        if (project.name === 'desktop') assert.ok(off.fits <= off.height + 0.5, `${tag}/${language}: the text fits`);
+        rows = Math.max(rows, Math.round(off.fits / 20.3));
+        const at = `${tag}/${language} ${where} ${size.width} px`;
+        for (const sq of ['a1', 'd3', 'c5']) {
+          const cell = page.locator(`.cell[data-sq="${sq}"] rect.sq`);
+          await cell.scrollIntoViewIfNeeded();
+          const r = await cell.boundingBox();
+          await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+          const on = await look();
+          assert.notEqual(on.text, off.text, `${at}: ${sq} is described`);
+          assert.deepEqual(on.boxes, off.boxes, `${at}: mouse on ${sq}`);
+          await page.mouse.move(1, 1);
+          const back = await look();
+          assert.equal(back.text, off.text, `${at}: the mouse is off the board`);
+          assert.deepEqual(back.boxes, off.boxes, `${at}: mouse off ${sq}`);
+          moves++;
+        }
+      }
+    };
+    await openLoadedGame(page);
+    const step = project.name === 'phone' ? ['#nav-prev', '#nav-next'] : ['#nav-first', '#nav-prev', '#nav-next', '#nav-last'];
+    await check('loaded game', ['.boardwrap', ...step, '#enginepanel']);
+    // opened from a puzzle the right column is shorter than the board's and centred beside it (the 9 px of the report)
+    await page.setViewportSize(project.viewport);
+    await solvePuzzle(page, project);
+    await (project.touch ? page.tap('#banner [data-pz="analyze"]', { force: true }) : page.click('#banner [data-pz="analyze"]', { force: true }));
+    await page.waitForSelector('.app.analysis');
+    await check('from a puzzle', ['.boardwrap', ...step, '#enginepanel']);
+    await page.close();
+  }
+  return `${moves} times onto the board and off it in six languages (up to ${rows} rows of text): nothing moves`;
+};
+
 // 9. Game review (ANALYSIS.md, "Game review"), with the real engine in the worker: a stored self-play game
 // (test/fixtures/review-game.txt) is reviewed; the symbols in the move list (and the phones' Moves strip), the summary,
 // the badge, Previous / Next mistake, Show better move, Show the line, Cancel; and the board, the step buttons and

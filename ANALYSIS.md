@@ -107,6 +107,10 @@ are violet, the engine's arrows gold; both are shown together.
   stays above the move list at that fixed height; between 700 and 1100 px and on phones it comes after the move panel,
   so the step buttons (◀ ▶) sit directly under the board and the player rows. `scripts/e2e-layout.cjs` (check
   `engine`) feeds results of every size and checks that the board and the step buttons stay exactly in place.
+- The hint under the board describes the square under the mouse, so its length changes all the time. It always has room
+  for two rows, and on the analysis board (except on phones, where it is the last thing on the page) for its longest text
+  in the language and width at hand (`hintRest`, up to 4 rows), so the step buttons beside or below the board stay in
+  place. Check `hint` of `scripts/e2e-layout.cjs`.
 - **Lines** (tester feedback, December 2026: choosing 2 or 3 often showed no new line). The cause: the result cache
   kept the deeper result of the earlier one-line search, and a result with more lines replaced it only once the new
   search was deeper still, which within the time limit it often never was (measured: one line reached depth 11 in
